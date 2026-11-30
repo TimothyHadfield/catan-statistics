@@ -28,3 +28,10 @@
 - **Built (style.css v22, CSS only):** dev cards share one row with two-line names (<900 px); "next turn" = tag on the card edge; LR/LA = tag on the opponent's colour bar (<900 px); 320 px tighter seats, colour dot hidden in 5-opponent row.
 - **Verified:** fit-ui 4p + 6p all 5 sizes green (failed on old code); 68/68 unit tests; ui-check 4p 5 sizes no scroll/errors.
 - **Open:** real iPhone; 320 px board numbers still 8.5–9.5 px (zoom button, unchanged).
+
+## 2026-11-29 — in-person colours, names, win odds, Past games (builder, manager brief)
+- **Asked (Tim):** pick which colours play, chance to win from the starting towns and roads; save finished games to the account with history; name each colour.
+- **Built (e4865d6):** colour picker + names (tracker.html), `js/winodds.js` + fitted `js/winodds-model.js` (tools/winodds-sim.js, winodds-fit.js), `js/history.js` (device), `js/account.js` (th-board-games), Past games sheet with detail; `_online` rules part 8 (903cc4a, deployed). Plan with accuracy + "how others built it": docs/win-odds-plan.md.
+- **Measured:** Brier skill 23/19/15/15% at 3/4/5/6p (total dots only: 14/12/8/9); favourite won 60/50/43/41%; well calibrated.
+- **Verified:** 76/76 unit tests (new ones failed on old code first); 16 emulator rules checks fail-first; ui.tracker-winodds.mjs WebKit 393×659 + 1280×800, local and live; real-Firestore round trip with the test account (finish signed out → sign in → move → new device sees it); live-check e4865d6.
+- **Open:** Google sign-in untested headless; pre-existing tracker-save corner-sums failure and online.js stamp mismatch (see Traps).
