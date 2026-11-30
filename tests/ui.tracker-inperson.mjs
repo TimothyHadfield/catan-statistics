@@ -60,6 +60,8 @@ await section('ports', async () => {
   const tap = async sel => { taps++; if (/data-edge/.test(sel)) await tapMid(sel); else await fr.click(sel); };
   await tap('[data-mode=port]');
   check(await rectOf(fr, '[data-players]') === barBefore && await rectOf(fr, '[data-players] .seg') === segBefore && await rectOf(fr, '[data-board] svg') === boardBefore, 'Port mode: the bar, its Settlement/Road/Port buttons and the board stay exactly where they were');
+  const label = await fr.$eval('[data-row=table] .dn', e => e.scrollWidth - e.clientWidth);
+  check(label <= 0, `the "Table" label is not cut off when no colour has a name (${label}px over)`);
   const coast = await fr.$$eval('[data-coast]', gs => gs.length);
   check(coast === 30, `the 30 coast edges take taps in Port mode (${coast})`);
   // the 9 harbours of the standard board, kind by kind
@@ -82,7 +84,7 @@ await section('ports', async () => {
   check(retyped === 'ore' && (await fr.$$eval('[data-port]', gs => gs.length)) === 8, `another kind changes a harbour (${retyped}); the same kind on its token takes it away`);
   await fr.click('[data-act=undo-all]');
   check((await fr.$$eval('[data-port]', gs => gs.length)) === 9, '◀ brings the harbour back');
-  await page.reload(); await fr.waitForSelector('[data-summary]', { timeout: 30000 });
+  await page.reload({ timeout: 30000 }); await fr.waitForSelector('[data-summary]', { timeout: 30000 });
   check((await fr.$$eval('[data-port][data-mate]', gs => gs.length)) === 9, 'harbours are still there after a reload');
   await ctx.close();
   // Standard: all of them in one tap
@@ -120,7 +122,7 @@ await section('cities', async () => {
   check(!(await hasCity()) && !!(await fr.$(`[data-vertex="${town}"] [data-town]`)) && (await row()).all === before.all, '◀ turns it back into a town');
   await fr.click(`[data-vertex="${town}"]`);
   await shot(page, 'cities-phone');
-  await page.reload(); await fr.waitForSelector('[data-summary]', { timeout: 30000 });
+  await page.reload({ timeout: 30000 }); await fr.waitForSelector('[data-summary]', { timeout: 30000 });
   check(await hasCity() && (await row()).all === before.all + dots, 'the city is still a city after a reload');
   // Finish: the game goes to Past games in the old shape
   await fr.click('[data-act=finish]'); await fr.click('[data-winner=red]');
@@ -151,13 +153,15 @@ await section('roll', async () => {
   await fr.click('[data-act=undo-roll]');
   const s2 = await state();
   check(JSON.stringify(s2) === JSON.stringify(s0) && await fr.getAttribute('[data-act=undo-roll]', 'data-last') === String(last), `take-back: ${s2.total}, counts and chart as before, the button shows ${last} again`);
+  await page.mouse.move(5, 300); await page.waitForTimeout(250); // let the buttons' own press effect (scale .97) finish
   const p1 = await pad(), moved = p1.split(' ').filter((x, i) => x !== p0.split(' ')[i]);
   check(p1 === p0, `the pad did not move or resize through any of it${moved.length ? ' :: now ' + moved.join(' ') + ' was ' + p0.split(' ').filter((x, i) => x !== p1.split(' ')[i]).join(' ') : ''}`);
-  await page.reload(); await fr.waitForSelector('[data-summary]', { timeout: 30000 });
+  await page.reload({ timeout: 30000 }); await fr.waitForSelector('[data-summary]', { timeout: 30000 });
   await fr.click('[data-act=undo-roll]');
   check((await state()).total === '44 rolls', 'works after a reload (when the top-left arrow has nothing to undo)');
   await fr.click('[data-act=reset-rolls]');
   await fr.waitForFunction(() => document.querySelector('[data-total]').textContent === '0 rolls');
+  await page.mouse.move(5, 300); await page.waitForTimeout(250);
   check(await fr.$eval('[data-act=undo-roll]', b => b.disabled) && await pad() === p0, 'no rolls: greyed out, same size');
   await ctx.close();
   // inside the site: the header's arrow (top-left of the screen) works on the In-person tab
@@ -211,7 +215,7 @@ await section('odds', async () => {
   const kept = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('catan.settings') || '{}'); return [s.spotOdds, s.friendly].join(); });
   check(kept === 'false,true', `a setting changed in the site keeps Odds off (spotOdds,friendly = ${kept})`);
   await page.click('#tabsBottom [data-tab=tracker]');
-  await page.reload();
+  await page.reload({ timeout: 30000 });
   const fr2 = await (async () => { for (let i = 0; i < 150; i++) { const f = page.frames().find(x => /tracker\.html/.test(x.url())); if (f) return f; await page.waitForTimeout(100); } })();
   await fr2.waitForSelector('[data-summary]', { timeout: 30000 });
   check(!(await fr2.$eval('[data-act=odds] input', i => i.checked)) && (await fr2.$$eval('[data-vertex] [data-sum], [data-vertex] [data-low], [data-vertex] [data-blocked]', es => es.length)) === 0, 'still off after a reload');

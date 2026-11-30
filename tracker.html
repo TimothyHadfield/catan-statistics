@@ -115,9 +115,10 @@
             .ip .ip-sum:not(.solo) .chart { height: auto; flex: 1 1 0; min-height: 36px; }
             .ip-sum:not(.solo) .ip-cap .ip-sep { display: none; } .ip-sum:not(.solo) .ip-cap .ip-tot { display: block; }
         }
-        /* phone: 24 px a number column (was 22), so a city's doubled "12.9" does not touch its neighbour */
+        /* phone: 24 px a number column (was 22), so a city's doubled "12.9" does not touch its neighbour;
+           34 px for the label column without names (was 30: "Table" lost 2 px of its last letter) */
         @media (min-width: 361px) and (max-width: 1023px) {
-            .ip .dots.wn .dr { grid-template-columns: 30px repeat(6, 24px) 34px; } .ip .dots.wn.nm .dr { grid-template-columns: 44px repeat(6, 24px) 34px; }
+            .ip .dots.wn .dr { grid-template-columns: 34px repeat(6, 24px) 34px; } .ip .dots.wn.nm .dr { grid-template-columns: 44px repeat(6, 24px) 34px; }
             .ip-sum { column-gap: 6px; } .ip .dots.wt { font-size: 12px; }
         }
         /* Port mode: the harbour kinds take the colours' place (pick a kind, tap coast edges); Standard = all at once */
