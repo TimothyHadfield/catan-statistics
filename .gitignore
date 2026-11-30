@@ -1,0 +1,6 @@
+.claude/
+node_modules/
+firebase-debug.log
+firestore-debug.log
+# test account for the Past games sign-in round trip (email / password): never committed (public repo)
+test-account.local.txt

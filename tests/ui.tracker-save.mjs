@@ -101,7 +101,7 @@ await act('weighted', () => page.click('[data-act=weighted]'));
 const wSnap = await snap();
 const sumsW = await page.$$eval('[data-sum]', ts => ts.map(t => t.textContent).join());
 check(wSnap.rows[0] !== tableRaw && sumsW !== sumsRaw, `Weighted changes totals (${tableRaw} -> ${wSnap.rows[0]}) and corner sums`);
-await act('colour', () => page.click('[aria-label="green player"]'));
+await act('colour', () => page.click('[aria-label="orange player"]')); // the default players are red, blue, white, orange
 await act('road', async () => { await page.click('[data-mode=road]'); await page.dispatchEvent(`[data-edge*="${vs[30]}"]`, 'click'); });
 await act('port', async () => { await page.click('[data-mode=port]'); await page.dispatchEvent(`[data-vertex="${vs[5]}"]`, 'click'); });
 await act('roll', () => page.click('[data-roll="8"]'));

@@ -14,11 +14,16 @@
     <script src="https://unpkg.com/@babel/standalone@8.0.7/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script src="js/engine.js?v=6"></script>
-    <script src="js/tracker-board.js?v=4"></script>
+    <script src="js/tracker-board.js?v=5"></script>
     <script src="js/weights.js?v=3"></script>
     <script src="js/advisor.js?v=1"></script>
     <script src="js/undo.js?v=1"></script>
     <script src="js/board-art.js?v=4"></script>
+    <script src="js/history.js?v=1"></script>
+    <script src="js/winodds-model.js?v=1"></script>
+    <script src="js/winodds.js?v=1"></script>
+    <!-- Past games on the account (Firebase loads only when Past games opens) -->
+    <script type="module" src="js/account.js?v=1"></script>
     <!-- same look as Online play: its colours, panels, buttons, switches and board art -->
     <link rel="stylesheet" href="css/table.css?v=1">
     <link rel="stylesheet" href="css/style.css?v=22">
@@ -40,6 +45,42 @@
         .ip-bar { gap: 4px; }
         .ip-col { width: 20px; height: 20px; border-radius: 50%; flex: none; padding: 0; border: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
         .ip-col[aria-pressed="true"] { box-shadow: 0 0 0 2px #0f1117, 0 0 0 4px var(--accent-warm); }
+        /* playing colours: the number = turn order (start screen), the letter = the player's name (bar) */
+        .ip-col { display: grid; place-items: center; color: #fff; font: 700 11px/1 system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.85); }
+        .ip-pick { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 10px; max-width: 100%; }
+        .ip-pick .ip-col { width: 32px; height: 32px; font-size: 14px; }
+        .ip-pick .ip-col[aria-pressed="false"] { opacity: .45; }
+        .ip-names { display: grid; grid-template-columns: repeat(2, minmax(0, 132px)); gap: 6px; }
+        .ip-names label { display: flex; align-items: center; gap: 5px; }
+        .ip-names .pc { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+        .ip-names .inp { min-height: 32px; padding: 3px 7px; font-size: 16px; width: 100%; min-width: 0; }
+        /* the dots table's chance-to-win column (only In-person) */
+        /* phone: a little narrower than before (25 -> 22 px a column) so the win column fits and the dice chart keeps its width */
+        .ip .dots.wn .dr { grid-template-columns: 30px repeat(6, 22px) 34px; gap: 1px; }
+        .ip .dots.wn.nm .dr { grid-template-columns: 44px repeat(6, 22px) 34px; }
+        .ip .dots.wn .dc .ri { width: 18px; height: 18px; }
+        .ip .dots.wn .dr { padding: 1px 0; line-height: 1.25; } /* phone: shorter rows so 4 players' chances show without scrolling */
+        .ip .dots.wn .dn { gap: 3px; } .ip .dots.wn .dn .pc { width: 10px; height: 10px; }
+        @media (max-width: 360px) { .ip .dots.wn .dr { grid-template-columns: 28px repeat(6, 19px) 31px; } .ip .dots.wn.nm .dr { grid-template-columns: 40px repeat(6, 19px) 31px; }
+            .ip .dots.wn, .ip .dots.wn.wt { font-size: 12.5px; } .ip .dots.wn .dc .ri { width: 16px; height: 16px; } }
+        /* Finish: phone = bottom-right corner of the board area (outside the sea frame, covers no corner) */
+        .ip-fin { grid-area: board; justify-self: end; align-self: end; margin: 4px; z-index: 2; }
+        .ip > .ip-fin { margin-bottom: 4px; }
+        .ip .dots .dn { min-width: 0; overflow: hidden; }
+        .ip .dots .dn .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: 12px; }
+        .ip .dots .dc.win { font-weight: 700; color: var(--accent-warm); }
+        .ip .dots .dc .q { margin-left: 2px; width: 16px; height: 16px; font-size: 10.5px; }
+        .ip-sheet .pg { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 4px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-size: 14px; }
+        .ip-sheet .pg .when { color: var(--muted); font-size: 12.5px; margin-left: auto; white-space: nowrap; }
+        .ip-sheet .pc { display: inline-block; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.55); flex: none; }
+        .ip-sheet .dots-row { display: flex; gap: 3px; }
+        .ip-sheet table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+        .ip-sheet td, .ip-sheet th { padding: 5px 4px; border-top: 1px solid var(--line); text-align: right; }
+        .ip-sheet th { color: var(--muted); font-size: 12px; font-weight: 600; border-top: 0; }
+        .ip-sheet td:first-child, .ip-sheet th:first-child { text-align: left; }
+        .ip-sheet .inp { min-height: 38px; font-size: 16px; width: 100%; }
+        .ip-sheet .won { color: var(--accent-warm); font-weight: 700; }
+        .ip-sheet .acct { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0 8px; }
         .ip .seg { padding: 2px; gap: 2px; }
         .ip .seg button { padding: 3px 6px; font-size: 13px; min-height: 28px; }
         .ip-bld .btn.sm { padding: 4px 5px; font-size: 11.5px; min-height: 32px; }
@@ -61,7 +102,14 @@
                   grid-template-areas: "board bar" "board bld" "board panel" "board side" "board pad"; padding: 8px 12px 12px 4px; column-gap: 10px; }
             .ip > .ip-board { margin-bottom: 0; }
             .ip-edit { grid-area: bar; margin: 6px 6px 0 0; }
-            .ip-bar.locked { padding-right: 64px; flex-wrap: wrap; row-gap: 6px; }
+            .ip-bar.locked { padding-right: 134px; flex-wrap: wrap; row-gap: 6px; }
+            .ip-fin { grid-area: bar; align-self: start; margin: 6px 66px 0 0; } /* left of Edit, which keeps its place */
+            .ip .dots.wn .dr { grid-template-columns: 42px repeat(6, 1fr) 46px; gap: 2px; padding: 2px 0; line-height: inherit; }
+            .ip .dots.wn .dc .ri { width: 22px; height: 22px; }
+            .ip .dots.wn.nm .dr { grid-template-columns: 76px repeat(6, 1fr) 46px; }
+            .ip .dots .dn .nm { font-size: 13.5px; }
+            .ip-pick .ip-col { width: 38px; height: 38px; }
+            .ip-names { grid-template-columns: repeat(2, 150px); }
             .ip-col { width: 28px; height: 28px; }
             .ip .seg button { padding: 5px 10px; font-size: 14px; min-height: 32px; }
             .ip-bld .btn.sm { padding: 4px 10px; font-size: 13.5px; min-height: 36px; }
@@ -102,6 +150,127 @@ const DiceBars = ({ rolls, total }) => {
             </div>
             <div className="small muted whitespace-nowrap"><i className="key a"/> actual <i className="key t"/> exp · <span data-total>{total} rolls</span></div>
         </div>
+    );
+};
+
+// ---- playing colours, names, chance to win, Past games (Tim 2026-11-29; js/history.js, js/winodds.js, js/account.js)
+const TH = window.TrackerHistory, WO = window.CatanWinOdds;
+const COLOR_HEX = Object.fromEntries(window.CatanEngine.COLORS.map(c => [c.id, c.hex]));
+const COLOR_NAME = Object.fromEntries(window.CatanEngine.COLORS.map(c => [c.id, c.name]));
+const newGameId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const nameOf = (list, c) => { const p = (list || []).find(x => x.c === c); return (p && p.name) || COLOR_NAME[c] || c; };
+const Dot = ({ c }) => <i className="pc" style={{ background: COLOR_HEX[c] }}/>;
+const when = t => { const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };
+
+// "?" next to the win column: why the numbers are what they are, with the measured accuracy (js/winodds-model.js)
+const whyWin = n => {
+    const M = window.CatanWinModel, a = M && M.acc && (M.acc[n] || M.acc[4]);
+    const pct = x => Math.round(x * 100);
+    return 'From the starting towns and roads only: dots of each resource (wheat, ore, wood and brick count most), getting many kinds, harbours, room to build, and turn order.' +
+        (a ? ` Fitted to ${M.trainGames.toLocaleString()} computer games played from real starts. Tested on ${a.games.toLocaleString()} more: the favourite won ${pct(a.favWinShare)}% of them (an even share is ${Math.round(100 / (M.acc[n] ? n : 4))}%), and a chance was off by about ${pct(a.mae)} points on average.` : '') +
+        ' Real players differ from computers, so treat it as a guide.';
+};
+
+const Sheet = ({ title, onClose, children, act }) => (
+    <>
+        <div className="sheet-back" onClick={onClose}/>
+        <div className="sheet ip-sheet" role="dialog" aria-modal="true" data-sheet={act}>
+            <div className="sheet-h"><span className="h">{title}</span><button className="btn sm ghost" onClick={onClose} data-act="close">Close</button></div>
+            {children}
+        </div>
+    </>
+);
+
+// Past games: this device's list, plus the account's when signed in (one Firestore write per finished game)
+const PastGames = ({ onClose }) => {
+    const [device, setDevice] = useState(() => TH.list());
+    const [acct, setAcct] = useState(null);
+    const [user, setUser] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [msg, setMsg] = useState('');
+    const [form, setForm] = useState(false);
+    const [email, setEmail] = useState('');
+    const [pw, setPw] = useState('');
+    const [open, setOpen] = useState(null);
+    const A = () => window.CatanAccount;
+    const refresh = async () => {
+        const a = A(), u = a && a.loaded() ? a.user() : null;
+        setUser(u); setDevice(TH.list());
+        if (!u) { setAcct(null); return; }
+        const r = await a.listGames();
+        if (r.ok) setAcct(r.games); else setMsg(r.message);
+    };
+    useEffect(() => {
+        const f = () => { refresh(); };
+        window.addEventListener('catanaccount', f);
+        const a = A();
+        if (a) { setBusy(true); a.load().then(refresh).catch(e => setMsg(e.message)).finally(() => setBusy(false)); }
+        return () => window.removeEventListener('catanaccount', f);
+    }, []);
+    const run = async p => { setBusy(true); setMsg(''); const r = await p; setBusy(false); if (r && !r.ok) setMsg(r.message); else { setForm(false); setPw(''); } };
+    const games = user ? TH.merge(acct || [], device) : device;
+    const unsynced = user ? device.filter(g => !g.synced && !(acct || []).some(x => x.id === g.id)) : [];
+    const move = async () => {
+        setBusy(true); setMsg('');
+        const ok = [];
+        for (const g of unsynced) { const r = await A().saveGame(g); if (r.ok) ok.push(g.id); else { setMsg(r.message); break; } }
+        TH.markSynced(ok); setBusy(false); refresh();
+    };
+    const g = open && games.find(x => x.id === open);
+    if (g) {
+        const total = g.rolls.length, rolls = {}; NUMS.forEach(n => { rolls[n] = 0; }); g.rolls.forEach(n => { rolls[n] = (rolls[n] || 0) + 1; });
+        return (
+            <Sheet title={when(g.at)} onClose={onClose} act="game">
+                <button className="btn sm ghost" onClick={() => setOpen(null)} data-act="list">‹ Past games</button>
+                <table className="mt-2" data-detail>
+                    <thead><tr><th>Player</th><th>Start chance</th><th>Start dots</th><th>Towns</th><th/></tr></thead>
+                    <tbody>{g.players.map(p => (
+                        <tr key={p.c} data-row={p.c}>
+                            <td><span className="flex items-center gap-1.5"><Dot c={p.c}/>{p.name || COLOR_NAME[p.c]}</span></td>
+                            <td>{g.odds && g.odds[p.c] != null ? `${g.odds[p.c]}%` : '–'}</td>
+                            <td>{g.dots && g.dots[p.c] ? g.dots[p.c].start : '–'}</td>
+                            <td>{g.towns ? g.towns[p.c] : '–'}</td>
+                            <td className="won">{g.winner === p.c ? 'won' : ''}</td>
+                        </tr>
+                    ))}</tbody>
+                </table>
+                <div className="phase mt-3"><DiceBars rolls={rolls} total={total}/></div>
+            </Sheet>
+        );
+    }
+    return (
+        <Sheet title="Past games" onClose={onClose} act="past">
+            <div className="acct small" data-acct>
+                {user ? (<>
+                    <span className="muted">{user.email || user.name}</span>
+                    <button className="btn sm ghost ml-auto" disabled={busy} onClick={() => run(A().signOut())} data-act="sign-out">Sign out</button>
+                    {unsynced.length > 0 && <button className="btn sm warm w-full" disabled={busy} onClick={move} data-act="move">Move {unsynced.length} from this device to your account</button>}
+                </>) : form ? (
+                    <div className="w-full flex flex-col gap-2">
+                        <button className="btn sm" disabled={busy} onClick={() => run(A().google())} data-act="google">Sign in with Google</button>
+                        <input className="inp" type="email" autoComplete="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} data-field="email"/>
+                        <input className="inp" type="password" autoComplete="current-password" placeholder="Password" value={pw} onChange={e => setPw(e.target.value)} data-field="password"/>
+                        <div className="flex gap-2">
+                            <button className="btn sm primary flex-1" disabled={busy} onClick={() => run(A().emailSignIn(email, pw))} data-act="email-in">Sign in</button>
+                            <button className="btn sm flex-1" disabled={busy} onClick={() => run(A().emailSignUp(email, pw))} data-act="email-up">Create account</button>
+                        </div>
+                    </div>
+                ) : (<>
+                    <span className="muted">Kept on this device.</span>
+                    <button className="btn sm ml-auto" disabled={busy || !A()} onClick={() => setForm(true)} data-act="sign-in">Sign in to keep them</button>
+                </>)}
+            </div>
+            {msg && <p className="small" style={{ color: 'var(--bad)' }} data-msg>{msg}</p>}
+            {busy && !games.length && <p className="small muted">Loading…</p>}
+            {!games.length && !busy && <p className="small muted py-2">No finished games yet. Tap Finish after a game.</p>}
+            <div data-games>{games.map(x => (
+                <button key={x.id} className="pg" onClick={() => setOpen(x.id)} data-game={x.id}>
+                    <Dot c={x.winner}/><b>{nameOf(x.players, x.winner)}</b><span className="muted">won</span>
+                    <span className="dots-row">{x.players.filter(p => p.c !== x.winner).map(p => <Dot key={p.c} c={p.c}/>)}</span>
+                    <span className="when">{when(x.at)}</span>
+                </button>
+            ))}</div>
+        </Sheet>
     );
 };
 
@@ -155,7 +324,16 @@ const [selectedHex, setSelectedHex] = useState(null);
 const [settlements, setSettlements] = useState(saved ? saved.settlements : []);
 const [roads, setRoads] = useState(saved ? saved.roads : []);
 const [ports, setPorts] = useState(saved ? saved.ports : []);
-const [selectedPlayer, setSelectedPlayer] = useState(saved ? saved.player : 'red');
+// playing colours in turn order, each with an optional name; older saves: the first four plus any colour on the board
+const [colors, setColors] = useState(() => {
+    const c = saved && saved.colors && TH.cleanColors(saved.colors);
+    if (c && c.length) return c;
+    const used = saved ? saved.settlements.concat(saved.roads).map(x => x.player) : [];
+    return TH.cleanColors(TH.ALL.filter(k => TH.DEFAULT.includes(k) || used.includes(k)));
+});
+const [gameId, setGameId] = useState(() => (saved && saved.gameId) || newGameId());
+const [sheet, setSheet] = useState(null); // null | 'finish' | 'past' | 'why'
+const [selectedPlayer, setSelectedPlayer] = useState(() => { const p = saved ? saved.player : 'red'; return colors.some(x => x.c === p) ? p : (colors[0] || {c: 'red'}).c; });
 const [resumable, setResumable] = useState(false);
 const [placementMode, setPlacementMode] = useState('settlement');
 const [autoPlaceMode, setAutoPlaceMode] = useState(false);
@@ -340,9 +518,23 @@ lockBoard(b.hexes);
 };
 
 const manualBoard = () => { resetBoard(); setResumable(false); setStage('manual'); };
+// a new board is a new game (its own id in Past games); the names typed go into the recent-names list
+const startNew = fn => () => { TH.rememberNames(colors.map(x => x.name)); setGameId(newGameId()); fn(); };
+
+// start screen: tap a colour to add it (next in turn order) or take it out (its pieces go too; ◀ brings them back)
+const togglePick = c => {
+    const next = TH.toggleColor(colors, c);
+    setColors(next);
+    if (next.length < colors.length) {
+        setSettlements(settlements.filter(s => s.player !== c)); setRoads(roads.filter(r => r.player !== c));
+        if (selectedPlayer === c && next.length) setSelectedPlayer(next[0].c);
+    } else if (!colors.some(x => x.c === selectedPlayer)) setSelectedPlayer(c);
+};
+const setName = (c, name) => setColors(colors.map(x => (x.c === c ? {...x, name: name.slice(0, TH.NAME_LEN)} : x)));
+const recentNames = useMemo(() => TH.names(), [stage, sheet]);
 
 // everything the ◀ button can take back, and everything that is saved
-const snap = {stage, hexes, settlements, roads, ports, history, player: selectedPlayer, weighted, mine, resumable};
+const snap = {stage, hexes, settlements, roads, ports, history, player: selectedPlayer, weighted, mine, resumable, colors, gameId};
 const snapKey = JSON.stringify(snap);
 const [past, setPast] = useState([]);
 const prevSnap = useRef(snap);
@@ -364,6 +556,7 @@ restoring.current = !window.TrackerUndo.same(s, snap);
 setPast(r.stack);
 setStage(s.stage); setHexes(s.hexes); setSettlements(s.settlements); setRoads(s.roads); setPorts(s.ports);
 setHistory(s.history); setSelectedPlayer(s.player); setWeighted(s.weighted); setMine(!!s.mine);setResumable(s.resumable);
+if (s.colors) setColors(s.colors); if (s.gameId) setGameId(s.gameId);
 if (s.stage !== 'manual') { setAutoPlaceMode(false); setAutoPlaceStep(0); }
 setSelectedHex(null);
 };
@@ -494,7 +687,34 @@ const backBtn = (
 </button>
 );
 const stats = isLocked ? getPlayerStats() : null;
-const placed = stats ? Object.entries(stats).filter(([, s]) => s.count > 0) : [];
+// rows in turn order: playing colours with a town
+const placed = stats ? colors.map(({c}) => [c, stats[c]]).filter(([, s]) => s && s.count > 0) : [];
+const named = colors.some(x => x.name);
+
+// chance to win from the starting positions (first 2 towns + 2 roads of every playing colour), adds to 100
+const winPct = useMemo(() => {
+    if (!isLocked || !WO || !window.CatanWinModel || colors.length < 2) return null;
+    const order = colors.map(x => x.c);
+    const inp = WO.fromTracker(vertices, neighbours, settlements, roads, ports, boardTotals, order);
+    return inp ? WO.percents(WO.chances(inp, order), order) : null;
+}, [isLocked, vertices, neighbours, settlements, roads, ports, boardTotals, colors]);
+
+// Finish: who won -> saved in Past games (this device, and the account when signed in); then a new game, same players
+const finishGame = async winner => {
+    const plain = {};
+    colors.forEach(({c}) => {
+        const st = TH.startOf(settlements, [], [{c}]).settlements;
+        plain[c] = {start: st.reduce((a, s) => a + (vertices[s.vertex] ? vertices[s.vertex].points : 0), 0),
+            end: settlements.filter(s => s.player === c).reduce((a, s) => a + (vertices[s.vertex] ? vertices[s.vertex].points : 0), 0)};
+    });
+    const rec = TH.makeRecord({id: gameId, colors, winner, hexes, ports, settlements, roads, odds: winPct, rolls: history, dots: plain});
+    TH.add(rec); TH.rememberNames(colors.map(x => x.name));
+    setSheet('saving');
+    const A = window.CatanAccount;
+    if (A && A.wasSignedIn()) { try { await A.load(); if (A.user()) { const r = await A.saveGame(rec); if (r.ok) TH.markSynced([rec.id]); } } catch (e) {} }
+    setSettlements([]); setRoads([]); setHistory([]); setGameId(newGameId()); setResumable(false); setStage('start');
+    setSheet('past');
+};
 const totals = getResourceTotals();
 
 const board = (
@@ -571,26 +791,44 @@ return (<>
 })}
 </svg>
 {stage === 'start' && (
-<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
-<div className="flex gap-3">
-<button onClick={randomBoard} className="btn warm big-btn px-6 text-xl" data-act="random">Random</button>
-<button onClick={manualBoard} className="btn big-btn px-6 text-xl" data-act="manual">Manual</button>
+<div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-3 overflow-y-auto">
+{/* who is playing: tap colours in turn order; a name for each is optional */}
+<div className="ip-pick phase" data-pick>
+<span className="small muted font-semibold">Tap colours in turn order</span>
+<div className="flex gap-2.5">{TH.ALL.map(c => { const i = colors.findIndex(x => x.c === c); return (
+<button key={c} className="ip-col" aria-label={`${c} playing`} aria-pressed={i >= 0} onClick={() => togglePick(c)} style={{backgroundColor: playerColors[c]}} data-pick-color={c}>{i >= 0 ? i + 1 : ''}</button>
+); })}</div>
+{colors.length > 0 && <div className="ip-names">{colors.map(({c, name}) => (
+<label key={c}><i className="pc" style={{background: playerColors[c]}}/><input className="inp" list="ip-recent" value={name} placeholder={COLOR_NAME[c]} maxLength={TH.NAME_LEN} autoComplete="off" onChange={e => setName(c, e.target.value)} aria-label={`${COLOR_NAME[c]} name`} data-name={c}/></label>
+))}</div>}
+<datalist id="ip-recent">{recentNames.map(n => <option key={n} value={n}/>)}</datalist>
+{colors.length < 2 && <span className="small" style={{color: 'var(--bad)'}}>Pick at least 2</span>}
 </div>
-{resumable && <button onClick={resumeBoard} className="btn sm" data-act="back">Back</button>}
+<div className="flex gap-3">
+<button onClick={startNew(randomBoard)} disabled={colors.length < 2} className="btn warm big-btn px-6 text-xl" data-act="random">Random</button>
+<button onClick={startNew(manualBoard)} disabled={colors.length < 2} className="btn big-btn px-6 text-xl" data-act="manual">Manual</button>
+</div>
+<div className="flex gap-2">
+{resumable && <button onClick={resumeBoard} disabled={colors.length < 2} className="btn sm" data-act="back">Back</button>}
+<button onClick={() => setSheet('past')} className="btn sm ghost" data-act="past">Past games</button>
+</div>
 </div>
 )}
 {stage === 'start' && <div className="absolute top-1 left-1 ip-strip">{backBtn}</div>}
 </div>
 );
-const editBtn = isLocked && <button onClick={unlockBoard} className="btn sm ip-edit" data-act="edit">Edit</button>;
+const editBtn = isLocked && (<>
+<button onClick={unlockBoard} className="btn sm ip-edit" data-act="edit">Edit</button>
+<button onClick={() => setSheet('finish')} className="btn sm ip-fin" data-act="finish">Finish</button>
+</>);
 
 
 const playerBar = isLocked && (
 <div className="ip-bar ip-strip locked flex-wrap" data-players>
 {backBtn}
 <span className="w-0.5 lg:w-1"/>
-{Object.entries(playerColors).map(([c, hex]) => (
-<button key={c} aria-label={`${c} player`} aria-pressed={selectedPlayer === c} onClick={() => setSelectedPlayer(c)} className="ip-col" style={{backgroundColor: hex}}/>
+{colors.map(({c, name}) => (
+<button key={c} aria-label={`${c} player`} title={name || COLOR_NAME[c]} aria-pressed={selectedPlayer === c} onClick={() => setSelectedPlayer(c)} className="ip-col" style={{backgroundColor: playerColors[c]}}>{name ? name[0].toUpperCase() : ''}</button>
 ))}
 <div className="seg ml-auto">
 {[['settlement', 'Settlement'], ['road', 'Road'], ['port', 'Port']].map(([m, label]) => (
@@ -657,23 +895,25 @@ const lever = (label, on, toggle, act, title) => (
 );
 // Online play's dots table markup (.dots / .dr / .dc / .dn), so both tables match exactly
 const summary = isLocked && (
-<div className={`dots${wts ? ' wt' : ''}`} data-summary>
+<div className={`dots wn${wts ? ' wt' : ''}${named ? ' nm' : ''}`} data-summary>
 <div className="dw">
 {lever('Weighted', weighted, () => setWeighted(!weighted), 'weighted')}
 {weighted && lever('Mine', mine, () => setMine(!mine), 'mine', 'Weights for the selected colour: what it still needs and what is left on open corners')}
 {lever('Advisor', advisor, toggleAdvisor, 'advisor', 'Corner scores for the selected colour: its value, new resources, and blocking opponents')}
 </div>
-<div className="dr dh"><span/>{RES_LIST.map(r => <span key={r} className="dc" title={r}><ResIcon r={r}/></span>)}<span className="dc lab">all</span></div>
+<div className="dr dh"><span/>{RES_LIST.map(r => <span key={r} className="dc" title={r}><ResIcon r={r}/></span>)}<span className="dc lab">all</span><span className="dc lab" title="Chance to win from the starting towns and roads">win<button className="q" onClick={() => setSheet('why')} aria-label="Why?" data-act="why">?</button></span></div>
 <div className="dr dt" data-row="table">
 <span className="dn">Table</span>
 {RES_LIST.map(r => <span key={r} className="dc">{wts ? `×${f(wts[r])}` : f(totals[r])}</span>)}
 <span className="dc">{f(RES_LIST.reduce((a, r) => a + totals[r], 0))}</span>
+<span className="dc"/>
 </div>
 {placed.map(([p, s]) => (
 <div key={p} className="dr" data-row={p}>
-<span className="dn"><i className="pc" style={{background: playerColors[p]}}/><small>{s.count}</small></span>
+<span className="dn" title={nameOf(colors, p)}><i className="pc" style={{background: playerColors[p]}}/>{named ? <small className="nm">{nameOf(colors, p)}</small> : <small>{s.count}</small>}</span>
 {RES_LIST.map(r => <span key={r} className={`dc${s.resources[r] ? '' : ' zero'}`}>{f(s.resources[r])}</span>)}
 <span className="dc all">{f(s.totalPoints)}</span>
+<span className={`dc${winPct ? ' win' : ' zero'}`} data-win={winPct ? winPct[p] : ''}>{winPct ? `${winPct[p]}%` : '–'}</span>
 </div>
 ))}
 {!placed.length && <p className="small muted pt-1">Tap corners to place</p>}
@@ -713,12 +953,23 @@ return (
 <div className={`ip-side ${stage === 'manual' ? 'max-lg:hidden' : ''}`}>
 {isLocked ? (
 <div className="flex gap-2 items-stretch lg:flex-col">
-<div className="phase shrink-0 max-h-[150px] lg:max-h-none overflow-y-auto">{summary}</div>
+<div className="phase shrink-0 max-h-[162px] lg:max-h-none overflow-y-auto">{summary}</div>
 <div className="flex-1 min-w-0">{chartBox}</div>
 </div>
 ) : chartBox}
 </div>
 <div className={stage === 'manual' ? 'max-lg:hidden contents' : 'contents'}>{dicePad}</div>
+{sheet === 'finish' && (
+<Sheet title="Who won?" onClose={() => setSheet(null)} act="finish">
+<div className="grid grid-cols-2 gap-2">{colors.map(({c}) => (
+<button key={c} className="btn" onClick={() => finishGame(c)} data-winner={c}><Dot c={c}/>{nameOf(colors, c)}</button>
+))}</div>
+<p className="small muted mt-2">Saved in Past games, then a new game starts with the same players.</p>
+</Sheet>
+)}
+{sheet === 'saving' && <Sheet title="Saving…" onClose={() => {}} act="saving"><p className="small muted">One moment.</p></Sheet>}
+{sheet === 'past' && <PastGames onClose={() => setSheet(null)}/>}
+{sheet === 'why' && <Sheet title="Chance to win" onClose={() => setSheet(null)} act="why"><p className="why">{whyWin(colors.length)}</p></Sheet>}
 </div>
 );
 };

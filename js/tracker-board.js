@@ -62,7 +62,8 @@
     try {
       const s = store || getStore(); if (!s) return false;
       s.setItem(SAVE_KEY, JSON.stringify({ v: 1, stage: data.stage, hexes: data.hexes, settlements: data.settlements,
-        roads: data.roads, ports: data.ports, history: data.history, player: data.player, weighted: !!data.weighted, mine: !!data.mine }));
+        roads: data.roads, ports: data.ports, history: data.history, player: data.player, weighted: !!data.weighted, mine: !!data.mine,
+        colors: data.colors, gameId: data.gameId }));
       return true;
     } catch (e) { return false; }
   }
@@ -84,6 +85,9 @@
         player: isStr(d.player) ? d.player : 'red',
         weighted: d.weighted === true,
         mine: d.mine === true,
+        // playing colours [{c, name}] in turn order (added 2026-11-29; older saves: null = the first four)
+        ...(Array.isArray(d.colors) ? { colors: d.colors.filter(x => x && isStr(x.c)).map(x => ({ c: x.c, name: isStr(x.name) ? x.name.slice(0, 16) : '' })) } : {}),
+        ...(isStr(d.gameId) && /^[A-Za-z0-9_-]{1,40}$/.test(d.gameId) ? { gameId: d.gameId } : {}),
       };
     } catch (e) { return null; }
   }
