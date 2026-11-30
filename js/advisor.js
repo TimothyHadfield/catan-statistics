@@ -115,13 +115,13 @@
   }
 
   // In-person play's board: vertices {key: {adjacentHexes}}, neighbours {key: [key]},
-  // settlements [{vertex, player}], roads [{edge: 'k1|k2', player}] -> same shape; idx maps key -> index
+  // settlements [{vertex, player, city?}], roads [{edge: 'k1|k2', player}] -> same shape; idx maps key -> index
   function fromTracker(vertices, neighbours, settlements, roads, board) {
     const keys = Object.keys(vertices), idx = {};
     keys.forEach((k, i) => { idx[k] = i; });
-    const own = {};
-    settlements.forEach(s => { own[s.vertex] = s.player; });
-    const corners = keys.map(k => ({ hexes: vertices[k].adjacentHexes, owner: own[k] == null ? null : own[k], city: false,
+    const own = {}, city = {};
+    settlements.forEach(s => { own[s.vertex] = s.player; if (s.city === true) city[s.vertex] = true; });
+    const corners = keys.map(k => ({ hexes: vertices[k].adjacentHexes, owner: own[k] == null ? null : own[k], city: !!city[k],
       nbrs: (neighbours[k] || []).filter(u => idx[u] !== undefined).map(u => idx[u]) }));
     const rs = [];
     roads.forEach(r => { const [a, b] = r.edge.split('|'); if (idx[a] !== undefined && idx[b] !== undefined) rs.push({ a: idx[a], b: idx[b], owner: r.player }); });

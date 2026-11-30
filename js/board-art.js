@@ -24,6 +24,28 @@
   const patterns = () => `<defs>${DEFS}</defs>`;
   // a town: k = half width in svg units
   const houseD = (x, y, k) => `M${x - k},${y + k * .75}V${y - k * .15}L${x},${y - k * .95}L${x + k},${y - k * .15}V${y + k * .75}Z`;
+  // a city: k = 0.36 hex radii in both Online and In-person play
+  const cityD = (x, y, k) => `M${x - k * 1.15},${y + k * .8}V${y - k * .2}L${x - k * .55},${y - k * .8}L${x + .05 * k},${y - k * .2}V${y - k * .05}H${x + k * 1.15}V${y + k * .8}Z`;
+  // Advisor suggestion rings (js/advice.js): gold = best, silver = second best, a player's colour (dashed) =
+  // where that player will likely put a setup town. Thin strokes over a dark hairline, no fill, never take taps.
+  // a = {gold, silver, opp: [{p, v}], goldEdges, silverEdges, goldCity, silverCity};
+  // d = {pt: corner -> [x, y], ends: edge -> [[x, y], [x, y]], U: hex radius, colorOf: player -> colour}
+  const GOLD = '#f2c14e', SILVER = '#c9ced6';
+  const adviceRings = (a, d) => {
+    const U = d.U;
+    const ring = (x, y, r, col, opp) => `<circle cx="${x}" cy="${y}" r="${r}" class="adv-u"/><circle cx="${x}" cy="${y}" r="${r}" class="adv-r${opp ? ' opp' : ''}" style="stroke:${col}"/>`;
+    const at = (v, r, col, opp) => { const [x, y] = d.pt(v); return ring(x, y, r * U, col, opp); };
+    const mid = (e, col) => { const [[ax, ay], [bx, by]] = d.ends(e); return ring((ax + bx) / 2, (ay + by) / 2, 0.2 * U, col); };
+    let h = '<g class="adv">';
+    a.opp.forEach(x => { h += at(x.v, 0.31, d.colorOf(x.p), true); });
+    a.silver.forEach(v => { h += at(v, a.gold.includes(v) ? 0.37 : 0.31, SILVER); });
+    a.gold.forEach(v => { h += at(v, 0.31, GOLD); });
+    a.silverCity.forEach(v => { h += at(v, 0.44, SILVER); });
+    a.goldCity.forEach(v => { h += at(v, 0.44, GOLD); });
+    a.silverEdges.forEach(e => { h += mid(e, SILVER); });
+    a.goldEdges.forEach(e => { h += mid(e, GOLD); });
+    return h + '</g>';
+  };
   // corner odds badge colour: red (3 dots or fewer) to green (12 or more)
   const oddsFill = odds => `hsl(${Math.round(Math.max(0, Math.min(1, (odds - 3) / 9)) * 120)},70%,80%)`;
   // corner odds badge: small, a thin dark hairline instead of a coloured ring (Tim 2026-11-24:
@@ -53,5 +75,5 @@
     return d;
   };
   const diceCurve = max => `<svg class="curve" viewBox="0 0 11 100" preserveAspectRatio="none" aria-hidden="true"><path d="${curveD(DICE_EXP, max)}"/></svg>`;
-  root.CatanArt = { RES_COL, RES_ICON, DEFS, patterns, houseD, oddsFill, ODDS, oddsBadge, ODDS_MIN, oddsShown, DICE_EXP, curveD, diceCurve };
+  root.CatanArt = { RES_COL, RES_ICON, DEFS, patterns, houseD, cityD, GOLD, SILVER, adviceRings, oddsFill, ODDS, oddsBadge, ODDS_MIN, oddsShown, DICE_EXP, curveD, diceCurve };
 })(typeof window !== 'undefined' ? window : globalThis);

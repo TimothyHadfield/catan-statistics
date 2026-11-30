@@ -35,11 +35,13 @@ const allowed = k => !(app.allow && app.allow[k] === false);
 const LEVER_ASSIST = { spotOdds: 'odds', weighted: 'weighted', mine: 'weighted', advisor: 'advisor' };
 const opt = k => !!S[k] && allowed(LEVER_ASSIST[k] || k); // a personal switch, if this game allows it
 const saveSettings = () => store.set('catan.settings', S);
-// In-person play (iframe) can flip "Advisor" too: pick it up so a later save here doesn't undo it
+// In-person play (iframe) can flip "Advisor" and "Odds" too: pick them up so a later save here doesn't undo them
 addEventListener('storage', e => {
   if (e.key !== 'catan.settings') return;
-  const a = !!store.get('catan.settings', {}).advisor;
-  if (a !== !!S.advisor) { S.advisor = a; if (typeof render === 'function' && app.tab !== 'tracker') render(); }
+  const now = store.get('catan.settings', {}), a = !!now.advisor, o = now.spotOdds !== false;
+  if (a === !!S.advisor && o === !!S.spotOdds) return;
+  S.advisor = a; S.spotOdds = o;
+  if (typeof render === 'function' && app.tab !== 'tracker') render();
 });
 
 // ------------------------------------------------------------ app state
@@ -190,7 +192,7 @@ function house(x, y, s, cls, col) {
 }
 function city(x, y, col) {
   const k = 0.36 * U;
-  return `<path class="bld" style="fill:${col}" d="M${x - k * 1.15},${y + k * .8}V${y - k * .2}L${x - k * .55},${y - k * .8}L${x + .05 * k},${y - k * .2}V${y - k * .05}H${x + k * 1.15}V${y + k * .8}Z"/>`;
+  return `<path class="bld" style="fill:${col}" d="${ART.cityD(x, y, k)}"/>`; // shape shared with In-person play (js/board-art.js)
 }
 function drawLive(c) {
   const { g } = c, me = c.seat;
@@ -245,7 +247,6 @@ function drawLive(c) {
 // Tim 2026-11-25: "a gold circle around a odds number showing high suggestion ... and a silver circle around to
 // show less suggestion". Gold = #1, silver = #2, a player's colour (dashed) = where that player will likely put a
 // setup town before your next one. Thin strokes over a dark hairline, no fill, never take taps.
-const GOLD = '#f2c14e', SILVER = '#c9ced6';
 const advice = { key: '', val: null };
 function canBuild(g, seat) {
   const res = g.players[seat].res;
@@ -278,20 +279,8 @@ function adviceFor(c) {
   advice.key = key; advice.val = out;
   return out;
 }
-function ringsSVG(a) {
-  const ring = (x, y, r, col, opp) => `<circle cx="${x}" cy="${y}" r="${r}" class="adv-u"/><circle cx="${x}" cy="${y}" r="${r}" class="adv-r${opp ? ' opp' : ''}" style="stroke:${col}"/>`;
-  const at = (v, r, col, opp) => { const [x, y] = pt(v); return ring(x, y, r * U, col, opp); };
-  const mid = (e, col) => { const [a1, b1] = G.E[e].v, [ax, ay] = pt(a1), [bx, by] = pt(b1); return ring((ax + bx) / 2, (ay + by) / 2, 0.2 * U, col); };
-  let h = '<g class="adv">';
-  a.opp.forEach(x => { h += at(x.v, 0.31, colorOf(x.p), true); });
-  a.silver.forEach(v => { h += at(v, a.gold.includes(v) ? 0.37 : 0.31, SILVER); });
-  a.gold.forEach(v => { h += at(v, 0.31, GOLD); });
-  a.silverCity.forEach(v => { h += at(v, 0.44, SILVER); });
-  a.goldCity.forEach(v => { h += at(v, 0.44, GOLD); });
-  a.silverEdges.forEach(e => { h += mid(e, SILVER); });
-  a.goldEdges.forEach(e => { h += mid(e, GOLD); });
-  return h + '</g>';
-}
+// the drawing is shared with In-person play (js/board-art.js adviceRings)
+const ringsSVG = a => ART.adviceRings(a, { pt, ends: e => G.E[e].v.map(pt), U, colorOf });
 // a corner's dots; with "Weighted" on, each dot counts by how scarce its resource is on this board
 // (maths shared with In-person play in js/weights.js; engine resources are 0..4 in the same order as W.RES)
 // "Mine" (with Weighted): weights for one seat from what it already gets and what is left on open corners.
@@ -459,9 +448,18 @@ function undoTop() { // the newest step that can still be taken back; game steps
   return null;
 }
 const sheetOpen = () => !$('#sheet').hidden;
-function canBack() { return sheetOpen() || app.robHex >= 0 || !!app.mode || !!undoTop(); }
+// On the In-person play tab the arrow belongs to that page (tracker.html in the iframe): it says whether it has
+// a step to take back, and takes one back when asked. (Before 2026-11-30 the arrow did nothing on that tab.)
+let trackerBack = false;
+addEventListener('message', e => {
+  const f = $('#trackerFrame');
+  if (!f || e.source !== f.contentWindow || !e.data || e.data.catanTracker !== 'canBack') return;
+  trackerBack = !!e.data.on; updateBack();
+});
+function canBack() { return app.tab === 'tracker' ? trackerBack : sheetOpen() || app.robHex >= 0 || !!app.mode || !!undoTop(); }
 function updateBack() { const b = $('#backBtn'); if (b) b.disabled = !canBack(); }
 function goBack() {
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (f && f.contentWindow) f.contentWindow.postMessage({ catanTracker: 'back' }, '*'); return; }
   if (sheetOpen()) { closeSheet(); return; }
   if (app.robHex >= 0) { app.robHex = -1; render(); return; }
   const u = undoTop();
@@ -1142,7 +1140,7 @@ function renderMain() {
   $('#playView').hidden = app.tab !== 'play';
   $('#trackerView').hidden = app.tab !== 'tracker';
   $('#settingsView').hidden = app.tab !== 'settings';
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.src) f.src = 'tracker.html?v=11'; return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.src) f.src = 'tracker.html?v=12'; return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   const c = current();
   const lobby = app.net && (app.net.status === 'lobby' || app.net.status === 'joining');

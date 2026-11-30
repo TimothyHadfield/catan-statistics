@@ -69,13 +69,15 @@
     const portEdges = []; let at = 1;
     for (const g of gaps) { portEdges.push(coast[at % coast.length]); at += g; }
     const hexAdj = HEXES.map((h, i) => HEXES.map((o, j) => j).filter(j => j !== i && Math.abs(Math.hypot(HEXES[j].x - h.x, HEXES[j].y - h.y) - S3) < 0.01));
-    return { V, E, hexVerts, coast, portEdges, HEXES, hexAdj, rot };
+    return { V, E, hexVerts, coast, portEdges, HEXES, hexAdj, rot, gaps };
   }
   const HEXES = layout([3, 4, 5, 4, 3], false);
   const G = build(HEXES, -90, [3, 3, 4, 3, 3, 4, 3, 3, 4]);
   // 38 coast edges, 11 harbours: gaps add up to 38 and never put two harbours on one corner
   const BIG = build(layout([3, 4, 5, 6, 5, 4, 3], true), 0, [4, 3, 4, 3, 4, 3, 4, 3, 4, 3, 3]);
-  const geo = st => (st && st.rules && st.rules.big ? BIG : G);
+  // st.geom = a board of another shape, built with build() (In-person play's hand-built boards, js/tracker-advice.js).
+  // Games never carry it: newGame does not set it, so Online play always gets G or BIG.
+  const geo = st => (st && st.geom) || (st && st.rules && st.rules.big ? BIG : G);
 
   // ------------------------------------------------------------ rng
   function rnd(st) { let a = (st.seed = (st.seed + 0x6d2b79f5) | 0); let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -556,7 +558,7 @@
     return g;
   }
 
-  const api = { RES, COST, PIECES, DEV, DEV_BIG, COLORS, G, BIG, geo, HEXES, pips, hexAdj, newGame, apply, actors, vp, publicVP, rate, portsOf,
+  const api = { RES, COST, PIECES, DEV, DEV_BIG, COLORS, G, BIG, geo, build, BEGIN_PORTS, HEXES, pips, hexAdj, newGame, apply, actors, vp, publicVP, rate, portsOf,
     robberHexes, canBuildAny,
     roadOk, settleOk, legalRoads, legalSettles, setupSpots, farEnough, playable, longestRoad, victims, view, sum, canPay, offerKey,
     roadsLeft, settlesLeft, citiesLeft, rnd, BEGIN_RES, BEGIN_NUM };

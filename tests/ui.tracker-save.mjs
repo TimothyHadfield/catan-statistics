@@ -41,7 +41,7 @@ await page.click('[data-mode=road]');
 const edge = await page.$eval(`[data-edge*="${verts[33]}"]`, g => g.dataset.edge);
 await page.dispatchEvent(`[data-edge="${edge}"]`, 'click');
 await page.click('[data-mode=port]');
-await page.dispatchEvent(`[data-vertex="${verts[0]}"]`, 'click'); // 3:1 on a new corner (or steps an existing one)
+await page.dispatchEvent('[data-coast]', 'click'); // a 3:1 harbour on a coast edge, both corners at once (2026-11-30)
 await page.click('[data-mode=settlement]');
 for (const n of [6, 8, 7, 5, 9, 7, 4, 10]) await page.click(`[data-roll="${n}"]`);
 await page.click('[data-act=undo-all]'); // ◀ takes back the last roll
@@ -106,7 +106,13 @@ const sumsW = await page.$$eval('[data-sum]', ts => ts.map(t => t.textContent).j
 check(wSnap.rows[0] !== tableRaw && sumsW !== sumsRaw, `Weighted changes totals (${tableRaw} -> ${wSnap.rows[0]}) and corner sums`);
 await act('colour', () => page.click('[aria-label="orange player"]')); // the default players are red, blue, white, orange
 await act('road', async () => { await page.click('[data-mode=road]'); await page.dispatchEvent(`[data-edge*="${vs[30]}"]`, 'click'); });
-await act('port', async () => { await page.click('[data-mode=port]'); await page.dispatchEvent(`[data-vertex="${vs[5]}"]`, 'click'); });
+// Port mode shows the harbour kinds where the colours are, so go back to Road mode for the snapshots
+await act('port', async () => {
+  await page.click('[data-mode=port]');
+  const coast = await page.$$eval('[data-coast]', gs => gs.map(g => g.dataset.edge));
+  await page.dispatchEvent(`[data-edge="${coast[12]}"]`, 'click');
+  await page.click('[data-mode=road]');
+});
 await act('roll', () => page.click('[data-roll="8"]'));
 await act('clear', () => page.click('[data-act=reset-rolls]'));
 await act('edit', () => page.click('[data-act=edit]'));
