@@ -91,10 +91,13 @@ const vs = await page.$$eval('[data-vertex]', gs => gs.map(g => g.dataset.vertex
 const nb = await page.evaluate(k => { // corners one road away from k
   return [...document.querySelectorAll('[data-edge]')].map(g => g.dataset.edge.split('|')).filter(e => e.includes(k)).map(e => (e[0] === k ? e[1] : e[0]));
 }, vs[30]);
-const sumShown = k => page.$eval(`[data-vertex="${k}"]`, g => !!g.querySelector('[data-sum]'));
+// an open corner shows its odds: a number, or the small soft dot for a low (red) corner, since
+// summarized odds hide red corners by default (Tim 2026-11-25, commit 9ab5924)
+const sumShown = k => page.$eval(`[data-vertex="${k}"]`, g => !!g.querySelector('[data-sum], [data-low]'));
+const isBlocked = k => page.$eval(`[data-vertex="${k}"]`, g => !!g.querySelector('[data-blocked]'));
 check(await sumShown(vs[30]) && (await Promise.all(nb.map(sumShown))).every(Boolean), 'all corner sums shown before placing');
 await act('settlement', () => page.dispatchEvent(`[data-vertex="${vs[30]}"]`, 'click'));
-check(nb.length >= 2 && !(await Promise.all(nb.map(sumShown))).some(Boolean), `no sums on the ${nb.length} corners next to a settlement`);
+check(nb.length >= 2 && !(await Promise.all(nb.map(sumShown))).some(Boolean) && (await Promise.all(nb.map(isBlocked))).every(Boolean), `no sums on the ${nb.length} corners next to a settlement`);
 const tableRaw = (await snap()).rows[0];
 const sumsRaw = await page.$$eval('[data-sum]', ts => ts.map(t => t.textContent).join());
 await act('weighted', () => page.click('[data-act=weighted]'));

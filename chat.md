@@ -35,3 +35,8 @@
 - **Measured:** Brier skill 23/19/15/15% at 3/4/5/6p (total dots only: 14/12/8/9); favourite won 60/50/43/41%; well calibrated.
 - **Verified:** 76/76 unit tests (new ones failed on old code first); 16 emulator rules checks fail-first; ui.tracker-winodds.mjs WebKit 393×659 + 1280×800, local and live; real-Firestore round trip with the test account (finish signed out → sign in → move → new device sees it); live-check e4865d6.
 - **Open:** Google sign-in untested headless; pre-existing tracker-save corner-sums failure and online.js stamp mismatch (see Traps).
+
+## 2026-11-29 late — two pre-existing breaks fixed (builder, manager brief)
+- **Found:** tracker-save "all corner sums shown" was a stale test: 9ab5924 (Tim's summarized odds) draws a soft dot (`data-low`) on low corners instead of a number; the app is right. online.js copy predated `_online` 160b244 (connection-failure messages).
+- **Built:** test accepts number or dot, and also checks neighbours of a town are `data-blocked`; online.js re-copied byte for byte (SHA-256 equal), stamp a3d0418b → e6cebf84 in net.js + account.js; net.js v4, app.js v27, account.js v2, tracker.html?v=11.
+- **Verified:** stamp --check OK; 76/76 unit tests; ui.tracker-save, ui.tracker-winodds, ui.account-roundtrip, fit-ui (4p, 5 sizes) all ok; ui.online two headless phones on real Firestore (see commit/report).

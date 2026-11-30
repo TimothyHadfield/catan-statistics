@@ -1,7 +1,7 @@
 # Catan: progress
 
 ## START HERE
-Last updated 2026-11-29 (in-person colours + names, win odds, Past games; 76/76 tests; tracker.html?v=10, app.js v26, tracker-board v5; plan `docs/win-odds-plan.md`). Earlier: 2026-11-27 (fit pass, style v22, 68/68 tests). Earlier: 2026-11-25 (53/53 `node --test "tests/*.test.*"`; Advisor merged). Versions now style.css v14, app.js v19, advisor v1, board-art v3, engine v4, ai v3, tracker.html?v=7. Trap: builders twice left stray edits in the MAIN checkout (engine.js, tests/advisor.test.js); check `git status` before merging a branch. Read this file, then `CLAUDE.md` (file map, tests, traps), then `chat.md`.
+Last updated 2026-11-29 late (fixed stale tracker-save test + re-copied `_online` online.js, stamp e6cebf84; versions tracker.html?v=11, app.js v27, net.js v4, account.js v2). Before that 2026-11-29 (in-person colours + names, win odds, Past games; 76/76 tests; tracker-board v5; plan `docs/win-odds-plan.md`). Earlier: 2026-11-27 (fit pass, style v22, 68/68 tests). Earlier: 2026-11-25 (53/53 `node --test "tests/*.test.*"`; Advisor merged). Versions now style.css v14, app.js v19, advisor v1, board-art v3, engine v4, ai v3, tracker.html?v=7. Trap: builders twice left stray edits in the MAIN checkout (engine.js, tests/advisor.test.js); check `git status` before merging a branch. Read this file, then `CLAUDE.md` (file map, tests, traps), then `chat.md`.
 
 ## Goal right now
 Catan is a playable base game vs computer, 3–6 players, with online rooms (friend codes, ON since 2026-10-27, Tim's go: "enable it to all games for now and we can disable it later if it becomes too much"). Wave 3 (2026-10-28, Tim: "Just make the games better") added 5–6 players, house-rule options and Learn videos.
@@ -45,14 +45,15 @@ Catan is a playable base game vs computer, 3–6 players, with online rooms (fri
 - 2026-11-25 · "Allowed" helpers per game: new-game row of chips (Odds, Weighted, Advisor, Table, Dice chart; off = struck through) saved in `S.assists`; off ones go into `rules.assists` (only `false` keys) so online rooms enforce them for all. app.js `allowed(k)` / `opt(lever)` gate every assist read; `app.allow` set in renderMain (game rules in game, S.assists on the new-game panel). Settings page keeps personal switches. tests/assists.test.js; 68 tests; style v21, app v25; commit cb24d8b.
 
 ## Traps
-- **online.js cache stamp (2026-10-27):** every import of `js/online.js` uses `?v=a3d0418b`, the `_online` content stamp. After a re-copy: put the new stamp from `node ../_online/tools/stamp.mjs` there, bump the importing file's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
+- **online.js cache stamp (2026-10-27):** every import of `js/online.js` (net.js, account.js) uses `?v=e6cebf84` (since 2026-11-29, `_online` 160b244), the `_online` content stamp. After a re-copy: put the new stamp from `node ../_online/tools/stamp.mjs` there, bump the importing file's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
 - **Geometry is per board:** engine/ai must use `E.geo(st)`, app must call `useGeo()` before drawing. A stray `G.` works on 3–4p and silently breaks 5–6p.
 - **Views have hand counts (numbers), not arrays:** `sum()` accepts both. Before 2026-10-28 `victims()` threw on a view, so tapping a robber tile next to an opponent did nothing.
 - **Dark selects (2026-10-28 w3-sweep):** the seat and "Points to win" `<select>`s draw their own look (`appearance:none`, theme background, SVG arrow) because iPhone Safari shows a native white box with pale text. Settings at 320 px measured: no sideways scroll. No coach/pwa kit here on purpose.
 - PowerShell drops empty-string args (`''`): ui-check takes `all` instead of an empty "only".
 - See `CLAUDE.md` Traps (online cost, log `n` field, kit copies byte-identical).
 - **Test account** (2026-11-29): `claude-test-catan@example.com`, password in gitignored `test-account.local.txt` at the project root (th-board-games email sign-in). Round trip: `node tests/ui.account-roundtrip.mjs http://127.0.0.1:<port>/tracker.html` (writes one real game doc per run to that account).
-- **Pre-existing failures, not from the win-odds work (2026-11-29, also on 3109a41):** `tests/ui.tracker-save.mjs` "all corner sums shown before placing" fails; `node ../_online/tools/stamp.mjs --check .` says js/online.js is not a copy of `_online` online.js (160b244 changed it; re-copy + new stamp needed). `_online` full `npm test` sometimes fails `online.test.mjs old` with emulator RESOURCE_EXHAUSTED (flaky; passes alone).
+- `_online` full `npm test` sometimes fails `online.test.mjs old` with emulator RESOURCE_EXHAUSTED (flaky; passes alone).
+- **Corner odds in tests:** since 9ab5924 low corners show a soft dot (`[data-low]`), not a number (`[data-sum]`); a test checking "odds shown" must accept either. Blocked corners have `[data-blocked]`.
 - Win-odds model is generated: rerun `tools/winodds-sim.js` then `tools/winodds-fit.js <dataDir>` (3–5 min); never hand-edit `js/winodds-model.js`. Changing features in `js/winodds.js` needs new sims.
 
 ## Decisions

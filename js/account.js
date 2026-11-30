@@ -9,7 +9,7 @@
 // Firestore: games/catan/users/{uid}/history/{gameId} = { at: ms, data: JSON of the record (js/history.js) }
 // Rules: Board and Card Games/_online/firestore.rules part 8 (only that uid, never anonymous, <= 200 KB).
 // Exposed as window.CatanAccount (tracker.html is a Babel page, not a module); 'catanaccount' event on change.
-import { FIREBASE_CONFIG } from './online.js?v=a3d0418b';
+import { FIREBASE_CONFIG } from './online.js?v=e6cebf84';
 
 const CDN = 'https://www.gstatic.com/firebasejs/12.16.0/';
 const APP_NAME = 'online-catan', GAME_ID = 'catan';
