@@ -801,9 +801,29 @@ function describe(g, e, me) {
 function stepper(kind, r, v, max) {
   return `<div class="stp" style="--rc:${RES_COL[r]}">${resIcon(r)}<button data-st="${kind}" data-r="${r}" data-d="-1" ${v <= 0 ? 'disabled' : ''} aria-label="Less ${RES[r]}">−</button><output>${v}</output><button data-st="${kind}" data-r="${r}" data-d="1" ${v >= max ? 'disabled' : ''} aria-label="More ${RES[r]}">+</button></div>`;
 }
+// Trade offer as a picture (Tim 2026-12-03): You + what you give on the left, the other player (points)
+// + what they give on the right, arrows between. On Accept the two piles swap sides (tradeSwap).
 function offerText(g, o, me) {
-  const list = h => h.map((n, r) => (n ? n + ' ' + RES[r] : '')).filter(Boolean).join(' + ');
-  return `<b>${o.from === me ? 'You' : esc(g.players[o.from].name)}</b> give ${list(o.give)} for ${list(o.get)}`;
+  const mine = o.from === me, other = mine ? -1 : o.from;
+  const youGive = mine ? o.give : o.get, youGet = mine ? o.get : o.give;
+  const chips = h => h.map((n, r) => (n ? `<span class="tv-c" style="--rc:${RES_COL[r]}" aria-label="${n} ${RES_NAME[r]}">${resIcon(r)}<b>${n}</b></span>` : '')).join('');
+  const who = other < 0 ? '<span class="tv-nm">Anyone</span>'
+    : `<i class="pc" style="background:${colorOf(other)}"></i><span class="tv-nm">${esc(g.players[other].name)}</span><span class="tv-pts">(${E.publicVP(g, other)})</span>`;
+  return `<div class="tv" role="group" aria-label="Trade: you give, you get">
+    <div class="tv-side"><div class="tv-who"><i class="pc" style="background:${colorOf(me)}"></i><span class="tv-nm">You</span></div><div class="tv-res tv-give">${chips(youGive)}</div></div>
+    <div class="tv-arr" aria-hidden="true"><span>→</span><span>←</span></div>
+    <div class="tv-side tv-r"><div class="tv-who">${who}</div><div class="tv-res tv-get">${chips(youGet)}</div></div></div>`;
+}
+// Accept: the piles slide across and swap places, then the answer is sent
+function tradeSwap(btn, done) {
+  const box = btn.closest('.phase'), give = box && box.querySelector('.tv-give'), get = box && box.querySelector('.tv-get');
+  if (!give || !get || S.speed === 'test' || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+  box.querySelectorAll('[data-ans]').forEach(b => { b.disabled = true; });
+  const a = give.getBoundingClientRect(), b = get.getBoundingClientRect();
+  const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+  const fly = (el, x, y) => el.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${x}px, ${y}px)` }], { duration: 650, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+  fly(give, dx, dy); fly(get, -dx, -dy); box.querySelector('.tv').classList.add('tv-done');
+  setTimeout(done, 750);
 }
 // spot odds on/off right where you place a town (same setting as the Settings switch)
 // plus "Weighted": the same numbers counted by how scarce each resource is (also in Settings)
@@ -1015,7 +1035,7 @@ function tradeSheet() {
   const { g, seat } = c, P = g.players[seat];
   const rates = RES.map((_, r) => E.rate(g, seat, r));
   const bankRow = RES.map((_, r) => `<button class="bank-g${app.bankGive === r ? ' on' : ''}" data-bg="${r}" ${P.res[r] >= rates[r] ? '' : 'disabled'} style="--rc:${RES_COL[r]}">${resIcon(r)}<span>${rates[r]}:1</span></button>`).join('');
-  const getRow = RES.map((_, r) => `<button class="bank-g" data-bget="${r}" ${app.bankGive >= 0 && app.bankGive !== r && g.bank[r] > 0 ? '' : 'disabled'} style="--rc:${RES_COL[r]}">${resIcon(r)}<span>get</span></button>`).join('');
+  const getRow = RES.map((_, r) => `<button class="bank-g" data-bget="${r}" ${app.bankGive >= 0 && app.bankGive !== r && g.bank[r] > 0 ? '' : 'disabled'} style="--rc:${RES_COL[r]}" title="${g.bank[r]} left in the bank">${resIcon(r)}<span>get <small class="bk-n">${g.bank[r]}</small></span></button>`).join('');
   const offerOk = E.sum(app.give) > 0 && E.sum(app.get) > 0 && g.offers < 3;
   const html = `<div class="sheet-h"><span class="h">Trade</span>${why('trade')}<button class="btn sm ghost" data-close>Done</button></div>
     <div class="cap">Bank &amp; harbours</div>
@@ -1101,20 +1121,32 @@ function dotsHTML(c, cards) {
   const held = i => { const r = g.players[i].res; return Array.isArray(r) ? r.reduce((a, b) => a + b, 0) : r; };
   const head = `<div class="dr dh"><span></span>${[0, 1, 2, 3, 4].map(r => `<span class="dc" title="${RES_NAME[r]}">${resIcon(r)}</span>`).join('')}<span class="dc lab">all</span>${cards ? '<span class="dc lab" title="cards in hand"><i class="ic-card"></i></span>' : ''}</div>`;
   const table = `<div class="dr dt"><span class="dn">Table</span>${tot.map((n, r) => (w ? `<span class="dc">×${W.fmt(w[W.RES[r]])}</span>` : cell(n))).join('')}${cell(tot.reduce((a, b) => a + b, 0))}${cards ? '<span></span>' : ''}</div>`;
+  // what's left in the game (Tim 2026-12-03): resource cards in the bank (19 each, 24 at 5–6) and, in the
+  // cards column, development cards left in the deck. Counts of cards, not dots, so the row is set apart.
+  const deckLeft = typeof g.deck === 'number' ? g.deck : (g.deck || []).length;
+  const bank = Array.isArray(g.bank) ? `<div class="dr db" title="Cards left in the bank${cards ? ' · development cards left' : ''}"><span class="dn">Bank</span>${g.bank.map(n => `<span class="dc${n ? '' : ' zero'}${n && n <= 3 ? ' low' : ''}">${n}</span>`).join('')}<span class="dc all">${g.bank.reduce((a, b) => a + b, 0)}</span>${cards ? `<span class="dc cards" title="Development cards left">${deckLeft}<i class="ic-dev"></i></span>` : ''}</div>` : '';
   const order = [seat, ...g.players.map((_, i) => i).filter(i => i !== seat)];
   const rows = order.map(i => {
     const vs = pl[i].map(val);
     return `<div class="dr"><span class="dn" title="${esc(g.players[i].name)}"><i class="pc" style="background:${colorOf(i)}"></i><small>${towns[i]}</small></span>${vs.map(x => cell(x)).join('')}${cell(vs.reduce((a, b) => a + b, 0), ' all')}${cards ? `<span class="dc cards" aria-label="cards in hand">${held(i)}</span>` : ''}</div>`;
   }).join('');
-  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}</div>${head}${table}${rows}</div>`;
+  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}</div>${head}${table}${rows}${bank}</div>`;
 }
+// laptop side boxes can be folded to a one-line bar (Tim 2026-12-03: "allow the table or the dice chart to be
+// minimized on the side menu"); remembered on this device
+const sideMin = k => { try { return !!JSON.parse(localStorage.getItem('catan.sideMin') || '{}')[k]; } catch (e) { return false; } };
+function toggleSideMin(k) { try { const m = JSON.parse(localStorage.getItem('catan.sideMin') || '{}'); m[k] = !m[k]; localStorage.setItem('catan.sideMin', JSON.stringify(m)); } catch (e) {} }
+const minBtn = (k, label, min) => `<button class="side-tg" data-min="${k}" aria-expanded="${!min}" aria-label="${min ? 'Show' : 'Hide'} ${label}" title="${min ? 'Show' : 'Hide'}">${min ? '▸' : '–'}</button>`;
 // laptop column under the action panel: dots table, then the dice chart, which takes whatever height is
 // left so the column never scrolls. The history box is gone (Tim 2026-11-24: "I don't think the table
 // with past history is necessary"); the one-line latest event in the panel still opens the full log.
 function sideHTML(c) {
   const { g } = c;
-  return (allowed('table') ? `<div class="phase side-only" id="dotsBox">${dotsHTML(c, true)}</div>` : '')
-    + (allowed('chart') ? `<div class="phase side-only side-chart"><div class="cap">Dice this game</div>${chartHTML(g)}</div>` : '');
+  const mT = sideMin('table'), mC = sideMin('chart');
+  return (allowed('table') ? (mT ? `<div class="phase side-only side-min" id="dotsBox"><span class="cap">Table</span>${minBtn('table', 'table', true)}</div>`
+      : `<div class="phase side-only side-box" id="dotsBox">${minBtn('table', 'table', false)}${dotsHTML(c, true)}</div>`) : '')
+    + (allowed('chart') ? (mC ? `<div class="phase side-only side-min sc-min"><span class="cap">Dice this game</span>${minBtn('chart', 'dice chart', true)}</div>`
+      : `<div class="phase side-only side-chart side-box">${minBtn('chart', 'dice chart', false)}<div class="cap">Dice this game</div>${chartHTML(g)}</div>`) : '');
 }
 
 // ------------------------------------------------------------ settings
@@ -1236,6 +1268,7 @@ function bindPanel() {
   on('#rollBtn', () => act({ t: 'roll' }));
   on('#endBtn', () => { app.mode = null; act({ t: 'end' }); });
   on('#tradeBtn', () => { app.bankGive = -1; tradeSheet(); });
+  on('[data-min]', (b, e) => { e.stopPropagation(); toggleSideMin(b.dataset.min); render(); });
   on('[data-build]', b => {
     const k = b.dataset.build;
     if (k === 'buy') { act({ t: 'buy' }); return; }
@@ -1251,7 +1284,7 @@ function bindPanel() {
   on('[data-rob]', b => act({ t: 'robber', h: app.robHex, from: +b.dataset.rob }));
   on('#robBack', () => { app.robHex = -1; render(); });
   on('#stopRoads', () => act({ t: 'stop' }));
-  on('[data-ans]', b => act({ t: 'answer', yes: b.dataset.ans === '1' }));
+  on('[data-ans]', b => { const yes = b.dataset.ans === '1'; if (yes) tradeSwap(b, () => act({ t: 'answer', yes })); else act({ t: 'answer', yes }); });
   on('[data-deal]', b => act({ t: 'deal', with: +b.dataset.deal }));
   on('#cancelDeal', () => act({ t: 'cancel' }));
   on('#readyBtn', () => { app.coverFor = -1; render(); });
