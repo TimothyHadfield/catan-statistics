@@ -754,15 +754,38 @@ function mineHTML(c) {
   // while giving cards back, the hand itself is the picker: tap a card to give one of it
   const dis = g.phase === 'discard' && g.discard && g.discard[seat] && c.toAct.includes(seat) && app.coverFor < 0;
   const full = dis && E.sum(app.discard) >= g.discard[seat];
+  // Easy trade (Settings, Tim 2026-12-03): a small trade button and a 4:1 button left of the cards. Tap one,
+  // tap your cards to give, "for", tap the cards you want, then "offer" (players) or "trade" (bank).
+  const etOn = !!S.easyTrade;
+  const etLive = etOn && g.phase === 'main' && g.turn === seat && c.toAct.includes(seat) && app.coverFor < 0;
+  if (!etLive) app.et = null;
+  const et = app.et, offersLeft = Math.max(0, 3 - (g.offers || 0));
   const card = (n, r) => {
     const k = dis ? app.discard[r] : 0, left = n - k, at = `data-r="${r}" style="--rc:${RES_COL[r]}"`;
+    if (et) {
+      const giving = et.step === 'give', gv = et.give[r], gt = et.get[r];
+      const rate = et.kind === 'b' ? E.rate(g, seat, r) : 1;
+      const ok = giving ? (et.kind === 'b' ? n >= rate : gv < n) : (!et.give[r] && (et.kind === 'p' || g.bank[r] > 0));
+      return `<button class="rc pick et${n ? '' : ' zero'}${gv ? ' et-g' : ''}${gt ? ' et-w' : ''}" ${at} data-et="${r}" ${ok ? '' : 'disabled'} aria-label="${giving ? 'Give' : 'Want'} ${RES[r]}">${resIcon(r)}<b>${n}</b>${gv ? `<em>−${gv}</em>` : ''}${gt ? `<em class="plus">+${gt}</em>` : ''}${giving && et.kind === 'b' && n >= rate && !gv ? `<i class="et-rate">${rate}:1</i>` : ''}</button>`;
+    }
     if (!dis) return `<div class="rc${n ? '' : ' zero'}" ${at} aria-label="${RES_NAME[r]} ${n}">${resIcon(r)}<b>${n}</b></div>`;
     return `<button class="rc pick${left ? '' : ' zero'}" ${at} data-pick="${r}" ${!left || full ? 'disabled' : ''} aria-label="Give back 1 ${RES[r]} (${left} left)">${resIcon(r)}<b>${left}</b>${k ? `<em>−${k}</em>` : ''}</button>`;
   };
   // cards in hand, always on show so you know when a 7 would cost you half (Tim 2026-12-03); red over 7
   const held = E.sum(P.res) - (dis ? E.sum(app.discard) : 0);
+  let etCol = '';
+  if (etOn) {
+    const stepBtn = (kind, idle, idleLabel) => {
+      if (!et || et.kind !== kind) return `<button class="et-btn${kind === 'p' ? ' et-p' : ''}" data-etgo="${kind}" ${etLive && !et && (kind === 'b' || offersLeft) ? '' : 'disabled'} aria-label="${idleLabel}" title="${idleLabel}">${idle}${kind === 'p' ? `<sup class="et-n" aria-label="${offersLeft} offers left">${offersLeft}</sup>` : ''}</button>`;
+      const label = et.step === 'give' ? 'for' : kind === 'p' ? 'offer' : 'trade';
+      const ready = et.step === 'give' ? E.sum(et.give) > 0 : E.sum(et.get) > 0;
+      return `<button class="et-btn on" data-etnext ${ready ? '' : 'disabled'}>${label}</button>`;
+    };
+    // while one is in use, the other turns into a cancel ✕
+    etCol = `<div class="et-col">${et && et.kind === 'b' ? '<button class="et-btn et-x" data-etx aria-label="Cancel trade">✕</button>' : stepBtn('p', '⇄', 'Trade with players')}${et && et.kind === 'p' ? '<button class="et-btn et-x" data-etx aria-label="Cancel trade">✕</button>' : stepBtn('b', '4:1', 'Trade with the bank')}</div>`;
+  }
   return `<div class="hand">
-    ${P.res.map(card).join('')}
+    ${etCol}${P.res.map(card).join('')}
     <div class="mycards${held > 7 ? ' over' : ''}" title="Cards in your hand"><b>${held}</b><span>cards</span></div>
     <div class="myvp" style="--pc:${colorOf(seat)}" title="Your points"><b>${vpOf(g, seat, true)}</b><span>${g.rules.vp !== 10 ? 'of ' + g.rules.vp : 'pts'}</span><span class="mykn myrd">${P.knights ? `<span title="Knights played">⚔${P.knights}</span> ` : ''}<span title="Your longest consecutive road"><i class="ic-road"></i>${(g.roadLen || [])[seat] || 0}</span></span></div>
   </div>
@@ -919,7 +942,8 @@ function panelHTML(c) {
         : app.mode ? `<div class="last small">Tap a ${app.mode === 'road' ? 'glowing edge' : app.mode === 'city' ? 'ringed town' : 'glowing corner'} · <button class="link" id="cancelMode">cancel</button></div>`
         : extra ? `<div class="last small"><b>Extra build</b> ${why('extra')}</div>` : `<div class="last small muted">${esc(lastLine(c))}</div>`;
       // extra build step (5-6 players): no trading or cards, so the Trade slot stays empty
-      const trade = extra ? '<span></span>' : '<button class="bld-btn" id="tradeBtn"><span>Trade</span><span class="cost tr">⇄</span></button>';
+      // Easy trade: the buttons beside your cards replace the Trade button
+      const trade = extra || S.easyTrade ? '<span></span>' : '<button class="bld-btn" id="tradeBtn"><span>Trade</span><span class="cost tr">⇄</span></button>';
       return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow">${hint}</div></div>
         <div class="builds">${b('road', 'Road', COST.road, canR)}${b('settle', 'Town', COST.settle, canS)}${b('city', 'City', COST.city, canC)}${b('buy', 'Card', COST.dev, canD)}${trade}<button class="bld-btn end" id="endBtn"><span>${extra ? 'Done' : 'End'}</span><span class="cost tr">${extra ? 'pass' : 'turn'}</span></button></div></div>`;
     }
@@ -1164,6 +1188,7 @@ function settingsPanel() {
       <div class="set-row"><span class="grow">Weighted ${why('weighted')}</span><label class="switch"><input type="checkbox" data-sw="weighted" ${S.weighted ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Mine ${why('mine')}</span><label class="switch"><input type="checkbox" data-sw="mine" ${S.mine ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Advisor ${why('advisor')}</span><label class="switch"><input type="checkbox" data-sw="advisor" ${S.advisor ? 'checked' : ''}><span></span></label></div>
+      <div class="set-row"><span class="grow">Easy trade<span class="sub">Trade from your cards: tap ⇄ (players) or 4:1 (bank), tap what you give, "for", tap what you want, then offer.</span></span><label class="switch"><input type="checkbox" data-sw="easyTrade" ${S.easyTrade ? 'checked' : ''}><span></span></label></div>
     </div>
     <div class="phase"><div class="head"><span class="h">House rules</span></div>
       <div class="set-row"><span class="grow">Friendly robber<span class="sub">Robber can't touch a player on 2 points or fewer.</span></span><label class="switch"><input type="checkbox" data-sw="friendly" ${S.friendly ? 'checked' : ''}><span></span></label></div>
@@ -1268,6 +1293,26 @@ function bindPanel() {
   on('#rollBtn', () => act({ t: 'roll' }));
   on('#endBtn', () => { app.mode = null; act({ t: 'end' }); });
   on('#tradeBtn', () => { app.bankGive = -1; tradeSheet(); });
+  // Easy trade steps
+  on('[data-etgo]', b => { app.et = { kind: b.dataset.etgo, step: 'give', give: [0, 0, 0, 0, 0], get: [0, 0, 0, 0, 0] }; app.mode = null; render(); });
+  on('[data-etx]', () => { app.et = null; render(); });
+  on('[data-et]', b => {
+    const c = current(), et = app.et, r = +b.dataset.et; if (!c || !et) return;
+    const g = c.g, P = g.players[c.seat];
+    if (et.step === 'give') {
+      if (et.kind === 'b') { et.give = [0, 0, 0, 0, 0]; et.give[r] = E.rate(g, c.seat, r); } // one kind, at your best rate
+      else if (et.give[r] < P.res[r]) et.give[r]++;
+    } else if (et.kind === 'b') { et.get = [0, 0, 0, 0, 0]; et.get[r] = 1; }
+    else et.get[r]++;
+    render();
+  });
+  on('[data-etnext]', () => {
+    const et = app.et; if (!et) return;
+    if (et.step === 'give') { et.step = 'get'; render(); return; }
+    app.et = null;
+    if (et.kind === 'p') act({ t: 'offer', give: et.give, get: et.get });
+    else act({ t: 'bank', give: et.give.findIndex(n => n > 0), get: et.get.findIndex(n => n > 0) });
+  });
   on('[data-min]', (b, e) => { e.stopPropagation(); toggleSideMin(b.dataset.min); render(); });
   on('[data-build]', b => {
     const k = b.dataset.build;

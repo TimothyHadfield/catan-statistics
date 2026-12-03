@@ -259,6 +259,22 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .myvp b { font-size: 20px; } .myvp span { font-size: 10.5px; color: var(--muted); }
 .myvp .mykn { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--text, inherit); }
 /* cards in your hand (Tim 2026-12-03: "so you know if you're close to 7"); red once a 7 would make you give back */
+/* Easy trade: two small buttons stacked left of your cards */
+.et-col { flex: none; width: 36px; display: flex; flex-direction: column; gap: 3px; }
+.et-btn { flex: 1; min-height: 0; position: relative; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 700; font-size: 13px; line-height: 1; padding: 0; cursor: pointer; }
+.et-btn:disabled { opacity: .4; cursor: not-allowed; }
+.et-btn.et-p { font-size: 16px; }
+.et-btn.on { background: var(--accent); border-color: var(--accent); color: #0d1424; font-size: 12px; }
+.et-btn.on:disabled { opacity: .55; }
+.et-btn.et-x { color: #ff8a7a; font-size: 14px; }
+.et-n { position: absolute; top: -5px; right: -4px; min-width: 14px; height: 14px; border-radius: 7px; background: var(--accent-warm); color: #1a1408; font-size: 10px; line-height: 14px; font-weight: 800; padding: 0 3px; }
+.rc.et:not(:disabled) { border-color: #ffd36b; }
+.rc.et.et-g { box-shadow: 0 0 0 2px #ff8a7a, 0 2px 4px rgba(0,0,0,.5); }
+.rc.et.et-w { box-shadow: 0 0 0 2px #6ee7a8, 0 2px 4px rgba(0,0,0,.5); }
+.rc em.plus { background: #1f9d5a; }
+.rc .et-rate { position: absolute; top: 1px; right: 2px; font-style: normal; font-size: 10px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
+@media (min-width: 900px) { .et-col { width: 44px; } .et-btn { font-size: 14px; } .et-btn.et-p { font-size: 19px; } }
+@media (max-width: 360px) { .et-col { width: 30px; } }
 .mycards { width: 42px; flex: none; border-radius: 8px; border: 2px solid #59607a; background: rgba(15,17,23,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; font-variant-numeric: tabular-nums; }
 .mycards b { font-size: 20px; } .mycards span { font-size: 10.5px; color: var(--muted); }
 .mycards.over { border-color: var(--bad); background: rgba(120,30,30,.85); } .mycards.over b, .mycards.over span { color: #ffd0d0; }
