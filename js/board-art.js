@@ -75,5 +75,21 @@
     return d;
   };
   const diceCurve = max => `<svg class="curve" viewBox="0 0 11 100" preserveAspectRatio="none" aria-hidden="true"><path d="${curveD(DICE_EXP, max)}"/></svg>`;
-  root.CatanArt = { RES_COL, RES_ICON, DEFS, patterns, houseD, cityD, GOLD, SILVER, adviceRings, oddsFill, ODDS, oddsBadge, ODDS_MIN, oddsShown, DICE_EXP, curveD, diceCurve };
+  // tap a small dice chart to see it big (Tim 2026-12-03: "the dice chart get's squashed down. make it so if
+  // you click on it it will open up a little bit so you can see the full thing clearly"); a tap anywhere or Esc closes
+  function chartPop(src, title) {
+    if (typeof document === 'undefined' || !src) return;
+    const ch = src.querySelector('.chart'); if (!ch) return;
+    const old = document.querySelector('.chart-pop'); if (old) old.remove();
+    const cap = ch.nextElementSibling;
+    const pop = document.createElement('div');
+    pop.className = 'chart-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', title || 'Dice');
+    pop.innerHTML = `<div class="cp-box">${title ? `<div class="cp-h">${title}</div>` : ''}${ch.outerHTML}${cap ? cap.outerHTML : ''}</div>`;
+    const key = e => { if (e.key === 'Escape') close(); };
+    const close = () => { document.removeEventListener('keydown', key); pop.classList.remove('open'); setTimeout(() => pop.remove(), 160); };
+    pop.addEventListener('click', close); document.addEventListener('keydown', key);
+    document.body.appendChild(pop);
+    requestAnimationFrame(() => pop.classList.add('open'));
+  }
+  root.CatanArt = { RES_COL, RES_ICON, DEFS, patterns, houseD, cityD, GOLD, SILVER, adviceRings, oddsFill, ODDS, oddsBadge, ODDS_MIN, oddsShown, DICE_EXP, curveD, diceCurve, chartPop };
 })(typeof window !== 'undefined' ? window : globalThis);

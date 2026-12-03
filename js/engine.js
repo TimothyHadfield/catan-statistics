@@ -91,8 +91,26 @@
   const hexAdj = G.hexAdj;
   const red = n => n === 6 || n === 8;
 
-  function randomBoard(st) {
-    const res = shuffle(st, [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, -1]);
+  // size of the biggest group of touching same-resource tiles (deserts never count)
+  function maxCluster(Gm, res) {
+    const seen = new Array(res.length).fill(false); let best = 0;
+    for (let i = 0; i < res.length; i++) {
+      if (seen[i] || res[i] < 0) continue;
+      let size = 0; const stack = [i]; seen[i] = true;
+      while (stack.length) { const h = stack.pop(); size++; Gm.hexAdj[h].forEach(j => { if (!seen[j] && res[j] === res[h]) { seen[j] = true; stack.push(j); } }); }
+      best = Math.max(best, size);
+    }
+    return best;
+  }
+  // shuffle the tiles; with "spread" (house rule) re-shuffle until no 3+ same-resource tiles touch
+  function dealRes(st, Gm, tiles, spread) {
+    let res = shuffle(st, tiles.slice());
+    for (let tries = 0; spread && tries < 20000 && maxCluster(Gm, res) > 2; tries++) res = shuffle(st, tiles.slice());
+    return res;
+  }
+
+  function randomBoard(st, spread) {
+    const res = dealRes(st, G, [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, -1], spread);
     let nums;
     for (let tries = 0; tries < 500; tries++) { // official advice: the red numbers (6 and 8) never touch
       nums = shuffle(st, [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]);
@@ -125,7 +143,8 @@
   }
   // 5-6 players: 30 tiles (6 wood, 5 brick, 6 sheep, 6 wheat, 5 ore, 2 deserts), 28 numbers, 11 harbours.
   // balanced: same resources never touch, same numbers never touch, 6/8 apart, no corner over 12 dots.
-  function bigOrBalancedBoard(st, big, balanced) {
+  // spread (balanced already keeps every group at 1): no group of 3+ touching same-resource tiles.
+  function bigOrBalancedBoard(st, big, balanced, spread) {
     const Gm = big ? BIG : G;
     const tiles = big ? [6, 5, 6, 6, 5] : [4, 3, 4, 4, 3], deserts = big ? 2 : 1;
     const numbers = big ? [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12]
@@ -137,7 +156,7 @@
         const placed = placeAll(st, Gm, all.concat(Array(deserts).fill(-1)), [], (a, b) => a >= 0 && a === b);
         if (!placed) continue;
         res = placed;
-      } else res = shuffle(st, all.concat(Array(deserts).fill(-1)));
+      } else res = dealRes(st, Gm, all.concat(Array(deserts).fill(-1)), spread);
       const holes = res.map((r, h) => (r < 0 ? h : -1)).filter(h => h >= 0);
       nums = placeAll(st, Gm, numbers, holes, balanced ? (a, b) => a === b || (red(a) && red(b)) : (a, b) => red(a) && red(b), balanced ? 12 : 0);
     }
@@ -162,8 +181,8 @@
     const L = R.layout; delete R.layout;
     const okL = L && Array.isArray(L.res) && Array.isArray(L.nums) && Array.isArray(L.ports) && L.res.length === Gm.HEXES.length && L.nums.length === Gm.HEXES.length && L.ports.length === Gm.portEdges.length;
     const b = okL ? { res: L.res.slice(), nums: L.nums.slice(), ports: L.ports.slice() }
-      : R.big || (R.balanced && R.board !== 'beginner') ? bigOrBalancedBoard(st, !!R.big, !!R.balanced)
-      : R.board === 'beginner' ? { res: BEGIN_RES.slice(), nums: BEGIN_NUM.slice(), ports: BEGIN_PORTS.slice() } : randomBoard(st);
+      : R.big || (R.balanced && R.board !== 'beginner') ? bigOrBalancedBoard(st, !!R.big, !!R.balanced, !!R.spread)
+      : R.board === 'beginner' ? { res: BEGIN_RES.slice(), nums: BEGIN_NUM.slice(), ports: BEGIN_PORTS.slice() } : randomBoard(st, !!R.spread);
     const deck = []; for (const k in DEV) for (let i = 0; i < DEV[k] + (R.big ? DEV_BIG[k] : 0); i++) deck.push(k);
     shuffle(st, deck);
     // rules.first = the seat that starts (the app picks it at random); snake order from it
@@ -561,6 +580,6 @@
   const api = { RES, COST, PIECES, DEV, DEV_BIG, COLORS, G, BIG, geo, build, BEGIN_PORTS, HEXES, pips, hexAdj, newGame, apply, actors, vp, publicVP, rate, portsOf,
     robberHexes, canBuildAny,
     roadOk, settleOk, legalRoads, legalSettles, setupSpots, farEnough, playable, longestRoad, victims, view, sum, canPay, offerKey,
-    roadsLeft, settlesLeft, citiesLeft, rnd, BEGIN_RES, BEGIN_NUM };
+    roadsLeft, settlesLeft, citiesLeft, rnd, BEGIN_RES, BEGIN_NUM, maxCluster };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CatanEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

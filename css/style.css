@@ -92,7 +92,7 @@ body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) 
   .board-wrap, body.at-table .board-wrap { width: min(100cqw, 100cqh * 448 / 388); height: auto; max-height: none; }
   .mine { grid-area: mine; border-top: 0; background: none; padding: 4px 2px 12px; display: block; }
   .mine .rc { flex: 1; width: auto; height: 66px; }
-  .mine .myvp { width: 54px; height: 66px; }
+  .mine .myvp { width: 54px; height: 66px; } .mine .mycards { width: 46px; height: 66px; }
   .mine .devs { margin-top: 6px; max-width: none; }
   .panel-col { grid-area: panel; padding: 6px 2px 8px; }
 }
@@ -132,7 +132,7 @@ body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) 
   body.at-table .dots { font-size: 15px; }
   body.at-table .dots .dr { padding: 1px 0; }
   body.at-table .dots .dc .ri { width: 20px; height: 20px; }
-  body.at-table .mine .rc, body.at-table .mine .myvp { height: 60px; }
+  body.at-table .mine .rc, body.at-table .mine .myvp, body.at-table .mine .mycards { height: 60px; }
   body.at-table .mine .devs { max-width: none; }
 }
 
@@ -245,12 +245,16 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .myvp { width: 52px; flex: none; border-radius: 8px; border: 2px solid var(--pc); background: rgba(15,17,23,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
 .myvp b { font-size: 20px; } .myvp span { font-size: 10.5px; color: var(--muted); }
 .myvp .mykn { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--text, inherit); }
+/* cards in your hand (Tim 2026-12-03: "so you know if you're close to 7"); red once a 7 would make you give back */
+.mycards { width: 42px; flex: none; border-radius: 8px; border: 2px solid #59607a; background: rgba(15,17,23,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; font-variant-numeric: tabular-nums; }
+.mycards b { font-size: 20px; } .mycards span { font-size: 10.5px; color: var(--muted); }
+.mycards.over { border-color: var(--bad); background: rgba(120,30,30,.85); } .mycards.over b, .mycards.over span { color: #ffd0d0; }
 .devs { display: flex; gap: 5px; margin-top: 5px; overflow-x: auto; scrollbar-width: none; }
 .devc { flex: none; display: inline-flex; gap: 4px; align-items: center; border-radius: 7px; border: 1px solid #7f6aa5; background: linear-gradient(#3a2f52, #2a2140); color: #efe6ff; font-size: 12.5px; font-weight: 650; padding: 4px 9px; min-height: 32px; }
 .devc:disabled { opacity: .55; cursor: default; }
 .devc small { font-size: 10.5px; font-weight: 500; opacity: .9; }
 .devc.vp { border-color: #b89545; background: linear-gradient(#4a3d1f, #2f2712); color: #ffe7a8; }
-@media (min-width: 900px) { .hand { flex: none; } .rc { width: 60px; height: 76px; flex: none; max-width: none; } .rc .ri { width: 32px; height: 32px; } .rc b { font-size: 18px; } .myvp { width: 60px; height: 76px; } .devs { margin-top: 0; flex-wrap: wrap; max-width: 300px; } }
+@media (min-width: 900px) { .hand { flex: none; } .rc { width: 60px; height: 76px; flex: none; max-width: none; } .rc .ri { width: 32px; height: 32px; } .rc b { font-size: 18px; } .myvp { width: 60px; height: 76px; } .mycards { width: 48px; height: 76px; } .devs { margin-top: 0; flex-wrap: wrap; max-width: 300px; } }
 /* fit pass 2026-11-27: phone/landscape dev cards share the row (two-line names) instead of scrolling
    off the side; only if even that can't fit do they wrap to a second row */
 @media (max-width: 899px) {
@@ -367,6 +371,16 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .chart .curve path { fill: none; stroke: var(--accent-warm); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .chart .plot i.a, .key.a { background: var(--accent); } .key.t { background: var(--accent-warm); }
 .bar { display: flex; flex-direction: column; align-items: center; font-size: 12px; line-height: 1.2; }
+/* a small chart opens big on tap (board-art.js chartPop); tap anywhere to close */
+.side-chart, [data-chart] { cursor: zoom-in; }
+.chart-pop { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.5); opacity: 0; transition: opacity .16s; cursor: zoom-out; }
+.chart-pop.open { opacity: 1; }
+.chart-pop .cp-box { width: min(560px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,.5); transform: scale(.94); transition: transform .16s; }
+.chart-pop.open .cp-box { transform: none; }
+.chart-pop .cp-h { font-weight: 700; font-size: 15px; }
+.chart-pop .chart { height: min(300px, 55vh); margin: 8px 0 6px; }
+.chart-pop .bar { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .chart-pop, .chart-pop .cp-box { transition: none; } }
 .bar span { color: var(--muted); font-size: 11px; }
 .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
 .key.t { width: 14px; height: 3px; vertical-align: 3px; }
@@ -467,7 +481,7 @@ table.str th { color: var(--muted); font-weight: 650; font-size: 12px; }
 .vids a { color: var(--accent); }
 
 /* small phones: shrink the hand a little */
-@media (max-width: 360px) { .rc { height: 44px; } .rc .ri { width: 20px; height: 20px; } .myvp { width: 44px; } .bld-btn { font-size: 12.5px; } }
+@media (max-width: 360px) { .rc { height: 44px; } .rc .ri { width: 20px; height: 20px; } .myvp { width: 44px; } .mycards { width: 36px; } .bld-btn { font-size: 12.5px; } }
 @media (orientation: landscape) and (max-height: 500px) {
   :root { --tabh: 44px; --head: 40px; }
   .play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "board seats" "board panel" "board mine"; }

@@ -18,13 +18,13 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 const S = Object.assign({ n: 4, seats: ['human', 'medium', 'medium', 'medium', 'medium', 'medium'], board: 'random', speed: 'normal', spotOdds: true, oddsAll: false, weighted: false, mine: false, advisor: false, netName: '', assists: {},
-  friendly: false, balanced: false, vp: 10 }, store.get('catan.settings', {}));
+  friendly: false, balanced: false, spread: false, vp: 10 }, store.get('catan.settings', {}));
 while (S.seats.length < 6) S.seats.push('medium');
 if (![3, 4, 5, 6].includes(S.n)) S.n = 4;
 if (!(S.vp >= 8 && S.vp <= 13)) S.vp = 10;
 if (!ONLINE) S.seats = S.seats.map(s => (s === 'online' ? 'medium' : s));
 // the rules a new game starts with (house rules are off by default, set in Settings)
-const gameRules = () => Object.assign({ board: S.board, vp: S.vp, friendly: !!S.friendly, balanced: !!S.balanced }, assistsRule());
+const gameRules = () => Object.assign({ board: S.board, vp: S.vp, friendly: !!S.friendly, balanced: !!S.balanced, spread: !!S.spread }, assistsRule());
 // "Allowed" helpers, chosen when a new game starts and the same for every player (Tim 2026-11-25: "select if the
 // players (including you) can turn on each specific setting ... so that if you wanted to play a non-assisted game
 // you could"). Stored in the game's rules (rules.assists, only the ones switched off), so online rooms enforce it
@@ -759,8 +759,11 @@ function mineHTML(c) {
     if (!dis) return `<div class="rc${n ? '' : ' zero'}" ${at} aria-label="${RES_NAME[r]} ${n}">${resIcon(r)}<b>${n}</b></div>`;
     return `<button class="rc pick${left ? '' : ' zero'}" ${at} data-pick="${r}" ${!left || full ? 'disabled' : ''} aria-label="Give back 1 ${RES[r]} (${left} left)">${resIcon(r)}<b>${left}</b>${k ? `<em>−${k}</em>` : ''}</button>`;
   };
+  // cards in hand, always on show so you know when a 7 would cost you half (Tim 2026-12-03); red over 7
+  const held = E.sum(P.res) - (dis ? E.sum(app.discard) : 0);
   return `<div class="hand">
     ${P.res.map(card).join('')}
+    <div class="mycards${held > 7 ? ' over' : ''}" title="Cards in your hand"><b>${held}</b><span>cards</span></div>
     <div class="myvp" style="--pc:${colorOf(seat)}" title="Your points"><b>${vpOf(g, seat, true)}</b><span>${g.rules.vp !== 10 ? 'of ' + g.rules.vp : 'pts'}</span>${P.knights ? `<span class="mykn" title="Knights played">⚔${P.knights}</span>` : ''}</div>
   </div>
   ${devBtns ? `<div class="devs">${devBtns}</div>` : ''}`;
@@ -912,7 +915,7 @@ function seatChoice(i) {
     <option value="medium" ${v === 'medium' ? 'selected' : ''}>Computer · Medium</option>
     <option value="hard" ${v === 'hard' ? 'selected' : ''}>Computer · Hard</option></select>`;
 }
-const houseLine = () => [S.friendly && 'friendly robber', S.balanced && 'balanced board', S.vp !== 10 && S.vp + ' points'].filter(Boolean).join(' · ');
+const houseLine = () => [S.friendly && 'friendly robber', S.balanced && 'balanced board', S.spread && 'spread resources', S.vp !== 10 && S.vp + ' points'].filter(Boolean).join(' · ');
 function newGamePanel() {
   const n = S.n, net = S.seats.slice(1, n).includes('online');
   const rows = Array.from({ length: n }, (_, i) => `<div class="seat"><i style="background:${colorOf(i)}"></i><span>${E.COLORS[i].name}</span>${seatChoice(i)}</div>`).join('');
@@ -920,7 +923,8 @@ function newGamePanel() {
     <div class="head"><span class="h">New game</span>${why('game')}<button class="btn primary sm" id="startBtn" style="min-width:96px" ${app.netBusy ? 'disabled' : ''}>${net ? 'Make room' : 'Start'}</button></div>
     <div class="seg" id="nPl" aria-label="Players">${[3, 4, 5, 6].map(k => `<button aria-pressed="${k === n}" data-n="${k}" aria-label="${k} players">${k}<span class="pl"> players</span></button>`).join('')}</div>
     <div style="margin-top:6px">${rows}</div>
-    ${n >= 5 ? `<div class="small muted" style="margin-top:8px">Big board · extra build step after each turn ${why('big')}</div>`
+    ${n >= 5 ? `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board"><button aria-pressed="true" data-board="big" aria-label="Deal a new random board">${S.balanced ? 'Balanced board' : 'Random board'} <span class="reroll" aria-hidden="true">↻</span></button></div>
+      <div class="small muted" style="margin-top:6px">Big board · extra build step after each turn ${why('big')}</div>`
       : `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board">${[['random', S.balanced ? 'Balanced board' : 'Random board'], ['beginner', 'Beginner board']].map(([k, l]) => `<button aria-pressed="${S.board === k}" data-board="${k}"${k === 'random' && S.board === k ? ' aria-label="Deal a new random board"' : ''}>${l}${k === 'random' && S.board === k ? ' <span class="reroll" aria-hidden="true">↻</span>' : ''}</button>`).join('')}</div>`}
     <div class="ng-al"><span class="small muted">Allowed ${why('assists')}</span>${ASSISTS.map(([k, l]) => `<button class="chip" data-assist="${k}" aria-pressed="${!(S.assists && S.assists[k] === false)}">${l}</button>`).join('')}</div>
     <div class="ng-lv">${levers()}</div>
@@ -1123,6 +1127,7 @@ function settingsPanel() {
     <div class="phase"><div class="head"><span class="h">House rules</span></div>
       <div class="set-row"><span class="grow">Friendly robber<span class="sub">Robber can't touch a player on 2 points or fewer.</span></span><label class="switch"><input type="checkbox" data-sw="friendly" ${S.friendly ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Balanced board<span class="sub">Same numbers and same resources never touch.</span></span><label class="switch"><input type="checkbox" data-sw="balanced" ${S.balanced ? 'checked' : ''}><span></span></label></div>
+      <div class="set-row"><span class="grow">Spread resources<span class="sub">No 3 or more of one resource touching.</span></span><label class="switch"><input type="checkbox" data-sw="spread" ${S.spread ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Points to win<span class="sub">10 is standard; fewer is a shorter game.</span></span><select class="inp" id="vpSel" aria-label="Points to win">${[8, 9, 10, 11, 12, 13].map(k => `<option value="${k}" ${S.vp === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
       <div class="small muted" style="margin-top:6px">New games use these. Computers play by them too.</div>
     </div>
@@ -1140,7 +1145,7 @@ function renderMain() {
   $('#playView').hidden = app.tab !== 'play';
   $('#trackerView').hidden = app.tab !== 'tracker';
   $('#settingsView').hidden = app.tab !== 'settings';
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.src) f.src = 'tracker.html?v=13'; return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.src) f.src = 'tracker.html?v=14'; return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   const c = current();
   const lobby = app.net && (app.net.status === 'lobby' || app.net.status === 'joining');
@@ -1188,7 +1193,7 @@ const newBoardSeed = () => ((Math.random() * 4294967296) >>> 0) || 1;
 app.boardSeed = newBoardSeed();
 const shownLayout = () => { const d = demoBoard(); return { res: d.hexRes.slice(), nums: d.hexNum.slice(), ports: d.ports.map(p => p.type) }; };
 function demoBoard() {
-  const r = gameRules(), key = [app.boardSeed, S.n >= 5, r.board, r.balanced].join();
+  const r = gameRules(), key = [app.boardSeed, S.n >= 5, r.board, r.balanced, r.spread].join();
   if (!demoCache || demoCache.key !== key) { demoCache = E.newGame(Array.from({ length: S.n >= 5 ? 5 : 3 }, () => ({})), r, app.boardSeed); demoCache.key = key; }
   return demoCache;
 }
@@ -1206,7 +1211,12 @@ function bindPanel() {
   on('#nPl [data-n]', b => { S.n = +b.dataset.n; saveSettings(); render(); });
   on('[data-tab-go]', b => goTab(b.dataset.tabGo, true));
   on('[data-assist]', b => { const k = b.dataset.assist; S.assists = Object.assign({}, S.assists); if (S.assists[k] === false) delete S.assists[k]; else S.assists[k] = false; saveSettings(); render(); });
-  on('#boardSeg [data-board]', b => { if (b.dataset.board === 'random' && S.board === 'random') { app.boardSeed = newBoardSeed(); FX.play('shuffle'); } S.board = b.dataset.board; saveSettings(); render(); });
+  on('#boardSeg [data-board]', b => {
+    // 5-6 players ("big"): always a random board, every tap re-deals (Tim 2026-12-03); S.board (3-4p choice) stays
+    if (b.dataset.board === 'big' || (b.dataset.board === 'random' && S.board === 'random')) { app.boardSeed = newBoardSeed(); FX.play('shuffle'); }
+    if (b.dataset.board !== 'big') { S.board = b.dataset.board; saveSettings(); }
+    render();
+  });
   document.querySelectorAll('[data-seat]').forEach(sel => sel.addEventListener('change', () => { S.seats[+sel.dataset.seat] = sel.value; saveSettings(); render(); }));
   document.querySelectorAll('[data-lever]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.lever, sw.checked)));
   on('#startBtn', startGame);
@@ -1239,6 +1249,7 @@ function bindPanel() {
   on('#againBtn', () => { app.st = null; store.del('catan.game'); if (app.net) leaveRoom(); else render(); });
   on('#quitBtn', () => openSheet(`<div class="sheet-h"><span class="h">Quit this game?</span><button class="btn sm ghost" data-close>Keep playing</button></div><button class="btn block" id="quitYes">Quit</button>`, sh => sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); clearTimeout(app.botTimer); app.st = null; store.del('catan.game'); render(); })));
   on('#diceBtn', () => { const c = current(); if (c) diceSheet(c); });
+  on('.side-chart', b => ART.chartPop(b, 'Dice this game'));
   on('[data-feed]', () => { const c = current(); if (c) feedSheet(c); });
 }
 function playDev(k) {

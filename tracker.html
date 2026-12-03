@@ -13,7 +13,7 @@
     <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone@8.0.7/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <script src="js/engine.js?v=7"></script>
+    <script src="js/engine.js?v=8"></script>
     <script src="js/tracker-board.js?v=6"></script>
     <script src="js/weights.js?v=3"></script>
     <script src="js/advisor.js?v=2"></script>
@@ -21,7 +21,7 @@
     <script src="js/advice.js?v=1"></script>
     <script src="js/tracker-advice.js?v=1"></script>
     <script src="js/undo.js?v=1"></script>
-    <script src="js/board-art.js?v=5"></script>
+    <script src="js/board-art.js?v=6"></script>
     <script src="js/history.js?v=1"></script>
     <script src="js/winodds-model.js?v=1"></script>
     <script src="js/winodds.js?v=1"></script>
@@ -29,7 +29,7 @@
     <script type="module" src="js/account.js?v=2"></script>
     <!-- same look as Online play: its colours, panels, buttons, switches and board art -->
     <link rel="stylesheet" href="css/table.css?v=1">
-    <link rel="stylesheet" href="css/style.css?v=22">
+    <link rel="stylesheet" href="css/style.css?v=23">
     <style>
         html, body { margin: 0; height: 100%; }
         body { overflow: hidden; -webkit-tap-highlight-color: transparent; background: #5a3820; }
@@ -185,7 +185,7 @@ const DiceBars = ({ rolls, total }) => {
     const pct = n => total ? rolls[n] / total * 100 : 0;
     const top = Math.max(17, ...NUMS.map(pct));
     return (
-        <div data-chart>
+        <div data-chart onClick={e => ART.chartPop(e.currentTarget, 'Dice this game')}>
             <div className="chart">
                 <div className="plot" dangerouslySetInnerHTML={{__html: NUMS.map(n => `<i class="a" title="${n}: ${rolls[n]} of ${total}" style="height:${pct(n) / top * 100}%"></i>`).join('') + window.CatanArt.diceCurve(top)}}/>
                 <div className="lbls">{NUMS.map(n => <div key={n} className="bar"><b>{n}</b></div>)}</div>
