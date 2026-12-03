@@ -196,6 +196,34 @@
   function publicVP(st, p) { return count(st, p, 1) + 2 * count(st, p, 2) + (st.longest.p === p ? 2 : 0) + (st.army.p === p ? 2 : 0); }
   function vp(st, p) { return publicVP(st, p) + st.players[p].vpCards; }
   function log(st, e) { e.n = st.logN = (st.logN || 0) + 1; st.log.push(e); if (st.log.length > 40) st.log.splice(0, st.log.length - 40); }
+
+  // ------------------------------------------------------------ game stats (Tim 2026-12-03)
+  // st.stats[p] = public counters (nothing a table couldn't see: never which card a steal took).
+  // st.hist = one row per finished turn for the time charts: [turn player (-1 = after setup), roll sum (0 = none),
+  // then HIST.length numbers per player]. st.histVp = hidden point cards per row (view drops it until game over).
+  // All created on first use, so old saves load; null = don't record (computer look-ahead copies set that).
+  const HIST = ['vp', 'got', 'hand', 'blk', 'stolen', 'disc', 'road', 'town', 'city', 'kn', 'buy', 'len'];
+  function newStats() {
+    return { got: [0, 0, 0, 0, 0], blk: [0, 0, 0, 0, 0], robbed: 0, stole: 0, monoLost: 0, monoGot: 0, yop: 0, disc: 0, discN: 0,
+      bank: 0, port: 0, deal: 0, offer: 0, buy: 0, play: { K: 0, R: 0, P: 0, M: 0 }, sev: 0 };
+  }
+  function stats(st) {
+    if (st.stats === null) return null;
+    if (!st.stats) st.stats = st.players.map(newStats);
+    return st.stats;
+  }
+  function stat(st, p) { const S = stats(st); return S && S[p]; }
+  function snap(st, p) {
+    const S = stats(st); if (!S) return;
+    if (!st.hist) { st.hist = []; st.histVp = []; }
+    const row = [p, st.dice ? st.dice[0] + st.dice[1] : 0];
+    st.players.forEach((P, i) => {
+      const s = S[i];
+      row.push(publicVP(st, i), sum(s.got), sum(P.res), sum(s.blk), s.robbed + s.monoLost, s.disc,
+        st.eOwner.filter(o => o === i).length, count(st, i, 1), count(st, i, 2), P.knights, s.buy, (st.roadLen || [])[i] || 0);
+    });
+    st.hist.push(row); st.histVp.push(st.players.map(P => P.vpCards));
+  }
   function farEnough(st, v) { return st.vOwner[v] < 0 && geo(st).V[v].adj.every(u => st.vOwner[u] < 0); }
   function portsOf(st, p) {
     const out = new Set();
@@ -244,14 +272,18 @@
   function checkWin(st) {
     if (st.phase === 'over') return;
     const p = st.turn;
-    if (vp(st, p) >= st.rules.vp) { st.winner = p; st.phase = 'over'; log(st, { k: 'win', p }); }
+    if (vp(st, p) >= st.rules.vp) { st.winner = p; st.phase = 'over'; log(st, { k: 'win', p }); snap(st, p); }
   }
 
   function produce(st, roll) {
     const want = st.players.map(() => [0, 0, 0, 0, 0]);
     st.hexNum.forEach((num, h) => {
-      if (num !== roll || h === st.robber) return;
-      const r = st.hexRes[h];
+      if (num !== roll) return;
+      const r = st.hexRes[h], S = h === st.robber ? stats(st) : null;
+      if (h === st.robber) { // the robber's tile pays nothing: count what each player lost to it
+        if (S) for (const v of geo(st).hexVerts[h]) if (st.vOwner[v] >= 0) S[st.vOwner[v]].blk[r] += st.vLevel[v];
+        return;
+      }
       for (const v of geo(st).hexVerts[h]) if (st.vOwner[v] >= 0) want[st.vOwner[v]][r] += st.vLevel[v];
     });
     const got = st.players.map(() => [0, 0, 0, 0, 0]);
@@ -263,6 +295,7 @@
       // short bank, several takers: nobody gets that resource
     }
     got.forEach((g, p) => g.forEach((c, r) => { st.players[p].res[r] += c; st.bank[r] -= c; }));
+    const S = stats(st); if (S) got.forEach((g, p) => g.forEach((c, r) => { S[p].got[r] += c; }));
     return got;
   }
 
@@ -300,6 +333,7 @@
     } else nextTurn(st);
   }
   function nextTurn(st) {
+    snap(st, st.turn);
     st.turn = (st.turn + 1) % st.n; st.turns++; st.phase = 'roll'; st.devUsed = false; st.offers = 0; st.offered = [];
     st.players.forEach(Q => { Q.fresh = []; }); st.dice = null;
     if (st.turns >= st.rules.maxTurns) { // safety valve for endless games: most points wins
@@ -325,6 +359,7 @@
         if (!canPay(P.res, a.cards)) fail('You don\'t have those');
         pay(st, seat, a.cards); delete st.discard[seat];
         log(st, { k: 'discard', p: seat, c: sum(a.cards) });
+        { const s = stat(st, seat); if (s) { s.disc += sum(a.cards); s.discN++; } }
         if (!Object.keys(st.discard).length) { st.discard = null; st.phase = 'robber'; }
         return st;
       }
@@ -358,12 +393,13 @@
       const second = st.step >= st.n, gain = [0, 0, 0, 0, 0];
       if (second) geo(st).V[a.v].hexes.forEach(h => { const r = st.hexRes[h]; if (r >= 0 && st.bank[r] > 0) { st.players[p].res[r]++; st.bank[r]--; gain[r]++; } });
       log(st, { k: 'settle', p, v: a.v, setup: 1, gain: second ? gain : null });
+      { const s = stat(st, p); if (s) gain.forEach((c, r) => { s.got[r] += c; }); }
       return st;
     }
     if (a.t !== 'road' || !(a.e >= 0 && a.e < geo(st).E.length) || st.eOwner[a.e] >= 0 || !geo(st).E[a.e].v.includes(st.lastV)) fail('Put the road next to your new town');
     st.eOwner[a.e] = p; st.sub = 'settle'; st.lastV = -1; st.step++;
     log(st, { k: 'road', p, e: a.e, setup: 1 });
-    if (st.step >= st.order.length) { st.phase = 'roll'; st.turn = st.order[0]; updateLongest(st); }
+    if (st.step >= st.order.length) { st.phase = 'roll'; st.turn = st.order[0]; updateLongest(st); snap(st, -1); }
     return st;
   }
 
@@ -372,6 +408,7 @@
     const d =[1 + Math.floor(rnd(st) * 6), 1 + Math.floor(rnd(st) * 6)], t = d[0] + d[1];
     st.dice = d; st.rolls[t]++;
     if (t === 7) {
+      { const s = stat(st, st.turn); if (s) s.sev++; }
       const dis = {};
       st.players.forEach((P, i) => { const c = sum(P.res); if (c > 7) dis[i] = Math.floor(c / 2); });
       log(st, { k: 'roll', p: st.turn, d, gain: null });
@@ -412,6 +449,7 @@
       const R = st.players[from].res, tot = sum(R); let k = Math.floor(rnd(st) * tot);
       for (let r = 0; r < 5; r++) { if (k < R[r]) { got = r; break; } k -= R[r]; }
       R[got]--; st.players[p].res[got]++;
+      const S = stats(st); if (S) { S[from].robbed++; S[p].stole++; }
     }
     log(st, { k: 'robber', p, h: a.h, from, r: got });
     st.phase = st.robberBack;
@@ -424,6 +462,7 @@
     if (st.devUsed) fail('One development card per turn');
     if (!['K', 'R', 'P', 'M'].includes(a.card) || playable(st, p, a.card) < 1) fail('You can\'t play that card now');
     P.dev.splice(P.dev.indexOf(a.card), 1); st.devUsed = true;
+    const S = stats(st); if (S) S[p].play[a.card]++;
     if (a.card === 'K') {
       P.knights++;
       if (P.knights >= 3 && P.knights > st.army.size && st.army.p !== p) { const from = st.army.p; st.army = { p, size: P.knights }; log(st, { k: 'army', p, from }); }
@@ -441,10 +480,12 @@
       const need = [0, 0, 0, 0, 0]; want.forEach(r => need[r]++);
       if (!need.every((c, r) => st.bank[r] >= c)) fail('The bank is out of that');
       want.forEach(r => { P.res[r]++; st.bank[r]--; });
+      if (S) S[p].yop += 2;
       log(st, { k: 'play', p, card: 'P', got: want });
     } else {
       const r = a.r1; if (!(r >= 0 && r < 5)) fail('Pick a resource');
-      let n = 0; st.players.forEach((Q, i) => { if (i !== p) { n += Q.res[r]; Q.res[r] = 0; } });
+      let n = 0; st.players.forEach((Q, i) => { if (i !== p) { n += Q.res[r]; if (S) S[i].monoLost += Q.res[r]; Q.res[r] = 0; } });
+      if (S) S[p].monoGot += n;
       P.res[r] += n;
       log(st, { k: 'play', p, card: 'M', r, n });
     }
@@ -477,6 +518,7 @@
         if (!canPay(P.res, COST.dev)) fail('Need sheep, wheat, ore');
         pay(st, p, COST.dev); const c = st.deck.pop(); P.dev.push(c); P.fresh.push(c);
         if (c === 'V') P.vpCards++;
+        { const s = stat(st, p); if (s) s.buy++; }
         log(st, { k: 'buy', p }); break;
       }
       case 'play': return playDev(st, p, a);
@@ -487,6 +529,7 @@
         if (P.res[g] < k) fail('Need ' + k + ' ' + RES[g]);
         if (st.bank[w] < 1) fail('The bank is out of ' + RES[w]);
         P.res[g] -= k; st.bank[g] += k; P.res[w]++; st.bank[w]--;
+        { const s = stat(st, p); if (s) { if (k < 4) s.port++; else s.bank++; } }
         log(st, { k: 'bank', p, give: g, c: k, get: w }); break;
       }
       case 'offer': {
@@ -494,6 +537,7 @@
         if (a.give.some((c, r) => c && a.get[r])) fail('Don\'t ask for what you give');
         if (!canPay(P.res, a.give)) fail('You don\'t have those');
         if (st.offers >= 3) fail('Three offers a turn');
+        { const s = stat(st, p); if (s) s.offer++; }
         st.offers++; (st.offered || (st.offered = [])).push(offerKey(a.give, a.get)); // this turn's offers, so computers don't repeat one
         const resp = st.players.map((Q, i) => (i === p ? false : canPay(Q.res, a.get) ? null : false));
         st.offer = { from: p, give: a.give.slice(), get: a.get.slice(), resp, stage: 'ask' };
@@ -535,6 +579,7 @@
     if (!canPay(A.res, o.give) || !canPay(B.res, o.get)) fail('Someone no longer has the cards');
     for (let r = 0; r < 5; r++) { A.res[r] += o.get[r] - o.give[r]; B.res[r] += o.give[r] - o.get[r]; }
     log(st, { k: 'deal', p: o.from, with: a.with, give: o.give, get: o.get });
+    { const S = stats(st); if (S) { S[o.from].deal++; S[a.with].deal++; } }
     st.offer = null; st.phase = 'main';
     checkWin(st);
     return st;
@@ -549,7 +594,7 @@
     g.deck = st.deck.length;
     g.players.forEach((P, i) => { P.res = sum(st.players[i].res); P.dev = st.players[i].dev.length; P.fresh = st.players[i].fresh.length; P.vpCards = 0; });
     g.log.forEach(e => { if (e.k === 'robber') e.r = e.from >= 0 ? -2 : -1; });
-    if (g.phase !== 'over') g.winner = -1;
+    if (g.phase !== 'over') { g.winner = -1; delete g.histVp; }
     else {
       // game over: everything is shown, so the end screen can say how close it was (Tim 2026-11-25)
       g.players.forEach((P, i) => { P.vpCards = st.players[i].vpCards; });
@@ -559,7 +604,7 @@
   }
 
   const api = { RES, COST, PIECES, DEV, DEV_BIG, COLORS, G, BIG, geo, build, BEGIN_PORTS, HEXES, pips, hexAdj, newGame, apply, actors, vp, publicVP, rate, portsOf,
-    robberHexes, canBuildAny,
+    robberHexes, canBuildAny, HIST, stats,
     roadOk, settleOk, legalRoads, legalSettles, setupSpots, farEnough, playable, longestRoad, victims, view, sum, canPay, offerKey,
     roadsLeft, settlesLeft, citiesLeft, rnd, BEGIN_RES, BEGIN_NUM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CatanEngine = api;

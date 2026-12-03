@@ -290,6 +290,7 @@
       longest: Object.assign({}, st.longest), army: Object.assign({}, st.army), roadLen: (st.roadLen || []).slice(),
       log: [], offered: (st.offered || []).slice(), build: st.build ? { queue: st.build.queue.slice() } : st.build,
       discard: st.discard ? Object.assign({}, st.discard) : st.discard,
+      stats: null, hist: null, histVp: null, // look-ahead copies must not count into the real game's stats
     });
   }
   // road distance from a set of networks to every corner (through empty edges, not through others' towns)

@@ -54,3 +54,9 @@
 - **Built:** `js/ai.js` Hard section (v4); `tests/arena.js` (seeded, seat-rotated, Wilson 95%), frozen `tests/baseline-ai.js`, `tests/arena-stats.js`, `tests/ai-speed.js`, `tests/ai-fair.test.js`; `js/strength.js` regenerated (v3); `docs/ai-strength.md`.
 - **Verified:** old vs old 25.0 % (400 g); new vs 3 old Hard 45.9 % (43.1–48.7, 1200 g); 3p 52.2 % (49.0–55.5, 900 g); 86/86 unit tests (fair-play test also catches a deliberately peeking computer); page headless WebKit 393 + 1440: 12–16 turns vs three Hard, no console errors, no overflow; `tools/ui-soak.mjs` 2 whole 4p games, 0 illegal moves.
 - **Open:** see progress.md NOT verified (no human games, real iPhone speed, online room, win-odds model fitted on old Hard).
+
+## 2026-12-03 — game stats + time charts (builder, branch `stats`, manager brief)
+- **Asked (Tim):** "Add data on more things like total resources blocked by rober, times stollen, etc. As well as time charts where you can see how a variety of things and quantity changed/grew for each player throughout the game (and if you hover over a specific point it maybe shows details on it."
+- **Built:** engine `st.stats` (public counters per player) + `st.hist` (one row per finished turn) + `st.histVp` (hidden points, view drops it until game over), all created on first use (old saves load); ai.js look-ahead copies set them to null. New `js/stats.js` + `css/stats.css`: "Stats" sheet = measure picker + one line per player + hover/tap tooltip + counts table. Buttons: "Stats" next to "Dice" in the table bar, and in the end screen heading next to "New game".
+- **Verified:** `tests/stats.test.js` (8; 7 failed on the old engine, the 8th passes vacuously there), 94/94 tests; headless WebKit whole games 4p + 6p at 393×659 and 1440×900, end screen + mid-game, tooltip by hover (laptop) and tap (phone), no console errors, no page or sheet overflow.
+- **Open (Tim's call):** placement, measure list, wording, table rows; see progress.md Decisions.

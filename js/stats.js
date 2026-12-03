@@ -1,0 +1,123 @@
+// Game stats sheet: a time chart (one line per player, a measure picked from a list, hover / tap a turn for
+// details) and a table of counts per player. Tim 2026-12-03: "Add data on more things like total resources
+// blocked by rober, times stollen, etc. As well as time charts where you can see how a variety of things and
+// quantity changed/grew for each player throughout the game (and if you hover over a specific point it maybe
+// shows details on it."
+// Reads only the public view (g.stats, g.hist from js/engine.js); g.histVp (hidden point cards) exists only at
+// game over, so mid-game "Points" are the points everyone can see.
+(function (root) {
+  'use strict';
+  const E = root.CatanEngine;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const MEASURES = [
+    ['vp', 'Points'], ['got', 'Collected'], ['hand', 'Cards in hand'], ['blk', 'Blocked by robber'], ['stolen', 'Cards stolen'],
+    ['disc', 'Discarded on 7s'], ['road', 'Roads'], ['town', 'Towns'], ['city', 'Cities'], ['kn', 'Knights'], ['buy', 'Dev cards bought'], ['len', 'Road length'],
+  ];
+  let pick = 'vp';
+
+  // value of measure k for player p at history row i
+  function val(g, i, p, k) {
+    const H = E.HIST, row = g.hist[i];
+    let v = row[2 + p * H.length + H.indexOf(k)];
+    if (k === 'vp' && g.histVp && g.histVp[i]) v += g.histVp[i][p] || 0;
+    return v;
+  }
+  // what the turn's player did in row i (from the change since the row before)
+  function didText(g, i) {
+    const p = g.hist[i][0]; if (p < 0 || i < 1) return '';
+    const d = k => val(g, i, p, k) - val(g, i - 1, p, k), out = [];
+    const n = (x, one, many) => (x === 1 ? one : x + ' ' + many);
+    if (d('got') > 0) out.push('collected ' + d('got'));
+    if (d('town') > 0) out.push('built ' + n(d('town'), 'a town', 'towns'));
+    if (d('city') > 0) out.push('built ' + n(d('city'), 'a city', 'cities'));
+    if (d('road') > 0) out.push(n(d('road'), 'a road', 'roads'));
+    if (d('buy') > 0) out.push('bought ' + n(d('buy'), 'a card', 'cards'));
+    if (d('kn') > 0) out.push('played a knight');
+    if (d('blk') > 0) out.push(d('blk') + ' blocked');
+    if (d('stolen') > 0) out.push('lost ' + d('stolen') + ' to theft');
+    return out.join(', ');
+  }
+
+  function sheetHTML(g, seat, colorOf, resIcon) {
+    if (!g.hist || !g.hist.length) return `<div class="stats"><div class="small muted">Charts start once setup is done.</div>${tableHTML(g, seat, colorOf, resIcon)}</div>`;
+    const sel = `<select class="inp st-pick" aria-label="Measure">${MEASURES.map(([k, l]) => `<option value="${k}" ${k === pick ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    return `<div class="stats"><div class="st-chart"><div class="st-top">${sel}<span class="small muted st-note">${g.phase === 'over' ? '' : 'shown points only'}</span></div>
+      <div class="st-plot"></div><div class="st-legend"></div></div>${tableHTML(g, seat, colorOf, resIcon)}</div>`;
+  }
+
+  function tableHTML(g, seat, colorOf, resIcon) {
+    const S = g.stats; if (!S) return '<div class="small muted">No counts yet.</div>';
+    const order = [seat, ...g.players.map((_, i) => i).filter(i => i !== seat)].filter(i => i >= 0 && g.players[i]);
+    const tot = a => a.reduce((x, y) => x + y, 0);
+    const rows = [
+      ['Collected', i => tot(S[i].got), 'b'],
+      ...[0, 1, 2, 3, 4].map(r => [resIcon(r), i => S[i].got[r], 'sub']),
+      ['Blocked by robber', i => tot(S[i].blk)],
+      ['Robbed (cards lost)', i => S[i].robbed],
+      ['Stole', i => S[i].stole],
+      ['Lost to monopoly', i => S[i].monoLost],
+      ['Discarded on 7s', i => S[i].disc],
+      ['Rolled 7', i => S[i].sev],
+      ['Bank trades 4:1', i => S[i].bank],
+      ['Harbour trades', i => S[i].port],
+      ['Player trades', i => S[i].deal],
+      ['Offers made', i => S[i].offer],
+      ['Dev cards bought', i => S[i].buy],
+      ['Knights', i => S[i].play.K],
+      ['Road building', i => S[i].play.R],
+      ['Year of plenty', i => S[i].play.P],
+      ['Monopoly', i => S[i].play.M],
+      ['Took by monopoly', i => S[i].monoGot],
+      ['Road length', i => (g.roadLen || [])[i] || 0],
+    ];
+    const head = `<tr><th></th>${order.map(i => `<th title="${esc(g.players[i].name)}"><i class="pc" style="background:${colorOf(i)}"></i><span>${esc(g.players[i].name)}</span></th>`).join('')}</tr>`;
+    const body = rows.map(([l, f, cls]) => `<tr class="${cls || ''}"><td>${l}</td>${order.map(i => { const v = f(i); return `<td class="${v ? '' : 'zero'}">${v}</td>`; }).join('')}</tr>`).join('');
+    return `<table class="st-tab">${head}${body}</table>`;
+  }
+
+  // draws the chart for the picked measure at the box's real width, and wires hover / tap
+  function mount(sh, g, seat, colorOf) {
+    const sel = sh.querySelector('.st-pick'); if (!sel) return;
+    sel.addEventListener('change', () => { pick = sel.value; draw(sh, g, seat, colorOf); });
+    draw(sh, g, seat, colorOf);
+  }
+
+  function draw(sh, g, seat, colorOf) {
+    const box = sh.querySelector('.st-plot'), k = pick, H = g.hist, N = H.length, n = g.players.length;
+    const W = Math.max(260, box.clientWidth || 340), Hh = root.matchMedia && root.matchMedia('(min-width: 900px)').matches ? 380 : 190;
+    const L = 30, R = 10, T = 10, B = 24, pw = W - L - R, ph = Hh - T - B;
+    let max = 1; for (let i = 0; i < N; i++) for (let p = 0; p < n; p++) max = Math.max(max, val(g, i, p, k));
+    const step = [1, 2, 5, 10, 20, 25, 50, 100].find(s => max / s <= 5) || 100, top = Math.ceil(max / step) * step;
+    const x = i => L + (N > 1 ? i / (N - 1) : 0.5) * pw, y = v => T + ph - v / top * ph;
+    let grid = '';
+    for (let v = 0; v <= top; v += step) grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="st-grid"/><text x="${L - 5}" y="${y(v) + 3.5}" class="st-ax" text-anchor="end">${v}</text>`;
+    const xs = [1, 2, 5, 10, 20, 25, 50, 100].find(s => (N - 1) / s <= Math.floor(pw / 46)) || 100;
+    for (let i = 0; i < N; i += xs) grid += `<text x="${x(i)}" y="${Hh - 7}" class="st-ax" text-anchor="middle">${i === 0 ? 'Start' : i}</text>`;
+    // the viewer's line last so it sits on top
+    const order = g.players.map((_, p) => p).filter(p => p !== seat).concat(seat >= 0 && seat < n ? [seat] : []);
+    const lines = order.map(p => `<polyline class="st-line" fill="none" stroke="${colorOf(p)}" points="${H.map((_, i) => x(i).toFixed(1) + ',' + y(val(g, i, p, k)).toFixed(1)).join(' ')}"/>`).join('');
+    box.innerHTML = `<svg class="st-svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(MEASURES.find(m => m[0] === k)[1])} by turn">${grid}${lines}<g class="st-hov"></g><rect class="st-hit" x="${L - 8}" y="0" width="${pw + 16}" height="${Hh}" fill="transparent"/></svg><div class="st-tip" hidden></div>`;
+    const last = N - 1, note = sh.querySelector('.st-note'); if (note) note.hidden = k !== 'vp';
+    sh.querySelector('.st-legend').innerHTML = g.players.map((P, p) => `<span><i class="pc" style="background:${colorOf(p)}"></i>${esc(P.name)} <b>${val(g, last, p, k)}</b></span>`).join('');
+    const svg = box.querySelector('svg'), hov = svg.querySelector('.st-hov'), tip = box.querySelector('.st-tip');
+    const show = ev => {
+      const r = svg.getBoundingClientRect(), mx = ev.clientX - r.left;
+      const i = Math.max(0, Math.min(N - 1, Math.round((mx - L) / pw * (N - 1))));
+      const tp = H[i][0], roll = H[i][1];
+      hov.innerHTML = `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T + ph}" class="st-cross"/>` + order.map(p => `<circle cx="${x(i)}" cy="${y(val(g, i, p, k))}" r="4.5" fill="${colorOf(p)}" class="st-dot"/>`).join('');
+      const rows = g.players.map((P, p) => ({ p, v: val(g, i, p, k), d: i ? val(g, i, p, k) - val(g, i - 1, p, k) : 0 })).sort((a, b) => b.v - a.v);
+      const did = didText(g, i);
+      const head = i === 0 ? 'After setup' : `Turn ${i} · ${tp >= 0 ? esc(g.players[tp].name) : ''}${roll ? ' rolled ' + roll : ''}`;
+      tip.innerHTML = `<div class="st-th">${head}</div>${did ? `<div class="st-did">${esc(did)}</div>` : ''}${rows.map(o => `<div class="st-tr"><i class="pc" style="background:${colorOf(o.p)}"></i><span>${esc(g.players[o.p].name)}</span><b>${o.v}</b><em>${o.d ? (o.d > 0 ? '+' : '') + o.d : ''}</em></div>`).join('')}`;
+      tip.hidden = false;
+      const tw = tip.offsetWidth, bw = box.clientWidth;
+      let left = x(i) + 12; if (left + tw > bw) left = x(i) - 12 - tw; if (left < 0) left = Math.max(0, Math.min(bw - tw, x(i) - tw / 2));
+      tip.style.left = left + 'px';
+    };
+    const hit = svg.querySelector('.st-hit');
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
+    hit.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tip.hidden = true; hov.innerHTML = ''; } });
+  }
+
+  root.CatanStats = { sheetHTML, mount, MEASURES };
+})(window);
