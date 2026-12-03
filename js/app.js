@@ -736,7 +736,7 @@ function seatsHTML(c) {
     // beside the board with small labels under each number (CSS shows the labels only there)
     const won = g.phase === 'over' && g.winner === i && document.body.classList.contains('finale');
     return `<div class="opp${on ? ' on' : ''}${won ? ' won' : ''}" data-p="${i}" style="--pc:${colorOf(i)}">
-      <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}</div>
+      <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}${g.phase !== 'over' ? `<button class="blk${isBlocked(seat, i) ? ' on' : ''}" data-block="${i}" aria-pressed="${isBlocked(seat, i)}" aria-label="${isBlocked(seat, i) ? 'Unblock' : 'Block'} trade offers from ${esc(P.name)}" title="${isBlocked(seat, i) ? 'Trades from this player are declined. Tap to unblock' : 'Block trade offers from this player'}">⊘</button>` : ''}</div>
       <div class="opp-s"><span class="st pts" title="Points"><b class="vp">${vpOf(g, i, false)}</b><small>points</small></span><span title="Cards" class="st ct"><span class="sv"><i class="ic-card"></i><b>${P.res}</b></span><small>cards</small></span><span title="Development cards" class="st ct"><span class="sv"><i class="ic-dev"></i><b>${P.dev}</b></span><small>dev</small></span><span title="Knights played" class="st ct kn${P.knights ? '' : ' none'}"><span class="sv">⚔<b>${P.knights}</b></span><small>knights</small></span><span title="Longest consecutive road" class="st ct rd"><span class="sv"><i class="ic-road"></i><b>${(g.roadLen || [])[i] || 0}</b></span><small>road</small></span>${lr ? '<span class="aw" title="Longest Road"><span class="ab">LR</span><span class="af">Longest road</span></span>' : ''}${la ? '<span class="aw" title="Largest Army"><span class="ab">LA</span><span class="af">Largest army</span></span>' : ''}</div>
     </div>`;
   }).join('');
@@ -928,7 +928,7 @@ function panelHTML(c) {
     case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
     case 'trade': {
       const o = g.offer;
-      if (o.stage === 'ask' && o.from !== seat && wantsOn(seat, g) && !o.give.some((n, r) => n && wantsOf(seat, g)[r])) return `<div class="phase">${head('Trade offer')}<div class="small muted">Declined for you: it gives none of what you want.</div></div>`;
+      if (o.stage === 'ask' && o.from !== seat && filtered(g, seat, o)) return `<div class="phase">${head('Trade offer')}<div class="small muted">Declined for you: ${isBlocked(seat, o.from) ? 'you blocked ' + esc(g.players[o.from].name) : 'it gives none of what you want'}.</div></div>`;
       if (o.stage === 'ask') return `<div class="phase">${head('Trade offer')}<div class="offer">${offerText(g, o, seat)}</div><div class="row" style="margin-top:8px"><button class="btn primary grow" data-ans="1">Accept</button><button class="btn grow" data-ans="0">Decline</button></div></div>`;
       const yes = o.resp.map((r, i) => (r === true ? i : -1)).filter(i => i >= 0);
       const no = o.resp.map((r, i) => (r === false && i !== o.from ? i : -1)).filter(i => i >= 0);
@@ -1005,7 +1005,7 @@ function lobbyPanel() {
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function startGame() {
-  app.wants = {}; app.wantPick = false; // trade preferences are per game
+  app.wants = {}; app.wantPick = false; app.blocked = {}; // trade preferences and blocks are per game
   const n = S.n, seats = S.seats.slice(0, n);
   if (seats.includes('online')) { makeRoom(); return; }
   const nH = seats.filter((s, i) => i === 0 || s === 'human').length;
@@ -1232,11 +1232,13 @@ function autoWants(g, seat) {
 const wantsOf = (seat, g) => { const p = pickedWants(seat), a = autoWants(g, seat); return p.map((x, r) => x || a[r]); };
 // filter is on when you picked any kind, or Auto-preference is on (then even "needs nothing" declines all)
 const wantsOn = (seat, g) => pickedWants(seat).some(Boolean) || (!!S.autoWant && !!g && Array.isArray(g.players[seat].res));
+// Block (Tim 2026-12-03: "a "block" button by each opponent where you can auto decline any trade offers from
+// them no matter what"): per viewing seat, this game, memory only
+const isBlocked = (seat, p) => !!(app.blocked && app.blocked[seat] && app.blocked[seat][p]);
+const filtered = (g, seat, o) => isBlocked(seat, o.from) || (wantsOn(seat, g) && !o.give.some((n, r) => n && wantsOf(seat, g)[r]));
 function autoDecline(c) {
   const { g, seat } = c, o = g.offer;
-  if (!o || g.phase !== 'trade' || o.stage !== 'ask' || o.from === seat || !c.toAct.includes(seat) || app.coverFor >= 0 || !wantsOn(seat, g)) return;
-  const w = wantsOf(seat, g);
-  if (o.give.some((n, r) => n && w[r])) return;
+  if (!o || g.phase !== 'trade' || o.stage !== 'ask' || o.from === seat || !c.toAct.includes(seat) || app.coverFor >= 0 || !filtered(g, seat, o)) return;
   const key = `${g.log.length}:${o.from}:${o.give}:${o.get}`;
   if (app.autoNo === key) return;
   app.autoNo = key;
@@ -1333,6 +1335,7 @@ function bindPanel() {
   // Easy trade steps
   on('[data-etgo]', b => { app.et = { kind: b.dataset.etgo, step: 'give', give: [0, 0, 0, 0, 0], get: [0, 0, 0, 0, 0] }; app.mode = null; render(); });
   on('[data-etx]', () => { app.et = null; render(); });
+  on('[data-block]', (b, e) => { e.stopPropagation(); const c = current(); if (!c) return; const p = +b.dataset.block; app.blocked = app.blocked || {}; const m = app.blocked[c.seat] = Object.assign({}, app.blocked[c.seat]); m[p] = !m[p]; render(); });
   on('[data-want]', () => { app.wantPick = !app.wantPick; render(); });
   on('[data-wantr]', b => { const c = current(); if (!c) return; app.wants = app.wants || {}; const w = pickedWants(c.seat).slice(); w[+b.dataset.wantr] = !w[+b.dataset.wantr]; app.wants[c.seat] = w; render(); });
   on('[data-et]', b => {

@@ -50,5 +50,18 @@ for (const [label, hand, decline] of [['auto-needs', [3, 1, 1, 0, 0], false], ['
   check(`phone ${label}: ${decline ? 'declined' : 'shown'}`, ok, { ...m, errs });
   await ctx.close();
 }
+// Block: tap ⊘ on Bartholomew's card → his offer is declined, whatever it gives; ⊘ shows as on; others unaffected.
+for (const [vp, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }], ['laptop', { viewport: { width: 1440, height: 900 } }]]) {
+  const ctx = await b.newContext(opts);
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('s')) { localStorage.setItem('catan.game', s); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'normal' })); sessionStorage.setItem('s', '1'); } }, JSON.stringify(st));
+  const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(base + '#play'); await page.waitForSelector('[data-ans="1"]', { timeout: 10000 });
+  const fitsBefore = await page.evaluate(() => [...document.querySelectorAll('.opp .blk')].every(x => { const q = x.getBoundingClientRect(), o = x.closest('.opp').getBoundingClientRect(); return q.width > 0 && q.right <= o.right + 1; }));
+  await page.click('[data-block="1"]'); await page.waitForTimeout(300);
+  const m = await page.evaluate(() => { const o = window.__catan.current().g.offer; return { accept: !!document.querySelector('[data-ans="1"]'), myResp: o ? o.resp[0] : 'no offer', on: document.querySelectorAll('.opp .blk.on').length }; });
+  await page.screenshot({ path: `${outDir}/block-${vp}.png` });
+  check(`${vp} block: offer from blocked player declined`, fitsBefore && !m.accept && m.myResp !== null && m.myResp !== true && m.on === 1 && !errs.length, { fitsBefore, ...m, errs });
+  await ctx.close();
+}
 await b.close();
 process.exit(bad ? 1 : 0);

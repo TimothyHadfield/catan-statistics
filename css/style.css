@@ -259,6 +259,12 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .myvp b { font-size: 20px; } .myvp span { font-size: 10.5px; color: var(--muted); }
 .myvp .mykn { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--text, inherit); }
 /* cards in your hand (Tim 2026-12-03: "so you know if you're close to 7"); red once a 7 would make you give back */
+/* block trades from one opponent: small ⊘ at the end of the name row */
+.opp-n .blk { margin-left: auto; flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 12px; line-height: 1; padding: 0; cursor: pointer; display: grid; place-items: center; }
+.opp-n .blk.on { background: #c0392b; border-color: #ff8a7a; color: #fff; }
+@media (min-width: 900px) { .opp-n .blk { width: 22px; height: 22px; font-size: 14px; } }
+/* phones: no room in the name row, so ⊘ sits on the card's top-left edge (the LR/LA tags use the right) */
+@media (max-width: 899px) { .seats .opp { position: relative; } .opp-n .blk { position: absolute; top: -8px; left: 2px; width: 16px; height: 16px; font-size: 10.5px; background: rgba(15,17,23,.95); } .opp-n .blk.on { background: #c0392b; } }
 /* trade preference: narrow "want" button at the far left; wanted cards wear a ★ */
 .want-btn { flex: none; width: 30px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font: inherit; font-weight: 700; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1; }
 .want-btn span:first-child { font-size: 15px; }
