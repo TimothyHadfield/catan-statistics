@@ -1,0 +1,37 @@
+/* Stats sheet (js/stats.js): time chart + counts table. Uses style.css's tokens. */
+@media (min-width: 900px) {
+  .sheet:has(.stats) { width: min(980px, 94vw); max-height: 88vh; overflow-y: auto; }
+  .stats { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+}
+.stats .st-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.stats .st-pick { color: var(--text); font-weight: 650; font-size: 14px; min-height: 36px; padding: 5px 30px 5px 10px; appearance: none; -webkit-appearance: none;
+  background: var(--bg-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23969db4' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 10px center / 11px 8px; }
+.stats .st-note { margin-left: auto; }
+.stats .st-plot { position: relative; min-height: 190px; }
+.stats .st-svg { display: block; touch-action: pan-y; }
+.stats .st-grid { stroke: var(--line); stroke-width: 1; }
+.stats .st-ax { fill: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.stats .st-line { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.stats .st-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.stats .st-dot { stroke: var(--bg-soft); stroke-width: 2; }
+.stats .st-tip { position: absolute; top: 4px; z-index: 2; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; font-size: 12px; pointer-events: none; min-width: 130px; max-width: 220px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.stats .st-th { font-weight: 700; margin-bottom: 2px; }
+.stats .st-did { color: var(--muted); margin-bottom: 3px; }
+.stats .st-tr { display: flex; align-items: center; gap: 5px; line-height: 1.45; }
+.stats .st-tr span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats .st-tr b { font-variant-numeric: tabular-nums; }
+.stats .st-tr em { font-style: normal; color: var(--muted); width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+.stats .st-legend { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12.5px; margin: 4px 0 10px; }
+.stats .st-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.stats .pc { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.stats .st-tab { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+.stats .st-tab th { font-weight: 650; color: var(--muted); padding: 2px 1px 5px; text-align: center; }
+.stats .st-tab th span { display: block; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats .st-tab th:first-child { width: 38%; }
+.stats .st-tab td { padding: 3px 2px; border-top: 1px solid var(--line); text-align: center; font-variant-numeric: tabular-nums; }
+.stats .st-tab td:first-child { text-align: left; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats .st-tab td.zero { color: var(--muted); opacity: .6; }
+.stats .st-tab tr.b td { font-weight: 700; }
+.stats .st-tab tr.sub td { border-top: 0; padding-top: 0; padding-bottom: 0; }
+.stats .st-tab tr.sub td:first-child { padding-left: 14px; }
+.stats .st-tab .ri { width: 15px; height: 15px; vertical-align: -3px; }

@@ -845,7 +845,7 @@ function panelHTML(c) {
     };
     const rows = g.players.map((Q, i) => ({ i, vp: E.publicVP(g, i) + (Q.vpCards || 0) })).sort((a, b) => b.vp - a.vp)
       .map(x => `<div class="seat endrow"><i style="background:${colorOf(x.i)}"></i><span class="grow">${esc(g.players[x.i].name)}${x.i === w ? ' · winner' : ''}<span class="small muted bd">${parts(x.i)}</span><span class="eh small">${held(x.i)}</span></span><b class="num">${x.vp}</b></div>`).join('');
-    return `<div class="phase">${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn primary sm" id="againBtn">New game</button>`)}${rows}
+    return `<div class="phase">${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn primary sm" id="againBtn">New game</button>`)}${rows}
       <button class="btn sm block" id="diceBtn" style="margin-top:8px">Dice this game</button></div>`;
   }
   if (!mineTurn) {
@@ -1049,6 +1049,11 @@ const diceLiveHTML = c => `${allowed('chart') ? chartHTML(c.g) + '<div class="se
 function diceSheet(c) {
   openSheet(`<div class="sheet-h"><span class="h">Dice this game</span><button class="btn sm ghost" data-close>Close</button></div><div id="diceLive">${diceLiveHTML(c)}</div>`);
 }
+// game stats: time chart + counts per player (js/stats.js), from the public view; drawn once when opened
+function statsSheet(c) {
+  const ST = window.CatanStats; if (!ST) return;
+  openSheet(`<div class="sheet-h"><span class="h">Stats this game</span><button class="btn sm ghost" data-close>Close</button></div>${ST.sheetHTML(c.g, c.seat, colorOf, resIcon)}`, sh => ST.mount(sh, c.g, c.seat, colorOf));
+}
 // the table's recent events, for the full log sheet
 function feedLines(c, n) {
   const { g, seat } = c;
@@ -1145,7 +1150,7 @@ function renderMain() {
   $('#playView').hidden = app.tab !== 'play';
   $('#trackerView').hidden = app.tab !== 'tracker';
   $('#settingsView').hidden = app.tab !== 'settings';
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.src) f.src = 'tracker.html?v=14'; return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.src) f.src = 'tracker.html?v=15'; return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   const c = current();
   const lobby = app.net && (app.net.status === 'lobby' || app.net.status === 'joining');
@@ -1179,8 +1184,8 @@ function renderMain() {
   $('#mine').classList.toggle('won', !!ending && c.g.winner === c.seat);
   $('#panel').innerHTML = app.coverFor >= 0 ? `<div class="phase cover"><div class="h">Pass to ${esc(c.g.players[app.coverFor].name)}</div><button class="btn primary block" id="readyBtn" style="margin-top:10px">I'm ${esc(c.g.players[app.coverFor].name)}</button></div>` : ending ? finaleHTML(c) : panelHTML(c);
   if (app.coverFor < 0) $('#panel').insertAdjacentHTML('beforeend', sideHTML(c));
-  if (c.online && !ending) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><span class="grow">Room ${esc(app.net.code)}</span><button class="btn sm ghost" id="leaveBtn">Leave</button></div>`);
-  else if (!over) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><span class="grow"></span><button class="btn sm ghost" id="quitBtn">Quit game</button></div>`);
+  if (c.online && !ending) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">Room ${esc(app.net.code)}</span><button class="btn sm ghost" id="leaveBtn">Leave</button></div>`);
+  else if (!over) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow"></span><button class="btn sm ghost" id="quitBtn">Quit game</button></div>`);
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));
   bindPanel();
   fxStep(c); // after the panel and seats are drawn: the dice sit over the new panel, cards fly to the new seats
@@ -1250,6 +1255,7 @@ function bindPanel() {
   on('#quitBtn', () => openSheet(`<div class="sheet-h"><span class="h">Quit this game?</span><button class="btn sm ghost" data-close>Keep playing</button></div><button class="btn block" id="quitYes">Quit</button>`, sh => sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); clearTimeout(app.botTimer); app.st = null; store.del('catan.game'); render(); })));
   on('#diceBtn', () => { const c = current(); if (c) diceSheet(c); });
   on('.side-chart', b => ART.chartPop(b, 'Dice this game'));
+  on('#statsBtn', () => { const c = current(); if (c) statsSheet(c); });
   on('[data-feed]', () => { const c = current(); if (c) feedSheet(c); });
 }
 function playDev(k) {
