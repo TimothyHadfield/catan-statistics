@@ -889,7 +889,10 @@ function panelHTML(c) {
       // Advisor on: gold / silver outline on the #1 / #2 suggested purchase (js/advice.js buttons())
       const sug = adviceFor(c), pick = sug ? sug.btn : [];
       const ring = id => (pick[0] === id ? ' adv-g' : pick[1] === id ? ' adv-s' : '');
-      const b = (id, label, cost, ok) => `<button class="bld-btn${app.mode === id ? ' on' : ''}${ring(id)}" data-build="${id}" ${ok ? '' : 'disabled'}><span>${label}</span><span class="cost">${costHTML(cost)}</span></button>`;
+      // pieces left (15 roads, 5 towns, 4 cities; cards = deck): small corner number, "none left" at 0
+      const left = { road: E.roadsLeft(g, seat), settle: E.settlesLeft(g, seat), city: E.citiesLeft(g, seat), buy: typeof g.deck === 'number' ? g.deck : (g.deck || []).length };
+      const b = (id, label, cost, ok) => { const n = left[id], out = n <= 0;
+        return `<button class="bld-btn${app.mode === id ? ' on' : ''}${ring(id)}${out ? ' out' : ''}" data-build="${id}" ${ok && !out ? '' : 'disabled'} title="${out ? 'None left' : n + ' left'}"><span>${label}</span>${out ? '<span class="none-left" aria-label="none left">✕ none</span>' : `<span class="cost">${costHTML(cost)}</span><span class="left" aria-label="${n} left">${n}</span>`}</button>`; };
       const can = canBuild(g, seat), canR = can.road, canS = can.settle, canC = can.city, canD = can.buy;
       // placing a town: the two switches take the hint's place (the corners glow; Town again or Back cancels)
       const hint = app.mode === 'settle' || app.mode === 'road' ?`<div class="last small levers-line"><span class="levers">${levers(false)}</span><button class="link" id="cancelMode">cancel</button></div>`
