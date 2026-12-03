@@ -762,13 +762,16 @@ function mineHTML(c) {
   const et = app.et, offersLeft = Math.max(0, 3 - (g.offers || 0));
   const card = (n, r) => {
     const k = dis ? app.discard[r] : 0, left = n - k, at = `data-r="${r}" style="--rc:${RES_COL[r]}"`;
+    const wt = wantsOf(seat, g)[r], wAuto = !pickedWants(seat)[r]; // auto-only stars are hollow
+    const star = wt ? `<i class="wt-star${wAuto ? ' auto' : ''}" title="${wAuto ? 'Auto-preference wants this' : 'You want this'}">${wAuto ? '☆' : '★'}</i>` : '';
+    if (app.wantPick && !et && !dis) return `<button class="rc pick wt${!wAuto ? ' wt-on' : ''}${n ? '' : ' zero'}" ${at} data-wantr="${r}" aria-pressed="${!wAuto}" aria-label="Want ${RES[r]}">${resIcon(r)}<b>${n}</b>${star}</button>`;
     if (et) {
       const giving = et.step === 'give', gv = et.give[r], gt = et.get[r];
       const rate = et.kind === 'b' ? E.rate(g, seat, r) : 1;
       const ok = giving ? (et.kind === 'b' ? n >= rate : gv < n) : (!et.give[r] && (et.kind === 'p' || g.bank[r] > 0));
       return `<button class="rc pick et${n ? '' : ' zero'}${gv ? ' et-g' : ''}${gt ? ' et-w' : ''}" ${at} data-et="${r}" ${ok ? '' : 'disabled'} aria-label="${giving ? 'Give' : 'Want'} ${RES[r]}">${resIcon(r)}<b>${n}</b>${gv ? `<em>−${gv}</em>` : ''}${gt ? `<em class="plus">+${gt}</em>` : ''}${giving && et.kind === 'b' && n >= rate && !gv ? `<i class="et-rate">${rate}:1</i>` : ''}</button>`;
     }
-    if (!dis) return `<div class="rc${n ? '' : ' zero'}" ${at} aria-label="${RES_NAME[r]} ${n}">${resIcon(r)}<b>${n}</b></div>`;
+    if (!dis) return `<div class="rc${n ? '' : ' zero'}" ${at} aria-label="${RES_NAME[r]} ${n}${wt ? ', wanted' : ''}">${resIcon(r)}<b>${n}</b>${star}</div>`;
     return `<button class="rc pick${left ? '' : ' zero'}" ${at} data-pick="${r}" ${!left || full ? 'disabled' : ''} aria-label="Give back 1 ${RES[r]} (${left} left)">${resIcon(r)}<b>${left}</b>${k ? `<em>−${k}</em>` : ''}</button>`;
   };
   // cards in hand, always on show so you know when a 7 would cost you half (Tim 2026-12-03); red over 7
@@ -784,8 +787,12 @@ function mineHTML(c) {
     // while one is in use, the other turns into a cancel ✕
     etCol = `<div class="et-col">${et && et.kind === 'b' ? '<button class="et-btn et-x" data-etx aria-label="Cancel trade">✕</button>' : stepBtn('p', '⇄', 'Trade with players')}${et && et.kind === 'p' ? '<button class="et-btn et-x" data-etx aria-label="Cancel trade">✕</button>' : stepBtn('b', '4:1', 'Trade with the bank')}</div>`;
   }
+  // "want" button: tap, tap the kinds you want (★), "done"; offers giving none of them are declined for you
+  if (et || dis) app.wantPick = false;
+  const wOn = wantsOn(seat, g);
+  const wantBtn = `<button class="want-btn${app.wantPick ? ' picking' : wOn ? ' on' : ''}" data-want ${et || dis ? 'disabled' : ''} aria-pressed="${!!app.wantPick}" title="${app.wantPick ? 'Done' : 'Only show trades that give you these'}">${app.wantPick ? 'done' : `<span>${S.autoWant ? 'A' : '★'}</span>${wOn ? `<span class="wt-dots">${wantsOf(seat, g).map((x, r) => x ? `<i style="background:${RES_COL[r]}"></i>` : '').join('')}</span>` : '<small>want</small>'}`}</button>`;
   return `<div class="hand">
-    ${etCol}${P.res.map(card).join('')}
+    ${wantBtn}${etCol}${P.res.map(card).join('')}
     <div class="mycards${held > 7 ? ' over' : ''}" title="Cards in your hand"><b>${held}</b><span>cards</span></div>
     <div class="myvp" style="--pc:${colorOf(seat)}" title="Your points"><b>${vpOf(g, seat, true)}</b><span>${g.rules.vp !== 10 ? 'of ' + g.rules.vp : 'pts'}</span><span class="mykn myrd">${P.knights ? `<span title="Knights played">⚔${P.knights}</span> ` : ''}<span title="Your longest consecutive road"><i class="ic-road"></i>${(g.roadLen || [])[seat] || 0}</span></span></div>
   </div>
@@ -921,6 +928,7 @@ function panelHTML(c) {
     case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
     case 'trade': {
       const o = g.offer;
+      if (o.stage === 'ask' && o.from !== seat && wantsOn(seat, g) && !o.give.some((n, r) => n && wantsOf(seat, g)[r])) return `<div class="phase">${head('Trade offer')}<div class="small muted">Declined for you: it gives none of what you want.</div></div>`;
       if (o.stage === 'ask') return `<div class="phase">${head('Trade offer')}<div class="offer">${offerText(g, o, seat)}</div><div class="row" style="margin-top:8px"><button class="btn primary grow" data-ans="1">Accept</button><button class="btn grow" data-ans="0">Decline</button></div></div>`;
       const yes = o.resp.map((r, i) => (r === true ? i : -1)).filter(i => i >= 0);
       const no = o.resp.map((r, i) => (r === false && i !== o.from ? i : -1)).filter(i => i >= 0);
@@ -997,6 +1005,7 @@ function lobbyPanel() {
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function startGame() {
+  app.wants = {}; app.wantPick = false; // trade preferences are per game
   const n = S.n, seats = S.seats.slice(0, n);
   if (seats.includes('online')) { makeRoom(); return; }
   const nH = seats.filter((s, i) => i === 0 || s === 'human').length;
@@ -1188,6 +1197,7 @@ function settingsPanel() {
       <div class="set-row"><span class="grow">Weighted ${why('weighted')}</span><label class="switch"><input type="checkbox" data-sw="weighted" ${S.weighted ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Mine ${why('mine')}</span><label class="switch"><input type="checkbox" data-sw="mine" ${S.mine ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Advisor ${why('advisor')}</span><label class="switch"><input type="checkbox" data-sw="advisor" ${S.advisor ? 'checked' : ''}><span></span></label></div>
+      <div class="set-row"><span class="grow">Auto-preference<span class="sub">Offers to you are shown only if they give a resource you don't have or need more of to build or buy something; the rest are declined. ☆ marks those cards. Adds to your own ★ picks.</span></span><label class="switch"><input type="checkbox" data-sw="autoWant" ${S.autoWant ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Easy trade<span class="sub">Trade from your cards: tap ⇄ (players) or 4:1 (bank), tap what you give, "for", tap what you want, then offer.</span></span><label class="switch"><input type="checkbox" data-sw="easyTrade" ${S.easyTrade ? 'checked' : ''}><span></span></label></div>
     </div>
     <div class="phase"><div class="head"><span class="h">House rules</span></div>
@@ -1205,6 +1215,32 @@ function settingsPanel() {
 // ------------------------------------------------------------ render
 function render() {
   renderMain(); updateBack();
+}
+// Trade preferences (Tim 2026-12-03): the resources you want, per seat on this device for this game.
+// An offer to you that gives you none of them is declined for you and never shown.
+// Auto-preference (Settings; Tim 2026-12-03: "only shows offers for resources that you either don't have, or
+// need more of to buy something"): a kind counts when you hold fewer than some build you can still make needs
+// (road, town, city, card; builds with no pieces / no cards left don't count). Added to your own picks.
+const pickedWants = seat => (app.wants && app.wants[seat]) || [false, false, false, false, false];
+function autoWants(g, seat) {
+  const P = g && g.players[seat];
+  if (!S.autoWant || !P || !Array.isArray(P.res)) return [false, false, false, false, false];
+  const deck = typeof g.deck === 'number' ? g.deck : (g.deck || []).length;
+  const builds = [[COST.road, E.roadsLeft(g, seat)], [COST.settle, E.settlesLeft(g, seat)], [COST.city, E.citiesLeft(g, seat)], [COST.dev, deck]].filter(([, left]) => left > 0);
+  return P.res.map((n, r) => n === 0 || builds.some(([cost]) => n < cost[r]));
+}
+const wantsOf = (seat, g) => { const p = pickedWants(seat), a = autoWants(g, seat); return p.map((x, r) => x || a[r]); };
+// filter is on when you picked any kind, or Auto-preference is on (then even "needs nothing" declines all)
+const wantsOn = (seat, g) => pickedWants(seat).some(Boolean) || (!!S.autoWant && !!g && Array.isArray(g.players[seat].res));
+function autoDecline(c) {
+  const { g, seat } = c, o = g.offer;
+  if (!o || g.phase !== 'trade' || o.stage !== 'ask' || o.from === seat || !c.toAct.includes(seat) || app.coverFor >= 0 || !wantsOn(seat, g)) return;
+  const w = wantsOf(seat, g);
+  if (o.give.some((n, r) => n && w[r])) return;
+  const key = `${g.log.length}:${o.from}:${o.give}:${o.get}`;
+  if (app.autoNo === key) return;
+  app.autoNo = key;
+  setTimeout(() => { const d = current(); if (d && d.g.offer && d.g.phase === 'trade' && d.toAct.includes(d.seat)) act({ t: 'answer', yes: false }); }, 0);
 }
 function renderMain() {
   document.body.dataset.tab = app.tab;
@@ -1236,6 +1272,7 @@ function renderMain() {
     $('#panel').innerHTML = lobby ? lobbyPanel() : newGamePanel();
     bindPanel(); return;
   }
+  autoDecline(c);
   drawStatic(c.g);
   const dl = $('#diceLive'); if (dl && !$('#sheet').hidden) dl.innerHTML = diceLiveHTML(c);
   drawLive(c);
@@ -1296,6 +1333,8 @@ function bindPanel() {
   // Easy trade steps
   on('[data-etgo]', b => { app.et = { kind: b.dataset.etgo, step: 'give', give: [0, 0, 0, 0, 0], get: [0, 0, 0, 0, 0] }; app.mode = null; render(); });
   on('[data-etx]', () => { app.et = null; render(); });
+  on('[data-want]', () => { app.wantPick = !app.wantPick; render(); });
+  on('[data-wantr]', b => { const c = current(); if (!c) return; app.wants = app.wants || {}; const w = pickedWants(c.seat).slice(); w[+b.dataset.wantr] = !w[+b.dataset.wantr]; app.wants[c.seat] = w; render(); });
   on('[data-et]', b => {
     const c = current(), et = app.et, r = +b.dataset.et; if (!c || !et) return;
     const g = c.g, P = g.players[c.seat];
