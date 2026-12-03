@@ -737,7 +737,7 @@ function seatsHTML(c) {
     const won = g.phase === 'over' && g.winner === i && document.body.classList.contains('finale');
     return `<div class="opp${on ? ' on' : ''}${won ? ' won' : ''}" data-p="${i}" style="--pc:${colorOf(i)}">
       <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}</div>
-      <div class="opp-s"><span class="st pts" title="Points"><b class="vp">${vpOf(g, i, false)}</b><small>points</small></span><span title="Cards" class="st ct"><span class="sv"><i class="ic-card"></i><b>${P.res}</b></span><small>cards</small></span><span title="Development cards" class="st ct"><span class="sv"><i class="ic-dev"></i><b>${P.dev}</b></span><small>dev</small></span><span title="Knights played" class="st ct kn${P.knights ? '' : ' none'}"><span class="sv">⚔<b>${P.knights}</b></span><small>knights</small></span>${lr ? '<span class="aw" title="Longest Road"><span class="ab">LR</span><span class="af">Longest road</span></span>' : ''}${la ? '<span class="aw" title="Largest Army"><span class="ab">LA</span><span class="af">Largest army</span></span>' : ''}</div>
+      <div class="opp-s"><span class="st pts" title="Points"><b class="vp">${vpOf(g, i, false)}</b><small>points</small></span><span title="Cards" class="st ct"><span class="sv"><i class="ic-card"></i><b>${P.res}</b></span><small>cards</small></span><span title="Development cards" class="st ct"><span class="sv"><i class="ic-dev"></i><b>${P.dev}</b></span><small>dev</small></span><span title="Knights played" class="st ct kn${P.knights ? '' : ' none'}"><span class="sv">⚔<b>${P.knights}</b></span><small>knights</small></span><span title="Longest consecutive road" class="st ct rd"><span class="sv"><i class="ic-road"></i><b>${(g.roadLen || [])[i] || 0}</b></span><small>road</small></span>${lr ? '<span class="aw" title="Longest Road"><span class="ab">LR</span><span class="af">Longest road</span></span>' : ''}${la ? '<span class="aw" title="Largest Army"><span class="ab">LA</span><span class="af">Largest army</span></span>' : ''}</div>
     </div>`;
   }).join('');
 }
@@ -764,7 +764,7 @@ function mineHTML(c) {
   return `<div class="hand">
     ${P.res.map(card).join('')}
     <div class="mycards${held > 7 ? ' over' : ''}" title="Cards in your hand"><b>${held}</b><span>cards</span></div>
-    <div class="myvp" style="--pc:${colorOf(seat)}" title="Your points"><b>${vpOf(g, seat, true)}</b><span>${g.rules.vp !== 10 ? 'of ' + g.rules.vp : 'pts'}</span>${P.knights ? `<span class="mykn" title="Knights played">⚔${P.knights}</span>` : ''}</div>
+    <div class="myvp" style="--pc:${colorOf(seat)}" title="Your points"><b>${vpOf(g, seat, true)}</b><span>${g.rules.vp !== 10 ? 'of ' + g.rules.vp : 'pts'}</span><span class="mykn myrd">${P.knights ? `<span title="Knights played">⚔${P.knights}</span> ` : ''}<span title="Your longest consecutive road"><i class="ic-road"></i>${(g.roadLen || [])[seat] || 0}</span></span></div>
   </div>
   ${devBtns ? `<div class="devs">${devBtns}</div>` : ''}`;
 }
@@ -1073,7 +1073,8 @@ function handsHTML(c) {
     const P = g.players[i], known = Array.isArray(P.res);
     const cells = known ? P.res.map((n, r) => `<span class="hc${n ? '' : ' zero'}" aria-label="${RES_NAME[r]} ${n}">${resIcon(r)}<b>${n}</b></span>`).join('')
       : `<span class="hc" aria-label="${P.res} cards"><i class="ic-card"></i><b>${P.res}</b></span>`;
-    return `<li><i class="pc" style="background:${colorOf(i)}"></i><span class="hn">${esc(P.name)}</span>${cells}</li>`;
+    const road = `<span class="hc hrd" title="Longest consecutive road" aria-label="Longest road ${(g.roadLen || [])[i] || 0}"><i class="ic-road"></i><b>${(g.roadLen || [])[i] || 0}</b></span>`;
+    return `<li><i class="pc" style="background:${colorOf(i)}"></i><span class="hn">${esc(P.name)}</span>${cells}${road}</li>`;
   }).join('')}</ul>`;
 }
 // dots (probability points) per resource: the board's totals, then each player's from their towns

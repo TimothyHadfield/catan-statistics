@@ -230,6 +230,10 @@ body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) 
 .ct { display: inline-flex; align-items: center; gap: 2px; }
 .ic-card, .ic-dev { width: 9px; height: 12px; border-radius: 2px; display: inline-block; background: #e9dcb4; box-shadow: 1.5px -1.5px 0 #a99a6c; }
 .ic-dev { background: #c9b6e8; box-shadow: 1.5px -1.5px 0 #7f6aa5; }
+.ic-road { width: 12px; height: 4px; border-radius: 1px; display: inline-block; background: #b07a3a; box-shadow: 0 0 0 1px #5a3a17; transform: rotate(-30deg); margin: 0 3px 0 1px; vertical-align: middle; }
+.myvp .myrd { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.hands .hrd { margin-left: auto; }
+@media (max-width: 899px) { .opp .rd { display: none !important; } }
 .aw { font-size: 10px; font-weight: 800; color: #1d1405; background: var(--accent-warm); border-radius: 4px; padding: 0 3px; }
 
 /* ---------- my hand ---------- */
