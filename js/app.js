@@ -793,8 +793,16 @@ function mineHTML(c) {
   // ★ want on top, "auto" (the Auto-preference setting, Tim 2026-12-03) under it; the cards show ★ / ☆
   const picked = pickedWants(seat).some(Boolean);
   const wantBtn = `<div class="want-col"><button class="want-btn${app.wantPick ? ' picking' : picked ? ' on' : ''}" data-want ${et || dis ? 'disabled' : ''} aria-pressed="${!!app.wantPick}" title="${app.wantPick ? 'Done' : 'Only show trades that give you these'}">${app.wantPick ? 'done' : '<span>★</span>'}</button><button class="want-btn auto-btn${S.autoWant ? ' on' : ''}" data-autowant aria-pressed="${!!S.autoWant}" title="Auto-preference: only offers giving what you lack or need to build">auto</button></div>`;
+  // laptop: the trade buttons move to the row under the cards (with the dev cards) so the cards keep their size
+  // (Tim 2026-12-03: "it's condensed the resources so you can hardly see them"); phone: left of the cards
+  const tools = wantBtn + etCol;
+  if (wideTable()) return `<div class="hand">${P.res.map(card).join('')}
+    <div class="mycards${held > 7 ? ' over' : ''}" title="Cards in your hand"><b>${held}</b><span>cards</span></div>
+    <div class="myvp" style="--pc:${colorOf(seat)}" title="Your points"><b>${vpOf(g, seat, true)}</b><span>${g.rules.vp !== 10 ? 'of ' + g.rules.vp : 'pts'}</span><span class="mykn myrd">${P.knights ? `<span title="Knights played">⚔${P.knights}</span> ` : ''}<span title="Your longest consecutive road"><i class="ic-road"></i>${(g.roadLen || [])[seat] || 0}</span></span></div>
+  </div>
+  <div class="row2"><div class="tools">${tools}</div>${devBtns ? `<div class="devs">${devBtns}</div>` : ''}</div>`;
   return `<div class="hand">
-    ${wantBtn}${etCol}${P.res.map(card).join('')}
+    ${tools}${P.res.map(card).join('')}
     <div class="mycards${held > 7 ? ' over' : ''}" title="Cards in your hand"><b>${held}</b><span>cards</span></div>
     <div class="myvp" style="--pc:${colorOf(seat)}" title="Your points"><b>${vpOf(g, seat, true)}</b><span>${g.rules.vp !== 10 ? 'of ' + g.rules.vp : 'pts'}</span><span class="mykn myrd">${P.knights ? `<span title="Knights played">⚔${P.knights}</span> ` : ''}<span title="Your longest consecutive road"><i class="ic-road"></i>${(g.roadLen || [])[seat] || 0}</span></span></div>
   </div>
@@ -1179,7 +1187,7 @@ function sideHTML(c) {
   const { g } = c;
   const mT = sideMin('table'), mC = sideMin('chart');
   return (allowed('table') ? (mT ? `<div class="phase side-only side-min" id="dotsBox"><span class="cap">Table</span>${minBtn('table', 'table', true)}</div>`
-      : `<div class="phase side-only side-box" id="dotsBox">${minBtn('table', 'table', false)}${dotsHTML(c, true)}</div>`) : '')
+      : `<div class="phase side-only side-box${mC || !allowed('chart') ? ' side-grow' : ''}" id="dotsBox">${minBtn('table', 'table', false)}${dotsHTML(c, true)}</div>`) : '')
     + (allowed('chart') ? (mC ? `<div class="phase side-only side-min sc-min"><span class="cap">Dice this game</span>${minBtn('chart', 'dice chart', true)}</div>`
       : `<div class="phase side-only side-chart side-box">${minBtn('chart', 'dice chart', false)}<div class="cap">Dice this game</div>${chartHTML(g)}</div>`) : '');
 }
@@ -1238,15 +1246,47 @@ const wantsOn = (seat, g) => pickedWants(seat).some(Boolean) || (!!S.autoWant &&
 // them no matter what"): per viewing seat, this game, memory only
 const isBlocked = (seat, p) => !!(app.blocked && app.blocked[seat] && app.blocked[seat][p]);
 const filtered = (g, seat, o) => isBlocked(seat, o.from) || (wantsOn(seat, g) && !o.give.some((n, r) => n && wantsOf(seat, g)[r]));
+// is an offer waiting on this seat that should be declined for it?
+const mustDecline = c => { const { g, seat } = c, o = g.offer; return !!o && g.phase === 'trade' && o.stage === 'ask' && o.from !== seat && c.toAct.includes(seat) && app.coverFor < 0 && filtered(g, seat, o); };
+// Tim 2026-12-03: "make sure the game just continues and doesn't wait on you for anything on an auto-decline".
+// Runs on every render whatever tab is open (render() calls it first), and keeps retrying every 1.2 s while
+// the offer still waits on you (an online send in flight or a busy moment used to drop the one try).
 function autoDecline(c) {
-  const { g, seat } = c, o = g.offer;
-  if (!o || g.phase !== 'trade' || o.stage !== 'ask' || o.from === seat || !c.toAct.includes(seat) || app.coverFor >= 0 || !filtered(g, seat, o)) return;
-  const key = `${g.log.length}:${o.from}:${o.give}:${o.get}`;
-  if (app.autoNo === key) return;
-  app.autoNo = key;
-  setTimeout(() => { const d = current(); if (d && d.g.offer && d.g.phase === 'trade' && d.toAct.includes(d.seat)) act({ t: 'answer', yes: false }); }, 0);
+  if (!c || !mustDecline(c)) return;
+  const o = c.g.offer, key = `${c.g.log.length}:${o.from}:${o.give}:${o.get}`, now = Date.now();
+  if (app.autoNo && app.autoNo.key === key && now - app.autoNo.t < 1200) return;
+  app.autoNo = { key, t: now };
+  setTimeout(() => {
+    const d = current(); if (!d || !mustDecline(d)) return;
+    act({ t: 'answer', yes: false }); // online with a send in flight, act() skips it; the retry below catches it
+    clearTimeout(app.autoNoTimer); app.autoNoTimer = setTimeout(() => autoDecline(current()), 1300);
+  }, 0);
 }
+// Laptop: the hand may reach left into the board column's empty bottom-right corner, but must stay clear of
+// the hex frame (flat-top hex: its right side slants out from the bottom edge to the right point). Caps #mine's
+// width so its top-left corner keeps 14 px from that slant; cards then shrink to fit (CSS flex).
+function fitHand() {
+  const m = $('#mine'), fr = document.querySelector('#board .frame');
+  if (!m) return;
+  m.style.maxWidth = '';
+  if (m.hidden || !fr || !document.body.classList.contains('at-table') || getComputedStyle(m).gridColumnStart === 'auto' || innerWidth < 900) return;
+  const panel = $('#panel').getBoundingClientRect();
+  for (let pass = 0; pass < 2; pass++) {
+    const f = fr.getBoundingClientRect(), r = m.getBoundingClientRect();
+    const W = f.width, H = f.height, cx = f.left + W / 2;
+    const d = f.bottom - r.top; // how far the hand's top reaches up into the frame's height
+    let edge = d <= 0 ? -Infinity : cx + W / 4 + (W / 4) * Math.min(1, d / (H / 2));
+    if (d > 0 && r.top < f.top) edge = f.right; // hand taller than the frame's lower half: keep right of it
+    const cap = Math.max(panel.width, r.right - (edge + 14));
+    m.style.maxWidth = Math.floor(cap) + 'px';
+  }
+}
+// same test as the CSS laptop layout (@media (min-width: 900px) and (min-height: 501px))
+const wideTable = () => matchMedia('(min-width: 900px) and (min-height: 501px)').matches;
+let wasWide = null;
+addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); } catch (e) {} });
 function renderMain() {
+  try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab;
   $('#playView').hidden = app.tab !== 'play';
   $('#trackerView').hidden = app.tab !== 'tracker';
@@ -1276,7 +1316,6 @@ function renderMain() {
     $('#panel').innerHTML = lobby ? lobbyPanel() : newGamePanel();
     bindPanel(); return;
   }
-  autoDecline(c);
   drawStatic(c.g);
   const dl = $('#diceLive'); if (dl && !$('#sheet').hidden) dl.innerHTML = diceLiveHTML(c);
   drawLive(c);
@@ -1284,6 +1323,7 @@ function renderMain() {
   const noHand = app.coverFor >= 0 || (over && !ending); // the end screen needs the room for the scores
   $('#mine').hidden = noHand; $('#mine').innerHTML = noHand ? '' : mineHTML(c);
   $('#mine').classList.toggle('won', !!ending && c.g.winner === c.seat);
+  fitHand();
   $('#panel').innerHTML = app.coverFor >= 0 ? `<div class="phase cover"><div class="h">Pass to ${esc(c.g.players[app.coverFor].name)}</div><button class="btn primary block" id="readyBtn" style="margin-top:10px">I'm ${esc(c.g.players[app.coverFor].name)}</button></div>` : ending ? finaleHTML(c) : panelHTML(c);
   if (app.coverFor < 0) $('#panel').insertAdjacentHTML('beforeend', sideHTML(c));
   if (c.online && !ending) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">Room ${esc(app.net.code)}</span><button class="btn sm ghost" id="leaveBtn">Leave</button></div>`);

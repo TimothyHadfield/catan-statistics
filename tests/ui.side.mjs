@@ -24,7 +24,7 @@ const b = await pw.webkit.launch({ headless: true });
 let bad = 0;
 for (const N of [6, 4]) for (const [w, h] of sizes) {
   const ctx = await b.newContext({ viewport: { width: w, height: h } });
-  await ctx.addInitScript(s => { if (!sessionStorage.getItem('s')) { localStorage.setItem('catan.game', s); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test' })); localStorage.removeItem('catan.sideMin'); sessionStorage.setItem('s', '1'); } }, JSON.stringify(crowded(N)));
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('s')) { localStorage.setItem('catan.game', s); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test', easyTrade: true })); localStorage.removeItem('catan.sideMin'); sessionStorage.setItem('s', '1'); } }, JSON.stringify(crowded(N)));
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(String(e)));
   await page.goto(base + '#play'); await page.waitForSelector('#endBtn'); await page.waitForTimeout(300);
   const m = await page.evaluate(() => {
@@ -33,7 +33,12 @@ for (const N of [6, 4]) for (const [w, h] of sizes) {
       const kids = [...o.querySelectorAll('.st, .aw')].filter(k => getComputedStyle(k).display !== 'none').every(k => { const q = k.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1 && q.bottom <= r.bottom + 1; });
       return { top: Math.round(r.top), bottom: Math.round(r.bottom), inCol: r.top >= sr.top - 10 && r.bottom <= sr.bottom + 1, underBoard: r.right > br.left + 1, kids, rows: Math.round(s.height) }; });
     const scrolls = S.scrollHeight > S.clientHeight + 1;
-    return { colH: Math.round(sr.height), scrolls, cards, bank: !!document.querySelector('.dots .db'), pageScroll: document.documentElement.scrollHeight > innerHeight + 1 };
+    // hand (Tim 2026-12-03): cards at least 48 px wide, and no hand corner inside the hex frame
+    const hand = document.querySelector('#mine'), hr = hand.getBoundingClientRect(), fr = document.querySelector('#board .frame').getBoundingClientRect();
+    const inHex = (x, y) => { const cx = fr.left + fr.width / 2, cy = fr.top + fr.height / 2, dx = Math.abs(x - cx), dy = Math.abs(y - cy); return dy <= fr.height / 2 && dx <= fr.width / 2 - (dy / (fr.height / 2)) * (fr.width / 4); };
+    const cardW = Math.min(...[...hand.querySelectorAll('.hand .rc')].map(x => x.getBoundingClientRect().width));
+    const handOk = cardW >= 48 && !inHex(hr.left, hr.top) && !inHex(hr.left, hr.bottom) && hr.right <= innerWidth + 1;
+    return { colH: Math.round(sr.height), scrolls, cards, handOk, cardW: Math.round(cardW), handLeft: Math.round(hr.left), bank: !!document.querySelector('.dots .db'), pageScroll: document.documentElement.scrollHeight > innerHeight + 1 };
   });
   const allIn = m.cards.every(c => c.inCol || m.scrolls) && m.cards.every(c => !c.underBoard && c.kids);
   const visibleNow = m.cards.filter(c => c.inCol).length;
@@ -45,12 +50,22 @@ for (const N of [6, 4]) for (const [w, h] of sizes) {
     await page.screenshot({ path: `${outDir}/side-${N}p-${w}x${h}-folded.png` });
     await page.click('[data-min="table"]'); await page.click('[data-min="chart"]'); await page.waitForTimeout(150);
     const u = await page.evaluate(() => ({ t: !!document.querySelector('#dotsBox .dots'), c: !!document.querySelector('.side-chart .chart, .side-chart svg') }));
-    fold = f.t && f.c && !f.pop && u.t && u.c ? 'ok' : JSON.stringify({ f, u });
+    // fold one: the other box must grow (Tim: "make the other boxes on the side menu really take space")
+    const hOf = () => page.evaluate(() => ({ t: document.querySelector('#dotsBox')?.getBoundingClientRect().height || 0, c: document.querySelector('.side-chart')?.getBoundingClientRect().height || 0 }));
+    const h0 = await hOf();
+    await page.click('[data-min="chart"]'); await page.waitForTimeout(150); const hT = await hOf();
+    await page.screenshot({ path: `${outDir}/side-${N}p-${w}x${h}-chartfolded.png` });
+    await page.click('[data-min="chart"]'); await page.click('[data-min="table"]'); await page.waitForTimeout(150); const hC = await hOf();
+    await page.screenshot({ path: `${outDir}/side-${N}p-${w}x${h}-tablefolded.png` });
+    await page.click('[data-min="table"]'); await page.waitForTimeout(150);
+    // each box takes the other's room (minus the ~34 px folded bar)
+    const grows = hT.t >= h0.t + h0.c - 45 && hC.c >= h0.c + h0.t - 45;
+    fold = f.t && f.c && !f.pop && u.t && u.c && grows ? 'ok' : JSON.stringify({ f, u, h0, hT, hC });
   }
   await page.screenshot({ path: `${outDir}/side-${N}p-${w}x${h}.png` });
-  const ok = allIn && m.bank && !m.pageScroll && fold === 'ok' && !errs.length;
+  const ok = allIn && m.handOk && m.bank && !m.pageScroll && fold === 'ok' && !errs.length;
   if (!ok) bad++;
-  console.log(`${N}p ${w}x${h} ${ok ? 'ok ' : 'FAIL'} cards visible ${visibleNow}/${m.cards.length} scrolls=${m.scrolls} bank=${m.bank} fold=${fold} pageScroll=${m.pageScroll} ${allIn ? '' : JSON.stringify(m.cards)} ${errs.join('|')}`);
+  console.log(`${N}p ${w}x${h} ${ok ? 'ok ' : 'FAIL'} hand ${m.handOk ? 'ok' : 'BAD'} card ${m.cardW}px · cards visible ${visibleNow}/${m.cards.length} scrolls=${m.scrolls} bank=${m.bank} fold=${fold} pageScroll=${m.pageScroll} ${allIn ? '' : JSON.stringify(m.cards)} ${errs.join('|')}`);
   await ctx.close();
 }
 await b.close();

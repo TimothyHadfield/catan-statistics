@@ -141,8 +141,20 @@ body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) 
   body.at-table .dots { font-size: 15px; }
   body.at-table .dots .dr { padding: 1px 0; }
   body.at-table .dots .dc .ri { width: 20px; height: 20px; }
-  body.at-table .mine .rc, body.at-table .mine .myvp, body.at-table .mine .mycards { height: 60px; }
-  body.at-table .mine .devs { max-width: none; }
+  /* your hand (Tim 2026-12-03: "it's condensed the resources so you can hardly see them ... You can bleed over
+     into the board area without getting too close to the actual board"): full-size cards, right-aligned, allowed
+     to reach left into the board column's empty bottom corner; js fitHand() caps the width so it stays clear
+     of the hex frame */
+  body.at-table .mine { grid-column: 2 / 4; grid-row: 2; justify-self: end; align-self: end; width: max-content; max-width: 100%; position: relative; z-index: 4; padding: 4px 0 10px; }
+  body.at-table .mine .hand { justify-content: flex-end; }
+  body.at-table .mine .rc { flex: 0 1 auto; width: 62px; min-width: 34px; max-width: none; height: 82px; } /* explicit width: WebKit sizes max-content from it, not from flex-basis */
+  body.at-table .mine .myvp { width: 60px; height: 82px; } body.at-table .mine .mycards { width: 50px; height: 82px; }
+  body.at-table .mine .devs { max-width: none; justify-content: flex-end; margin-top: 0; }
+  body.at-table .mine .row2 { display: flex; gap: 8px; margin-top: 6px; justify-content: flex-end; align-items: stretch; flex-wrap: wrap; }
+  body.at-table .mine .tools { display: flex; gap: 6px; flex: none; }
+  body.at-table .mine .tools .want-col, body.at-table .mine .tools .et-col { flex-direction: row; width: auto; height: 32px; gap: 4px; }
+  body.at-table .mine .tools .want-btn, body.at-table .mine .tools .et-btn { flex: none; width: 46px; height: 32px; }
+  body.at-table .mine .tools .et-btn.et-p { font-size: 17px; }
 }
 
 /* ---------- board art ---------- */
@@ -524,6 +536,23 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .side-min .cap { margin: 0; }
 .side-min .side-tg { position: static; }
 #dotsBox.side-box .dots .dw { padding-right: 28px; }
+/* chart folded (Tim 2026-12-03: "make the other boxes on the side menu really take space"): the table takes the
+   whole column, rows spread out and the text grows; table folded: the chart already fills the rest (flex 1) */
+@media (min-width: 900px) and (min-height: 501px) {
+  body.at-table .panel-col > #dotsBox.side-grow { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  body.at-table #dotsBox.side-grow .dots { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; font-size: 18px; }
+  body.at-table #dotsBox.side-grow .dots .dr { padding: 4px 0; }
+  body.at-table #dotsBox.side-grow .dots .dc .ri { width: 26px; height: 26px; }
+  body.at-table #dotsBox.side-grow .dots .dn { font-size: 15px; }
+  body.at-table #dotsBox.side-grow .dots .dn .pc { width: 18px; height: 18px; }
+  body.at-table .panel-col > .side-chart .chart { min-height: 0; }
+}
+/* short laptop screens: slightly shorter cards so the dice chart keeps some height */
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 700px) {
+  body.at-table .mine .rc, body.at-table .mine .myvp, body.at-table .mine .mycards { height: 64px; }
+  body.at-table .mine .tools .want-btn, body.at-table .mine .tools .et-btn, body.at-table .mine .tools .want-col, body.at-table .mine .tools .et-col { height: 28px; }
+  body.at-table .mine { padding-bottom: 6px; }
+}
 .dots .dn { display: flex; align-items: center; gap: 5px; font-size: 13px; }
 .dots .dn .pc { width: 14px; height: 14px; border: 1px solid #444; }
 .dots .dn small { color: var(--muted); font-size: 11px; }
