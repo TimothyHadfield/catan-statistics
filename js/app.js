@@ -790,7 +790,9 @@ function mineHTML(c) {
   // "want" button: tap, tap the kinds you want (★), "done"; offers giving none of them are declined for you
   if (et || dis) app.wantPick = false;
   const wOn = wantsOn(seat, g);
-  const wantBtn = `<button class="want-btn${app.wantPick ? ' picking' : wOn ? ' on' : ''}" data-want ${et || dis ? 'disabled' : ''} aria-pressed="${!!app.wantPick}" title="${app.wantPick ? 'Done' : 'Only show trades that give you these'}">${app.wantPick ? 'done' : `<span>${S.autoWant ? 'A' : '★'}</span>${wOn ? `<span class="wt-dots">${wantsOf(seat, g).map((x, r) => x ? `<i style="background:${RES_COL[r]}"></i>` : '').join('')}</span>` : '<small>want</small>'}`}</button>`;
+  // ★ want on top, "auto" (the Auto-preference setting, Tim 2026-12-03) under it; the cards show ★ / ☆
+  const picked = pickedWants(seat).some(Boolean);
+  const wantBtn = `<div class="want-col"><button class="want-btn${app.wantPick ? ' picking' : picked ? ' on' : ''}" data-want ${et || dis ? 'disabled' : ''} aria-pressed="${!!app.wantPick}" title="${app.wantPick ? 'Done' : 'Only show trades that give you these'}">${app.wantPick ? 'done' : '<span>★</span>'}</button><button class="want-btn auto-btn${S.autoWant ? ' on' : ''}" data-autowant aria-pressed="${!!S.autoWant}" title="Auto-preference: only offers giving what you lack or need to build">auto</button></div>`;
   return `<div class="hand">
     ${wantBtn}${etCol}${P.res.map(card).join('')}
     <div class="mycards${held > 7 ? ' over' : ''}" title="Cards in your hand"><b>${held}</b><span>cards</span></div>
@@ -1336,6 +1338,7 @@ function bindPanel() {
   on('[data-etgo]', b => { app.et = { kind: b.dataset.etgo, step: 'give', give: [0, 0, 0, 0, 0], get: [0, 0, 0, 0, 0] }; app.mode = null; render(); });
   on('[data-etx]', () => { app.et = null; render(); });
   on('[data-block]', (b, e) => { e.stopPropagation(); const c = current(); if (!c) return; const p = +b.dataset.block; app.blocked = app.blocked || {}; const m = app.blocked[c.seat] = Object.assign({}, app.blocked[c.seat]); m[p] = !m[p]; render(); });
+  on('[data-autowant]', () => setSetting('autoWant', !S.autoWant));
   on('[data-want]', () => { app.wantPick = !app.wantPick; render(); });
   on('[data-wantr]', b => { const c = current(); if (!c) return; app.wants = app.wants || {}; const w = pickedWants(c.seat).slice(); w[+b.dataset.wantr] = !w[+b.dataset.wantr]; app.wants[c.seat] = w; render(); });
   on('[data-et]', b => {

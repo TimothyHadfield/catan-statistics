@@ -266,6 +266,12 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 /* phones: no room in the name row, so ⊘ sits on the card's top-left edge (the LR/LA tags use the right) */
 @media (max-width: 899px) { .seats .opp { position: relative; } .opp-n .blk { position: absolute; top: -8px; left: 2px; width: 16px; height: 16px; font-size: 10.5px; background: rgba(15,17,23,.95); } .opp-n .blk.on { background: #c0392b; } }
 /* trade preference: narrow "want" button at the far left; wanted cards wear a ★ */
+.want-col { flex: none; width: 34px; display: flex; flex-direction: column; gap: 3px; }
+.want-col .want-btn { width: auto; flex: 1; min-height: 0; }
+.want-btn.auto-btn { font-size: 10px; letter-spacing: -.01em; }
+.want-btn.auto-btn.on { background: #f2c14e; border-color: #f2c14e; color: #1a1408; }
+@media (min-width: 900px) { .want-col { width: 40px; } .want-btn.auto-btn { font-size: 11px; } }
+@media (max-width: 360px) { .want-col { width: 28px; } .want-btn.auto-btn { font-size: 8.5px; } }
 .want-btn { flex: none; width: 30px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font: inherit; font-weight: 700; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1; }
 .want-btn span:first-child { font-size: 15px; }
 .want-btn small { font-size: 9px; }

@@ -41,9 +41,10 @@ for (const [vp, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wi
 for (const [label, hand, decline] of [['auto-needs', [3, 1, 1, 0, 0], false], ['auto-covered', [3, 1, 1, 2, 3], true]]) {
   const s2 = JSON.parse(JSON.stringify(st)); s2.players[0].res = hand;
   const ctx = await b.newContext({ ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } });
-  await ctx.addInitScript(s => { if (!sessionStorage.getItem('s')) { localStorage.setItem('catan.game', s); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'normal', autoWant: true })); sessionStorage.setItem('s', '1'); } }, JSON.stringify(s2));
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('s')) { localStorage.setItem('catan.game', s); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'normal' })); sessionStorage.setItem('s', '1'); } }, JSON.stringify(s2));
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(String(e)));
-  await page.goto(base + '#play'); await page.waitForSelector('#mine .hand', { timeout: 10000 }); await page.waitForTimeout(500);
+  // switched on with the "auto" button beside the cards (not Settings)
+  await page.goto(base + '#play'); await page.waitForSelector('[data-ans="1"]', { timeout: 10000 }); await page.click('[data-autowant]'); await page.waitForTimeout(500);
   const m = await page.evaluate(() => { const o = window.__catan.current().g.offer; return { accept: !!document.querySelector('[data-ans="1"]'), myResp: o ? o.resp[0] : 'no offer', hollow: document.querySelectorAll('#mine .wt-star.auto').length }; });
   await page.screenshot({ path: `${outDir}/wants-${label}.png` });
   const ok = !errs.length && (decline ? !m.accept && m.myResp !== null && m.myResp !== true && m.hollow === 0 : m.accept && m.myResp === null && m.hollow === 2);
