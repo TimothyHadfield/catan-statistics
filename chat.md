@@ -70,3 +70,10 @@
 
 ## 2026-12-03 — manager merge of fixes4 + stats
 - Merged both branches; versions after merge: style v23, stats.css v1, engine v10, ai v5, board-art v6, stats.js v1, app v32, tracker.html?v=14.
+
+## 2026-12-03/04 — play-screen additions (manager, main chat, 99e1235 → c71be44)
+- **Asked (Tim):** road length "somewhere"; pieces left with "an X or maybe "none left""; trade "more visual ... the resources visually swap places"; bank cards + dev cards left; "allow the table or the dice chart to be minimized"; opponent cards cut off; "easy trade" setting (⇄ give → for → get → offer, 4:1, offers-left number); want/preference button; "auto-preference"; "block" per opponent; "auto" switch by the resources; hand "condensed ... You can bleed over into the "board area""; "Make sure the game just continues ... on an auto-decline"; "when you minimize ... make the other boxes ... really take space".
+- **Decided:** all looks are my plainest picks, flagged as Tim's call (progress.md Decisions). Wants/blocks memory only per game. Road stat hidden on phone opponent cards (no room).
+- **Built:** see progress.md Status/Decisions; final style v36, app v45.
+- **Verified how:** headless WebKit: `tests/ui.side.mjs` 12/12 (failed on old build), fit-ui 4p+6p 5 sizes, `ui.easy-trade`, `ui.trade-wants`, `ui.autodecline-flow` (stalled 72 s on live build, now never stuck in 90 s); 101/101 unit tests (re-run 2026-12-04); live-check: Pages serves c71be44.
+- **Open:** progress.md NOT verified (real iPhone, online room, short-laptop 6p chart, phone bar peek). progress.md trimmed 40 KB → ~14 KB; full old file in `docs/archive/progress-2026-12-04.md`.
