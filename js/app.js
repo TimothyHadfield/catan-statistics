@@ -903,9 +903,10 @@ function panelHTML(c) {
       const dev = Object.keys(cnt).map(k => `<span class="dv">${DEV_NAME[k]}${cnt[k] > 1 ? ' ×' + cnt[k] : ''}</span>`).join('');
       return hid + res + dev;
     };
+    // the table log stays one tap away after the end (Tim 2026-12-09: "see how everything went ... if any mistakes were made")
     const rows = g.players.map((Q, i) => ({ i, vp: E.publicVP(g, i) + (Q.vpCards || 0) })).sort((a, b) => b.vp - a.vp)
       .map(x => `<div class="seat endrow"><i style="background:${colorOf(x.i)}"></i><span class="grow">${esc(g.players[x.i].name)}${x.i === w ? ' · winner' : ''}<span class="small muted bd">${parts(x.i)}</span><span class="eh small">${held(x.i)}</span></span><b class="num">${x.vp}</b></div>`).join('');
-    return `<div class="phase">${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn primary sm" id="againBtn">New game</button>`)}${rows}
+    return `<div class="phase">${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn primary sm" id="againBtn">New game</button>`)}${status}${rows}
       <button class="btn sm block" id="diceBtn" style="margin-top:8px">Dice this game</button></div>`;
   }
   if (!mineTurn) {
