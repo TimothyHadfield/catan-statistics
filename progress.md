@@ -4,7 +4,7 @@
 Last updated 2026-12-04. Read: (1) this file, (2) `CLAUDE.md` (file map, tests, traps), (3) the last entry of `chat.md`.
 - Full pre-2026-12-04 notes (every old decision with details, old status rows, version history): `docs/archive/progress-2026-12-04.md`. Look there before touching In-person play, weights/Mine/Advisor maths, the finale, or the fit pass.
 - Hard computer: `docs/ai-strength.md`. Win odds: `docs/win-odds-plan.md`.
-- Current versions (index.html): style v36, stats.css v1, engine v10, ai v5, board-art v6, stats.js v1, app v45; tracker iframe `tracker.html?v=15`. Bump the `?v=` of any file you change.
+- Current versions (index.html): style v37, stats.css v1, profile.css/js v1, gamelog v1, engine v10, ai v5, board-art v6, stats.js v1, app v47; tracker iframe `tracker.html?v=15`. Bump the `?v=` of any file you change.
 - Live at c71be44 (live-check confirmed 2026-12-03). Tree clean.
 
 ## Goal right now
@@ -24,6 +24,7 @@ Catan is a playable base game vs computer, 3–6 players, with online rooms and 
 | **Easy trade** (Settings, off) | ⇄ (badge = offers left) and 4:1 buttons beside your cards: tap give → for → tap get → offer/trade |
 | **Trade wants / auto / block** | ★ pick wanted kinds; **auto** button (= Settings Auto-preference) wants what you lack for a still-buildable cost; ⊘ on each opponent blocks their offers. Non-matching offers auto-declined, retried every 1.3 s so the game never waits. Memory only, per game |
 | End view (2026-12-09) | Tim: "Once a game finishes, the user wants to be able to see how everything went ... if any mistakes were made or just have a picture of the board". Board was already uncovered at the end (panel below it); added the table-log line (`[data-feed]`, last 30 plays) to the end panel, as during play. `node tests/ui.endview.mjs <url> [out]` (serve first; WebKit 393 + 1280) failed on the old live build (no log button), passes now |
+| **Challenge games + game log** (2026-12-14, v2.2) | My stats button (header, shared kit `_profile` 2.0, `elo: false`), switch on top of the New game panel (off by default). A challenge game has no undo, Weighted, Mine or Advisor; quitting = loss. `js/gamelog.js` (pure) writes players, turn order, levels, rules, points, turns + dice luck (cards from dice / expected, kept in `st.lk` after every move), cards collected, blocked, robbed, towns, cities, road, dev cards, knights, trades. Online rooms are logged too (slot `online`, no luck number); **not run on real Firestore**. Tests: `tests/gamelog.test.js`, `node tests/ui.challenge.mjs <url> [shots]`. In-person games are not in this log (they have Past games). |
 | Laptop hand | `#mine` spans board + panel columns bottom-right, cards 62×82 (64 tall ≤700 px height), `fitHand()` keeps it 14 px clear of the hex frame |
 
 ## Authorized next steps

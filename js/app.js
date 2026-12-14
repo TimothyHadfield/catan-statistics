@@ -31,7 +31,11 @@ const gameRules = () => Object.assign({ board: S.board, vp: S.vp, friendly: !!S.
 // for everyone. Each player's own switches still decide what they see among the allowed ones.
 const ASSISTS = [['odds', 'Odds'], ['weighted', 'Weighted'], ['advisor', 'Advisor'], ['table', 'Table'], ['chart', 'Dice chart']];
 const assistsRule = () => { const off = {}; ASSISTS.forEach(([k]) => { if (S.assists && S.assists[k] === false) off[k] = false; }); return Object.keys(off).length ? { assists: off } : {}; };
-const allowed = k => !(app.allow && app.allow[k] === false);
+const PF = window.Profile, CL = window.CatanLog;
+const slot = () => (app.net ? 'online' : 'g'); // game log: the local game and the online room are kept apart
+const challenge = () => !!PF && PF.isChallenge(slot());
+// a challenge game has no Weighted / Mine / Advisor (help with the choice); the plain odds on the board stay
+const allowed = k => !(app.allow && app.allow[k] === false) && !((k === 'weighted' || k === 'advisor') && challenge());
 const LEVER_ASSIST = { spotOdds: 'odds', weighted: 'weighted', mine: 'weighted', advisor: 'advisor' };
 const opt = k => !!S[k] && allowed(LEVER_ASSIST[k] || k); // a personal switch, if this game allows it
 const saveSettings = () => store.set('catan.settings', S);
@@ -421,7 +425,7 @@ function act(a) {
   const before = app.st;
   try { app.st = E.apply(JSON.parse(JSON.stringify(app.st)), c.seat, a); }
   catch (err) { toast(err.message); FX.play('error'); return; }
-  if (UNDO_GAME.includes(a.t) && app.st.phase !== 'over') pushUndo({ before, after: app.st, inMode: app.mode });
+  if (UNDO_GAME.includes(a.t) && app.st.phase !== 'over' && !challenge()) pushUndo({ before, after: app.st, inMode: app.mode });
   afterMyMove(a);
   changed();
 }
@@ -468,6 +472,7 @@ function goBack() {
   if (u.ui) { S[u.ui] = u.prev; saveSettings(); render(); return; }
   if (u.mode) { app.mode = null; render(); return; }
   clearTimeout(app.botTimer);
+  if (PF) PF.used('undo');
   app.st = u.before; app.mode = u.inMode || null; app.robHex = -1; // back where you were: Town still chosen, tap again
   FX.play('slide');
   changed();
@@ -483,11 +488,27 @@ function afterMyMove(a) {
   if (a.t === 'discard') app.discard = [0, 0, 0, 0, 0];
   if (a.t === 'offer' || a.t === 'bank') { app.give = [0, 0, 0, 0, 0]; app.get = [0, 0, 0, 0, 0]; }
 }
+// ---- game log (My stats, js/profile.js + js/gamelog.js) ----
+function logBegin(s) { // s = online snapshot, or null for the game on this device; safe to call on every redraw
+  if (!PF) return;
+  if (s) { if (s.status === 'playing' && s.pub && s.mySeat >= 0) { const g = CG.merge(s.pub, s.mine, s.mySeat); if (g.phase !== 'over') PF.begin(Object.assign(CL.start(g, s.mySeat), { slot: 'online', key: s.code, mode: 'online' })); } }
+  else if (app.st) PF.begin(Object.assign(CL.start(app.st, 0), { key: app.st.gid || 'c0', mode: humans(app.st).length > 1 ? 'friends' : 'computer' }));
+  const m = document.querySelector('[data-pf-mark]'); if (m && m.dataset.pfMark !== slot()) { m.dataset.pfMark = slot(); PF.refreshChallenge(); }
+}
+function logEnd(s) {
+  if (!PF || !PF.openGame(s ? 'online' : 'g')) return; // already written down
+  const g = s ? CG.merge(s.pub, s.mine, s.mySeat) : CG.merge(CG.game.publicView(app.st), CG.game.privateView(app.st, 0), 0), me = s ? s.mySeat : 0;
+  if (g.phase !== 'over') return;
+  const d = CL.details(g, me, s ? null : app.st.lk), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor'].filter(Boolean).join(',');
+  PF.recordResult({ mode: s ? 'online' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: s ? 'online' : 'g', help: challenge() || many ? null : help || null }) });
+}
 // local game loop: save, draw, then let computers move
 function changed() {
   const st = app.st;
   if (!st) return;
+  if (CL) CL.track(st);
   store.set('catan.game', st);
+  if (st.phase === 'over') logEnd(null);
   const hs = humans(st), act = E.actors(st).filter(i => st.players[i].kind === 'human');
   const next = act.length ? act[0] : (hs.includes(app.viewer) ? app.viewer : hs[0] ?? 0);
   if (next !== app.viewer && hs.length > 1) app.coverFor = next;
@@ -987,6 +1008,7 @@ function newGamePanel() {
   const rows = Array.from({ length: n }, (_, i) => `<div class="seat"><i style="background:${colorOf(i)}"></i><span>${E.COLORS[i].name}</span>${seatChoice(i)}</div>`).join('');
   return `<div class="phase">
     <div class="head"><span class="h">New game</span>${why('game')}<button class="btn primary sm" id="startBtn" style="min-width:96px" ${app.netBusy ? 'disabled' : ''}>${net ? 'Make room' : 'Start'}</button></div>
+    ${PF ? PF.challengeHTML() : ''}
     <div class="seg" id="nPl" aria-label="Players">${[3, 4, 5, 6].map(k => `<button aria-pressed="${k === n}" data-n="${k}" aria-label="${k} players">${k}<span class="pl"> players</span></button>`).join('')}</div>
     <div style="margin-top:6px">${rows}</div>
     ${n >= 5 ? `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board"><button aria-pressed="true" data-board="big" aria-label="Deal a new random board">${S.balanced ? 'Balanced board' : 'Random board'} <span class="reroll" aria-hidden="true">↻</span></button></div>
@@ -1021,7 +1043,8 @@ function startGame() {
   if (seats.includes('online')) { makeRoom(); return; }
   const nH = seats.filter((s, i) => i === 0 || s === 'human').length;
   const def = seats.map((s, i) => (i === 0 || s === 'human' ? { name: nH > 1 ? E.COLORS[i].name : (i === 0 ? 'You' : E.COLORS[i].name), kind: 'human', level: 'medium' } : { name: E.COLORS[i].name, kind: 'cpu', level: s }));
-  app.st = E.newGame(def, Object.assign(gameRules(), { first: Math.floor(Math.random() * n), layout: shownLayout() }), newBoardSeed()); // random starter (Tim 2026-11-24); the board shown before Start
+  app.st = E.newGame(def, Object.assign(gameRules(),  { first: Math.floor(Math.random() * n), layout: shownLayout() }), newBoardSeed()); // random starter (Tim 2026-11-24); the board shown before Start
+  app.st.gid = Date.now().toString(36); logBegin(null);
   app.boardSeed = newBoardSeed();
   app.viewer = 0; app.coverFor = -1; app.mode = null; app.robHex = -1; app.logN = 0; app.freshGame = true; app.finale = null;
   view.sig = ''; useGeo(app.st); setVB(Object.assign({}, FIT));
@@ -1052,6 +1075,8 @@ async function joinRoom() {
 async function leaveRoom() { const R = window.CatanNet; app.net = null; app.logN = 0; view.sig = ''; render(); if (R) await R.leave(); }
 function onNet(s) {
   if (!s || ['none', 'closed', 'left'].includes(s.status)) {
+    if (PF && s && s.status === 'closed') PF.cancel('online'); // the host closed the room: not your loss
+    else if (PF && s && s.status === 'left') PF.abandon('online');
     if (app.net && s && s.status !== 'none') toast(s.status === 'closed' ? 'The room was closed' : 'You left the room');
     if (app.net) { app.net = null; app.logN = 0; view.sig = ''; render(); }
     return;
@@ -1060,6 +1085,7 @@ function onNet(s) {
   if (app.net && app.net.key === key) return;
   const was = app.net;
   app.net = Object.assign({}, s, { key, sending: was ? was.sending : false });
+  logBegin(app.net); if (app.net.pub && app.net.pub.phase === 'over') logEnd(app.net);
   if (!was || !was.pub) { app.logN = 0; app.freshGame = false; view.sig = ''; }
   if (was && was.pub && s.pub && was.pub.logN !== s.pub.logN) app.net.sending = false;
   render();
@@ -1069,7 +1095,7 @@ function hookNet() {
   app.netHooked = true;
   N.on('change', onNet);
   N.on('error', m => toast(typeof m === 'string' ? m : (m && m.message) || 'Online error'));
-  N.resume().then(ok => { if (ok) { app.tab = 'play'; renderTabs(); } });
+  N.resume().then(ok => { if (PF) { let key = null; try { key = localStorage.getItem('online.catan'); } catch (e) {} PF.settle(!!key, 'online'); } if (ok) { app.tab = 'play'; renderTabs(); } });
 }
 addEventListener('catannet', hookNet);
 
@@ -1371,7 +1397,7 @@ function bindPanel() {
   on('#joinBtn', joinRoom);
   const nmEl = $('#netName'); if (nmEl) nmEl.addEventListener('change', () => { S.netName = nmEl.value.trim().slice(0, 20); saveSettings(); });
   on('#netStart', async b => { b.disabled = true; const r = await window.CatanNet.start(); if (!r.ok) { toast(r.message); b.disabled = false; } });
-  on('#leaveBtn', leaveRoom);
+  on('#leaveBtn', async () => { if (PF && !(await PF.confirmQuit('online'))) return; if (PF) PF.abandon('online'); leaveRoom(); });
   on('#rollBtn', () => act({ t: 'roll' }));
   on('#endBtn', () => { app.mode = null; act({ t: 'end' }); });
   on('#tradeBtn', () => { app.bankGive = -1; tradeSheet(); });
@@ -1419,8 +1445,9 @@ function bindPanel() {
   on('[data-deal]', b => act({ t: 'deal', with: +b.dataset.deal }));
   on('#cancelDeal', () => act({ t: 'cancel' }));
   on('#readyBtn', () => { app.coverFor = -1; render(); });
-  on('#againBtn', () => { app.st = null; store.del('catan.game'); if (app.net) leaveRoom(); else render(); });
-  on('#quitBtn', () => openSheet(`<div class="sheet-h"><span class="h">Quit this game?</span><button class="btn sm ghost" data-close>Keep playing</button></div><button class="btn block" id="quitYes">Quit</button>`, sh => sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); clearTimeout(app.botTimer); app.st = null; store.del('catan.game'); render(); })));
+  on('#againBtn', () => { if (PF) PF.abandon(slot()); app.st = null; store.del('catan.game'); if (app.net) leaveRoom(); else render(); });
+  const quitGame = () => { clearTimeout(app.botTimer); if (PF) PF.abandon(); app.st = null; store.del('catan.game'); render(); };
+  on('#quitBtn', async () => { if (challenge()) { if (await PF.confirmQuit()) quitGame(); return; } openSheet(`<div class="sheet-h"><span class="h">Quit this game?</span><button class="btn sm ghost" data-close>Keep playing</button></div><button class="btn block" id="quitYes">Quit</button>`, sh => sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); quitGame(); })); });
   on('#diceBtn', () => { const c = current(); if (c) diceSheet(c); });
   on('.side-chart', b => ART.chartPop(b, 'Dice this game'));
   on('#statsBtn', () => { const c = current(); if (c) statsSheet(c); });
@@ -1446,9 +1473,15 @@ function playDev(k) {
 
 // ------------------------------------------------------------ boot
 FX.init({ game: 'catan', accent: '#e2b845' });
+if (PF) {
+  const me = () => { $('#meBtn').innerHTML = PF.avatarSVG(PF.avatar, 28); };
+  PF.init({ game: 'catan', levels: CL.LEVELS, elo: false, modes: { friends: { name: 'Same screen' }, online: { name: 'Online' } }, log: CL.LOG, onChange: w => { if (w === 'me' || w === 'import') me(); } });
+  me(); $('#meBtn').addEventListener('click', () => PF.openPanel());
+}
 renderTabs();
 const saved = store.get('catan.game', null);
-if (saved && saved.phase && saved.phase !== 'over' && saved.v === 1) { app.st = saved; app.logN = saved.logN || 0; app.viewer = (humans(saved)[0] ?? 0); }
+if (saved && saved.phase && saved.phase !== 'over' && saved.v === 1) { app.st = saved; app.logN = saved.logN || 0; app.viewer = (humans(saved)[0] ?? 0); logBegin(null); }
+else if (PF) PF.settle(false); // a challenge game whose save is gone was given up
 const startTab = location.hash.slice(1);
 if (TABS.some(t => t[0] === startTab)) app.tab = startTab;
 history.replaceState({ tab: app.tab }, '', '#' + app.tab);

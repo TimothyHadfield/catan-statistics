@@ -28,6 +28,9 @@ button { cursor: pointer; }
 .back-btn:disabled { color: var(--muted); opacity: .35; cursor: default; }
 .back-btn:not(:disabled):active { transform: scale(.92); background: var(--card); }
 .ver { margin-left: auto; color: var(--muted); font-size: 11px; }
+.me-btn { flex: none; width: 40px; height: 40px; margin-right: -6px; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; padding: 0; cursor: pointer; }
+.me-btn:active { transform: scale(.94); }
+.phase .pf-chal { margin: 2px 0 6px; }
 .tabs-top { display: none; gap: 4px; }
 .tabs-top button { background: none; border: 0; padding: 8px 14px; border-radius: 9px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .tabs-top button svg { display: none; }

@@ -1,0 +1,1019 @@
+/* profile.js: a local player profile for Tim's board games. Name + avatar (shared by every game on the
+ site), per-game stats, a local Elo against the computer levels, achievements, a daily-game helper and
+ a "My stats" panel. Since 2.0 also a game log (one record per game, challenge games, win rate over
+ time; see "game log" below). localStorage only, no network; works with storage blocked (keeps it in memory).
+ Copy unchanged into js/profile.js (and profile.css into css/). Load: <script src="js/profile.js"></script>
+ or import "./profile.js"; then use window.Profile.  See README.md. */
+(function (G) {
+'use strict';
+if (G.Profile && G.Profile.version) return;
+const VERSION = '2.0.0';
+const ID_KEY = 'profile:me';              // name + avatar, shared by all games on this site
+const gameKey = g => 'profile:' + g;      // one stats record per game
+const START = 1200, K_NEW = 40, K = 24, NEW_GAMES = 10, FLOOR = 100;
+const MAX_RECENT = 30, MAX_DAYS = 120;
+
+// ---------- storage (every access guarded) ----------
+const mem = {};          // in-page copy of keys that storage refused (blocked, private mode, full)
+let blocked = false;
+function store() { try { const s = G.localStorage; if (s) { s.getItem('profile:probe'); blocked = false; return s; } } catch (e) { /* blocked */ } blocked = true; return null; }
+function read(k) {
+  let raw = null;
+  if (k in mem) raw = mem[k];
+  else { try { const s = store(); raw = s ? s.getItem(k) : null; } catch (e) { blocked = true; raw = null; } }
+  try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+function write(k, v) {
+  const raw = JSON.stringify(v);
+  try { const s = store(); if (!s) throw new Error('no storage'); s.setItem(k, raw); delete mem[k]; } catch (e) { mem[k] = raw; }
+}
+
+// ---------- small helpers ----------
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const cnt = v => (Number.isInteger(v) && v >= 0 ? v : 0);
+const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+const str = (v, n, d) => (typeof v === 'string' ? v.slice(0, n) : d);
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function dayOf(d) { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+function addDays(day, n) { const [y, m, d] = day.split('-').map(Number); return dayOf(new Date(y, m - 1, d + n)); }
+function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+function mulberry(a) { return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/** Expected score of a player rated a against b. */
+const expected = (a, b) => 1 / (1 + Math.pow(10, (b - a) / 400));
+/** New rating after one game: s = 1 win, 0.5 draw, 0 loss; games = rated games played before this one. */
+function eloStep(r, opp, s, games) { const k = games < NEW_GAMES ? K_NEW : K; return Math.max(FLOOR, Math.round(r + k * (s - expected(r, opp)))); }
+
+// ---------- avatars: original icons, one colour disc + a white glyph ----------
+const AV = [
+  ['fox', '#e0763a', '<path d="M7 9 9 4l3 4 3-4 2 5c1 2 1 4-1 6l-4 3-4-3c-2-2-2-4-1-6z" fill="#fff"/><path d="M10 13h.01M14 13h.01" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><path d="M12 16.2 11 15h2z" fill="#333"/>'],
+  ['owl', '#8a6bd1', '<path d="M6 8c0-2 2-3 3-1l3 1 3-1c1-2 3-1 3 1v6c0 3-3 5-6 5s-6-2-6-5z" fill="#fff"/><circle cx="9.5" cy="11" r="1.9" fill="#333"/><circle cx="14.5" cy="11" r="1.9" fill="#333"/><path d="M12 13l-1 1.4h2z" fill="#e0a43a"/>'],
+  ['cat', '#4f8fd8', '<path d="M6 6l3 3h6l3-3v8c0 3-3 5-6 5s-6-2-6-5z" fill="#fff"/><path d="M9.7 12.5h.01M14.3 12.5h.01" stroke="#333" stroke-width="2" stroke-linecap="round"/><path d="M11.2 15h1.6l-.8.9z" fill="#e57"/>'],
+  ['bear', '#a06a42', '<circle cx="7.5" cy="7.5" r="2.4" fill="#fff"/><circle cx="16.5" cy="7.5" r="2.4" fill="#fff"/><circle cx="12" cy="13" r="6" fill="#fff"/><path d="M9.8 11.8h.01M14.2 11.8h.01" stroke="#333" stroke-width="1.9" stroke-linecap="round"/><ellipse cx="12" cy="15" rx="1.4" ry="1" fill="#333"/>'],
+  ['crown', '#d6a419', '<path d="M5 17 4 8l4.5 3.5L12 6l3.5 5.5L20 8l-1 9z" fill="#fff"/><rect x="5" y="17.5" width="14" height="2" rx="1" fill="#fff"/>'],
+  ['rocket', '#d8504f', '<path d="M12 3c3 2 4.5 5.5 4 10l-2 3h-4l-2-3c-.5-4.5 1-8 4-10z" fill="#fff"/><circle cx="12" cy="9.5" r="1.8" fill="#d8504f"/><path d="M8.5 13 6 16l3 .5M15.5 13 18 16l-3 .5" fill="#fff"/><path d="M11 17.5h2l-1 3z" fill="#f6c453"/>'],
+  ['anchor', '#2f7d9a', '<circle cx="12" cy="5.5" r="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M12 7.5V19M8.5 10.5h7M5.5 13c0 3.5 3 6 6.5 6s6.5-2.5 6.5-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'],
+  ['leaf', '#3f9c5a', '<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14z" fill="#fff"/><path d="M6 18 15 9" stroke="#3f9c5a" stroke-width="1.5" stroke-linecap="round"/>'],
+  ['flame', '#e2613a', '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2 3-1-3 0-6 .5-8z" fill="#fff"/>'],
+  ['bolt', '#6d63d8', '<path d="M13.5 3 6 13.5h5L10 21l8-11h-5z" fill="#fff"/>'],
+  ['moon', '#3b4f8f', '<path d="M15.5 4.5a7.5 7.5 0 1 0 4 12.8A6.5 6.5 0 0 1 15.5 4.5z" fill="#fff"/><circle cx="17.5" cy="7" r="1" fill="#fff"/>'],
+  ['sun', '#e59a1f', '<circle cx="12" cy="12" r="4" fill="#fff"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'],
+  ['star', '#c94f8f', '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="#fff"/>'],
+  ['gem', '#2aa6a0', '<path d="M7 5h10l3.5 4.5L12 20 3.5 9.5z" fill="#fff"/><path d="M3.5 9.5h17M9 5l3 15 3-15" fill="none" stroke="#2aa6a0" stroke-width="1.1"/>'],
+  ['peak', '#5b6b84', '<path d="M3 19 9.5 8l3 5 2-3L21 19z" fill="#fff"/><path d="m9.5 8 1.8 3-1.8-.8-1.6.9z" fill="#5b6b84"/>'],
+  ['wave', '#2f78c9', '<path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 10c2-2 4-2 6 0s4 2 6 0 4-2 6 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'],
+];
+const AVATAR_IDS = AV.map(a => a[0]);
+function avatarSVG(id, size) {
+  const a = AV.find(x => x[0] === id) || AV[0];
+  const s = size || 40;
+  return `<svg class="pf-av" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="${a[1]}"/><circle cx="12" cy="12" r="11.3" fill="none" stroke="rgba(255,255,255,.28)" stroke-width=".8"/><g transform="translate(2.4 2.4) scale(.8)">${a[2]}</g></svg>`;
+}
+
+// ---------- state ----------
+let cfg = { game: 'game', levels: [], achievements: [], modes: {}, daily: null, toast: true, elo: true, log: {}, now: () => new Date() };
+let me = { name: '', avatar: 'fox' };
+let st = null;   // this game's stats
+let subs = [];
+
+function cleanMe(o) {
+  o = isObj(o) ? o : {};
+  return { name: str(o.name, 20, '').trim(), avatar: AVATAR_IDS.includes(o.avatar) ? o.avatar : 'fox' };
+}
+const blankRec = () => ({ g: 0, w: 0, l: 0, d: 0 });
+function cleanRec(r) { r = isObj(r) ? r : {}; return { g: cnt(r.g), w: cnt(r.w), l: cnt(r.l), d: cnt(r.d) }; }
+function cleanMap(m, max) {
+  const out = {};
+  if (isObj(m)) Object.keys(m).slice(0, max || 200).forEach(k => { out[String(k).slice(0, 40)] = cleanRec(m[k]); });
+  return out;
+}
+function blankStats() {
+  return { v: 1, games: 0, wins: 0, losses: 0, draws: 0, streak: 0, bestStreak: 0, byMode: {}, byLevel: {},
+    elo: { rating: START, peak: START, games: 0 }, ach: {}, daily: { days: {}, streak: 0, best: 0, last: '' }, recent: [], first: '' };
+}
+/** Whatever was stored (or imported) -> a complete, valid stats record. */
+function cleanStats(o) {
+  const d = blankStats();
+  if (!isObj(o)) return d;
+  ['games', 'wins', 'losses', 'draws', 'streak', 'bestStreak'].forEach(k => { d[k] = cnt(o[k]); });
+  d.bestStreak = Math.max(d.bestStreak, d.streak);
+  d.byMode = cleanMap(o.byMode); d.byLevel = cleanMap(o.byLevel);
+  if (isObj(o.elo)) {
+    d.elo.rating = Math.max(FLOOR, Math.round(num(o.elo.rating, START)));
+    d.elo.peak = Math.max(d.elo.rating, Math.round(num(o.elo.peak, d.elo.rating)));
+    d.elo.games = cnt(o.elo.games);
+  }
+  if (isObj(o.ach)) Object.keys(o.ach).slice(0, 200).forEach(k => { const v = o.ach[k]; if (typeof v === 'string' && DAY_RE.test(v)) d.ach[k.slice(0, 40)] = v; });
+  if (isObj(o.daily)) {
+    const days = isObj(o.daily.days) ? o.daily.days : {};
+    Object.keys(days).filter(k => DAY_RE.test(k)).sort().slice(-MAX_DAYS).forEach(k => {
+      const r = days[k]; if (!isObj(r)) return;
+      d.daily.days[k] = { r: ['w', 'l', 'd', 'p'].includes(r.r) ? r.r : 'p', score: r.score == null ? null : num(r.score, null) };
+    });
+    d.daily.best = cnt(o.daily.best);
+    d.daily.last = typeof o.daily.last === 'string' && DAY_RE.test(o.daily.last) ? o.daily.last : '';
+    d.daily.streak = cnt(o.daily.streak);
+    d.daily.best = Math.max(d.daily.best, d.daily.streak);
+  }
+  if (Array.isArray(o.recent)) d.recent = o.recent.slice(0, MAX_RECENT).filter(isObj).map(x => ({
+    t: str(x.t, 10, ''), mode: str(x.mode, 30, ''), level: x.level == null ? null : str(String(x.level), 30, null),
+    r: ['w', 'l', 'd', 'p'].includes(x.r) ? x.r : 'p', score: x.score == null ? null : num(x.score, null), elo: x.elo == null ? null : num(x.elo, null),
+  }));
+  d.first = typeof o.first === 'string' && DAY_RE.test(o.first) ? o.first : '';
+  return d;
+}
+const saveMe = () => write(ID_KEY, me);
+const saveStats = () => write(gameKey(cfg.game), st);
+function emit(what) { subs.slice().forEach(fn => { try { fn(what); } catch (e) { /* ignore */ } }); }
+const today = () => dayOf(cfg.now());
+
+function load() { me = cleanMe(read(ID_KEY)); st = cleanStats(read(gameKey(cfg.game))); seedLog(); }
+
+// ---------- levels ----------
+function cleanLevels(list) {
+  return (Array.isArray(list) ? list : []).filter(l => l && l.id != null).map(l => ({ id: String(l.id), name: String(l.name || l.id), rating: num(l.rating, START) }));
+}
+const levelOf = id => cfg.levels.find(l => l.id === String(id)) || null;
+
+// ---------- achievements ----------
+function ctx(last) {
+  return { stats: snapshot(), last: last || null, levels: cfg.levels.slice(), daily: dailyInfo() };
+}
+function checkAchievements(last) {
+  const got = [];
+  const c = ctx(last);
+  for (const a of cfg.achievements) {
+    if (!a || !a.id || st.ach[a.id] || typeof a.test !== 'function') continue;
+    let ok = false;
+    try { ok = !!a.test(c); } catch (e) { ok = false; }
+    if (ok) { st.ach[a.id] = today(); got.push({ id: a.id, title: a.title, desc: a.desc || '' }); }
+  }
+  return got;
+}
+
+// ---------- recording ----------
+/** One finished game. o = { mode, level, won (true / false / null = nobody of mine), draw, score, daily, extra,
+ *  date ('YYYY-MM-DD', for bringing in older games; default today), quiet (no banner) }. */
+function recordResult(o) {
+  o = o || {};
+  if (!st) load();
+  if (logFinish(o) === 'dup') return { unlocked: [], elo: null, streak: st.streak, daily: null, dup: true };
+  const mode = String(o.mode || 'computer').slice(0, 30);
+  const draw = !!o.draw;
+  const r = draw ? 'd' : o.won === true ? 'w' : o.won === false ? 'l' : 'p';
+  const lv = o.level != null ? levelOf(o.level) : null;
+  const t = typeof o.date === 'string' && DAY_RE.test(o.date) ? o.date : today();
+  if (!st.first) st.first = t;
+  st.games++;
+  if (r === 'w') st.wins++; else if (r === 'l') st.losses++; else if (r === 'd') st.draws++;
+  if (r === 'w') { st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); }
+  else if (r === 'l' || r === 'd') st.streak = 0;
+  const bm = st.byMode[mode] || (st.byMode[mode] = blankRec()); bm.g++; if (r !== 'p') bm[r]++;
+  let elo = null;
+  if (lv && r !== 'p' && !cfg.elo) { const bl = st.byLevel[lv.id] || (st.byLevel[lv.id] = blankRec()); bl.g++; bl[r]++; }
+  if (lv && r !== 'p' && cfg.elo) {
+    const before = st.elo.rating, s = r === 'w' ? 1 : r === 'd' ? 0.5 : 0;
+    st.elo.rating = eloStep(before, lv.rating, s, st.elo.games);
+    st.elo.games++;
+    st.elo.peak = Math.max(st.elo.peak, st.elo.rating);
+    elo = { before, after: st.elo.rating, change: st.elo.rating - before };
+    const bl = st.byLevel[lv.id] || (st.byLevel[lv.id] = blankRec()); bl.g++; bl[r]++;
+  }
+  let dailyNew = false;
+  if (o.daily && !st.daily.days[t]) {
+    dailyNew = true;
+    st.daily.days[t] = { r, score: o.score == null ? null : num(o.score, null) };
+    const keys = Object.keys(st.daily.days).sort();
+    if (keys.length > MAX_DAYS) keys.slice(0, keys.length - MAX_DAYS).forEach(k => delete st.daily.days[k]);
+    st.daily.streak = st.daily.last === addDays(t, -1) ? st.daily.streak + 1 : 1;
+    st.daily.best = Math.max(st.daily.best, st.daily.streak);
+    st.daily.last = t;
+  }
+  st.recent.unshift({ t, mode, level: lv ? lv.id : null, r, score: o.score == null ? null : num(o.score, null), elo: elo ? elo.after : null });
+  st.recent = st.recent.slice(0, MAX_RECENT);
+  const last = { mode, level: lv ? lv.id : null, won: r === 'w', draw: r === 'd', result: r, score: o.score == null ? null : o.score, daily: !!o.daily, dailyNew, elo, extra: isObj(o.extra) ? o.extra : {} };
+  const unlocked = checkAchievements(last);
+  saveStats();
+  emit('result');
+  // one banner per game, however many unlocked (the rest are named in the panel)
+  if (unlocked.length && cfg.toast && !o.quiet) setTimeout(() => banner(unlocked[0], unlocked.length - 1), 900);
+  if (unlocked.length && typeof cfg.onUnlock === 'function') unlocked.forEach(a => { try { cfg.onUnlock(a); } catch (e) { /* ignore */ } });
+  return { unlocked, elo, streak: st.streak, daily: dailyNew ? dailyInfo() : null };
+}
+
+// ---------- game log ----------
+// Tim 2026-12-14: "I want to be able to play 30 times of the same game and look at how I'm doing, and by a
+// function of time" + challenge games: "if you abort or don't finish a challenge game, count that as an abort
+// and a loss". One record per game under "gamelog:<game>"; games still going under "gamelog:<game>:open".
+//   i id · s start, e end (seconds) · u time played (s) · r w/l/d/p(no winner of mine)/a(aborted) · c 1 = challenge
+//   m mode · l level · n players · f my place in the turn order (1 = I started) · o opponents' levels when mixed
+//   v variant · sc my score · os the others' scores · k rounds/turns · sd seed · h help used · y 1 = daily
+//   b 1 = a regular game left, which this game counts as a loss
+//   x game-specific numbers / words · z 1 = from the old list of recent games (day only, no details)
+const MAX_LOG = 3000;            // per game (~170 bytes each); then the oldest regular games become totals only
+const MIN_QUIT = 30;             // a regular game left within 30 s of play is not worth a record
+const logKey = g => 'gamelog:' + g;
+const openKey = () => logKey(cfg.game) + ':open';
+const chalKey = () => logKey(cfg.game) + ':challenge';
+const RES = ['w', 'l', 'd', 'p', 'a'];
+const blankLog = () => ({ v: 1, g: [], old: { g: 0, w: 0, l: 0, d: 0 } });
+const secs = () => Math.round(cfg.now().getTime() / 1000);
+const newId = () => secs().toString(36) + Math.floor(Math.random() * 1679616).toString(36).padStart(4, '0');
+const small = v => (typeof v === 'number' && isFinite(v) ? Math.round(v * 100) / 100 : null);
+const clip = (v, n) => (v == null || v === '' ? null : String(v).slice(0, n));
+
+/** One record from anything: bad fields are dropped, empty ones are left out (so records stay short). */
+function cleanGame(o) {
+  if (!isObj(o) || !RES.includes(o.r)) return null;
+  const e = small(o.e); if (e == null || e < 0) return null;
+  const out = { i: clip(o.i, 24) || newId(), e, r: o.r };
+  const put = (k, v) => { if (v != null && v !== 0) out[k] = v; };
+  if (o.s != null && small(o.s) != null) out.s = small(o.s);
+  put('u', small(o.u)); put('c', o.c ? 1 : null); put('m', clip(o.m, 30)); put('l', clip(o.l, 30));
+  put('n', cnt(o.n) || null); put('f', cnt(o.f) || null); put('v', clip(o.v, 60)); put('k', small(o.k));
+  if (Array.isArray(o.o) && o.o.length) out.o = o.o.slice(0, 12).map(q => clip(q, 20) || '?');
+  if (small(o.sc) != null) out.sc = small(o.sc);
+  if (Array.isArray(o.os) && o.os.length) out.os = o.os.slice(0, 12).map(small).filter(q => q != null);
+  put('sd', clip(o.sd, 24)); put('h', clip(o.h, 40)); put('y', o.y ? 1 : null); put('z', o.z ? 1 : null); put('b', o.b ? 1 : null);
+  if (isObj(o.x)) {
+    const x = {}; let any = false;
+    Object.keys(o.x).slice(0, 16).forEach(k => {
+      const v = typeof o.x[k] === 'boolean' ? (o.x[k] ? 1 : 0) : typeof o.x[k] === 'string' ? clip(o.x[k], 30) : small(o.x[k]);
+      if (v != null) { x[k.slice(0, 20)] = v; any = true; }
+    });
+    if (any) out.x = x;
+  }
+  return out;
+}
+function cleanLog(o) {
+  const d = blankLog();
+  if (!isObj(o)) return d;
+  const seen = {};
+  (Array.isArray(o.g) ? o.g : []).forEach(q => { const c = cleanGame(q); if (c && !seen[c.i]) { seen[c.i] = 1; d.g.push(c); } });
+  d.g.sort((a, b) => a.e - b.e);
+  d.old = cleanRec(o.old);
+  return d;
+}
+const readLog = g => cleanLog(read(logKey(g)));
+/** The oldest regular games (then the oldest of all) become totals; challenge games keep their details longest. */
+function roll(L, n) {
+  for (let k = 0; k < n && L.g.length; k++) {
+    let i = L.g.findIndex(q => !q.c); if (i < 0) i = 0;
+    const q = L.g.splice(i, 1)[0];
+    if (left(q)) continue;
+    L.old.g++; if (q.r === 'w') L.old.w++; else if (q.r === 'd') L.old.d++; else if (q.r !== 'p') L.old.l++;
+  }
+}
+function writeLog(g, L) {
+  if (L.g.length > MAX_LOG) roll(L, L.g.length - MAX_LOG);
+  // storage full: drop old details and try again, so the newest game is never the one that gets lost
+  for (let k = 0; k < 6; k++) {
+    write(logKey(g), L);
+    if (blocked || !(logKey(g) in mem)) return;
+    if (L.g.length < 50) return;
+    delete mem[logKey(g)];
+    roll(L, Math.ceil(L.g.length / 5));
+  }
+  write(logKey(g), L);
+}
+function addGame(q) {
+  let c = cleanGame(q); if (!c) return null;
+  const L = readLog(cfg.game), at = L.g.findIndex(p => p.i === c.i);
+  if (at >= 0) { if (L.g[at].r !== 'a') return 'dup'; c = Object.assign({}, L.g[at], c); L.g.splice(at, 1); }   // finished after all (second tab)
+  L.g.push(c); L.g.sort((a, b) => a.e - b.e);
+  writeLog(cfg.game, L);
+  return c;
+}
+/** First run with the log: the old "recent" list (30 games at most) comes in as regular games, day only. */
+function seedLog() {
+  if (read(logKey(cfg.game))) return;
+  const L = blankLog(), rec = st.recent.slice().reverse();
+  rec.forEach((q, k) => {
+    if (!DAY_RE.test(q.t)) return;
+    const [y, m, d] = q.t.split('-').map(Number);
+    const help = q.mode === 'help';
+    const g = cleanGame({ i: 'z' + newId() + k, e: Math.round(new Date(y, m - 1, d, 12).getTime() / 1000) + k, r: q.r, m: help ? 'computer' : q.mode, h: help ? 'help' : null, l: q.level, sc: q.score, z: 1 });
+    if (g) L.g.push(g);
+  });
+  if (L.g.length) write(logKey(cfg.game), L);
+}
+
+// ---- games still going ----
+const live = {};      // slot -> { id, t: last tick while this page is showing the game }
+const sticky = {};    // slot -> true while the game on screen is (or just was) a challenge game
+const readOpen = () => { const o = read(openKey()); return isObj(o) ? o : {}; };
+const writeOpen = o => write(openKey(), o);
+const hiddenNow = () => { try { return G.document.visibilityState === 'hidden'; } catch (e) { return false; } };
+/** Adds the time since the last tick to the open record (time played, not time since you started). */
+function tick(stop) {
+  const t = secs(); let o = null;
+  Object.keys(live).forEach(slot => {
+    const v = live[slot];
+    if (v.t != null) { o = o || readOpen(); if (o[slot] && o[slot].i === v.id) o[slot].u = cnt(o[slot].u) + Math.max(0, Math.min(t - v.t, 7200)); }
+    v.t = stop ? null : t;
+  });
+  if (o) writeOpen(o);
+}
+/** A game starts (or is picked up again: same key). Anything else still open in this slot was abandoned.
+ *  o = { key, slot, mode, level, players, seat, opp: [levels], variant, seed, daily, challenge } */
+function begin(o) {
+  o = o || {};
+  if (!st) load();
+  const slot = o.slot || 'g', key = o.key == null ? null : String(o.key).slice(0, 60);
+  let all = readOpen(), cur = all[slot];
+  if (key != null && !cur && all[slot + '~'] === key) return null;   // that game is already over and recorded
+  if (cur && key != null && cur.key === key) {
+    let more = false;   // things only known later (who started, who joined)
+    [['l', o.level], ['n', o.players], ['f', o.seat], ['o', o.opp], ['v', o.variant], ['sd', o.seed]].forEach(([k, v]) => { if (cur[k] == null && v != null) { cur[k] = v; more = true; } });
+    if (more) writeOpen(all);
+    if (live[slot] && live[slot].id === cur.i) return cur;
+    live[slot] = { id: cur.i, t: hiddenNow() ? null : secs() };
+    sticky[slot] = !!cur.c; refreshChallenge(); return cur;
+  }
+  if (cur) abandon(slot, true);
+  all = readOpen();
+  const c = o.challenge != null ? !!o.challenge : (challengeOn() && o.mode !== 'friends');
+  cur = { i: newId(), key, s: secs(), u: 0, c: c ? 1 : 0, m: o.mode || 'computer', l: o.level, n: o.players, f: o.seat, o: o.opp, v: o.variant, sd: o.seed, y: o.daily ? 1 : 0 };
+  all[slot] = cur; writeOpen(all);
+  live[slot] = { id: cur.i, t: hiddenNow() ? null : secs() };
+  sticky[slot] = c; refreshChallenge();
+  return cur;
+}
+/** On load: can the game saved in this slot still be picked up? If not, it was abandoned. */
+function settle(resumable, slot) { if (!resumable && readOpen()[slot || 'g']) return abandon(slot); refreshChallenge(); return null; }
+/** The open game is given up: a challenge game is an abort and a loss, a regular one is only noted as left. */
+function abandon(slot, any) {
+  slot = slot || 'g';
+  if (!st) load();
+  let cur = readOpen()[slot];
+  sticky[slot] = false;
+  // another tab started the open one: leaving the old game here must not end theirs (starting a new one does)
+  if (cur && live[slot] && live[slot].id !== cur.i) { delete live[slot]; if (!any) cur = null; }
+  if (!cur) { refreshChallenge(); return null; }
+  if (cur.c) recordResult({ mode: cur.m, level: cur.l, won: false, daily: !!cur.y, quiet: true, log: { slot, abort: true } });
+  else { const q = takeOpen(slot); if (cnt(q.u) >= MIN_QUIT) addGame(Object.assign(q, { e: secs(), r: 'a' })); emit('log'); }
+  sticky[slot] = false; refreshChallenge();
+  return cur;
+}
+/** The game ended through no fault of the player (the host closed the room): noted as left, never a loss. */
+function cancel(slot) {
+  slot = slot || 'g';
+  const q = takeOpen(slot); sticky[slot] = false;
+  if (q && cnt(q.u) >= MIN_QUIT) addGame(Object.assign(q, { e: secs(), r: 'a', c: 0 }));
+  refreshChallenge(); return q;
+}
+function takeOpen(slot) {
+  tick(false);
+  const all = readOpen(), q = all[slot];
+  if (q) { delete all[slot]; if (q.key != null) all[slot + '~'] = q.key; writeOpen(all); }
+  delete live[slot];
+  return q || null;
+}
+/** Called by recordResult: the record for the game that just ended.
+ *  o.log = { slot, abort, score, others: [], rounds, players, seat, opp, variant, seed, help, x: {} } or false for no record. */
+function logFinish(o) {
+  if (o.log === false) return null;
+  const g = isObj(o.log) ? o.log : {}, slot = g.slot || 'g';
+  const old = typeof o.date === 'string' && !!o.quiet && !g.abort && DAY_RE.test(o.date);   // an older game brought in
+  let q = null;
+  if (!old) {
+    // another tab may have started a new game: then close our own game by its id, never theirs
+    const cur = readOpen()[slot], mine = live[slot];
+    if (cur && (!mine || mine.id === cur.i)) q = takeOpen(slot);
+    else if (mine) { q = { i: mine.id }; delete live[slot]; }
+  }
+  const e = old ? Math.round(new Date(...o.date.split('-').map((v, k) => (k === 1 ? v - 1 : +v)), 12).getTime() / 1000) : secs();
+  const r = g.abort ? 'a' : o.draw ? 'd' : o.won === true ? 'w' : o.won === false ? 'l' : 'p';
+  const help = o.mode === 'help';
+  q = Object.assign({ i: newId(), m: help ? 'computer' : o.mode || 'computer', l: o.level }, q || {}, { e, r });
+  if (q.l == null && o.level != null) q.l = o.level;
+  if (o.daily) q.y = 1;
+  if (g.abort && !q.c && o.won === false) q.b = 1;   // the game's own rule: leaving it (a Daily, a rated game) is a loss
+  if (old) q.z = 1;
+  const hs = [q.h, help && !q.h ? 'help' : null, g.help].filter(Boolean); if (hs.length) q.h = [...new Set(hs.join(',').split(','))].join(',');
+  q.sc = g.score != null ? g.score : o.score;
+  if (g.others) q.os = g.others;
+  if (g.rounds != null) q.k = g.rounds;
+  if (g.players != null) q.n = g.players;
+  if (g.seat != null) q.f = g.seat;
+  if (g.opp) q.o = g.opp;
+  if (g.variant != null) q.v = g.variant;
+  if (g.seed != null) q.sd = g.seed;
+  if (isObj(g.x)) q.x = g.x;
+  return addGame(q);
+}
+/** Undo, a hint… was used in the game going on: remembered on its record. */
+function used(what, slot) {
+  const all = readOpen(), q = all[slot || 'g']; if (!q) return;
+  const have = q.h ? String(q.h).split(',') : [];
+  if (!have.includes(what)) { have.push(String(what).slice(0, 10)); q.h = have.join(','); writeOpen(all); }
+}
+
+// ---- challenge switch, mark and quit question ----
+const challengeOn = () => read(chalKey()) === 1;
+function setChallenge(on) { write(chalKey(), on ? 1 : 0); refreshChallenge(); }
+/** Is the game on screen a challenge game? (Stays true on its end screen, until the next game.) */
+const isChallenge = slot => !!sticky[slot || 'g'];
+const CHAL_NOTE = 'Counted apart. Quitting is a loss.';
+/** The new-game switch, as HTML. Or put <div data-pf-challenge></div> in the page: the kit fills it. */
+const challengeHTML = () => `<label class="pf-chal"><span><b>Challenge game</b><small>${esc(cfg.log.note || CHAL_NOTE)}</small></span><input type="checkbox" role="switch" data-pf-chal ${challengeOn() ? 'checked' : ''}><i></i></label>`;
+const markHTML = slot => (isChallenge(slot) ? '<span class="pf-mark">Challenge</span>' : '');
+function refreshChallenge() {
+  if (!hasDoc()) return;
+  const on = challengeOn();
+  G.document.querySelectorAll('[data-pf-challenge]').forEach(n => { if (!n.firstChild) n.innerHTML = challengeHTML(); });
+  G.document.querySelectorAll('[data-pf-chal]').forEach(n => { if (n.checked !== on) n.checked = on; });
+  G.document.querySelectorAll('[data-pf-mark]').forEach(n => { const h = markHTML(n.dataset.pfMark || 'g'); if (n.innerHTML !== h) n.innerHTML = h; n.hidden = !h; });
+}
+/** Before leaving or replacing a game: resolves true at once unless it is a challenge game still going. */
+function confirmQuit(slot, o) {
+  const q = readOpen()[slot || 'g'];
+  if (!q || !q.c || !hasDoc()) return Promise.resolve(true);
+  o = o || {};
+  return new Promise(done => {
+    const d = G.document, box = d.createElement('div');
+    box.className = 'pf-ov pf-ask';
+    box.innerHTML = `<div class="pf-dlg" role="alertdialog" aria-modal="true" aria-label="Challenge game"><b>${esc(o.title || 'Quit this challenge game?')}</b><p>It counts as a loss.</p><div><button type="button" class="pf-btn" data-a="0">Keep playing</button><button type="button" class="pf-btn bad" data-a="1">${esc(o.ok || 'Quit')}</button></div></div>`;
+    const end = v => { box.remove(); d.removeEventListener('keydown', key, true); done(v); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } };
+    box.addEventListener('click', e => { e.stopPropagation(); if (e.target === box) end(false); const b = e.target.closest && e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); });
+    d.addEventListener('keydown', key, true);
+    d.body.appendChild(box);
+    const f = box.querySelector('[data-a="0"]'); if (f) f.focus({ preventScroll: true });
+  });
+}
+let wired = false;
+function logInit() {
+  if (!hasDoc()) return;
+  refreshChallenge();
+  if (!wired) {
+    wired = true;
+    const d = G.document;
+    d.addEventListener('change', e => { const t = e.target; if (t && t.dataset && 'pfChal' in t.dataset) setChallenge(t.checked); }, true);
+    d.addEventListener('visibilitychange', () => tick(hiddenNow()));
+    G.addEventListener('pagehide', () => tick(true));
+    G.addEventListener('pageshow', () => tick(false));
+  }
+  // the Hub links here with ?stats
+  try {
+    const u = new URL(G.location.href);
+    if (u.searchParams.has('stats')) { u.searchParams.delete('stats'); G.history.replaceState(G.history.state, '', u.href); setTimeout(() => openPanel({ tab: 'stats' }), 0); }
+  } catch (e) { /* no URL here */ }
+}
+
+// ---- reading the log (pure) ----
+const left = q => q.r === 'a' && !q.c && !q.b;   // a regular game left early: noted, never a loss (unless the game itself says so: b)
+const counts = q => q.r !== 'p' && !left(q);   // what a win rate is made of
+const oppLevel = q => q.l || (q.o && q.o.length ? (q.o.every(v => v === q.o[0]) ? q.o[0] : 'mixed') : null);
+/** The value of one thing you can sort by (players, seat, level, mode, variant, or a word the game records). */
+function dim(q, k) {
+  if (k === 'players') return q.n == null ? null : String(q.n);
+  if (k === 'seat') return q.f == null ? null : String(q.f);
+  if (k === 'level') return oppLevel(q);
+  if (k === 'mode') return q.m || null;
+  if (k === 'variant') return q.v || null;
+  const v = q.x && q.x[k]; return v == null ? null : String(v);
+}
+function filterLog(list, f) {
+  f = f || {};
+  return list.filter(q => {
+    if (f.kind === 'challenge' && !q.c) return false;
+    if (f.kind === 'regular' && q.c) return false;
+    return Object.keys(f).every(k => k === 'kind' || k === 'axis' || k === 'metric' || !f[k] || dim(q, k) === f[k]);
+  });
+}
+/** 95% range for the true win rate (Wilson score interval). */
+function wilson(w, n) {
+  if (!n) return null;
+  const z = 1.96, p = w / n, b = 1 + z * z / n, m = p + z * z / (2 * n), s = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  return [Math.max(0, (m - s) / b), Math.min(1, (m + s) / b)];
+}
+/** How sure is it that the later games are better than the earlier ones? 0..1 (0.5 = no idea). */
+function better(w1, n1, w2, n2) {
+  const p1 = (w1 + 1) / (n1 + 2), p2 = (w2 + 1) / (n2 + 2);
+  const z = (p2 - p1) / Math.sqrt(p1 * (1 - p1) / (n1 + 3) + p2 * (1 - p2) / (n2 + 3));
+  const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.39894228 * Math.exp(-z * z / 2);
+  const q = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z >= 0 ? 1 - q : q;
+}
+const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
+function summarize(list) {
+  const s = { all: list.length, g: 0, w: 0, l: 0, d: 0, aborts: 0, quits: 0, played: 0, rate: null, range: null, cur: 0, best: 0, worst: 0, trend: null, par: null };
+  const dec = [], par = [];
+  list.forEach(q => {
+    if (q.r === 'p') s.played++;
+    if (left(q)) s.quits++;
+    if (!counts(q)) return;
+    dec.push(q); s.g++;
+    if (q.r === 'w') { s.w++; s.cur = s.cur > 0 ? s.cur + 1 : 1; } else if (q.r === 'd') { s.d++; s.cur = 0; }
+    else { s.l++; if (q.r === 'a') s.aborts++; s.cur = s.cur < 0 ? s.cur - 1 : -1; }
+    s.best = Math.max(s.best, s.cur); s.worst = Math.min(s.worst, s.cur);
+    const pr = parOf(q); if (pr) par.push(pr);
+  });
+  if (!s.g) return s;
+  s.rate = s.w / s.g; s.range = wilson(s.w, s.g);
+  if (par.length === dec.length) s.par = mean(par);
+  if (s.g >= 10) {
+    const h = Math.floor(s.g / 2), a = dec.slice(0, h), b = dec.slice(s.g - h), w = x => x.filter(q => q.r === 'w').length;
+    s.trend = { n: h, first: w(a) / h, last: w(b) / h, sure: better(w(a), h, w(b), h) };
+  }
+  return s;
+}
+/** The win rate an average player would have in that game: 1 / players, or what the game says (teams, co-op: none). */
+function parOf(q) {
+  const p = cfg.log.par;
+  if (p === false) return null;
+  if (typeof p === 'function') { try { return p(q) || null; } catch (e) { return null; } }
+  return q.n >= 2 ? 1 / q.n : null;
+}
+/** Points for the charts, oldest first. */
+function series(list, metric) {
+  const out = []; let w = 0; const win = [];
+  list.forEach(q => {
+    if (metric === 'score') {
+      if (q.sc == null || q.r === 'a') return;
+      win.push(q.sc); if (win.length > 10) win.shift();
+      out.push({ q, n: out.length + 1, t: q.e, a: mean(win), b: q.sc });
+    } else {
+      if (!counts(q)) return;
+      const v = q.r === 'w' ? 1 : 0; w += v; win.push(v); if (win.length > 10) win.shift();
+      out.push({ q, n: out.length + 1, t: q.e, a: win.length === 10 ? mean(win) * 100 : null, b: 100 * w / (out.length + 1) });
+    }
+  });
+  return out;
+}
+/** Every game on this site that has stats (for the Hub): totals from the profile, challenge games from the log. */
+function allGames() {
+  const names = {};
+  const add = k => { const m = /^(?:profile|gamelog):([a-z0-9_-]{1,40})$/i.exec(k); if (m && m[1] !== 'me' && m[1] !== 'probe') names[m[1]] = 1; };
+  Object.keys(mem).forEach(add);
+  try { const s = store(); if (s) for (let i = 0; i < s.length; i++) add(s.key(i)); } catch (e) { /* blocked */ }
+  return Object.keys(names).map(g => {
+    const t = cleanStats(read(gameKey(g))), L = readLog(g), s = summarize(L.g), c = summarize(filterLog(L.g, { kind: 'challenge' }));
+    const dec = t.wins + t.losses + t.draws;
+    return { game: g, games: Math.max(t.games, s.all - s.quits), decided: Math.max(dec, s.g), wins: dec >= s.g ? t.wins : s.w, challenge: { g: c.g, w: c.w }, last: L.g.length ? L.g[L.g.length - 1].e : 0 };
+  }).filter(q => q.games > 0).sort((a, b) => b.last - a.last || b.games - a.games);
+}
+
+// ---------- daily ----------
+function dailyInfo() {
+  const t = today(), y = addDays(t, -1);
+  const live = st.daily.last === t || st.daily.last === y;
+  return { date: t, played: !!st.daily.days[t], result: st.daily.days[t] || null, streak: live ? st.daily.streak : 0, best: st.daily.best };
+}
+const daily = {
+  /** Today's local date, YYYY-MM-DD (or the date of d). */
+  date: d => (d ? dayOf(d) : today()),
+  /** A 32-bit seed: same for every player on the same day of the same game. */
+  seed: (day, salt) => hash((cfg.game || '') + '|' + (day || today()) + '|' + (salt || '')),
+  /** A seeded random function (0..1), like Math.random, for building today's deal. */
+  rng: (day, salt) => mulberry(daily.seed(day, salt)),
+  played: day => !!(st && st.daily.days[day || today()]),
+  result: day => (st && st.daily.days[day || today()]) || null,
+  streak: () => { const i = dailyInfo(); return { cur: i.streak, best: i.best }; },
+  info: () => dailyInfo(),
+};
+
+// ---------- export / import ----------
+function exportJSON() {
+  return JSON.stringify({ kit: 'game-profile', v: 2, exported: today(), me, games: { [cfg.game]: st }, logs: { [cfg.game]: readLog(cfg.game) } }, null, 1);
+}
+/** Every game on this site in one file (the Hub's button). */
+function exportAll() {
+  const games = {}, logs = {};
+  allGames().forEach(q => { games[q.game] = cleanStats(read(gameKey(q.game))); logs[q.game] = readLog(q.game); });
+  return JSON.stringify({ kit: 'game-profile', v: 2, exported: today(), me, games, logs });
+}
+/** Counts one logged game into the totals (used when two devices' games are put together). */
+function tally(s, q) {
+  if (left(q)) return;
+  const r = q.r === 'a' ? 'l' : q.r;
+  s.games++; if (r === 'w') s.wins++; else if (r === 'l') s.losses++; else if (r === 'd') s.draws++;
+  const m = q.m || 'computer', bm = s.byMode[m] || (s.byMode[m] = blankRec()); bm.g++; if (r !== 'p') bm[r]++;
+  if (q.l && r !== 'p' && !q.h) { const bl = s.byLevel[q.l] || (s.byLevel[q.l] = blankRec()); bl.g++; bl[r]++; }
+}
+/** Adds the file's games to the ones here (a game in both counts once). A file from before 2.0 has no game log:
+ *  its totals replace the ones here, as before. Returns { ok, games, added, error }. */
+function importJSON(text) {
+  let o = null;
+  try { o = typeof text === 'string' ? JSON.parse(text) : text; } catch (e) { return { ok: false, error: 'Not a profile file.' }; }
+  if (!isObj(o) || o.kit !== 'game-profile' || !isObj(o.games)) return { ok: false, error: 'Not a profile file.' };
+  const names = Object.keys(o.games).filter(k => /^[a-z0-9_-]{1,40}$/i.test(k) && isObj(o.games[k]));
+  if (isObj(o.me)) { me = cleanMe(o.me); saveMe(); }
+  let added = 0;
+  names.forEach(k => {
+    const theirs = cleanStats(o.games[k]);
+    const fl = isObj(o.logs) && isObj(o.logs[k]) ? cleanLog(o.logs[k]) : null;
+    if (!fl) { write(gameKey(k), theirs); return; }
+    const mine = cleanStats(read(gameKey(k))), L = readLog(k);
+    const here = new Set(L.g.map(q => q.i)), there = new Set(fl.g.map(q => q.i));
+    const fresh = fl.g.filter(q => !here.has(q.i)), only = L.g.filter(q => !there.has(q.i));
+    const big = theirs.games >= mine.games, s = big ? theirs : mine;   // start from the longer history, add what it lacks
+    (big ? only : fresh).forEach(q => tally(s, q));
+    s.ach = Object.assign({}, big ? mine.ach : theirs.ach, s.ach);
+    L.g = L.g.concat(fresh).sort((a, b) => a.e - b.e);
+    if (big) L.old = fl.old;
+    added += fresh.length;
+    write(gameKey(k), s); writeLog(k, L);
+  });
+  st = cleanStats(read(gameKey(cfg.game)));
+  emit('import');
+  return { ok: true, games: names, added };
+}
+
+// ---------- read-only snapshot ----------
+function snapshot() {
+  const s = JSON.parse(JSON.stringify(st || blankStats()));
+  s.name = me.name; s.avatar = me.avatar;
+  return s;
+}
+
+// ---------- UI: banner ----------
+const hasDoc = () => !!(G.document && G.document.body);
+const icons = {
+  close: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  medal: (on) => `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 2h3l2 6H10zM13 2h3l-2 6h-3z" fill="${on ? '#c9473f' : '#4a4f60'}"/><circle cx="12" cy="15" r="6.5" fill="${on ? '#e8b53a' : '#3a3f4f'}" stroke="${on ? '#9c7414' : '#2a2e3a'}" stroke-width="1.2"/><path d="m12 11.3 1.1 2.3 2.5.3-1.8 1.7.5 2.5-2.3-1.2-2.3 1.2.5-2.5-1.8-1.7 2.5-.3z" fill="${on ? '#fff6d8' : '#4d5263'}"/></svg>`,
+};
+function banner(a, more) {
+  if (!hasDoc()) return;
+  const doc = G.document;
+  const el = doc.createElement('div');
+  el.className = 'pf-banner';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `${icons.medal(true)}<span><small>Achievement${more ? 's' : ''}</small>${esc(a.title)}${more ? ` <em>+${more} more</em>` : ''}</span>`;
+  doc.body.appendChild(el);
+  try { if (G.FX && G.FX.play) G.FX.play('ding', { cat: 'celebrations' }); } catch (e) { /* ignore */ }
+  setTimeout(() => el.classList.add('out'), 2300);
+  setTimeout(() => el.remove(), 2700);
+}
+
+// ---------- UI: My stats panel ----------
+let ov = null, tab = 'stats', editing = false, lastFocus = null;
+/** Draw columns: init's draws true/false wins; by default shown only once a draw has been recorded
+ *  (so games that can't draw, like Clue, never show an empty "Drawn" column). */
+const showDraws = () => (cfg.draws === true || cfg.draws === false ? cfg.draws : st.draws > 0);
+const pct = (w, d, g) => (g ? Math.round(100 * (w + d / 2) / g) : null);
+/** red -> green for a 0..100 score (tight range: 30% red, 70% green). */
+function scale(p) { if (p == null) return 'var(--muted,#969db4)'; const t = Math.max(0, Math.min(1, (p - 30) / 40)); const h = Math.round(4 + t * 128); return `hsl(${h} 62% 62%)`; }
+function levelsHTML() {
+  const D = showDraws();
+  const rows = cfg.levels.map(l => {
+    const r = st.byLevel[l.id] || blankRec(), p = pct(r.w, r.d, r.g);
+    return `<tr><td><b>${esc(l.name)}</b>${cfg.elo ? `<small>${Math.round(l.rating)}</small>` : ''}</td><td>${r.w}</td>${D ? `<td>${r.d}</td>` : ''}<td>${r.l}</td><td style="color:${scale(p)}">${p == null ? '–' : p + '%'}</td></tr>`;
+  }).join('');
+  const other = Object.keys(st.byMode).filter(m => !(cfg.modes[m] && cfg.modes[m].hide) && m !== 'computer').map(m => {
+    const r = st.byMode[m];
+    const nm = (cfg.modes[m] && cfg.modes[m].name) || m;
+    return `<tr><td><b>${esc(nm)}</b></td><td colspan="${D ? 4 : 3}">${r.g} game${r.g === 1 ? '' : 's'}${r.w + r.l + r.d ? ` · ${D ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}` : ''}</td></tr>`;
+  }).join('');
+  // a game with no computer opponent (e.g. Wavelength) gets no empty "Vs the computer" heading
+  return (cfg.levels.length ? `<h4>Vs the computer</h4><table class="pf-tbl"><thead><tr><th>Level</th><th>W</th>${D ? '<th>D</th>' : ''}<th>L</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>` : '') +
+    (other ? `<h4>Other games</h4><table class="pf-tbl pf-modes"><tbody>${other}</tbody></table>` : '');
+}
+function awardsHTML() {
+  const list = cfg.achievements.filter(a => a && a.id);
+  const n = list.filter(a => st.ach[a.id]).length;
+  return `<h4>Achievements <span class="pf-n">${n} / ${list.length}</span></h4><div class="pf-aw">` + list.map(a => {
+    const on = !!st.ach[a.id];
+    return `<div class="pf-a ${on ? 'on' : ''}">${icons.medal(on)}<span><b>${esc(a.title)}</b><small>${esc(a.desc || '')}</small></span></div>`;
+  }).join('') + '</div>';
+}
+function dailyHTML() {
+  const d = dailyInfo(), title = (cfg.daily && cfg.daily.title) || 'Daily game';
+  const word = { w: 'Won', l: 'Lost', d: 'Drawn', p: 'Played' };
+  const strip = [];
+  for (let i = 13; i >= 0; i--) {
+    const k = addDays(d.date, -i), r = st.daily.days[k];
+    strip.push(`<i class="pf-dd ${r ? 'r-' + r.r : ''}" title="${k}${r ? ': ' + word[r.r] : ''}"></i>`);
+  }
+  const canPlay = cfg.daily && typeof cfg.daily.onPlay === 'function';
+  return `<h4>${esc(title)}</h4><div class="pf-day">
+    <div class="pf-today"><small>Today</small><b>${d.played ? word[d.result.r] + (d.result.score != null ? ` · ${d.result.score}` : '') : 'Not played'}</b></div>
+    ${canPlay ? `<button type="button" class="pf-btn ${d.played ? '' : 'pri'}" data-pf="play" ${d.played ? 'disabled' : ''}>${d.played ? 'Done today' : 'Play'}</button>` : ''}</div>
+    <div class="pf-nums pf-nums2"><div><b>${d.streak}</b><small>Streak</small></div><div><b>${d.best}</b><small>Best</small></div></div>
+    <div class="pf-strip" aria-label="Last 14 days">${strip.join('')}</div>`;
+}
+// ---- Stats tab: how am I doing, and is it getting better? ----
+const view = { kind: 'all', axis: 'game', metric: 'win' };
+let listAll = false, chart = null;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dateOf = t => { const d = new Date(t * 1000), y = d.getFullYear() === cfg.now().getFullYear() ? '' : ` ${d.getFullYear()}`; return `${MONTHS[d.getMonth()]} ${d.getDate()}${y}`; };
+const p100 = v => (v == null ? '–' : Math.round(v * 100) + '%');
+const ORD = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const durOf = s => (s < 60 ? '<1 min' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h');
+const fmt = (v, dp) => (v == null ? '–' : (+v.toFixed(dp == null ? 1 : dp)).toLocaleString('en-US'));
+const xdef = k => { const d = cfg.log.x && cfg.log.x[k]; return d ? (isObj(d) ? d : { name: String(d) }) : null; };
+/** What you can sort by: [key, its name]. Words the game records (a role, a side) come last. */
+function dims() {
+  const out = [['players', 'Players'], ['seat', cfg.log.seatTitle || 'Turn order'], ['level', 'Level'], ['mode', 'Mode'], ['variant', 'Rules']];
+  Object.keys(cfg.log.x || {}).forEach(k => { const d = xdef(k); if (d && d.words) out.push([k, d.name]); });
+  return out;
+}
+function dimName(k, v) {
+  if (k === 'players') return `${v} players`;
+  if (k === 'seat') return (cfg.log.seats && cfg.log.seats[v]) || (v === '1' ? 'Went first' : `Went ${ORD(+v)}`);
+  if (k === 'level') { const l = levelOf(v); return l ? l.name : v.charAt(0).toUpperCase() + v.slice(1); }
+  if (k === 'mode') return v === 'computer' ? 'Computer' : (cfg.modes[v] && cfg.modes[v].name) || v.charAt(0).toUpperCase() + v.slice(1);
+  const d = xdef(k); return (d && isObj(d.words) && d.words[v]) || v;
+}
+function valuesOf(list, k) {
+  const m = {}; list.forEach(q => { const v = dim(q, k); if (v != null) m[v] = (m[v] || 0) + 1; });
+  const lv = cfg.levels.map(l => l.id);
+  return Object.keys(m).sort((a, b) => (k === 'level' ? (lv.indexOf(a) + 99) % 99 - (lv.indexOf(b) + 99) % 99 : 0) || (+a - +b) || (a < b ? -1 : 1));
+}
+const WORD = { w: 'Won', l: 'Lost', d: 'Draw', p: 'Played', a: 'Quit' };
+const scoreText = q => (q.sc == null ? '' : fmt(q.sc, 1) + (q.os && q.os.length ? '–' + q.os.map(v => fmt(v, 1)).join('–') : ''));
+function trendText(s) {
+  const t = s.trend; if (!t) return s.g ? `${10 - s.g} more game${s.g === 9 ? '' : 's'} to see a trend` : '';
+  const w = t.sure > 0.95 ? 'Improving' : t.sure > 0.8 ? 'Maybe improving' : t.sure < 0.05 ? 'Slipping' : t.sure < 0.2 ? 'Maybe slipping' : 'No clear change';
+  return `<b>${w}</b> · first half ${p100(t.first)}, last half ${p100(t.last)}`;
+}
+function statsHTML() {
+  const L = readLog(cfg.game);
+  if (view.metric === 'score' && !L.g.some(q => q.sc != null)) view.metric = 'win';
+  dims().forEach(([k]) => { if (view[k] && !valuesOf(L.g, k).includes(view[k])) view[k] = ''; });
+  const kinds = [['all', 'All'], ['challenge', 'Challenge'], ['regular', 'Regular']];
+  const seg = `<div class="pf-seg" role="group" aria-label="Which games">${kinds.map(([k, t]) => `<button type="button" data-pf="kind" data-v="${k}" aria-pressed="${view.kind === k}">${t}</button>`).join('')}</div>`;
+  // a filter only shows up when there is something to choose between
+  const sel = dims().map(([k, t]) => {
+    const v = valuesOf(L.g, k); if (v.length < 2) return '';
+    return `<select data-pf-filter="${k}" aria-label="${esc(t)}" class="${view[k] ? 'on' : ''}"><option value="">${esc(t)}: all</option>${v.map(q => `<option value="${esc(q)}" ${view[k] === q ? 'selected' : ''}>${esc(dimName(k, q))}</option>`).join('')}</select>`;
+  }).join('');
+  const list = filterLog(L.g, view), s = summarize(list);
+  const filtered = dims().some(([k]) => view[k]);
+  const head = seg + (sel ? `<div class="pf-filters">${sel}</div>` : '');
+  if (!list.length) return head + `<p class="pf-none">${view.kind === 'challenge' && !filtered ? 'No challenge games yet. Turn on Challenge game when you start one.' : L.g.length ? 'No games like that yet.' : 'Finish a game and it shows up here.'}</p>${olderLine(L, filtered)}`;
+  const st3 = s.cur > 0 ? `${s.cur} won` : s.cur < 0 ? `${-s.cur} lost` : '–';
+  const last = list.filter(counts).slice(-10), lw = last.filter(q => q.r === 'w').length;
+  const hero = s.g ? `<div class="pf-hero"><div class="pf-big"><b>${p100(s.rate)}</b><small>won</small></div>
+    <div class="pf-sub"><span><b>${s.g}</b> game${s.g === 1 ? '' : 's'} · ${s.w} won · ${s.l} lost${s.d ? ` · ${s.d} drawn` : ''}</span>
+    <span class="pf-mut pf-trend">${trendText(s)}</span>
+    <span class="pf-mut">True rate likely ${Math.round(s.range[0] * 100)}–${p100(s.range[1])}</span></div></div>
+    <div class="pf-nums pf-nums4"><div><b>${lw}/${last.length}</b><small>Last ${last.length}</small></div><div><b>${st3}</b><small>In a row</small></div><div><b>${s.best}</b><small>Best streak</small></div><div><b>${s.aborts || s.quits || 0}</b><small>${s.aborts ? 'Quit = lost' : 'Left early'}</small></div></div>`
+    : `<p class="pf-none">${list.length} game${list.length === 1 ? '' : 's'} played, none with a winner of yours.</p>`;
+  const main = head + hero + `<div class="pf-chart">${chartHTML(list, s)}</div>`;
+  return `<div class="pf-cols"><div>${main}</div><div>${breakHTML(list)}${numbersHTML(list)}${gamesHTML(list)}${olderLine(L, filtered || view.kind === 'challenge')}</div></div>`;
+}
+/** Games from before the log (or rolled up) have totals only: say so instead of hiding them. */
+function olderLine(L, skip) {
+  const n = st.games - L.g.filter(q => !left(q)).length;
+  return !skip && n > 0 ? `<p class="pf-none">Plus ${n} older game${n === 1 ? '' : 's'} with totals only (Levels tab).</p>` : '';
+}
+function breakHTML(list) {
+  const body = dims().map(([k, t]) => {
+    const v = valuesOf(list, k); if (v.length < 2) return '';
+    return `<tr class="pf-th"><th>${esc(t)}</th><th>Won</th><th>Lost</th><th>Rate</th><th>Likely</th></tr>` + v.map(q => {
+      const s = summarize(list.filter(p => dim(p, k) === q));
+      return `<tr><td>${esc(dimName(k, q))}</td><td>${s.w}</td><td>${s.l}</td><td><b>${p100(s.rate)}</b></td><td class="pf-mut">${s.range ? `${Math.round(s.range[0] * 100)}–${Math.round(s.range[1] * 100)}` : '–'}</td></tr>`;
+    }).join('');
+  }).join('');
+  return body ? `<h4>Split up</h4><table class="pf-tbl pf-brk"><tbody>${body}</tbody></table>` : '';
+}
+function numbersHTML(list) {
+  const ended = list.filter(q => q.r !== 'a');
+  const rows = [];
+  const row = (name, get, f) => {
+    const a = [], w = [], l = [];
+    ended.forEach(q => { const v = get(q); if (v == null) return; a.push(v); if (q.r === 'w') w.push(v); else if (q.r === 'l') l.push(v); });
+    if (a.length) rows.push(`<tr><td>${esc(name)}</td><td><b>${f(mean(a))}</b></td><td>${w.length ? f(mean(w)) : '–'}</td><td>${l.length ? f(mean(l)) : '–'}</td></tr>`);
+  };
+  row(cfg.log.scoreName || 'Score', q => q.sc, v => fmt(v, 1));
+  row(cfg.log.othersName || 'Best opponent', q => (q.os && q.os.length ? Math[cfg.log.low ? 'min' : 'max'](...q.os) : null), v => fmt(v, 1));
+  Object.keys(cfg.log.x || {}).forEach(k => { const d = xdef(k); if (d.words) return; row(d.name, q => (q.x && typeof q.x[k] === 'number' ? q.x[k] : null), v => (d.pct ? Math.round(v * 100) + '%' : fmt(v, d.dp))); });
+  row(cfg.log.roundsName || 'Rounds', q => q.k, v => fmt(v, 1));
+  row('Time played', q => q.u, durOf);
+  return rows.length ? `<h4>Averages</h4><table class="pf-tbl pf-avg"><thead><tr><th></th><th>All</th><th>Wins</th><th>Losses</th></tr></thead><tbody>${rows.join('')}</tbody></table>` : '';
+}
+function gamesHTML(list) {
+  const all = list.slice().reverse(), show = listAll ? all : all.slice(0, 20);
+  return `<h4>Games <span class="pf-n">${all.length}</span></h4><div class="pf-games">` + show.map(q => {
+    const bits = [q.l || q.o ? dimName('level', oppLevel(q)) : q.m && q.m !== 'computer' ? dimName('mode', q.m) : '', q.n > 2 ? `${q.n} players` : ''].filter(Boolean).join(' · ');
+    const more = [q.f ? dimName('seat', String(q.f)) : '', q.m ? dimName('mode', q.m) : '', q.v || '', q.o && oppLevel(q) === 'mixed' ? `vs ${q.o.map(v => dimName('level', v)).join(', ')}` : '', q.k ? `${cfg.log.roundsName || 'Rounds'}: ${fmt(q.k, 0)}` : '', q.u ? durOf(q.u) : '', q.y ? 'Daily game' : '', q.h ? `Used ${q.h.split(',').join(', ')}` : '']
+      .concat(Object.keys(q.x || {}).map(k => { const d = xdef(k); return d ? `${d.name}: ${typeof q.x[k] === 'string' ? dimName(k, q.x[k]) : d.pct ? Math.round(q.x[k] * 100) + '%' : fmt(q.x[k], d.dp)}` : ''; })).filter(Boolean);
+    return `<details class="pf-g"><summary><i class="r-${q.r === 'a' ? (left(q) ? 'p' : 'l') : q.r}">${WORD[q.r]}</i><span>${esc(bits)}${q.c ? ' <em class="pf-mark">Challenge</em>' : ''}</span><b>${esc(scoreText(q))}</b><small>${dateOf(q.e)}</small></summary><p>${more.length ? more.map(esc).join(' · ') : 'No details: played before games were logged.'}</p></details>`;
+  }).join('') + '</div>' + (all.length > show.length ? `<button type="button" class="pf-btn pf-more" data-pf="more">Show all ${all.length}</button>` : '');
+}
+// ---- the chart: one line for the rate so far, one for the last 10 ----
+const C_A = '#4f94f5', C_B = '#c98a2e';   // checked for colour-blind safety on the dark card
+function chartHTML(list, s, width) {
+  const score = view.metric === 'score', pts = series(list, view.metric);
+  const hasScore = list.filter(q => q.sc != null && q.r !== 'a').length > 1;
+  const W = width || 340, H = W > 400 ? 230 : 168, L = 34, R = 10, T = 10, B = 22;
+  chart = { pts, W, L, R, xs: [] };
+  if (pts.length < 2) return '';
+  let lo = 0, hi = 100, ticks = [0, 50, 100];
+  if (score) {
+    const all = pts.map(p => p.b); lo = Math.min(...all); hi = Math.max(...all);
+    const raw = Math.max(1, (hi - lo) / 3), mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 5, 10].map(k => k * mag).find(k => k >= raw);
+    lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (hi === lo) hi = lo + step;
+    ticks = []; for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(v);
+  }
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t, byDate = view.axis === 'date' && t1 > t0;
+  const x = p => L + (W - L - R) * (byDate ? (p.t - t0) / (t1 - t0) : (p.n - 1) / (pts.length - 1));
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  chart.xs = pts.map(x);
+  const path = k => { let d = '', on = false; pts.forEach((p, i) => { if (p[k] == null) { on = false; return; } d += `${on ? 'L' : 'M'}${chart.xs[i].toFixed(1)} ${y(p[k]).toFixed(1)}`; on = true; }); return d; };
+  const grid = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="g"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v, 0)}${score ? '' : '%'}</text>`).join('');
+  const par = !score && s.par ? `<line x1="${L}" x2="${W - R}" y1="${y(s.par * 100)}" y2="${y(s.par * 100)}" class="par"/>` : '';
+  const mid = byDate ? (t0 + t1) / 2 : pts[Math.floor((pts.length - 1) / 2)].n;
+  const lab = byDate ? [[L, dateOf(t0), 'start'], [(L + W - R) / 2, dateOf(mid), 'middle'], [W - R, dateOf(t1), 'end']] : [[L, 'Game 1', 'start'], [W - R, String(pts.length), 'end']].concat(pts.length > 4 ? [[x({ n: mid }), String(mid), 'middle']] : []);
+  const end = pts[pts.length - 1], ex = chart.xs[pts.length - 1];
+  const dot = (v, c) => (v == null ? '' : `<circle cx="${ex}" cy="${y(v)}" r="4" fill="${c}" class="dot"/>`);
+  const marks = score
+    ? pts.map((p, i) => `<circle cx="${chart.xs[i].toFixed(1)}" cy="${y(p.b).toFixed(1)}" r="${pts.length > 120 ? 1.5 : 2.5}" fill="${C_B}" opacity=".75"/>`).join('') + `<path d="${path('a')}" stroke="${C_A}" class="ln"/>${dot(end.a, C_A)}`
+    : `<path d="${path('b')}" stroke="${C_B}" class="ln"/><path d="${path('a')}" stroke="${C_A}" class="ln"/>${dot(end.b, C_B)}${dot(end.a, C_A)}`;
+  const u = score ? '' : '%';
+  const key = (c, t, v) => `<span><i style="background:${c}"></i>${t}${v == null ? '' : ` <b>${fmt(v, score ? 1 : 0)}${u}</b>`}</span>`;
+  const legend = score ? key(C_A, 'Average of last 10', end.a) + key(C_B, 'Each game', null) : (end.a == null ? '' : key(C_A, 'Last 10', end.a)) + key(C_B, 'So far', end.b) + (s.par ? `<span title="An average player's win rate"><i class="dash"></i>Even <b>${p100(s.par)}</b></span>` : '');
+  const tog = (k, opts) => `<div class="pf-seg sm" role="group">${opts.map(([v, t]) => `<button type="button" data-pf="${k}" data-v="${v}" aria-pressed="${view[k] === v}">${t}</button>`).join('')}</div>`;
+  return `<div class="pf-ctl">${hasScore ? tog('metric', [['win', 'Win rate'], ['score', cfg.log.scoreName || 'Score']]) : '<h4>Win rate</h4>'}${t1 > t0 ? tog('axis', [['game', 'By game'], ['date', 'By date']]) : ''}</div>
+    <div class="pf-key" data-key>${legend}</div>
+    <svg class="pf-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${score ? 'Score over time' : `Win rate over ${pts.length} games: ${p100(s.rate)}`}">${grid}${par}${lab.map(([a, t, k]) => `<text x="${a}" y="${H - 5}" text-anchor="${k}">${t}</text>`).join('')}<line class="cur" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>${marks}</svg>`;
+}
+/** Draws the chart at the real width of its box (text stays readable on the phone and the laptop). */
+function fitChart() {
+  const box = ov && ov.querySelector('.pf-chart'); if (!box || !box.clientWidth) return;
+  const w = Math.round(box.clientWidth); if (chart && chart.W === w) return;
+  const list = filterLog(readLog(cfg.game).g, view);
+  box.innerHTML = chartHTML(list, summarize(list), w);
+}
+/** Finger or mouse on the chart: the line above it names that game. */
+function onChartPoint(e) {
+  const svg = e.target.closest && e.target.closest('.pf-svg'); if (!svg || !chart || !chart.xs.length) return;
+  const b = svg.getBoundingClientRect(), px = (e.clientX - b.left) * chart.W / b.width;
+  let k = 0; chart.xs.forEach((v, i) => { if (Math.abs(v - px) < Math.abs(chart.xs[k] - px)) k = i; });
+  const p = chart.pts[k], cur = svg.querySelector('.cur'), key = ov.querySelector('[data-key]');
+  cur.setAttribute('x1', chart.xs[k]); cur.setAttribute('x2', chart.xs[k]); cur.setAttribute('visibility', 'visible');
+  if (key) key.innerHTML = `<span><b>Game ${p.n}</b> · ${dateOf(p.t)} · ${WORD[p.q.r]}${p.q.sc != null ? ' ' + esc(scoreText(p.q)) : ''}</span><span>${view.metric === 'score' ? `avg ${fmt(p.a, 1)}` : `${Math.round(p.b)}% so far${p.a == null ? '' : `, last 10 ${Math.round(p.a)}%`}`}</span>`;
+}
+function redrawStats() {
+  const sec = ov && ov.querySelector('[data-sec="stats"]'); if (!sec) return;
+  chart = null; sec.innerHTML = statsHTML(); fitChart();
+}
+function statsClick(b, k) {
+  if (k === 'kind' || k === 'axis' || k === 'metric') { view[k] = b.dataset.v; redrawStats(); return true; }
+  if (k === 'more') { listAll = true; redrawStats(); return true; }
+  return false;
+}
+
+function editHTML() {
+  return `<div class="pf-edit">
+    <label class="pf-lab" for="pf-name">Name</label>
+    <input type="text" id="pf-name" maxlength="20" autocomplete="nickname" placeholder="Your name" value="${esc(me.name)}">
+    <span class="pf-lab">Picture</span>
+    <div class="pf-pick" role="radiogroup" aria-label="Picture">${AVATAR_IDS.map(id => `<button type="button" role="radio" aria-checked="${me.avatar === id}" aria-label="${id}" data-av="${id}">${avatarSVG(id, 40)}</button>`).join('')}</div>
+    <div class="pf-row"><button type="button" class="pf-btn" data-pf="export">Export</button><button type="button" class="pf-btn" data-pf="import">Import</button><input type="file" accept="application/json,.json" hidden data-pf="file"><button type="button" class="pf-btn pri" data-pf="done">Done</button></div>
+    <div class="pf-msg" aria-live="polite">${blocked ? 'Storage is blocked here: stats last until you close the page.' : ''}</div></div>`;
+}
+function panelHTML() {
+  const shown = st.wins + st.losses + st.draws;
+  const tabs = [['stats', 'Stats'], ['levels', 'Levels']].concat(cfg.achievements.length ? [['awards', 'Awards']] : []).concat(cfg.daily ? [['daily', 'Daily']] : []);
+  if (!tabs.some(t => t[0] === tab)) tab = 'stats';
+  return `<div class="pf-panel ${editing ? 'is-edit' : ''}" data-show="${tab}" role="dialog" aria-modal="true" aria-label="My stats">
+    <div class="pf-head">
+      <button type="button" class="pf-me" data-pf="edit" aria-label="Change name and picture">${avatarSVG(me.avatar, 46)}<span class="pf-who"><b>${esc(me.name || 'You')}</b><small>${editing ? 'Editing' : 'Change'}</small></span></button>
+      ${cfg.elo ? `<div class="pf-elo"><small>Elo</small><b>${st.elo.rating}</b><small>best ${st.elo.peak}</small></div>` : ''}
+      <button type="button" class="pf-x" data-pf="close" aria-label="Close">${icons.close}</button>
+    </div>
+    ${editing ? editHTML() : `
+    <div class="pf-nums${showDraws() ? '' : ' pf-nums5'}"><div><b>${st.games}</b><small>Games</small></div><div><b>${st.wins}</b><small>Won</small></div><div><b>${st.losses}</b><small>Lost</small></div>${showDraws() ? `<div><b>${st.draws}</b><small>Drawn</small></div>` : ''}<div><b style="color:${scale(pct(st.wins, st.draws, shown))}">${shown ? pct(st.wins, st.draws, shown) + '%' : '–'}</b><small>Score</small></div><div><b>${st.streak}</b><small>Streak${st.bestStreak ? ' · ' + st.bestStreak : ''}</small></div></div>
+    <div class="pf-tabs" role="tablist">${tabs.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>
+    <div class="pf-body" data-show="${tab}">
+      <section class="pf-sec pf-st" data-sec="stats">${statsHTML()}</section>
+      <section class="pf-sec" data-sec="levels">${levelsHTML()}</section>
+      ${cfg.achievements.length ? `<section class="pf-sec" data-sec="awards">${awardsHTML()}</section>` : ''}
+      ${cfg.daily ? `<section class="pf-sec" data-sec="daily">${dailyHTML()}</section>` : ''}
+    </div>`}
+  </div>`;
+}
+function draw() { if (ov) { ov.innerHTML = panelHTML(); fitChart(); } }
+function msg(t) { const m = ov && ov.querySelector('.pf-msg'); if (m) m.textContent = t; }
+function onClick(e) {
+  const t = e.target;
+  if (t === ov) { closePanel(); return; }
+  const b = t.closest && t.closest('[data-pf],[data-tab],[data-av]');
+  if (!b) return;
+  // the page's own tab bar also listens for [data-tab]: without this it opens a tab that doesn't exist (blank screen)
+  if (b.dataset.tab) { e.stopPropagation(); tab = b.dataset.tab; const body = ov.querySelector('.pf-body'); if (body) { body.dataset.show = tab; body.scrollTop = 0; } ov.querySelector('.pf-panel').dataset.show = tab; fitChart(); ov.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', String(x.dataset.tab === tab))); return; }
+  if (b.dataset.av) { setAvatar(b.dataset.av); ov.querySelectorAll('[data-av]').forEach(x => x.setAttribute('aria-checked', String(x.dataset.av === me.avatar))); const h = ov.querySelector('.pf-me .pf-av'); if (h) h.outerHTML = avatarSVG(me.avatar, 46); return; }
+  const k = b.dataset.pf;
+  if (statsClick(b, k)) { e.stopPropagation(); return; }
+  if (k === 'close') closePanel();
+  else if (k === 'edit') { editing = !editing; draw(); if (editing) { const i = ov.querySelector('#pf-name'); if (i && !matchTouch()) i.focus(); } }
+  else if (k === 'done') { editing = false; draw(); }
+  else if (k === 'play') { closePanel(); try { cfg.daily.onPlay(); } catch (err) { /* game's problem */ } }
+  else if (k === 'export') {
+    try {
+      const blob = new G.Blob([exportJSON()], { type: 'application/json' });
+      const a = G.document.createElement('a');
+      a.href = G.URL.createObjectURL(blob); a.download = `${cfg.game}-profile-${today()}.json`;
+      G.document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => G.URL.revokeObjectURL(a.href), 4000);
+      msg('Saved a copy to your downloads.');
+    } catch (err) { msg('Export failed on this browser.'); }
+  } else if (k === 'import') { const f = ov.querySelector('input[data-pf="file"]'); if (f) f.click(); }
+}
+function onChangeEv(e) {
+  const t = e.target;
+  if (t.dataset && t.dataset.pfFilter) { e.stopPropagation(); if (e.type === 'change') { view[t.dataset.pfFilter] = t.value; redrawStats(); } return; }
+  if (t.id === 'pf-name') { setName(t.value); const w = ov.querySelector('.pf-who b'); if (w) w.textContent = me.name || 'You'; }
+  if (t.dataset && t.dataset.pf === 'file' && t.files && t.files[0]) {
+    const file = t.files[0];
+    if (file.size > 12e6) { msg('That file is too big.'); return; }
+    const fr = new G.FileReader();
+    fr.onload = () => {
+      const ok = G.confirm ? G.confirm('Add the games in this file to yours?') : true;
+      if (!ok) return;
+      const r = importJSON(String(fr.result));
+      if (!r.ok) { msg(r.error); return; }
+      draw(); msg('Imported.');
+    };
+    fr.readAsText(file);
+  }
+}
+const matchTouch = () => { try { return G.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
+function onKey(e) { if (e.key === 'Escape' && ov) closePanel(); }
+function openPanel(o) {
+  if (!hasDoc()) return false;
+  if (!st) load();
+  o = o || {};
+  tab = o.tab || 'stats';
+  editing = !!o.edit;
+  const doc = G.document;
+  if (!ov) {
+    ov = doc.createElement('div');
+    ov.className = 'pf-ov';
+    ov.addEventListener('click', onClick);
+    ov.addEventListener('input', onChangeEv);
+    ov.addEventListener('change', onChangeEv);
+    ov.addEventListener('pointermove', onChartPoint);
+    ov.addEventListener('pointerdown', onChartPoint);
+  }
+  lastFocus = doc.activeElement;
+  draw();
+  doc.body.appendChild(ov);
+  fitChart();
+  doc.addEventListener('keydown', onKey);
+  const x = ov.querySelector('.pf-x'); if (x && !matchTouch()) x.focus({ preventScroll: true });
+  emit('open');
+  return true;
+}
+function closePanel() {
+  if (!ov || !ov.isConnected) return false;
+  ov.remove();
+  editing = false;
+  G.document.removeEventListener('keydown', onKey);
+  try { if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  emit('close');
+  return true;
+}
+
+// ---------- identity ----------
+function setName(n) { if (!st) load(); me.name = str(String(n == null ? '' : n), 20, '').trim(); saveMe(); emit('me'); return me.name; }
+function setAvatar(id) { if (!st) load(); if (!AVATAR_IDS.includes(id)) return false; me.avatar = id; saveMe(); emit('me'); return true; }
+
+// ---------- init ----------
+function init(o) {
+  o = o || {};
+  cfg = {
+    game: /^[a-z0-9_-]{1,40}$/i.test(o.game || '') ? o.game : 'game',
+    levels: cleanLevels(o.levels),
+    achievements: Array.isArray(o.achievements) ? o.achievements.filter(a => a && a.id && typeof a.test === 'function') : [],
+    modes: isObj(o.modes) ? o.modes : {},
+    daily: o.daily ? (isObj(o.daily) ? o.daily : {}) : null,
+    draws: o.draws === true || o.draws === false ? o.draws : 'auto',
+    toast: o.toast !== false,
+    elo: o.elo !== false,   // false: no rating (a table of several computers has no single rating)
+    onUnlock: o.onUnlock,
+    log: isObj(o.log) ? o.log : {},
+    now: typeof o.now === 'function' ? o.now : () => new Date(),
+  };
+  load();
+  if (!me.name && o.name) { me.name = str(String(o.name), 20, '').trim(); saveMe(); }
+  // achievements that are already true (e.g. a list that grew) unlock quietly
+  if (checkAchievements(null).length) saveStats();
+  if (o.onChange) onChange(o.onChange);
+  logInit();
+  return Profile;
+}
+function onChange(fn) { if (typeof fn === 'function') subs.push(fn); return () => { subs = subs.filter(f => f !== fn); }; }
+function reset() { st = blankStats(); saveStats(); write(logKey(cfg.game), blankLog()); emit('reset'); }
+
+const Profile = {
+  version: VERSION, init, recordResult, openPanel, closePanel, onChange, setName, setAvatar, avatarSVG, reset,
+  export: exportJSON, exportAll, import: importJSON, daily,
+  // game log + challenge games
+  begin, settle, abandon, cancel, used, isChallenge, challengeOn, setChallenge, challengeHTML, markHTML, confirmQuit, refreshChallenge,
+  log: () => readLog(cfg.game).g.slice(), openGame: slot => readOpen()[slot || 'g'] || null, allGames,
+  isOpen: () => !!(ov && ov.isConnected),
+  stats: () => snapshot(),
+  get name() { return me.name; }, get avatar() { return me.avatar; },
+  get elo() { return st ? st.elo.rating : START; },
+  get storageBlocked() { if (!st) load(); return blocked; },
+  avatars: AVATAR_IDS.slice(),
+  levelRating: id => { const l = levelOf(id); return l ? l.rating : null; },
+  // pure helpers (tested)
+  _: { expected, eloStep, cleanStats, cleanMe, hash, mulberry, addDays, dayOf, START, panelHTML, cleanLog, filterLog, summarize, wilson, better, series, statsHTML, view, MAX_LOG },
+};
+G.Profile = Profile;
+})(typeof window !== 'undefined' ? window : globalThis);
