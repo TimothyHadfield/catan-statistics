@@ -105,6 +105,13 @@ Cheap now, costly later. **What reaches the menu is Tim's call; nothing on the s
 
 **Optional:** Catanatron stdio bridge, Expert (trades off) vs real AlphaBeta, as an outside check.
 
+## Phase 0 results (measured 2026-12-15, merged 23b13cd)
+- Frozen Hard vs 3 frozen Hard, 4,000 games on Actions: 25.0% (23.7–26.4). Hard is deterministic, so identical bots split exactly; the real signal is seat order: first placer 28.3% (26.9–29.7). Rotation cancels it.
+- Exploiters vs 3 Hard (2,000 each): trade spammer 23.2%, robber-hater 23.4% (its target drops to 15.1%), 7-hoarder 6.3%. These are the baselines Expert's exploiter gates compare against.
+- Runner: ~1.5x a laptop process (3.96 vs 2.57 games/s on the same 400 games; 3.4–4.4 across jobs).
+- **Expert v1 search shape cost (prototype probe, laptop): 3.6 ms a decision** (median 2.5, p95 8.2, max 15), ~40x under the 150 ms assumed below. So the fixed budget has lots of room (more worlds/plans, branched dice) within the 1.5 s phone ceiling, and every compute line below shrinks accordingly until the real budget is set in phase 1.
+- Manual runs: `gh workflow run arena.yml` (on main now); also a push to `arena-run/<name>` with `.github/arena-run.json`.
+
 ## Compute (reasoned from measured laptop speeds)
 All figures assume ~150 ms per Expert decision and ~140 decisions per seat per game (to be replaced by phase 0's measured cost).
 - **Phase 1 arenas:** one Expert seat ≈ 21 s a game → 4,000 games ≈ 23 CPU-hours; a 3-Expert table ≈ 3x (4,000 ≈ 70). Total for phase 1 (4p to 12,000, 3p, real table ~7,000, 3 exploiter tables, small 6p/rules) ≈ **~330 CPU-hours ≈ 80 job-hours**, about one wave.
