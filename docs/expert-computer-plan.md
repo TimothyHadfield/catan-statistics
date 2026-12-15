@@ -85,7 +85,7 @@ Total ~60–150 µs per position on the laptop, ~3x on a phone (reasoned): fine 
 2. **Own state copy.** `cloneLite` (ai.js 286) shares `deck`, `rolls` and `offer` with the live game; an applied roll (`st.rolls[t]++`, engine.js 428) or a buy would corrupt the live dice chart and deck. Expert gets its own `cloneSearch` that copies those too.
 3. **Card counting from a 40-entry log.** `st.log` keeps 40 entries (engine.js 217), and undo/reload rewind it. The tracker is **per game and per seat** (keyed on the game, not a module variable), reads new entries by `e.n`, detects gaps/rewinds, and then falls back to "hand counts only" until it resyncs. Belief = known cards + an unknown pool per opponent (not 128 weighted hands); phase 1 compares counting vs counts-only.
 4. **Fairness hole.** Computers get the full state, and the full log shows the stolen card (`r`, engine.js 473). Expert is given **`E.view(st)` for its seat** only, and `ai-fair.test.js`'s `hide()` must also blank robber `r` in the log (test fails against a peeking Expert before it counts).
-5. **Repeatable tests.** Tests and Actions use a **fixed search budget** (node count); the time cap applies only in the page.
+5. **Repeatable tests.** Tests and Actions use a **fixed search budget** (node count); the time cap applies only in the page. **Same strength on every device:** the page uses the same fixed budget, sized so an iPhone finishes in ≤ 1.5 s; a laptop just finishes sooner. The time cap is only a safety net (it returns the best move found so far), so the arena numbers are the numbers Tim plays against on his phone.
 
 **Should-fix, now part of the plan:**
 6. **Tim's real table gate:** one Hard (and each exploiter) vs 3 Experts, upper bound **below 25%**, in addition to Expert vs 3 Hard.
