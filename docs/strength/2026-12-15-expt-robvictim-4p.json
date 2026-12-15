@@ -1,0 +1,184 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "b25f42e",
+ "date": "2026-12-15T10:35:39.739Z",
+ "table": [
+  "js/expert.js:expert:robvictim",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard"
+ ],
+ "tags": [
+  "expert@v1.0/b48/s0/neutral/robvictim",
+  "hard@2026-12",
+  "hard@2026-12",
+  "hard@2026-12"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "games": 4000,
+ "gameRanges": [
+  [
+   0,
+   400
+  ],
+  [
+   400,
+   800
+  ],
+  [
+   800,
+   1200
+  ],
+  [
+   1200,
+   1600
+  ],
+  [
+   1600,
+   2000
+  ],
+  [
+   2000,
+   2400
+  ],
+  [
+   2400,
+   2800
+  ],
+  [
+   2800,
+   3200
+  ],
+  [
+   3200,
+   3600
+  ],
+  [
+   3600,
+   4000
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  101002
+ ],
+ "jobs": 10,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 2428,
+ "slowestJobSeconds": 78.7,
+ "gamesPerSecPerProc": 1.647,
+ "hosts": [
+  "AMD EPYC 7763 64-Core Processor",
+  "AMD EPYC 9V74 80-Core Processor",
+  "Intel(R) Xeon(R) 6975P-C",
+  "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "INTEL(R) XEON(R) PLATINUM 8573C",
+  "AMD EPYC 9V45 96-Core Processor"
+ ],
+ "raw": {
+  "games": 4000,
+  "wins": 1154,
+  "turns": 290258,
+  "timeouts": 0,
+  "vp": 30252,
+  "other": 29588.333333333336,
+  "ms": 1502696.04627,
+  "dec": 570055,
+  "slow": 81.797769,
+  "bySeat": [
+   [
+    319,
+    1000
+   ],
+   [
+    298,
+    1000
+   ],
+   [
+    282,
+    1000
+   ],
+   [
+    255,
+    1000
+   ]
+  ],
+  "entryWins": [
+   1154,
+   910,
+   948,
+   988
+  ],
+  "entryVp": [
+   30252,
+   29592,
+   29494,
+   29679
+  ],
+  "seatWins": [
+   1059,
+   1015,
+   1023,
+   903
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "js/expert.js:expert:robvictim vs 3 x tests/hard-2026-12.js:hard",
+  "players": 4,
+  "games": 4000,
+  "wins": 1154,
+  "winRate": "28.8%",
+  "interval95": "27.5% to 30.3%",
+  "fairShare": "25.0%",
+  "timesFair": 1.15,
+  "avgPoints": 7.56,
+  "avgPointsOthers": 7.4,
+  "bySeat": "31.9% 29.8% 28.2% 25.5%",
+  "avgTurns": 73,
+  "timeouts": 0,
+  "msPerDecision": 2.636,
+  "slowestDecisionMs": 81.8,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "js/expert.js:expert:robvictim",
+    "wins": 1154,
+    "winRate": "28.8%",
+    "interval95": "27.5% to 30.3%",
+    "avgPoints": 7.56
+   },
+   {
+    "entry": 1,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 910,
+    "winRate": "22.8%",
+    "interval95": "21.5% to 24.1%",
+    "avgPoints": 7.4
+   },
+   {
+    "entry": 2,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 948,
+    "winRate": "23.7%",
+    "interval95": "22.4% to 25.0%",
+    "avgPoints": 7.37
+   },
+   {
+    "entry": 3,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 988,
+    "winRate": "24.7%",
+    "interval95": "23.4% to 26.1%",
+    "avgPoints": 7.42
+   }
+  ],
+  "winsBySeatPosition": "26.5% 25.4% 25.6% 22.6%"
+ }
+}

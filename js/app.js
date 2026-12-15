@@ -38,6 +38,12 @@ const slot = () => (app.net ? 'online' : app.bench ? 'bench' : 'g');
 const BN = window.CatanBench, BDATA = window.CatanBenchData || null;
 const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
 const benchBuild = lv => lv + '@' + (AIV ? AIV[1] : '?');
+// Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
+// The worker loads the same scripts; keep these versions in step with index.html (ai 5.1 = ai.js with Hard's parts exported).
+const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=1&engine=12&ai=5.1&adapter=5&expert=1';
+const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, AI, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
+const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
+const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
 const challenge = () => !!PF && PF.isChallenge(slot());
 // a challenge game has no Weighted / Mine / Advisor (help with the choice); the plain odds on the board stay
 const allowed = k => !(app.allow && app.allow[k] === false) && !((k === 'weighted' || k === 'advisor') && challenge());
@@ -510,6 +516,7 @@ function logEnd(s) {
   if (g.phase !== 'over') return;
   const d = CL.details(g, me, s ? null : app.st.lk), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor'].filter(Boolean).join(',');
   if (sl === 'bench') Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
+  else if (!s && XP && hasExpert(app.st)) d.x.build = XP.tag({}); // which Expert (version / budget / slip / style)
   PF.recordResult({ mode: s ? 'online' : sl === 'bench' ? 'benchmark' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: sl, help: challenge() || many ? null : help || null }) });
 }
 // local game loop: save, draw, then let computers move
@@ -517,6 +524,7 @@ function changed() {
   const st = app.st;
   if (!st) return;
   if (CL) CL.track(st);
+  if (XP && hasExpert(st)) st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') XP.observe(st, i, { memory: xmem, key: st.gid || 'g' }); }); // card counting follows every move
   if (app.bench) store.set(BN.gameKey(app.bench.level), { deal: app.bench.deal, level: app.bench.level, build: app.bench.build, st, actions: app.rec });
   else store.set('catan.game', st);
   if (st.phase === 'over') { if (app.bench) benchDone(false); logEnd(null); }
@@ -540,11 +548,21 @@ function scheduleBots() {
   // Normal: each action stays on screen long enough to follow (Tim 2026-11-24); a roll waits for its dice + card flights
   const delay = S.speed === 'test' ? 1 : fast ? 260 + (lastRoll ? 350 : 0) // 'test' = headless soak runs only
     : Math.max(lastE ? PACE[lastE.k] || 900 : 900, (app.fxUntil || 0) - Date.now() + 250);
-  app.botTimer = setTimeout(() => {
+  app.botTimer = setTimeout(async () => {
     if (app.st !== st) return;
     let s = st; const moves = [];
     try {
-      for (const b of bots) if (E.actors(s).includes(b)) { const a = AI.choose(s, b, Math.random); s = E.apply(JSON.parse(JSON.stringify(s)), b, a); moves.push([b, a]); }
+      for (const b of bots) if (E.actors(s).includes(b)) {
+        let a;
+        if (s.players[b].level === 'expert') { // async: the worker thinks; Hard's move if it can't
+          const r = XPC ? await XPC.move(s, b, xmem) : null;
+          if (app.st !== st) return; // the game changed while it thought (undo, new game, quit): drop this move
+          a = r && r.a;
+          try { E.apply(JSON.parse(JSON.stringify(s)), b, a); } catch (e) { if (r) console.warn('Expert move refused, Hard plays it', e.message, r.error || ''); a = XPC ? XPC.hard(s, b) : AI.choose(Object.assign({}, s, { players: s.players.map((P, i) => (i === b ? Object.assign({}, P, { level: 'hard' }) : P)) }), b, Math.random); }
+          if (r && r.by !== 'expert') console.warn('Expert fell back to Hard:', r.error);
+        } else a = AI.choose(s, b, Math.random);
+        s = E.apply(JSON.parse(JSON.stringify(s)), b, a); moves.push([b, a]);
+      }
     } catch (err) { console.error(err); toast('Computer error: ' + err.message); return; }
     if (app.bench) app.rec.push(...moves);
     app.st = s; changed();
@@ -1012,7 +1030,8 @@ function seatChoice(i) {
     ${ONLINE ? `<option value="online" ${v === 'online' ? 'selected' : ''}>Online friend</option>` : ''}
     <option value="easy" ${v === 'easy' ? 'selected' : ''}>Computer · Easy</option>
     <option value="medium" ${v === 'medium' ? 'selected' : ''}>Computer · Medium</option>
-    <option value="hard" ${v === 'hard' ? 'selected' : ''}>Computer · Hard</option></select>`;
+    <option value="hard" ${v === 'hard' ? 'selected' : ''}>Computer · Hard</option>
+    ${XP ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert</option>` : ''}</select>`;
 }
 const houseLine = () => [S.friendly && 'friendly robber', S.balanced && 'balanced board', S.spread && 'spread resources', S.vp !== 10 && S.vp + ' points'].filter(Boolean).join(' · ');
 function newGamePanel() {
@@ -1145,7 +1164,8 @@ const netName = () => { const nmEl = $('#netName'); if (nmEl) { S.netName = nmEl
 function netReady() { if (window.CatanNet) return true; toast('Online is still loading'); return false; }
 async function makeRoom() {
   if (!netReady() || app.netBusy) return;
-  const n = S.n, seats = S.seats.slice(0, n);
+  // Expert isn't in online rooms yet (v1): an Expert seat joins the room as a Hard computer
+  const n = S.n, seats = S.seats.slice(0, n).map(s => (s === 'expert' ? 'hard' : s));
   const kinds = seats.map((s, i) => (i === 0 ? 'human' : ['easy', 'medium', 'hard'].includes(s) ? 'computer' : 'empty'));
   app.netBusy = true; render();
   const r = await window.CatanNet.createRoom({ name: netName(), seats: kinds, options: { rules: gameRules(), layout: shownLayout(), levels: seats.map(s => (['easy', 'medium', 'hard'].includes(s) ? s : 'medium')) } });

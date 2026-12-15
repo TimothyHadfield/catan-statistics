@@ -100,6 +100,55 @@ seeds, wins per entry and per seat, intervals, speed): `docs/strength/2026-12-15
   9.2 lines a decision (many turns have fewer than 4 options). Hard self-play: 68 main-phase decisions per seat
   per game (142 of all kinds). The plan's 150 ms assumption is ~40x too high for this shape.
 
+## 4c. Expert v1, phase 1 (2026-12-15, GitHub Actions, seed 1)
+`js/expert.js` (plan option B): seat view only (`CatanGame.seatView`: public table + own hand + the card of every
+steal it was in), card counting (tracker in the caller's Map, exact totals from the bank), a fixed budget of lines a
+decision (Hard's top 5 turn plans incl. ending x sampled worlds; others take one cheap turn; score = my evalX minus
+the best opponent's), robber by the same search + Hard's steal value, Monopoly / Year of Plenty by exact counts, trade
+answers = Hard's + "partner gains less than me". **Shipped: `expert@v1.1/b16/s0/neutral`** (16 lines = 2-3 worlds x
+up to 6 plans). Frozen milestone: `tests/expert-v1.js` (v1.1 b16 on frozen Hard). JSON: `docs/strength/2026-12-15-*expert*`.
+
+**Gates** (entry 0 vs the rest; exploiter rows: exploiter vs 3 Expert). Shipped b16, and b48 run first:
+| Table | Games | v1.1 b16 (shipped) | v1.1 b48 | Gate |
+|---|---|---|---|---|
+| Expert vs 3 frozen Hard (4p) | 4,000 | **28.0%** (26.6-29.4) | 27.8% (26.4-29.2) | lower > 25%: pass |
+| Expert vs 2 frozen Hard (3p) | 3,000 | **35.9%** (34.2-37.7) | 35.7% (34.0-37.5) | lower > 33.3%: pass |
+| Frozen Hard vs 3 Expert (real table) | 2,000 | **21.6%** (19.8-23.4) | 21.3% (19.6-23.1) | upper < 25%: pass |
+| Trade spammer vs 3 Expert | 2,000 | 20.9% (19.2-22.8) | 20.9% (19.2-22.7) | baseline 23.2%: pass |
+| Robber-hater vs 3 Expert | 2,000 | 19.6% (17.9-21.4); target 16.9% | 19.6%; target 17.0% | baseline 23.4%: pass (vs Hard its target fell to 15.1%) |
+| 7-hoarder vs 3 Expert | 2,000 | 5.6% (4.7-6.7) | 6.2% (5.2-7.3) | baseline 6.3%: pass |
+| Expert vs 5 Hard (6p) | 600 | 19.5% (16.5-22.9) | 19.2% (16.2-22.5) | fair 16.7%: not worse |
+| Friendly robber (4p) | 800 | 27.9% (24.9-31.1) | 27.9% | not worse than 25% |
+| 8 points (4p) | 800 | 25.9% (23.0-29.0) | 26.8% | not worse than 25% |
+| 13 points (4p) | 800 | 30.8% (27.7-34.0) | 29.8% | not worse than 25% |
+
+- **Budget:** b8 also passed 4p 27.8% (26.4-29.2) and 3p 35.3% (33.6-37.1); strength is flat from 8 to 48 lines,
+  so the world count is not what makes Expert stronger (the opponent-aware score, counting and robber are).
+  b16 is the smallest budget run through every gate; below ~6 lines it is one world a decision.
+- **Styles** (b48, 4p vs 3 Hard, 2,000 each, not on the menu): aggressive 27.5% (25.5-29.4), builder 26.8%
+  (24.9-28.8), trader 28.6% (26.7-30.6), cautious 26.7% (24.8-28.7), grudge 28.1% (26.2-30.2): all above fair share;
+  builder and cautious not clear of it at 2,000 games. Styles are small nudges (aggressive changed 0 of ~200 sampled
+  decisions in a test; trader 9, cautious 4).
+
+**v1.0 and the 7-hoarder fix.** v1.0 (robber purely by the search) passed every gate (4p 28.8% 27.4-30.2, 3p 35.2%
+33.5-36.9, real table Hard 21.7%, spammer 20.6%, hater 20.5%, 6p 17.3%, friendly 27.6, 8 pts 28.2, 13 pts 30.0) except
+the 7-hoarder: **9.3% (8.1-10.6) vs its 6.3% baseline**. Measured cause (200 local games each): Experts made the
+hoarder their steal victim in 23% of robber moves (Hard: 35%) and robbed it 4.0 times a game (Hard 5.4); a one-turn
+look values a card from a big hand at almost nothing (Hard's evaluation already charges a big hand for the 7-risk,
+so one card less barely lowers it) and only the leader's loss counts. Tried (4p 4,000 + hoarder 2,000 each):
+Hard's whole robber 27.0% / hoarder 5.9%; + average-opponent term 26.9% / 5.9%; steal victim by Hard's rule 28.8% /
+7.4% (6.4-8.7, a hair over baseline); **search + Hard's steal value added to each line (v1.1) 27.8% / 6.2%**: kept.
+v1.0 stays reachable as the arena switch `stealw0`.
+
+**Speed** (one fixed budget for tests, Actions and the page; the page's 2.5 s cap is only a safety net):
+b16 on an Actions runner 1.5 ms a decision on average (slowest 78 ms); b48 2.4 ms (slowest 261 ms); b48 laptop Node
+6.4 ms in the main phase (p95 16 ms). **WebKit at 393 px in the Worker** (`tests/ui.expert.mjs`, laptop CPU, full game
+vs 3 Experts): b16 (shipped) phone round trip p50 11 ms, p95 16 ms, max 64 ms (346 moves), laptop width p95 20 ms (548 moves), speed page p95 17 ms (226 moves), measured 2026-12-15 with tests/ui.expert.mjs; b48 gave round trip p50 13 ms, p95 28 ms, max 113 ms. Real
+iPhone: NOT measured yet (Tim opens `speed.html`).
+
+**Card counting** (Node, Expert vs 3 Hard, 4 games): 92% of opponents' cards known exactly, 2.5% of "known" cards
+wrong (after unseen discards/steals), 0 log gaps (also 0 without per-move observe calls).
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
