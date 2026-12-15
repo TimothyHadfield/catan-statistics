@@ -149,6 +149,65 @@ iPhone: NOT measured yet (Tim opens `speed.html`).
 **Card counting** (Node, Expert vs 3 Hard, 4 games): 92% of opponents' cards known exactly, 2.5% of "known" cards
 wrong (after unseen discards/steals), 0 log gaps (also 0 without per-move observe calls).
 
+## 4d. Expert v2, phase 2: value net (2026-12-15, GitHub Actions, seed 1)
+`js/expert-net.js` + weights `js/expert-net-w.js` (163k weights, float16, 436 KB): from ONE seat's view (seat view +
+its card counting) it gives every player's chance to win. Inputs: tiles, numbers, robber, harbours, who owns each corner
+and edge (from each player's side), per-player raw numbers (points, hand and dev-card counts, knights, road, titles,
+pieces left, own hand) and the site's derived numbers (AI.prodOf odds, TrackerWeights weighted odds, "Mine" odds
+(W.personal + W.openDots), harbour rates, road reach to open corners, title gaps, Hard's evalX and its parts, card-counted
+hands). Same small MLP per player, each player's score from [its own summary, mean of the others'], softmax.
+Data: `tools/net-data.js` on Actions (`.github/workflows/net.yml`), 600k games (90% Hard only, 10% one Expert v1 seat;
+70% 4p, 30% 3p; ~10% house-rule boards), a few turn-start positions per game from a random seat, label = winner only:
+2,521,988 positions (two runs: 16 jobs x ~10 min + 20 jobs x ~16 min, 4 processes each). Training `tools/net-train.py` (PyTorch CPU, 4-core runner, 10 epochs,
+451 s), every position turned/mirrored by a random one of the board's 12 symmetries (the first run without it
+memorised boards: validation loss rose after epoch 1). Held out: every game with id % 10 = 0 (251,897 positions).
+`tests/expert-net.test.js`: JS forward = PyTorch on 20 held-out records (largest difference 2.5e-7).
+
+**Held-out log-loss (lower is better):**
+| Positions | Net (with derived inputs) | Net without derived | js/winodds.js | Hard's evalX, softmax | Even guess |
+|---|---|---|---|---|---|
+| All (251,897) | **1.040** | 1.068 | 1.280 | 1.189 | 1.304 |
+| After setup (60,000) | **1.221** | 1.258 | 1.272 | 1.283 | 1.300 |
+| Mid-game (191,897) | **0.983** | 1.009 | 1.283 | 1.160 | 1.305 |
+| 3 players / 4 players | **0.884** / **1.103** | 0.909 / 1.133 | 1.090 / 1.357 | 1.000 / 1.266 | 1.099 / 1.386 |
+
+**How Expert uses it (v2.0):** v1.1's search unchanged, but each turn line's score = 0.5 x v1's score (my evalX minus the
+best opponent's) + 0.5 x 40 x log(my win chance from the net) (40 = the evalX scale that best fits who wins). Only on
+3-4 player base-board 10-point tables; 5-6 players, 8/13 points and the robber keep v1's score. Budget 8 lines.
+
+**Screens** (4p vs 3 frozen Hard, 4,000 games unless noted; first net = run 1, 200k games, no symmetry; second = shipped):
+| Variant | Win rate (95%) |
+|---|---|
+| v1.1 b16 (phase 1) | 28.0% (26.6-29.4) |
+| First net, net only, b16 (2,000) | 26.8% (24.9-28.7); vs 3 v1: 25.3% (2,000) |
+| First net without derived inputs, net only (2,000) | 19.9% (18.2-21.7) |
+| First net, net only, judged at end of my turn | 28.6% (27.3-30.1) |
+| First net, blend 50% / 75% / 50% + robber | 30.8% / 30.2% / 31.3%; blend 50% b8 30.9%; blend 50% vs 3 v1: 27.5% (26.2-28.9) |
+| **Second net, blend 50%, b16 / b8 / b4** | **33.1% (31.6-34.5) / 32.4% (31.0-33.9)** / 31.3% (29.9-32.8); blend 75% b8 32.7% |
+| Second net WITHOUT derived inputs, blend 50%, b16 (ablation) | 29.6% (28.2-31.0) |
+
+Derived inputs: better log-loss (1.040 vs 1.068) and **+3.5 points in play** (33.1% vs 29.6%, intervals apart): kept.
+
+**Gates, shipped `expert@v2.0/b8/s0/neutral`** (JSON `docs/strength/2026-12-15-*v2.0*`):
+| Table | Games | v2.0 b8 | v1.1 b16 | Gate |
+|---|---|---|---|---|
+| Expert vs 3 frozen Hard (4p) | 4,000 | **32.4%** (31.0-33.9) | 28.0% | lower > 25%: pass |
+| **Expert v2 vs 3 Expert v1.1 (head-to-head)** | 4,000 | **28.7%** (27.4-30.2) | — | lower > 25%: pass |
+| Expert vs 2 frozen Hard (3p) | 3,000 | **41.0%** (39.3-42.8) | 35.9% | lower > 33.3%: pass |
+| Frozen Hard vs 3 Expert (real table) | 2,000 | **19.6%** (17.9-21.3) | 21.6% | upper < 25%: pass |
+| Trade spammer vs 3 Expert | 2,000 | 17.7% (16.1-19.4) | 20.9% | baseline 23.2%: pass |
+| Robber-hater vs 3 Expert | 2,000 | 19.3% (17.6-21.0); target 17.9% | 19.6%; target 16.9% | baseline 23.4%: pass |
+| 7-hoarder vs 3 Expert | 2,000 | 5.4% (4.5-6.5) | 5.6% | baseline 6.3%: pass |
+| Expert vs 5 Hard (6p, no net) | 600 | 18.0% (15.1-21.3) | 19.5% | fair 16.7%: not worse |
+| Friendly robber (4p, net on) | 800 | 30.6% (27.5-33.9) | 27.9% | not worse than 25% |
+| 8 points / 13 points (4p, no net) | 800 each | 25.9% (23.0-29.0) / 31.0% (27.9-34.3) | 25.9% / 30.8% | not worse than 25% |
+
+**Speed:** Actions runner 2.0 ms a decision on average (slowest 139 ms). WebKit 393 px in the Worker (`tests/ui.expert.mjs`,
+laptop CPU, game vs 3 Experts, 2026-12-15): round trip p50 14 ms, **p95 31 ms**, max 396 ms (the first move loads the
+weights); laptop width p95 28 ms; speed page p95 31 ms. Real iPhone: NOT measured (Tim opens `speed.html`).
+Frozen milestone: `tests/expert-v2.js` (+ `expert-v2-net.js`, `expert-v2-w.js`), checked move for move by
+`tests/expert-frozen.test.js`; v1.1 stays reachable as switch `nonet` with b16.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades

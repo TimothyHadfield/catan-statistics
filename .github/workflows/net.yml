@@ -1,0 +1,116 @@
+# Expert value net (docs/expert-computer-plan.md, phase 2) on GitHub Actions: plays training games in parallel jobs
+# (tools/net-data.js, a slice of game numbers each), then trains the net with and without the derived inputs
+# (tools/net-train.py, PyTorch CPU) and keeps the weights + held-out metrics as artifacts.
+# Start: push a branch named net-run/<name> holding .github/net-run.json
+#   {"games": 200000, "jobs": 16, "seed": 7001, "xfrac": 0.1, "p3": 0.3, "epochs": 8, "derived": [1, 0], "dataRun": ""}
+# dataRun = earlier run ids (comma separated) whose data is added to this run's; games 0 = train only. Free on this public repo; keep runs small.
+name: net
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['net-run/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      cfg: ${{ steps.plan.outputs.cfg }}
+      play: ${{ steps.plan.outputs.play }}
+      train: ${{ steps.plan.outputs.train }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: |
+          node -e '
+            const fs = require("fs"), e = process.env;
+            const c = JSON.parse(fs.readFileSync(".github/net-run.json", "utf8"));
+            const games = parseInt(c.games, 10) || 0, jobs = Math.max(1, Math.min(20, parseInt(c.jobs, 10) || 1));
+            const per = Math.ceil(games / jobs), parts = [];
+            for (let a = 0, i = 0; a < games; a += per, i++) parts.push({ i, from: a, to: Math.min(games, a + per) });
+            const cfg = { seed: String(parseInt(c.seed, 10) || 7001), xfrac: String(c.xfrac ?? 0.1), p3: String(c.p3 ?? 0.3), epochs: String(c.epochs || 8),
+              dataRun: String(c.dataRun || ""), extra: String(c.trainArgs || "") };
+            const train = (c.derived || [1, 0]).map(d => ({ derived: d }));
+            fs.appendFileSync(e.GITHUB_OUTPUT, "matrix=" + JSON.stringify(games ? parts : [{ i: -1, from: 0, to: 0 }]) + "\ncfg=" + JSON.stringify(cfg) +
+              "\nplay=" + (games ? "yes" : "no") + "\ntrain=" + JSON.stringify(train) + "\n");
+            console.log(JSON.stringify(cfg), parts.length, "jobs");
+          '
+
+  play:
+    needs: plan
+    if: needs.plan.outputs.play == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Play games ${{ matrix.part.from }} to ${{ matrix.part.to }}
+        env:
+          SEED: ${{ fromJSON(needs.plan.outputs.cfg).seed }}
+          XFRAC: ${{ fromJSON(needs.plan.outputs.cfg).xfrac }}
+          P3: ${{ fromJSON(needs.plan.outputs.cfg).p3 }}
+        run: |
+          P=$(nproc); A=${{ matrix.part.from }}; B=${{ matrix.part.to }}; S=$(( (B - A + P - 1) / P ))
+          mkdir -p out
+          for k in $(seq 0 $((P - 1))); do
+            F=$((A + k * S)); T=$((F + S)); [ $T -gt $B ] && T=$B; [ $F -ge $T ] && continue
+            node tools/net-data.js --from $F --to $T --seed "$SEED" --xfrac "$XFRAC" --p3 "$P3" --out out/d-${{ matrix.part.i }}-$k.bin > out/log-$k.txt &
+          done
+          wait
+          tail -n 1 out/log-*.txt | cut -c1-400
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netdata-${{ matrix.part.i }}
+          path: out/d-*
+          retention-days: 30
+          compression-level: 1
+
+  train:
+    needs: [plan, play]
+    if: always() && needs.plan.result == 'success' && (needs.play.result == 'success' || needs.play.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        t: ${{ fromJSON(needs.plan.outputs.train) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: PyTorch (CPU)
+        run: pip install --quiet numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.play == 'yes'
+        with:
+          pattern: netdata-*
+          path: data
+          merge-multiple: true
+      - name: Data from run ${{ fromJSON(needs.plan.outputs.cfg).dataRun }}
+        if: fromJSON(needs.plan.outputs.cfg).dataRun != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: for id in $(echo "${{ fromJSON(needs.plan.outputs.cfg).dataRun }}" | tr ',' ' '); do gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'netdata-*' -D "data/run-$id"; done
+      - name: Train (derived inputs = ${{ matrix.t.derived }})
+        run: |
+          du -sh data; nproc; free -g
+          python tools/net-train.py data --derived ${{ matrix.t.derived }} --epochs ${{ fromJSON(needs.plan.outputs.cfg).epochs }} --threads $(nproc) --out out/net-d${{ matrix.t.derived }} ${{ fromJSON(needs.plan.outputs.cfg).extra }}
+          cat out/net-d${{ matrix.t.derived }}.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: net-d${{ matrix.t.derived }}
+          path: out/
+          retention-days: 90

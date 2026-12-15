@@ -1,0 +1,173 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "652e7c1",
+ "date": "2026-12-15T13:40:08.184Z",
+ "table": [
+  "tests/bots/seven-hoarder.js:hard",
+  "js/expert.js:expert:b8",
+  "js/expert.js:expert:b8",
+  "js/expert.js:expert:b8"
+ ],
+ "tags": [
+  "seven-hoarder@2026-12",
+  "expert@v2.0/b8/s0/neutral",
+  "expert@v2.0/b8/s0/neutral",
+  "expert@v2.0/b8/s0/neutral"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "games": 2000,
+ "gameRanges": [
+  [
+   0,
+   252
+  ],
+  [
+   252,
+   504
+  ],
+  [
+   504,
+   756
+  ],
+  [
+   756,
+   1008
+  ],
+  [
+   1008,
+   1260
+  ],
+  [
+   1260,
+   1512
+  ],
+  [
+   1512,
+   1764
+  ],
+  [
+   1764,
+   2000
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  100502
+ ],
+ "jobs": 8,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 2313,
+ "slowestJobSeconds": 85.8,
+ "gamesPerSecPerProc": 0.865,
+ "hosts": [
+  "AMD EPYC 7763 64-Core Processor",
+  "Intel(R) Xeon(R) 6973P-C",
+  "AMD EPYC 9V74 80-Core Processor"
+ ],
+ "raw": {
+  "games": 2000,
+  "wins": 108,
+  "turns": 147447,
+  "timeouts": 0,
+  "vp": 12192,
+  "other": 15341.666666666664,
+  "ms": 148007.518577,
+  "dec": 294721,
+  "slow": 30.270854,
+  "bySeat": [
+   [
+    39,
+    500
+   ],
+   [
+    21,
+    500
+   ],
+   [
+    19,
+    500
+   ],
+   [
+    29,
+    500
+   ]
+  ],
+  "entryWins": [
+   108,
+   645,
+   683,
+   564
+  ],
+  "entryVp": [
+   12192,
+   15490,
+   15542,
+   14993
+  ],
+  "seatWins": [
+   533,
+   485,
+   464,
+   518
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "tests/bots/seven-hoarder.js:hard vs 3 x js/expert.js:expert:b8",
+  "players": 4,
+  "games": 2000,
+  "wins": 108,
+  "winRate": "5.4%",
+  "interval95": "4.5% to 6.5%",
+  "fairShare": "25.0%",
+  "timesFair": 0.22,
+  "avgPoints": 6.1,
+  "avgPointsOthers": 7.67,
+  "bySeat": "7.8% 4.2% 3.8% 5.8%",
+  "avgTurns": 74,
+  "timeouts": 0,
+  "msPerDecision": 0.502,
+  "slowestDecisionMs": 30.3,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "tests/bots/seven-hoarder.js:hard",
+    "wins": 108,
+    "winRate": "5.4%",
+    "interval95": "4.5% to 6.5%",
+    "avgPoints": 6.1
+   },
+   {
+    "entry": 1,
+    "spec": "js/expert.js:expert:b8",
+    "wins": 645,
+    "winRate": "32.3%",
+    "interval95": "30.2% to 34.3%",
+    "avgPoints": 7.75
+   },
+   {
+    "entry": 2,
+    "spec": "js/expert.js:expert:b8",
+    "wins": 683,
+    "winRate": "34.2%",
+    "interval95": "32.1% to 36.3%",
+    "avgPoints": 7.77
+   },
+   {
+    "entry": 3,
+    "spec": "js/expert.js:expert:b8",
+    "wins": 564,
+    "winRate": "28.2%",
+    "interval95": "26.3% to 30.2%",
+    "avgPoints": 7.5
+   }
+  ],
+  "winsBySeatPosition": "26.7% 24.3% 23.2% 25.9%"
+ }
+}

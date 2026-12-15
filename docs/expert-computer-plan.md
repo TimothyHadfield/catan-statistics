@@ -11,7 +11,7 @@
 - 12-15: "after we train AI's we can benchmark them again and see how it changes" · "don't make optional games ... If they want to continue, they can do another full benchmark themselves."
 - Earlier: "using other github code is a useful process for going very far without much more."
 
-**Status:** NOTHING IS BUILT (for Expert) · reviewed twice by plan-reviewer 12-15 (both "ready after fixes"; all fixes folded in) · consolidated 12-15 · go given for phases 0–1 (12-15). First game of `manager-data/board-games-ai-plan.md`; its shared rule applies. Reading: in 4p a "winning record" means beating the fair share (25%).
+**Status (2026-12-15):** phases 0, 1 and 2 built; Expert v2.0 (value net) passes every gate (see Phase 2 results). Earlier: NOTHING IS BUILT (for Expert) · reviewed twice by plan-reviewer 12-15 (both "ready after fixes"; all fixes folded in) · consolidated 12-15 · go given for phases 0–1 (12-15). First game of `manager-data/board-games-ai-plan.md`; its shared rule applies. Reading: in 4p a "winning record" means beating the fair share (25%).
 
 ## Answer
 Expert in three layers on our own JS engine: (1) card counting + a short look-ahead over sampled hidden hands (Catanatron's best idea, made fair), (2) a small value net predicting who wins, fed the raw board **and** the site's own odds numbers, (3) self-play training on free GitHub Actions against a mixed league, with trading judged by the same net. Take designs from others, not code.
@@ -111,6 +111,15 @@ Cheap now, costly later. **What reaches the menu is Tim's call; nothing on the s
 - Runner: ~1.5x a laptop process (3.96 vs 2.57 games/s on the same 400 games; 3.4–4.4 across jobs).
 - **Expert v1 search shape cost (prototype probe, laptop): 3.6 ms a decision** (median 2.5, p95 8.2, max 15), ~40x under the 150 ms assumed below. So the fixed budget has lots of room (more worlds/plans, branched dice) within the 1.5 s phone ceiling, and every compute line below shrinks accordingly until the real budget is set in phase 1.
 - Manual runs: `gh workflow run arena.yml` (on main now); also a push to `arena-run/<name>` with `.github/arena-run.json`.
+
+## Phase 2 results (measured 2026-12-15, branch expert-phase2; details `docs/ai-strength.md` §4d)
+- **Data:** 600k games on Actions (`.github/workflows/net.yml` → `tools/net-data.js`): 90% Hard-only, 10% one Expert v1.1 seat; 70% 4p / 30% 3p. A few turn-start positions per game, each from a random seat's view (seat view + its card counting), label = winner: **2,521,988 positions**. Two runs: 16 jobs x ~10 min, 20 jobs x ~16 min.
+- **Net:** per-player MLP over board one-hots (from that player's side) + raw numbers + derived numbers, score from [self, mean of others], softmax; **163k weights, 436 KB** float16 (`js/expert-net-w.js`). Trained 10 epochs in **451 s** on a 4-core runner (PyTorch CPU). The first run (200k games, no augmentation) memorised boards (validation worse after epoch 1); turning/mirroring each position by one of the board's 12 symmetries fixed it.
+- **Held-out log-loss** (251,897 positions of 10% held-out games): **net 1.040**, net without derived inputs 1.068, **js/winodds.js 1.280**, Hard's evalX softmax 1.189, even guess 1.304. Right after setup (where winodds is meant to work): net 1.221 vs winodds 1.272. JS = PyTorch within 2.5e-7.
+- **Ablation (same data, same compute):** derived inputs win in log-loss (1.040 vs 1.068) and in play: **33.1% (31.6-34.5) vs 29.6% (28.2-31.0)** vs 3 frozen Hard (4,000 games each, blend 50%, b16). Kept.
+- **Use in search:** net alone as the score was not better than v1 (26.8%, first net); a **50/50 blend of v1's score and 40 x log(win chance)** was (30.8% first net, 32.4-33.1% second net). Robber, 5-6p and 8/13-point tables keep v1's score. **Budget 8** (b16 33.1%, b8 32.4%, b4 31.3%: b8 is the smallest run through every gate; b4 not gated).
+- **Gates (v2.0 b8):** 4p **32.4%** (31.0-33.9, 4,000); head-to-head vs 3 v1.1 **28.7%** (27.4-30.2, 4,000); 3p **41.0%** (39.3-42.8, 3,000); real table Hard vs 3 v2 **19.6%** (upper 21.3); exploiters spammer 17.7%, robber-hater 19.3% (target 17.9%), 7-hoarder 5.4% (all under baselines 23.2 / 23.4 / 6.3); 6p 18.0%, friendly 30.6%, 8 pts 25.9%, 13 pts 31.0%. Speed WebKit 393 px Worker p95 31 ms (max 396 ms, weight load). **All pass: shipped as `expert@v2.0/b8/s0/neutral`.** Milestone `tests/expert-v2.js`.
+- **Not verified:** real iPhone timing; vs humans; 5-6p and 8/13-point tables have no net (v1 score).
 
 ## Compute (reasoned from measured laptop speeds)
 All figures assume ~150 ms per Expert decision and ~140 decisions per seat per game (to be replaced by phase 0's measured cost).

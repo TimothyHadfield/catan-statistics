@@ -15,6 +15,9 @@
 //  - robber + steal by the same search (every seat alike, never "the human") plus Hard's steal value (v1.1:
 //    a one-turn look misses what a lost card costs a big hand later), Monopoly and Year of Plenty
 //    by exact counts, trade answers = Hard's plus "the partner must gain less than me".
+// v2 (phase 2): each turn line's score is half v1's score and half the value net's opinion of who wins from there
+// (js/expert-net.js, trained on 600k Hard / Hard+v1 games; log of my win chance x NETKL, same scale as v1's score) on
+// 3-4 player base-board 10-point tables; other tables and the robber keep v1's score.
 // Knobs: budget (lines searched per decision), slip (chance of a close second-best move), style (weight
 // nudges). Max difficulty = default budget, slip 0, neutral.
 // choose(state, seat, rng, ctx) like the other computers; ctx = { memory: Map, knobs, deadline }.
@@ -22,18 +25,21 @@
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
 
-  function make(E, AI, AD, VERSION) {
+  function make(E, AI, AD, VERSION, NET, NETW) {
     const H = AI._x, X = H.X;
     const { COST, sum, canPay } = E;
-    // budget 16 = the smallest that passed every phase-1 gate (b8 passed 4p/3p too; strength was flat from 8 to 48)
-    const DEFAULT = { budget: 16, slip: 0, style: 'neutral', count: true };
+    // v1: budget 16 = the smallest that passed every phase-1 gate. v2 (value net): budget 8 (docs/expert-computer-plan.md, Phase 2 results)
+    const DEFAULT = { budget: 8, slip: 0, style: 'neutral', count: true };
     // Expert's own tuning (styles nudge these and Hard's X)
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
-    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1 }; // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
+    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
+      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40 }; // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
-      robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 } };
+      robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 },
+      net: { NET: 1 }, nonet: { NET: 0 }, netlog: { NET: 1, NETF: 'log' }, nb25: { NET: 0.25, NETF: 'log' }, nb50: { NET: 0.5, NETF: 'log' }, nb75: { NET: 0.75, NETF: 'log' },
+      now: { NETNOW: 1 }, netrob: { ROBNET: 1 } };
     const STYLES = {
       neutral: {},
       aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
@@ -266,7 +272,39 @@
         if (!a || !tryApply(s, q, a)) break;
       }
     }
+    // ---- value net (phase 2): my win chance from the net, as Hard-score-sized units (NETK per 100%)
+    let netW = null;
+    function netModel() {
+      if (netW !== null) return netW;
+      try { const f = NETW(); netW = f ? NET.loadW(f) : false; } catch (e) { netW = false; }
+      return netW;
+    }
+    const useNet = s => Q.NET > 0 && NET && NET.covers(s) && netModel();
+    function netValue(s, me, turnSeat) { // s = a sampled world after my line: opponents' hands are the sampled ones (as card-count estimates)
+      const est = s.players.map(P => ({ k: Array.isArray(P.res) ? P.res : [0, 0, 0, 0, 0], u: Array.isArray(P.res) ? 0 : P.res }));
+      const ch = NET.forward(NET.encode(s, me, est, turnSeat == null ? me : turnSeat), netModel());
+      // 'log': NETK x log(chance) is on the same scale as v1's score (Hard's evalX softmax fits ~NETK evalX per log unit),
+      // so it blends with it; 'lin': NETK x chance (win-only utility)
+      return Q.NETF === 'log' ? Q.NETKL * Math.log(Math.max(1e-6, ch[0])) : Q.NETK * ch[0];
+    }
+    function playLineNet(world, me, w, pl) { // the same line, scored by the net (a bought card is really drawn from the sampled deck)
+      let s = cloneW(world);
+      for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
+      if (pl.a.t !== 'end') { s = tryApply(s, me, pl.a); if (!s) return null; }
+      const log = Q.NETF === 'log';
+      if (s.winner === me) return log ? Q.CLAMP * 2 : Q.NETK;
+      const n = s.players.length;
+      if (Q.NETNOW) { // the net judges the table as my turn ends (the next seat about to roll), as in its training positions
+        const v = netValue(s, me, (me + 1) % n);
+        return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
+      }
+      for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) return log ? Q.NETKL * Math.log(1e-3) : 0; }
+      const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
+      const v = netValue(s, me);
+      return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
+    }
     function playLine(world, me, w, pl, inBuild) {
+      if (!inBuild && useNet(world)) return playLineNet(world, me, w, pl);
       let s = cloneW(world), bonus = 0;
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
       if (pl.a.t === 'buy') { const P = s.players[me]; for (let r = 0; r < 5; r++) { P.res[r] -= COST.dev[r]; s.bank[r] += COST.dev[r]; } bonus = H.devEV(s); }
@@ -397,7 +435,10 @@
       // a one-turn look can't see what a lost card costs a big hand later (its 7-risk makes cards look worthless):
       // STEALW adds Hard's steal value back into the search's score
       const bonus = c => (c.a.from === grudge && grudge >= 0 ? Q.GRUDGE : 0) + (Q.STEALW && c.a.from >= 0 ? Q.STEALW * (c.st - (c.a.from === grudge ? Q.GRUDGE : 0)) : 0);
-      const scored = search(vw, me, rng, K, B, top, (world, c) => { const s = tryApply(cloneW(world), me, c.a); return s ? (s.winner === me ? Q.CLAMP * 2 : lineScore(s, me, w) + bonus(c)) : null; }, deadline);
+      // ROBNET: the value net's share also in the robber's score (log scale, blended like a turn line)
+      const robNet = Q.ROBNET && Q.NET > 0 && Q.NETF === 'log' && useNet(vw);
+      const robScore = (s, c) => { const v = lineScore(s, me, w) + bonus(c); return robNet ? Q.NET * netValue(s, me, me) + (1 - Q.NET) * v : v; };
+      const scored = search(vw, me, rng, K, B, top, (world, c) => { const s = tryApply(cloneW(world), me, c.a); return s ? (s.winner === me ? Q.CLAMP * 2 : robScore(s, c)) : null; }, deadline);
       return pickSlip(scored, K, rng).a;
     }
 
@@ -473,9 +514,11 @@
       _t: { newTracker, observeLog, beliefs, sampleWorld, track } };
   }
 
-  const VERSION = 'v1.1'; // v1.0 = the first gate runs (robber search without Hard's steal value)
-  const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION)
-    : make(root.CatanEngine, root.CatanAI, root.CatanGame, VERSION);
+  const VERSION = 'v2.0'; // v2.0 = v1.1's search, turn lines scored half by the value net (js/expert-net.js); v1.1 = switch 'nonet' + b16
+  // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
+  const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
+  const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
+    : make(root.CatanEngine, root.CatanAI, root.CatanGame, VERSION, root.CatanExpertNet, netW);
   api.make = make;
   if (node) module.exports = api; else root.CatanExpert = api;
 })(typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : globalThis);
