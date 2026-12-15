@@ -28,9 +28,10 @@
     // Expert's own tuning (styles nudge these and Hard's X)
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
-    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0 };
+    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 0 };
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
-    const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 } };
+    const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
+      robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 } };
     const STYLES = {
       neutral: {},
       aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
@@ -382,14 +383,18 @@
         let s = 0;
         for (const v of g.hexVerts[h]) { const o = vw.vOwner[v]; if (o < 0) continue; s += o === me ? -X.RMINE * pv * vw.vLevel[v] : pv * vw.vLevel[v] * lf(o); }
         const vs = E.victims(vw, me, h);
-        if (!vs.length) cands.push({ a: { t: 'robber', h, from: -1 }, v: s });
-        for (const o of vs) cands.push({ a: { t: 'robber', h, from: o }, v: s + X.RSTEAL * lf(o) * Math.min(1, 0.4 + 0.1 * cntOf(vw.players[o])) + (o === grudge ? Q.GRUDGE : 0) });
+        if (!vs.length) cands.push({ a: { t: 'robber', h, from: -1 }, v: s, st: 0 });
+        const vc = vs.map(o => ({ a: { t: 'robber', h, from: o }, st: X.RSTEAL * lf(o) * Math.min(1, 0.4 + 0.1 * cntOf(vw.players[o])) + (o === grudge ? Q.GRUDGE : 0) }));
+        if (Q.ROBV === 'hard' && vc.length) { vc.sort((a, b) => b.st - a.st); vc.length = 1; } // the steal by Hard's rule: leaders and big hands
+        for (const c of vc) { c.v = s + c.st; cands.push(c); }
       }
       cands.sort((a, b) => b.v - a.v);
       if (Q.ROB === 'hard') return cands[0].a; // Hard's robber (+ the grudge style's bonus)
       const top = cands.slice(0, Q.TOPR);
       if (top.length === 1) return top[0].a;
-      const bonus = c => (c.a.from === grudge && grudge >= 0 ? Q.GRUDGE : 0);
+      // a one-turn look can't see what a lost card costs a big hand later (its 7-risk makes cards look worthless):
+      // STEALW adds Hard's steal value back into the search's score
+      const bonus = c => (c.a.from === grudge && grudge >= 0 ? Q.GRUDGE : 0) + (Q.STEALW && c.a.from >= 0 ? Q.STEALW * (c.st - (c.a.from === grudge ? Q.GRUDGE : 0)) : 0);
       const scored = search(vw, me, rng, K, B, top, (world, c) => { const s = tryApply(cloneW(world), me, c.a); return s ? (s.winner === me ? Q.CLAMP * 2 : lineScore(s, me, w) + bonus(c)) : null; }, deadline);
       return pickSlip(scored, K, rng).a;
     }
