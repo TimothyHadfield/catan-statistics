@@ -1,0 +1,183 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "be47111",
+ "date": "2026-12-15T10:35:48.410Z",
+ "table": [
+  "tests/bots/seven-hoarder.js:hard",
+  "js/expert.js:expert:robvictim",
+  "js/expert.js:expert:robvictim",
+  "js/expert.js:expert:robvictim"
+ ],
+ "tags": [
+  "seven-hoarder@2026-12",
+  "expert@v1.0/b48/s0/neutral/robvictim",
+  "expert@v1.0/b48/s0/neutral/robvictim",
+  "expert@v1.0/b48/s0/neutral/robvictim"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "games": 2000,
+ "gameRanges": [
+  [
+   0,
+   200
+  ],
+  [
+   200,
+   400
+  ],
+  [
+   400,
+   600
+  ],
+  [
+   600,
+   800
+  ],
+  [
+   800,
+   1000
+  ],
+  [
+   1000,
+   1200
+  ],
+  [
+   1200,
+   1400
+  ],
+  [
+   1400,
+   1600
+  ],
+  [
+   1600,
+   1800
+  ],
+  [
+   1800,
+   2000
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  100502
+ ],
+ "jobs": 10,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 2302,
+ "slowestJobSeconds": 85.7,
+ "gamesPerSecPerProc": 0.869,
+ "hosts": [
+  "Intel(R) Xeon(R) 6975P-C",
+  "AMD EPYC 9V45 96-Core Processor",
+  "AMD EPYC 7763 64-Core Processor",
+  "INTEL(R) XEON(R) PLATINUM 8573C",
+  "AMD EPYC 9V74 80-Core Processor"
+ ],
+ "raw": {
+  "games": 2000,
+  "wins": 149,
+  "turns": 147729,
+  "timeouts": 0,
+  "vp": 12617,
+  "other": 15421.333333333334,
+  "ms": 125856.44253600002,
+  "dec": 296017,
+  "slow": 37.390866,
+  "bySeat": [
+   [
+    35,
+    500
+   ],
+   [
+    36,
+    500
+   ],
+   [
+    48,
+    500
+   ],
+   [
+    30,
+    500
+   ]
+  ],
+  "entryWins": [
+   149,
+   639,
+   610,
+   602
+  ],
+  "entryVp": [
+   12617,
+   15524,
+   15408,
+   15332
+  ],
+  "seatWins": [
+   476,
+   514,
+   523,
+   487
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "tests/bots/seven-hoarder.js:hard vs 3 x js/expert.js:expert:robvictim",
+  "players": 4,
+  "games": 2000,
+  "wins": 149,
+  "winRate": "7.4%",
+  "interval95": "6.4% to 8.7%",
+  "fairShare": "25.0%",
+  "timesFair": 0.3,
+  "avgPoints": 6.31,
+  "avgPointsOthers": 7.71,
+  "bySeat": "7.0% 7.2% 9.6% 6.0%",
+  "avgTurns": 74,
+  "timeouts": 0,
+  "msPerDecision": 0.425,
+  "slowestDecisionMs": 37.4,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "tests/bots/seven-hoarder.js:hard",
+    "wins": 149,
+    "winRate": "7.4%",
+    "interval95": "6.4% to 8.7%",
+    "avgPoints": 6.31
+   },
+   {
+    "entry": 1,
+    "spec": "js/expert.js:expert:robvictim",
+    "wins": 639,
+    "winRate": "31.9%",
+    "interval95": "29.9% to 34.0%",
+    "avgPoints": 7.76
+   },
+   {
+    "entry": 2,
+    "spec": "js/expert.js:expert:robvictim",
+    "wins": 610,
+    "winRate": "30.5%",
+    "interval95": "28.5% to 32.6%",
+    "avgPoints": 7.7
+   },
+   {
+    "entry": 3,
+    "spec": "js/expert.js:expert:robvictim",
+    "wins": 602,
+    "winRate": "30.1%",
+    "interval95": "28.1% to 32.1%",
+    "avgPoints": 7.67
+   }
+  ],
+  "winsBySeatPosition": "23.8% 25.7% 26.2% 24.3%"
+ }
+}

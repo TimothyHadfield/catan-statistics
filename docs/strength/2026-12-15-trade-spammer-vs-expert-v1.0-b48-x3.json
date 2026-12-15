@@ -1,0 +1,183 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "347098b",
+ "date": "2026-12-15T10:19:29.079Z",
+ "table": [
+  "tests/bots/trade-spammer.js:hard",
+  "js/expert.js:expert",
+  "js/expert.js:expert",
+  "js/expert.js:expert"
+ ],
+ "tags": [
+  "trade-spammer@2026-12",
+  "expert@v1.0/b48/s0/neutral",
+  "expert@v1.0/b48/s0/neutral",
+  "expert@v1.0/b48/s0/neutral"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "games": 2000,
+ "gameRanges": [
+  [
+   0,
+   200
+  ],
+  [
+   200,
+   400
+  ],
+  [
+   400,
+   600
+  ],
+  [
+   600,
+   800
+  ],
+  [
+   800,
+   1000
+  ],
+  [
+   1000,
+   1200
+  ],
+  [
+   1200,
+   1400
+  ],
+  [
+   1400,
+   1600
+  ],
+  [
+   1600,
+   1800
+  ],
+  [
+   1800,
+   2000
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  100502
+ ],
+ "jobs": 10,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 2234,
+ "slowestJobSeconds": 83.7,
+ "gamesPerSecPerProc": 0.895,
+ "hosts": [
+  "AMD EPYC 7763 64-Core Processor",
+  "AMD EPYC 9V74 80-Core Processor",
+  "Intel(R) Xeon(R) 6975P-C",
+  "AMD EPYC 9V45 96-Core Processor",
+  "INTEL(R) XEON(R) PLATINUM 8573C"
+ ],
+ "raw": {
+  "games": 2000,
+  "wins": 413,
+  "turns": 149429,
+  "timeouts": 0,
+  "vp": 14320,
+  "other": 15021.000000000002,
+  "ms": 135868.98219,
+  "dec": 333506,
+  "slow": 30.894154,
+  "bySeat": [
+   [
+    108,
+    500
+   ],
+   [
+    104,
+    500
+   ],
+   [
+    104,
+    500
+   ],
+   [
+    97,
+    500
+   ]
+  ],
+  "entryWins": [
+   413,
+   506,
+   540,
+   541
+  ],
+  "entryVp": [
+   14320,
+   14874,
+   15036,
+   15153
+  ],
+  "seatWins": [
+   497,
+   512,
+   500,
+   491
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "tests/bots/trade-spammer.js:hard vs 3 x js/expert.js:expert",
+  "players": 4,
+  "games": 2000,
+  "wins": 413,
+  "winRate": "20.6%",
+  "interval95": "18.9% to 22.5%",
+  "fairShare": "25.0%",
+  "timesFair": 0.83,
+  "avgPoints": 7.16,
+  "avgPointsOthers": 7.51,
+  "bySeat": "21.6% 20.8% 20.8% 19.4%",
+  "avgTurns": 75,
+  "timeouts": 0,
+  "msPerDecision": 0.407,
+  "slowestDecisionMs": 30.9,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "tests/bots/trade-spammer.js:hard",
+    "wins": 413,
+    "winRate": "20.6%",
+    "interval95": "18.9% to 22.5%",
+    "avgPoints": 7.16
+   },
+   {
+    "entry": 1,
+    "spec": "js/expert.js:expert",
+    "wins": 506,
+    "winRate": "25.3%",
+    "interval95": "23.4% to 27.3%",
+    "avgPoints": 7.44
+   },
+   {
+    "entry": 2,
+    "spec": "js/expert.js:expert",
+    "wins": 540,
+    "winRate": "27.0%",
+    "interval95": "25.1% to 29.0%",
+    "avgPoints": 7.52
+   },
+   {
+    "entry": 3,
+    "spec": "js/expert.js:expert",
+    "wins": 541,
+    "winRate": "27.1%",
+    "interval95": "25.1% to 29.0%",
+    "avgPoints": 7.58
+   }
+  ],
+  "winsBySeatPosition": "24.9% 25.6% 25.0% 24.6%"
+ }
+}

@@ -53,7 +53,7 @@
     return Object.assign(start(g, seat), { score: pts[seat], others: pts.filter((v, i) => i !== seat).sort((a, b) => b - a), rounds: g.turns, x });
   }
 
-  const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1000 }, { id: 'medium', name: 'Medium', rating: 1200 }, { id: 'hard', name: 'Hard', rating: 1400 }];
+  const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1000 }, { id: 'medium', name: 'Medium', rating: 1200 }, { id: 'hard', name: 'Hard', rating: 1400 }, { id: 'expert', name: 'Expert', rating: 1600 }];
   const api = { LOG, LEVELS, track, start, details, ruleName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CatanLog = api;
 })(typeof window !== 'undefined' ? window : globalThis);
