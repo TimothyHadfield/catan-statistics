@@ -4,6 +4,7 @@
 Last updated 2026-12-04. Read: (1) this file, (2) `CLAUDE.md` (file map, tests, traps), (3) the last entry of `chat.md`.
 - Full pre-2026-12-04 notes (every old decision with details, old status rows, version history): `docs/archive/progress-2026-12-04.md`. Look there before touching In-person play, weights/Mine/Advisor maths, the finale, or the fit pass.
 - Hard computer: `docs/ai-strength.md`. Win odds: `docs/win-odds-plan.md`.
+- **Expert computer plan (2026-12-15, NOTHING BUILT, waiting for Tim's go on phases 0–1):** `docs/expert-computer-plan.md` (card counting + sampled-world search, then value net + self-play league on GitHub Actions, trading last).
 - Current versions (index.html): style v37, stats.css v1, profile.css/js v1, gamelog v1, engine v10, ai v5, board-art v6, stats.js v1, app v47; tracker iframe `tracker.html?v=15`. Bump the `?v=` of any file you change.
 - Live at c71be44 (live-check confirmed 2026-12-03). Tree clean.
 
