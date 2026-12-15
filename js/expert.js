@@ -39,7 +39,7 @@
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
       robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 },
       net: { NET: 1 }, nonet: { NET: 0 }, netlog: { NET: 1, NETF: 'log' }, nb25: { NET: 0.25, NETF: 'log' }, nb50: { NET: 0.5, NETF: 'log' }, nb75: { NET: 0.75, NETF: 'log' },
-      now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 } };
+      now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 } };
     const STYLES = {
       neutral: {},
       aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
@@ -432,6 +432,19 @@
     // ---------------------------------------------------------------- setup by the net (switch netsetup, phase 3)
     // Each candidate town (Hard's pick + the best few by Hard's spot value) is placed, the rest of the setup is played
     // out by Hard's setup rule for every seat, and the net judges the table at the first roll; the best chance wins.
+    function setupChance(s, me) { // play the rest of the setup by Hard's rule, then the net's chance for me at the first roll
+      for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
+      if (!s || s.phase !== 'roll') return -1;
+      return NET.forward(NET.encode(s, me, s.players.map(P => ({ k: P.res, u: 0 })), s.turn), netModel())[0];
+    }
+    function netSetupRoad(vw, me, rng, B) { // switch netroad: the setup road by the same look
+      const hard = H.hardSetup(vw, me), opts = E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0);
+      if (opts.length < 2) return hard;
+      const world = sampleWorld(vw, me, B, rng);
+      let best = hard.e, bv = -1;
+      for (const e of opts) { const v = setupChance(tryApply(cloneW(world), me, { t: 'road', e }), me); if (v > bv + (e === hard.e ? -0.005 : 0)) { bv = v; best = e; } }
+      return { t: 'road', e: best };
+    }
     function netSetup(vw, me, rng, B) {
       const hard = H.hardSetup(vw, me), w = AI.weights(vw, 'hard');
       const have = AI.prodOf(vw, me), first = have.every(x => x === 0);
@@ -525,7 +538,10 @@
       return withStyle(K.style, () => {
         const B = () => beliefs(vw, me, T);
         switch (vw.phase) {
-          case 'setup': return Q.NETSETUP && vw.sub === 'settle' && useNet(vw) ? netSetup(vw, me, rng, B()) : H.hardSetup(vw, me);
+          case 'setup':
+            if (Q.NETSETUP && vw.sub === 'settle' && useNet(vw)) return netSetup(vw, me, rng, B());
+            if (Q.NETROAD && vw.sub !== 'settle' && useNet(vw)) return netSetupRoad(vw, me, rng, B());
+            return H.hardSetup(vw, me);
           case 'main': return mainMove(vw, me, rng, K, B(), false, deadline);
           case 'build': return mainMove(vw, me, rng, K, B(), true, deadline);
           case 'discard': return H.hardDiscard(vw, me);
