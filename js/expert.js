@@ -18,6 +18,9 @@
 // v2 (phase 2): each turn line's score is half v1's score and half the value net's opinion of who wins from there
 // (js/expert-net.js, trained on 600k Hard / Hard+v1 games; log of my win chance x NETKL, same scale as v1's score) on
 // 3-4 player base-board 10-point tables; other tables and the robber keep v1's score.
+// v3 (phase 3): the net retrained on self-play league games (Expert Iteration: the winner + the search's own values),
+// and the setup judged by the net: each candidate town / road is placed, Hard's setup rule plays the rest of the
+// setup for every seat, and the net's chance at the first roll picks (3-4 player base-board 10-point tables).
 // Knobs: budget (lines searched per decision), slip (chance of a close second-best move), style (weight
 // nudges). Max difficulty = default budget, slip 0, neutral.
 // choose(state, seat, rng, ctx) like the other computers; ctx = { memory: Map, knobs, deadline }.
@@ -34,12 +37,12 @@
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
     const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
-      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40 }; // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
+      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1 }; // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
       robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 },
       net: { NET: 1 }, nonet: { NET: 0 }, netlog: { NET: 1, NETF: 'log' }, nb25: { NET: 0.25, NETF: 'log' }, nb50: { NET: 0.5, NETF: 'log' }, nb75: { NET: 0.75, NETF: 'log' },
-      now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 } };
+      now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
     const STYLES = {
       neutral: {},
       aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
@@ -570,7 +573,9 @@
       _t: { newTracker, observeLog, beliefs, sampleWorld, track } };
   }
 
-  const VERSION = 'v2.0'; // v2.0 = v1.1's search, turn lines scored half by the value net (js/expert-net.js); v1.1 = switch 'nonet' + b16
+  // v3.0 = v2's search with a net retrained on self-play league games (winner + the search's own values) and the
+  // setup (towns and roads) judged by the net; v2.0 = switch 'hardsetup' with v2's weights; v1.1 = switch 'nonet' + b16
+  const VERSION = 'v3.0';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)

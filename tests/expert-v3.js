@@ -1,0 +1,585 @@
+// FROZEN EXPERT v3.0 (2026-12-15): js/expert.js as shipped in Expert plan phase 3 (self-play league net + setup judged
+// by the net), running on frozen Hard (tests/hard-2026-12.js) with frozen net code (tests/expert-v2-net.js: the net code
+// did not change in phase 3) and its own weights (tests/expert-v3-w.js), so it never moves when js/ai.js, js/expert.js or
+// the net change. A milestone (yardstick for later Experts, possible level). tests/expert-frozen.test.js checks it makes
+// the same moves as js/expert.js (until js/expert.js changes on purpose). Never edit the logic below.
+// Catan "Expert" computer, v1 (docs/expert-computer-plan.md, phase 1 = option B).
+// Built on Hard's evaluation (js/ai.js), plus:
+//  - it sees only its seat: the public table, its own hand, and the card of every steal it was in
+//    (CatanGame.seatView); a full game state passed in is cut down to that first;
+//  - card counting: a tracker (owned by the caller, in ctx.memory, a Map) follows the public log
+//    (production, builds, bank trades, deals, steals, discards, monopolies) and keeps, per opponent, the
+//    cards known to be in hand + a number of unknown ones. The bank count makes the totals exact: every
+//    card not in the bank and not in my hand is in an opponent's hand. Gaps or rewinds in the log
+//    (40 entries kept, undo) drop it back to hand counts only until it has followed the log again;
+//  - sampled worlds: opponents' hands, dev cards and the deck are dealt from those beliefs into a copy
+//    with a fresh seed (the live state is never touched);
+//  - turn-plan search: Hard's best few turn plans (a build + the bank trades it needs, or ending) are
+//    played out in each world, the others then take one cheap turn each (expected dice, build what they
+//    can afford), and the plan with the best average of my score minus the best opponent's wins;
+//  - robber + steal by the same search (every seat alike, never "the human") plus Hard's steal value (v1.1:
+//    a one-turn look misses what a lost card costs a big hand later), Monopoly and Year of Plenty
+//    by exact counts, trade answers = Hard's plus "the partner must gain less than me".
+// v2 (phase 2): each turn line's score is half v1's score and half the value net's opinion of who wins from there
+// (js/expert-net.js, trained on 600k Hard / Hard+v1 games; log of my win chance x NETKL, same scale as v1's score) on
+// 3-4 player base-board 10-point tables; other tables and the robber keep v1's score.
+// v3 (phase 3): the net retrained on self-play league games (Expert Iteration: the winner + the search's own values),
+// and the setup judged by the net: each candidate town / road is placed, Hard's setup rule plays the rest of the
+// setup for every seat, and the net's chance at the first roll picks (3-4 player base-board 10-point tables).
+// Knobs: budget (lines searched per decision), slip (chance of a close second-best move), style (weight
+// nudges). Max difficulty = default budget, slip 0, neutral.
+// choose(state, seat, rng, ctx) like the other computers; ctx = { memory: Map, knobs, deadline }.
+(function (root) {
+  'use strict';
+  const node = typeof module !== 'undefined' && module.exports;
+
+  function make(E, AI, AD, VERSION, NET, NETW) {
+    const H = AI._x, X = H.X;
+    const { COST, sum, canPay } = E;
+    // v1: budget 16 = the smallest that passed every phase-1 gate. v2 (value net): budget 8 (docs/expert-computer-plan.md, Phase 2 results)
+    const DEFAULT = { budget: 8, slip: 0, style: 'neutral', count: true };
+    // Expert's own tuning (styles nudge these and Hard's X)
+    // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
+    // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
+    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
+      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1 }; // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
+    // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
+    const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
+      robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 },
+      net: { NET: 1 }, nonet: { NET: 0 }, netlog: { NET: 1, NETF: 'log' }, nb25: { NET: 0.25, NETF: 'log' }, nb50: { NET: 0.5, NETF: 'log' }, nb75: { NET: 0.75, NETF: 'log' },
+      now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
+    const STYLES = {
+      neutral: {},
+      aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
+      builder: { X: { ROAD: 0.4, PROG: 2.0, KNIGHT: 1.6 } },                              // board first, fewer cards
+      trader: { X: { ACC: 0.15, OPP: 0.05 }, Q: { PARTNER: 0.8 } },                       // offers more, accepts closer deals
+      cautious: { X: { RSTEAL: 4, SYN: 0.5 }, Q: { OPPW: 0.75 } },                        // spends early, less conflict
+      grudge: { Q: { GRUDGE: 6 } },                                                       // robs back whoever robbed it last
+    };
+    let Q = Q0;
+
+    // ---------------------------------------------------------------- knobs + build tag
+    function knobs(k) {
+      if (typeof k === 'string') k = parseKnobs(k);
+      const o = Object.assign({}, DEFAULT, k || {});
+      if (!STYLES[o.style]) o.style = 'neutral';
+      o.budget = Math.max(1, Math.round(+o.budget || DEFAULT.budget)); o.slip = Math.max(0, Math.min(1, +o.slip || 0));
+      return o;
+    }
+    function parseKnobs(s) { // "b48/s0.1/builder[/nocount]"
+      const o = {};
+      for (const x of String(s || '').split('/').filter(Boolean)) {
+        if (/^b\d+$/.test(x)) o.budget = +x.slice(1); else if (/^s[\d.]+$/.test(x)) o.slip = +x.slice(1);
+        else if (x === 'nocount') o.count = false; else if (STYLES[x]) o.style = x;
+        else if (EXP[x]) o.exp = (o.exp || []).concat(x);
+        else if (/^w[\w-]+$/.test(x)) o.w = x.slice(1); // Node only (arena / training league): other net weights, nets/<name>-w.js
+      }
+      return o;
+    }
+    const tag = k => { k = knobs(k); return `expert@${VERSION}/b${k.budget}/s${k.slip}/${k.style}` + (k.count ? '' : '/nocount') + (k.exp ? '/' + k.exp.join('/') : '') + (k.w ? '/w' + k.w : ''); };
+    function withStyle(style, fn, exp) {
+      const S = STYLES[style] || {}, saved = {};
+      for (const key in S.X || {}) { saved[key] = X[key]; X[key] = S.X[key]; }
+      const q0 = Q; Q = Object.assign({}, Q0, ...(exp || []).map(x => EXP[x]), S.Q || {});
+      try { return fn(); } finally { Object.assign(X, saved); Q = q0; }
+    }
+
+    // ---------------------------------------------------------------- card counting
+    const zeros = () => [0, 0, 0, 0, 0];
+    const cntOf = Q1 => (typeof Q1.res === 'number' ? Q1.res : sum(Q1.res));
+    const TOTAL = st => (st.rules && st.rules.big ? 24 : 19);
+    function newTracker(n) { return { v: 1, last: 0, sig: '', ok: false, known: Array.from({ length: n }, zeros), unk: new Array(n).fill(0), robbedMe: -1, resets: 0, gaps: 0, fixes: 0 }; }
+    function resetTracker(T, counts, lastE, why) {
+      T.known = T.known.map(zeros); T.unk = counts.slice(); T.ok = false; T.resets++; if (why === 'gap') T.gaps++;
+      T.last = lastE ? lastE.n : 0; T.sig = lastE ? sigOf(lastE, T.me) : '';
+    }
+    // the parts of a log entry this seat may see (a steal it wasn't in hides the card)
+    const sigOf = (e, me) => (e.k === 'robber' && e.p !== me && e.from !== me ? JSON.stringify(Object.assign({}, e, { r: -2 })) : JSON.stringify(e));
+    function takeKnown(T, q, r, k) { const a = Math.min(T.known[q][r], k); T.known[q][r] -= a; if (k > a) T.unk[q] = Math.max(0, T.unk[q] - (k - a)); }
+    function pay(T, q, cost, k) { for (let r = 0; r < 5; r++) if (cost[r]) takeKnown(T, q, r, cost[r] * (k || 1)); }
+    function add(T, q, got) { for (let r = 0; r < 5; r++) T.known[q][r] += got[r] || 0; }
+    function dropUnknown(T, q, k) { // k cards of unknown kinds leave q's hand: unknown ones first, then the biggest known piles
+      const u = Math.min(T.unk[q], k); T.unk[q] -= u; k -= u;
+      while (k > 0) { const K = T.known[q]; let r = 0; for (let i = 1; i < 5; i++) if (K[i] > K[r]) r = i; if (!K[r]) break; K[r]--; k--; }
+    }
+    function track(T, e, me) {
+      const opp = q => q >= 0 && q !== me;
+      switch (e.k) {
+        case 'settle': if (opp(e.p)) { if (e.setup) { if (e.gain) add(T, e.p, e.gain); } else pay(T, e.p, COST.settle); } break;
+        case 'road': if (opp(e.p) && !e.setup && !e.free) pay(T, e.p, COST.road); break;
+        case 'city': if (opp(e.p)) pay(T, e.p, COST.city); break;
+        case 'buy': if (opp(e.p)) pay(T, e.p, COST.dev); break;
+        case 'roll': if (e.gain) e.gain.forEach((g, q) => { if (opp(q)) add(T, q, g); }); break;
+        case 'bank': if (opp(e.p)) { takeKnown(T, e.p, e.give, e.c || 4); T.known[e.p][e.get]++; } break;
+        case 'discard': if (opp(e.p)) dropUnknown(T, e.p, e.c || 0); break;
+        case 'robber': {
+          if (e.from < 0) break;
+          if (e.from === me) T.robbedMe = e.p;
+          const seen = (e.p === me || e.from === me) && e.r >= 0;
+          if (seen) { if (opp(e.from)) takeKnown(T, e.from, e.r, 1); if (opp(e.p)) T.known[e.p][e.r]++; }
+          else { if (opp(e.from)) dropUnknown(T, e.from, 1); if (opp(e.p)) T.unk[e.p]++; }
+          break;
+        }
+        case 'play':
+          if (e.card === 'P' && opp(e.p) && e.got) e.got.forEach(r => { T.known[e.p][r]++; });
+          if (e.card === 'M') { // everyone else lost all of that kind; the thief got e.c of them
+            T.known.forEach((K, q) => { if (q !== e.p && opp(q)) K[e.r] = 0; });
+            if (opp(e.p)) { if (Number.isInteger(e.c)) T.known[e.p][e.r] += e.c; else T.unk[e.p] += 0; }
+          }
+          break;
+        case 'deal':
+          if (opp(e.p)) { pay(T, e.p, e.give); add(T, e.p, e.get); }
+          if (opp(e.with)) { pay(T, e.with, e.get); add(T, e.with, e.give); }
+          break;
+      }
+    }
+    // follow the log of what this seat may see; `log` = the state's log (entries in order, e.n rising)
+    function observeLog(T, log, counts, me) {
+      T.me = me;
+      const lastE = log.length ? log[log.length - 1] : null;
+      if (!lastE) { if (T.last === 0) T.ok = true; return fixCounts(T, counts, me); }
+      if (T.last === lastE.n && T.sig === sigOf(lastE, me)) return fixCounts(T, counts, me);
+      const reset = why => { resetTracker(T, counts, lastE, why); return fixCounts(T, counts, me); };
+      if (T.last === 0) { if (log[0].n !== 1) return reset('late'); T.ok = true; }
+      else {
+        const at = log.find(e => e.n === T.last);
+        if (lastE.n < T.last || (at && sigOf(at, me) !== T.sig)) return reset('rewind');
+        if (!at && log[0].n > T.last + 1) return reset('gap');
+      }
+      for (const e of log) if (e.n > T.last) track(T, e, me);
+      T.last = lastE.n; T.sig = sigOf(lastE, me);
+      return fixCounts(T, counts, me);
+    }
+    function fixCounts(T, counts, me) { // hand counts are public: the tracker always adds up to them
+      for (let q = 0; q < counts.length; q++) {
+        if (q === me) { T.known[q] = zeros(); T.unk[q] = 0; continue; }
+        const s = sum(T.known[q]) + T.unk[q], c = counts[q];
+        if (s === c) continue;
+        T.fixes++;
+        if (s < c) T.unk[q] += c - s; else dropUnknown(T, q, s - c);
+      }
+      return T;
+    }
+    function trackerFor(ctx, me, n) {
+      const m = ctx && ctx.memory; if (!m) return null;
+      const key = (ctx.key || 'game') + ':' + me;
+      let T = m.get(key);
+      if (!T || T.known.length !== n) { T = newTracker(n); m.set(key, T); }
+      return T;
+    }
+    // keep the tracker up to date between decisions (the arena / page call it after every move; cheap)
+    function observe(st, me, ctx) {
+      const T = trackerFor(ctx, me, st.players.length); if (!T) return null;
+      return observeLog(T, st.log || [], st.players.map(cntOf), me);
+    }
+
+    // what this seat believes: per opponent known cards + unknown count, the pool of unseen cards (exact by
+    // the bank), and the unseen dev cards
+    function beliefs(vw, me, T) {
+      const n = vw.players.length, tot = TOTAL(vw), mine = vw.players[me].res;
+      const known = [], unk = [];
+      for (let q = 0; q < n; q++) {
+        const P = vw.players[q];
+        if (q === me) { known.push(zeros()); unk.push(0); continue; }
+        if (Array.isArray(P.res)) { known.push(P.res.slice()); unk.push(0); continue; } // only a full state (a peeking test computer)
+        known.push(T ? T.known[q].slice() : zeros()); unk.push(T ? T.unk[q] : P.res);
+      }
+      // an open offer shows the offerer holds what it gives
+      // and whoever said yes holds what was asked for
+      const o = vw.offer;
+      const holds = (q, cards) => { if (q === me || !cards) return; for (let r = 0; r < 5; r++) { const need = cards[r] - known[q][r]; if (need > 0) { const k = Math.min(need, unk[q]); known[q][r] += k; unk[q] -= k; } } };
+      if (o) { holds(o.from, o.give); if (o.resp) o.resp.forEach((x, q) => { if (x === true) holds(q, o.get); }); }
+      const pool = [];
+      for (let r = 0; r < 5; r++) {
+        let left = tot - vw.bank[r] - mine[r];
+        for (let q = 0; q < n; q++) if (q !== me) left -= known[q][r];
+        while (left < 0) { // the tracker claims too many of this kind: turn the biggest claim back into unknown
+          let b = -1; for (let q = 0; q < n; q++) if (q !== me && known[q][r] > 0 && (b < 0 || known[q][r] > known[b][r])) b = q;
+          if (b < 0) break; known[b][r]--; unk[b]++; left++;
+        }
+        pool.push(Math.max(0, left));
+      }
+      // unknown counts must match the pool exactly (they do when the bank and counts are consistent)
+      let diff = sum(pool) - sum(unk);
+      for (let q = 0; q < n && diff !== 0; q++) { if (q === me) continue; if (diff > 0) { unk[q] += diff; diff = 0; } else { const k = Math.min(unk[q], -diff); unk[q] -= k; diff += k; } }
+      const prior = vw.players.map((_, q) => H.prodX(vw, q).map(x => 1 + x / 2));
+      // dev cards nobody has shown: all cards - mine - every played card
+      const devPool = [], comp = {};
+      for (const k in E.DEV) comp[k] = E.DEV[k] + (vw.rules && vw.rules.big ? E.DEV_BIG[k] : 0);
+      for (const c of vw.players[me].dev) comp[c]--;
+      vw.players.forEach((P, q) => {
+        const pl = vw.stats && vw.stats[q] && vw.stats[q].play;
+        if (pl) for (const k of ['K', 'R', 'P', 'M']) comp[k] -= pl[k] || 0; else comp.K -= P.knights || 0;
+      });
+      for (const k in comp) for (let i = 0; i < Math.max(0, comp[k]); i++) devPool.push(k);
+      const unseenDev = vw.players.reduce((a, P, q) => a + (q === me ? 0 : (Array.isArray(P.dev) ? P.dev.length : P.dev)), 0) + (Array.isArray(vw.deck) ? vw.deck.length : vw.deck);
+      while (devPool.length > unseenDev) devPool.splice(devPool.indexOf('K') >= 0 ? devPool.indexOf('K') : 0, 1);
+      while (devPool.length < unseenDev) devPool.push('K');
+      return { known, unk, pool, prior, devPool };
+    }
+    function cloneW(st) { // a copy the engine may change freely (own arrays for everything it writes)
+      return Object.assign({}, st, {
+        players: st.players.map(P => Object.assign({}, P, { res: Array.isArray(P.res) ? P.res.slice() : P.res, dev: Array.isArray(P.dev) ? P.dev.slice() : P.dev, fresh: Array.isArray(P.fresh) ? P.fresh.slice() : P.fresh })),
+        vOwner: st.vOwner.slice(), vLevel: st.vLevel.slice(), eOwner: st.eOwner.slice(), bank: st.bank.slice(),
+        longest: Object.assign({}, st.longest), army: Object.assign({}, st.army), roadLen: (st.roadLen || []).slice(),
+        deck: Array.isArray(st.deck) ? st.deck.slice() : st.deck, log: [], offered: (st.offered || []).slice(), rolls: (st.rolls || []).slice(),
+        build: st.build ? { queue: st.build.queue.slice() } : st.build, discard: st.discard ? Object.assign({}, st.discard) : st.discard,
+        stats: null, hist: null, histVp: null,
+      });
+    }
+    // one world: the seat view with every hidden thing dealt from the beliefs
+    function sampleWorld(vw, me, B, rng) {
+      const s = cloneW(vw), n = s.players.length;
+      s.seed = (Math.floor(rng() * 2147483647) | 0) || 7;
+      const pool = B.pool.slice(), order = [];
+      for (let q = 0; q < n; q++) if (q !== me) order.push(q);
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      order.forEach((q, i) => {
+        const P = s.players[q], h = B.known[q].slice(), last = i === order.length - 1;
+        for (let k = 0; k < B.unk[q]; k++) {
+          let tw = 0; for (let r = 0; r < 5; r++) tw += pool[r] * (last ? 1 : B.prior[q][r]);
+          if (tw <= 0) break;
+          let x = rng() * tw, r = 0;
+          for (; r < 4; r++) { const wr = pool[r] * (last ? 1 : B.prior[q][r]); if (x < wr) break; x -= wr; }
+          while (!pool[r]) r = (r + 1) % 5;
+          pool[r]--; h[r]++;
+        }
+        P.res = h;
+      });
+      const dp = B.devPool.slice();
+      for (let i = dp.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [dp[i], dp[j]] = [dp[j], dp[i]]; }
+      for (const q of order) {
+        const P = s.players[q];
+        if (Array.isArray(P.dev)) continue; // full state (test only)
+        const nd = P.dev, nf = P.fresh;
+        P.dev = dp.splice(0, nd); P.fresh = P.dev.slice(0, nf); P.vpCards = P.dev.filter(c => c === 'V').length;
+      }
+      if (!Array.isArray(s.deck)) s.deck = dp.splice(0, s.deck);
+      return s;
+    }
+
+    // ---------------------------------------------------------------- search
+    function tryApply(s, p, a) { try { return E.apply(s, p, a); } catch (e) { return null; } }
+    const clampV = v => Math.max(-Q.CLAMP * 10, Math.min(Q.CLAMP, v));
+    // the score of a line: my evaluation minus the best opponent's (each capped so a sampled win can't swamp the average)
+    function lineScore(s, me, w) {
+      let opp = -1e9;
+      let tot = 0;
+      for (let q = 0; q < s.players.length; q++) if (q !== me) { const v = clampV(H.evalX(s, q, w, { endTurn: true })); tot += v; opp = Math.max(opp, v); }
+      if (Q.MEANW) opp = (1 - Q.MEANW) * opp + Q.MEANW * tot / (s.players.length - 1);
+      return clampV(H.evalX(s, me, w, { endTurn: true })) - Q.OPPW * opp;
+    }
+    function cheapTurn(s, q, w) { // an opponent's turn in a world: expected dice, then build what it can afford
+      const pr = H.prodX(s, q), P = s.players[q];
+      for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
+      s.turn = q; s.phase = 'main'; s.offer = null; s.devUsed = false;
+      for (let guard = 0; guard < 4 && s.phase === 'main'; guard++) {
+        let a = null;
+        if (canPay(P.res, COST.city) && E.citiesLeft(s, q)) { let bv = -1, bs = -1; s.vOwner.forEach((o, v) => { if (o === q && s.vLevel[v] === 1) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; bv = v; } } }); if (bv >= 0) a = { t: 'city', v: bv }; }
+        if (!a && canPay(P.res, COST.settle) && E.settlesLeft(s, q)) { let bv = -1, bs = -1; for (const v of E.legalSettles(s, q)) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; bv = v; } } if (bv >= 0) a = { t: 'settle', v: bv }; }
+        if (!a && canPay(P.res, COST.dev) && s.deck.length) a = { t: 'buy' };
+        if (!a || !tryApply(s, q, a)) break;
+      }
+    }
+    // ---- value net (phase 2): my win chance from the net, as Hard-score-sized units (NETK per 100%)
+    let netW = null, wName = '', lastCh = null, qSink = null;
+    const netOther = {}; // Node only: other weights by name (knob w<name>, file nets/<name>-w.js), for arena and training leagues
+    function netModel() {
+      if (wName) {
+        if (!(wName in netOther)) { try { netOther[wName] = NET.loadW(require(require('path').join(__dirname, '..', 'nets', wName + '-w.js'))); } catch (e) { netOther[wName] = false; } }
+        return netOther[wName];
+      }
+      if (netW !== null) return netW;
+      try { const f = NETW(); netW = f ? NET.loadW(f) : false; } catch (e) { netW = false; }
+      return netW;
+    }
+    const useNet = s => Q.NET > 0 && NET && NET.covers(s) && netModel();
+    const oneHot = (n, k) => { const a = new Float64Array(n); a[k] = 1; return a; };
+    function netValue(s, me, turnSeat) { // s = a sampled world after my line: opponents' hands are the sampled ones (as card-count estimates)
+      const est = s.players.map(P => ({ k: Array.isArray(P.res) ? P.res : [0, 0, 0, 0, 0], u: Array.isArray(P.res) ? 0 : P.res }));
+      const ch = NET.forward(NET.encode(s, me, est, turnSeat == null ? me : turnSeat), netModel());
+      lastCh = ch;
+      // 'log': NETK x log(chance) is on the same scale as v1's score (Hard's evalX softmax fits ~NETK evalX per log unit),
+      // so it blends with it; 'lin': NETK x chance (win-only utility)
+      return Q.NETF === 'log' ? Q.NETKL * Math.log(Math.max(1e-6, ch[0])) : Q.NETK * ch[0];
+    }
+    function playLineNet(world, me, w, pl) { // the same line, scored by the net (a bought card is really drawn from the sampled deck)
+      let s = cloneW(world);
+      for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
+      if (pl.a.t !== 'end') { s = tryApply(s, me, pl.a); if (!s) return null; }
+      const log = Q.NETF === 'log';
+      const n = s.players.length;
+      if (s.winner === me) { lastCh = oneHot(n, 0); return log ? Q.CLAMP * 2 : Q.NETK; }
+      if (Q.NETNOW) { // the net judges the table as my turn ends (the next seat about to roll), as in its training positions
+        const v = netValue(s, me, (me + 1) % n);
+        return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
+      }
+      for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) { lastCh = oneHot(n, j); return log ? Q.NETKL * Math.log(1e-3) : 0; } }
+      const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
+      const v = netValue(s, me);
+      return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
+    }
+    function playLine(world, me, w, pl, inBuild) {
+      if (!inBuild && useNet(world)) return playLineNet(world, me, w, pl);
+      let s = cloneW(world), bonus = 0;
+      for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
+      if (pl.a.t === 'buy') { const P = s.players[me]; for (let r = 0; r < 5; r++) { P.res[r] -= COST.dev[r]; s.bank[r] += COST.dev[r]; } bonus = H.devEV(s); }
+      else if (pl.a.t !== 'end') { s = tryApply(s, me, pl.a); if (!s) return null; }
+      if (s.winner === me) return Q.CLAMP * 2;
+      const n = s.players.length;
+      if (!inBuild) for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) return lineScore(s, me, w) + bonus; }
+      const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
+      return lineScore(s, me, w) + bonus;
+    }
+    // average score of each candidate over W sampled worlds (common worlds for all candidates)
+    function search(vw, me, rng, K, B, cands, playFn, deadline) {
+      const W = Math.max(1, Math.round(K.budget / cands.length)), tot = cands.map(() => 0), seen = cands.map(() => 0);
+      const qs = qSink ? cands.map(() => null) : null; // training only: the net's chances at each line's end (search value target)
+      for (let k = 0; k < W; k++) {
+        if (k > 0 && deadline && now() > deadline) break; // page safety net: best move so far
+        const world = sampleWorld(vw, me, B, rng);
+        cands.forEach((c, i) => {
+          lastCh = null;
+          const v = playFn(world, c);
+          if (v !== null) { tot[i] += v; seen[i]++; if (qs && lastCh) { if (!qs[i]) qs[i] = { s: new Float64Array(lastCh.length), k: 0 }; for (let j = 0; j < lastCh.length; j++) qs[i].s[j] += lastCh[j]; qs[i].k++; } }
+        });
+      }
+      // a line the engine refused counts as impossible (my own moves are legal in every world or in none)
+      const most = Math.max(...seen);
+      return cands.map((c, i) => ({ c, v: seen[i] && seen[i] === most ? tot[i] / seen[i] : -1e9, q: qs && qs[i] ? Array.from(qs[i].s, x => x / qs[i].k) : null }));
+    }
+    function pickSlip(scored, K, rng) { // max difficulty: the best; with slip, sometimes a close 2nd/3rd
+      scored.sort((a, b) => b.v - a.v);
+      if (!K.slip || scored.length < 2 || rng() >= K.slip) return scored[0].c;
+      const alt = scored.slice(1, 3).filter(x => x.v > -1e5), ws = alt.map(x => Math.exp(-(scored[0].v - x.v) / 4));
+      let t = rng() * ws.reduce((a, b) => a + b, 0);
+      for (let i = 0; i < alt.length; i++) { if (t < ws[i]) return alt[i].c; t -= ws[i]; }
+      return scored[0].c;
+    }
+    const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+    // ---------------------------------------------------------------- the turn
+    function onePlyBest(s, me, w) { // Hard's one-ply value of my best turn plan in s (ending included)
+      const dOpp = H.distFrom(s, o => o !== me);
+      let best = H.evalX(s, me, w, { endTurn: true, dOpp });
+      for (const pl of H.hardCandidates(s, me, false)) best = Math.max(best, H.scorePlan(s, me, w, pl, dOpp));
+      return best;
+    }
+    function devStep(vw, me, w) {
+      if (vw.devUsed) return null;
+      const P = vw.players[me], has = k => E.playable(vw, me, k) > 0;
+      if (has('K')) { // Hard's knight rule: my tile is blocked, or it wins the army
+        const myOnRobber = E.geo(vw).hexVerts[vw.robber].some(v => vw.vOwner[v] === me);
+        const armyGain = P.knights + 1 >= 3 && P.knights + 1 > vw.army.size && vw.army.p !== me;
+        if (myOnRobber || armyGain) return { t: 'play', card: 'K' };
+      }
+      if (vw.phase !== 'main') return null;
+      const pl0 = H.plans(vw, me, w, 'hard');
+      if (has('R') && pl0.tgt && pl0.tgt.path.len > 0 && E.roadsLeft(vw, me) >= 1) return { t: 'play', card: 'R' };
+      if (!has('M') && !has('P')) return null;
+      const base = onePlyBest(vw, me, w);
+      let best = null, bv = base;
+      const drop = (s, c) => { const D = s.players[me].dev; D.splice(D.indexOf(c), 1); };
+      if (has('M')) { // exact: every card of a kind outside the bank and my hand is in someone else's hand
+        const tot = TOTAL(vw);
+        for (let r = 0; r < 5; r++) {
+          const got = tot - vw.bank[r] - P.res[r]; if (got <= 0) continue;
+          const s = H.cloneLite(vw); s.players[me].res[r] += got; drop(s, 'M');
+          const v = onePlyBest(s, me, w); if (v > bv) { bv = v; best = { t: 'play', card: 'M', r1: r }; }
+        }
+      }
+      if (has('P')) {
+        for (let r1 = 0; r1 < 5; r1++) for (let r2 = r1; r2 < 5; r2++) {
+          if (vw.bank[r1] < 1 + (r1 === r2 ? 1 : 0) || vw.bank[r2] < 1) continue;
+          const s = H.cloneLite(vw); s.players[me].res[r1]++; s.players[me].res[r2]++; s.bank[r1]--; s.bank[r2]--; drop(s, 'P');
+          const v = onePlyBest(s, me, w); if (v > bv) { bv = v; best = { t: 'play', card: 'P', r1, r2 }; }
+        }
+      }
+      return best;
+    }
+    function noBuildMove(vw, me, w) { // Hard's move when nothing is worth building: ask for a missing card, or a better swap
+      const P = vw.players[me];
+      const wish = [{ c: COST.city, ok: E.citiesLeft(vw, me) && vw.vOwner.some((o, v) => o === me && vw.vLevel[v] === 1) }, { c: COST.settle, ok: E.settlesLeft(vw, me) && E.legalSettles(vw, me).length }];
+      for (const x of wish) if (x.ok) { const o = H.hardOffer(vw, me, w, { c: x.c, tr: [1] }); if (o) return o; }
+      if (X.OPP && vw.offers < X.MAXOFF && vw.players.some((Q1, i) => i !== me && cntOf(Q1) > 0)) {
+        const made = vw.offered || [], h0 = H.handValue(vw, me, P.res, w, true);
+        let bo = null, bg = X.OPP;
+        for (let g = 0; g < 5; g++) { if (!P.res[g]) continue; for (let r = 0; r < 5; r++) { if (r === g) continue;
+          const give = zeros(), get = zeros(); give[g] = 1; get[r] = 1;
+          if (made.includes(E.offerKey(give, get))) continue;
+          const h = P.res.slice(); h[g]--; h[r]++; const gain = H.handValue(vw, me, h, w, true) - h0;
+          if (gain > bg) { bg = gain; bo = { t: 'offer', give, get }; } } }
+        if (bo) return bo;
+      }
+      return { t: 'end' };
+    }
+    function mainMove(vw, me, rng, K, B, inBuild, deadline) {
+      const w = AI.weights(vw, 'hard'), P = vw.players[me];
+      if (!inBuild) { const d = devStep(vw, me, w); if (d) return d; }
+      const dOpp = H.distFrom(vw, o => o !== me);
+      const all = H.hardCandidates(vw, me, inBuild).map(pl => ({ pl, v: H.scorePlan(vw, me, w, pl, dOpp) }));
+      all.push({ pl: { a: { t: 'end' }, tr: [] }, v: H.evalX(vw, me, w, { endTurn: true, dOpp }) + X.EPS, end: true });
+      if (!inBuild && sum(P.res) > 7) for (let g = 0; g < 5; g++) { // a plain bank trade to get under the 7-card line
+        const k = E.rate(vw, me, g); if (P.res[g] < k) continue;
+        for (let r = 0; r < 5; r++) { if (r === g || vw.bank[r] < 1) continue; const a = { t: 'bank', give: g, get: r }, s1 = tryApply(H.cloneLite(vw), me, a); if (s1) all.push({ pl: { a, tr: [] }, v: H.evalX(s1, me, w, { endTurn: true, dOpp }) }); }
+      }
+      all.sort((a, b) => b.v - a.v);
+      const top = all.slice(0, Q.TOP); if (!top.some(x => x.end)) top.push(all.find(x => x.end));
+      let pl;
+      if (top.length === 1) pl = top[0].pl;
+      else {
+        const sc = search(vw, me, rng, K, B, top.map(x => x.pl), (world, c) => playLine(world, me, w, c, inBuild), deadline);
+        pl = pickSlip(sc, K, rng);
+        if (qSink) { const x = sc.find(y => y.c === pl); if (x && x.q) qSink(x.q, me, vw); }
+      }
+      if (pl.a.t === 'end') return inBuild ? { t: 'end' } : noBuildMove(vw, me, w);
+      if (pl.tr.length) { const o = H.hardOffer(vw, me, w, pl); if (o) return o; return pl.tr[0]; }
+      return pl.a;
+    }
+
+    // ---------------------------------------------------------------- setup by the net (switch netsetup, phase 3)
+    // Each candidate town (Hard's pick + the best few by Hard's spot value) is placed, the rest of the setup is played
+    // out by Hard's setup rule for every seat, and the net judges the table at the first roll; the best chance wins.
+    function setupChance(s, me) { // play the rest of the setup by Hard's rule, then the net's chance for me at the first roll
+      for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
+      if (!s || s.phase !== 'roll') return -1;
+      return NET.forward(NET.encode(s, me, s.players.map(P => ({ k: P.res, u: 0 })), s.turn), netModel())[0];
+    }
+    function netSetupRoad(vw, me, rng, B) { // switch netroad: the setup road by the same look
+      const hard = H.hardSetup(vw, me), opts = E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0);
+      if (opts.length < 2) return hard;
+      const world = sampleWorld(vw, me, B, rng);
+      let best = hard.e, bv = -1;
+      for (const e of opts) { const v = setupChance(tryApply(cloneW(world), me, { t: 'road', e }), me); if (v > bv + (e === hard.e ? -0.005 : 0)) { bv = v; best = e; } }
+      return { t: 'road', e: best };
+    }
+    function netSetup(vw, me, rng, B) {
+      const hard = H.hardSetup(vw, me), w = AI.weights(vw, 'hard');
+      const have = AI.prodOf(vw, me), first = have.every(x => x === 0);
+      const K = Q.NETSETUP >= 2 ? 10 : 6;
+      const cands = E.setupSpots(vw).map(v => ({ v, s: AI.spotValue(vw, v, w, first ? null : have, 'hard') })).sort((a, b) => b.s - a.s).slice(0, K).map(x => x.v);
+      if (!cands.includes(hard.v)) cands.push(hard.v);
+      const world = sampleWorld(vw, me, B, rng);
+      let best = hard.v, bv = -1;
+      for (const v of cands) {
+        let s = tryApply(cloneW(world), me, { t: 'settle', v });
+        for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
+        if (!s || s.phase !== 'roll') continue;
+        const est = s.players.map(P => ({ k: P.res, u: 0 }));
+        const ch = NET.forward(NET.encode(s, me, est, s.turn), netModel());
+        if (ch[0] > bv + (v === hard.v ? -0.005 : 0)) { bv = ch[0]; best = v; } // a small tie edge to Hard's own pick
+      }
+      return { t: 'settle', v: best };
+    }
+
+    // ---------------------------------------------------------------- robber: same search, every seat alike
+    function robberMove(vw, me, rng, K, B, T, deadline) {
+      const w = AI.weights(vw, 'hard'), g = E.geo(vw), goal = vw.rules.vp;
+      const lf = o => { const v = E.publicVP(vw, o) + Math.min(2, (typeof vw.players[o].dev === 'number' ? vw.players[o].dev : vw.players[o].dev.length) * 0.3); return 1 + X.RL * v + (v >= goal - 3 ? X.RN : 0); };
+      const grudge = T && T.robbedMe >= 0 ? T.robbedMe : -1;
+      const cands = [];
+      for (const h of E.robberHexes(vw, me)) {
+        const r = vw.hexRes[h], pv = r < 0 ? 0 : E.pips(vw.hexNum[h]) * w[r];
+        let s = 0;
+        for (const v of g.hexVerts[h]) { const o = vw.vOwner[v]; if (o < 0) continue; s += o === me ? -X.RMINE * pv * vw.vLevel[v] : pv * vw.vLevel[v] * lf(o); }
+        const vs = E.victims(vw, me, h);
+        if (!vs.length) cands.push({ a: { t: 'robber', h, from: -1 }, v: s, st: 0 });
+        const vc = vs.map(o => ({ a: { t: 'robber', h, from: o }, st: X.RSTEAL * lf(o) * Math.min(1, 0.4 + 0.1 * cntOf(vw.players[o])) + (o === grudge ? Q.GRUDGE : 0) }));
+        if (Q.ROBV === 'hard' && vc.length) { vc.sort((a, b) => b.st - a.st); vc.length = 1; } // the steal by Hard's rule: leaders and big hands
+        for (const c of vc) { c.v = s + c.st; cands.push(c); }
+      }
+      cands.sort((a, b) => b.v - a.v);
+      if (Q.ROB === 'hard') return cands[0].a; // Hard's robber (+ the grudge style's bonus)
+      const top = cands.slice(0, Q.TOPR);
+      if (top.length === 1) return top[0].a;
+      // a one-turn look can't see what a lost card costs a big hand later (its 7-risk makes cards look worthless):
+      // STEALW adds Hard's steal value back into the search's score
+      const bonus = c => (c.a.from === grudge && grudge >= 0 ? Q.GRUDGE : 0) + (Q.STEALW && c.a.from >= 0 ? Q.STEALW * (c.st - (c.a.from === grudge ? Q.GRUDGE : 0)) : 0);
+      // ROBNET: the value net's share also in the robber's score (log scale, blended like a turn line)
+      const robNet = Q.ROBNET && Q.NET > 0 && Q.NETF === 'log' && useNet(vw);
+      const robScore = (s, c) => { const v = lineScore(s, me, w) + bonus(c); return robNet ? Q.NET * netValue(s, me, me) + (1 - Q.NET) * v : v; };
+      const scored = search(vw, me, rng, K, B, top, (world, c) => { const s = tryApply(cloneW(world), me, c.a); return s ? (s.winner === me ? Q.CLAMP * 2 : robScore(s, c)) : null; }, deadline);
+      return pickSlip(scored, K, rng).a;
+    }
+
+    // ---------------------------------------------------------------- trading
+    function partnerGain(vw, me, q, give, get, B, rng, w) { // q gives `give`, gets `get`: average gain to q's evaluation
+      let t = 0, k = 0;
+      for (let i = 0; i < 4; i++) {
+        const s = sampleWorld(vw, me, B, rng), R = s.players[q].res;
+        if (!canPay(R, give)) continue;
+        const before = H.evalX(s, q, w, { endTurn: true });
+        for (let r = 0; r < 5; r++) R[r] += get[r] - give[r];
+        t += H.evalX(s, q, w, { endTurn: true }) - before; k++;
+      }
+      return k ? t / k : 0;
+    }
+    function myGain(vw, me, give, get, w) {
+      const s = H.cloneLite(vw), R = s.players[me].res;
+      for (let r = 0; r < 5; r++) R[r] += get[r] - give[r];
+      return H.evalX(s, me, w, { endTurn: true }) - H.evalX(vw, me, w, { endTurn: true });
+    }
+    function answerMove(vw, me, rng, B) {
+      const h = H.hardAnswer(vw, me); if (!h.yes) return h;
+      const o = vw.offer, w = AI.weights(vw, 'hard');
+      const mine = myGain(vw, me, o.get, o.give, w), theirs = partnerGain(vw, me, o.from, o.give, o.get, B, rng, w);
+      return { t: 'answer', yes: mine > Q.PARTNER * theirs };
+    }
+    function pickMove(vw, me, rng, B) { // my offer was accepted: deal with whoever gains least from it
+      const o = vw.offer, w = AI.weights(vw, 'hard');
+      const yes = o.resp.map((r, i) => (r ? i : -1)).filter(i => i >= 0);
+      if (!yes.length) return { t: 'cancel' };
+      let best = yes[0], bg = Infinity;
+      for (const q of yes) { const gq = partnerGain(vw, me, q, o.get, o.give, B, rng, w) + 0.01 * E.publicVP(vw, q); if (gq < bg) { bg = gq; best = q; } }
+      return { t: 'deal', with: best };
+    }
+
+    // ---------------------------------------------------------------- entry points
+    // decide from a seat view (or, for the peeking test computer only, a full state)
+    function decide(vw, me, rng, ctx) {
+      rng = rng || Math.random; ctx = ctx || {};
+      const K = knobs(ctx.knobs);
+      const T = K.count ? trackerFor(ctx, me, vw.players.length) : null;
+      if (T) observeLog(T, vw.log || [], vw.players.map(cntOf), me);
+      const deadline = ctx.deadline || 0;
+      wName = K.w || ''; qSink = typeof ctx.qOut === 'function' ? ctx.qOut : null;
+      return withStyle(K.style, () => {
+        const B = () => beliefs(vw, me, T);
+        switch (vw.phase) {
+          case 'setup':
+            if (Q.NETSETUP && vw.sub === 'settle' && useNet(vw)) return netSetup(vw, me, rng, B());
+            if (Q.NETROAD && vw.sub !== 'settle' && useNet(vw)) return netSetupRoad(vw, me, rng, B());
+            return H.hardSetup(vw, me);
+          case 'main': return mainMove(vw, me, rng, K, B(), false, deadline);
+          case 'build': return mainMove(vw, me, rng, K, B(), true, deadline);
+          case 'discard': return H.hardDiscard(vw, me);
+          case 'robber': return robberMove(vw, me, rng, K, B(), T, deadline);
+          case 'roll': return !vw.devUsed && E.playable(vw, me, 'K') > 0 ? { t: 'play', card: 'K' } : { t: 'roll' };
+          case 'roads': return H.hardRoads(vw, me);
+          case 'trade': return vw.offer.stage === 'ask' ? answerMove(vw, me, rng, B()) : pickMove(vw, me, rng, B());
+        }
+        return { t: 'end' };
+      }, K.exp);
+    }
+    // like the other computers: choose(state, seat, rng, ctx). A full game state is cut to the seat view first;
+    // seats that aren't 'expert' play Hard (so one module can run a whole test table).
+    function choose(st, p, rng, ctx) {
+      if (st.players[p].level !== 'expert' && !(ctx && ctx.force)) return AI.choose(st, p, rng);
+      const vw = Array.isArray(st.deck) ? AD.seatView(st, p) : st;
+      return decide(vw, p, rng, ctx);
+    }
+    // a computer with fixed knobs (arena table entries "js/expert.js:expert:b48/s0/neutral")
+    function withKnobs(k) {
+      const kn = knobs(k);
+      return { choose: (st, p, rng, ctx) => choose(st, p, rng, Object.assign({}, ctx || {}, { knobs: kn })), observe, tag: () => tag(kn), knobs: kn };
+    }
+
+    return { VERSION, DEFAULT, STYLES, choose, decide, observe, withKnobs, knobs, parseKnobs, tag: k => tag(k), seatView: AD.seatView,
+      _t: { newTracker, observeLog, beliefs, sampleWorld, track } };
+  }
+
+  const VERSION = 'v3.0';
+  const api = make(require('../js/engine.js'), require('./hard-2026-12.js'), require('../js/adapter.js'), VERSION, require('./expert-v2-net.js'), () => require('./expert-v3-w.js'));
+  api.make = make;
+  module.exports = api;
+})(globalThis);
