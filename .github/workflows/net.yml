@@ -3,7 +3,7 @@
 # (tools/net-train.py, PyTorch CPU) and keeps the weights + held-out metrics as artifacts.
 # Start: push a branch named net-run/<name> holding .github/net-run.json
 #   {"games": 200000, "jobs": 16, "seed": 7001, "xfrac": 0.1, "p3": 0.3, "epochs": 8, "derived": [1, 0], "dataRun": ""}
-# dataRun = an earlier run's id: skip playing and train on that run's data. Free on this public repo; keep runs small.
+# dataRun = earlier run ids (comma separated) whose data is added to this run's; games 0 = train only. Free on this public repo; keep runs small.
 name: net
 
 on:
@@ -30,14 +30,14 @@ jobs:
           node -e '
             const fs = require("fs"), e = process.env;
             const c = JSON.parse(fs.readFileSync(".github/net-run.json", "utf8"));
-            const games = parseInt(c.games, 10) || 1000, jobs = Math.max(1, Math.min(20, parseInt(c.jobs, 10) || 1));
+            const games = parseInt(c.games, 10) || 0, jobs = Math.max(1, Math.min(20, parseInt(c.jobs, 10) || 1));
             const per = Math.ceil(games / jobs), parts = [];
             for (let a = 0, i = 0; a < games; a += per, i++) parts.push({ i, from: a, to: Math.min(games, a + per) });
             const cfg = { seed: String(parseInt(c.seed, 10) || 7001), xfrac: String(c.xfrac ?? 0.1), p3: String(c.p3 ?? 0.3), epochs: String(c.epochs || 8),
               dataRun: String(c.dataRun || ""), extra: String(c.trainArgs || "") };
             const train = (c.derived || [1, 0]).map(d => ({ derived: d }));
-            fs.appendFileSync(e.GITHUB_OUTPUT, "matrix=" + JSON.stringify(cfg.dataRun ? [{ i: -1, from: 0, to: 0 }] : parts) + "\ncfg=" + JSON.stringify(cfg) +
-              "\nplay=" + (cfg.dataRun ? "no" : "yes") + "\ntrain=" + JSON.stringify(train) + "\n");
+            fs.appendFileSync(e.GITHUB_OUTPUT, "matrix=" + JSON.stringify(games ? parts : [{ i: -1, from: 0, to: 0 }]) + "\ncfg=" + JSON.stringify(cfg) +
+              "\nplay=" + (games ? "yes" : "no") + "\ntrain=" + JSON.stringify(train) + "\n");
             console.log(JSON.stringify(cfg), parts.length, "jobs");
           '
 
@@ -94,7 +94,7 @@ jobs:
       - name: PyTorch (CPU)
         run: pip install --quiet numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - uses: actions/download-artifact@v4
-        if: fromJSON(needs.plan.outputs.cfg).dataRun == ''
+        if: needs.plan.outputs.play == 'yes'
         with:
           pattern: netdata-*
           path: data
@@ -103,7 +103,7 @@ jobs:
         if: fromJSON(needs.plan.outputs.cfg).dataRun != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "${{ fromJSON(needs.plan.outputs.cfg).dataRun }}" -R "$GITHUB_REPOSITORY" -p 'netdata-*' -D data
+        run: for id in $(echo "${{ fromJSON(needs.plan.outputs.cfg).dataRun }}" | tr ',' ' '); do gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'netdata-*' -D "data/run-$id"; done
       - name: Train (derived inputs = ${{ matrix.t.derived }})
         run: |
           du -sh data; nproc; free -g

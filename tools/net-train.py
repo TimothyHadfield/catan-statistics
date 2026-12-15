@@ -13,6 +13,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as Fn
+import subprocess
 
 NT, NV, NE = 19, 54, 72
 C_TRES, C_TNUM = 0, NT * 6
@@ -36,7 +37,7 @@ def load(paths):
         arrs.append(a.reshape(-1, m['recBytes'])); metas.append(m)
     m0 = metas[0]
     for m in metas:
-        assert m['recBytes'] == m0['recBytes'] and m['nf'] == m0['nf'] and m['seed'] == m0['seed'], 'mixed data layouts'
+        assert m['recBytes'] == m0['recBytes'] and m['nf'] == m0['nf'], 'mixed data layouts'
     return np.concatenate(arrs), m0, metas
 
 
@@ -64,11 +65,37 @@ class Data:
         self.N = R.shape[0]
 
 
-def batch(D, idx, nfu):
-    """tensors for records idx: shared one-hot (B, NSHARED), own one-hot (B, 4, NOWN), F (B,4,nfu), G, mask, y"""
+SYM = None  # the board's 12 symmetries (tools/net-sym.js): index maps for tiles, corners, edges
+
+
+def sym():
+    global SYM
+    if SYM is None:
+        js = subprocess.check_output(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'net-sym.js')])
+        m = json.loads(js)
+        SYM = {k: np.array(m[k], dtype=np.int64) for k in ('hex', 'v', 'e')}
+    return SYM
+
+
+def permute(a, maps, s):  # a (B, K): value at index i moves to index maps[s][i]
+    out = np.empty_like(a)
+    np.put_along_axis(out, maps[s], a, axis=1)
+    return out
+
+
+def batch(D, idx, nfu, aug=False):
+    """tensors for records idx: shared one-hot (B, NSHARED), own one-hot (B, 4, NOWN), F (B,4,nfu), G, mask, y.
+    aug: each record turned/mirrored by a random one of the board's 12 symmetries (the numbers don't change)"""
     B = len(idx)
-    tRes = torch.from_numpy(D.tRes[idx].astype(np.int64)); tNum = torch.from_numpy(D.tNum[idx].astype(np.int64))
-    rob = torch.from_numpy(D.rob[idx].astype(np.int64)); port = torch.from_numpy(D.port[idx].astype(np.int64))
+    tR, tN, rb, pt, vR, vL, eR = D.tRes[idx], D.tNum[idx], D.rob[idx], D.port[idx], D.vRel[idx], D.vLvl[idx], D.eRel[idx]
+    if aug:
+        S = sym(); s = np.random.randint(0, 12, size=B)
+        tR, tN = permute(tR, S['hex'], s), permute(tN, S['hex'], s)
+        rb = S['hex'][s, rb.astype(np.int64)]
+        pt, vR, vL = permute(pt, S['v'], s), permute(vR, S['v'], s), permute(vL, S['v'], s)
+        eR = permute(eR, S['e'], s)
+    tRes = torch.from_numpy(tR.astype(np.int64)); tNum = torch.from_numpy(tN.astype(np.int64))
+    rob = torch.from_numpy(np.asarray(rb).astype(np.int64)); port = torch.from_numpy(pt.astype(np.int64))
     h = torch.arange(NT)
     sh = torch.zeros(B, NSHARED + 1)
     sh.scatter_(1, C_TRES + h * 6 + tRes, 1.0)
@@ -78,8 +105,8 @@ def batch(D, idx, nfu):
     pc = torch.where(port > 0, C_PORT + v * 6 + port - 1, torch.full_like(port, NSHARED))
     sh.scatter_(1, pc, 1.0)
     sh = sh[:, :NSHARED]
-    vRel = torch.from_numpy(D.vRel[idx].astype(np.int64)); vLvl = torch.from_numpy(D.vLvl[idx].astype(np.int64))
-    eRel = torch.from_numpy(D.eRel[idx].astype(np.int64))
+    vRel = torch.from_numpy(vR.astype(np.int64)); vLvl = torch.from_numpy(vL.astype(np.int64))
+    eRel = torch.from_numpy(eR.astype(np.int64))
     e = torch.arange(NE)
     own = torch.zeros(B, 4, NOWN + 1)
     for k in range(4):
@@ -96,8 +123,9 @@ def batch(D, idx, nfu):
 
 
 class Net(nn.Module):
-    def __init__(self, nf, ng, h1=128, h2=64, h3=64):
+    def __init__(self, nf, ng, h1=128, h2=64, h3=64, drop=0.0):
         super().__init__()
+        self.drop = nn.Dropout(drop)
         self.h1, self.h2, self.h3, self.nf = h1, h2, h3, nf
         s = 0.05
         self.ws = nn.Parameter(torch.randn(NSHARED, h1) * s)
@@ -111,7 +139,7 @@ class Net(nn.Module):
 
     def forward(self, sh, own, F, G, mask):
         S = sh @ self.ws + G @ self.wg + self.b1                       # (B, h1)
-        a = torch.relu(S.unsqueeze(1) + own @ self.wo + F @ self.wf)  # (B, 4, h1)
+        a = self.drop(torch.relu(S.unsqueeze(1) + own @ self.wo + F @ self.wf))  # (B, 4, h1); dropout only while training
         h = torch.relu(self.l2(a))                                     # (B, 4, h2)
         m = mask.unsqueeze(2).float()
         n = mask.sum(1).float().view(-1, 1, 1)
@@ -146,6 +174,9 @@ def main():
     ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--out', default='out/net')
+    ap.add_argument('--aug', type=int, default=1)
+    ap.add_argument('--drop', type=float, default=0.1)
+    ap.add_argument('--h1', type=int, default=128)
     a = ap.parse_args()
     torch.set_num_threads(a.threads); torch.manual_seed(a.seed); np.random.seed(a.seed)
     t0 = time.time()
@@ -158,7 +189,7 @@ def main():
     # a validation slice of the training games for early stopping (games with id % 10 == 5)
     va = tr[(D.gid[tr] % 10) == 5]; tr = tr[(D.gid[tr] % 10) != 5]
     print(f'records {D.N} train {len(tr)} val {len(va)} test {len(te)} nf {nfu} load {time.time() - t0:.1f}s', flush=True)
-    net = Net(nfu, meta['ng'])
+    net = Net(nfu, meta['ng'], h1=a.h1, drop=a.drop)
     nparams = sum(p.numel() for p in net.parameters())
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, weight_decay=a.wd)
     steps = a.epochs * math.ceil(len(tr) / a.bs)
@@ -168,7 +199,7 @@ def main():
     for ep in range(a.epochs):
         net.train(); perm = np.random.permutation(tr); tot = 0.0; k = 0
         for i in range(0, len(perm), a.bs):
-            sh, own, F, G, mask, y = batch(D, perm[i:i + a.bs], nfu)
+            sh, own, F, G, mask, y = batch(D, perm[i:i + a.bs], nfu, aug=bool(a.aug))
             loss = Fn.cross_entropy(net(sh, own, F, G, mask), y)
             opt.zero_grad(); loss.backward(); opt.step(); sched.step()
             tot += loss.item() * len(y); k += len(y)
@@ -195,7 +226,7 @@ def main():
         s = ex[idx] / T; s = np.where(np.arange(4)[None] < D.n[idx][:, None], s, -1e9)
         s = s - s.max(1, keepdims=True); l = s - np.log(np.exp(s).sum(1, keepdims=True))
         return l
-    Ts = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40]
+    Ts = [5, 8, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 130, 160, 200]
     sub = tr[:200000]
     Tbest = min(Ts, key=lambda T: ll(exll(T, sub), D.win[sub]))
     exl = exll(Tbest, te)
@@ -205,7 +236,7 @@ def main():
     res = {
         'derived': bool(a.derived), 'nf': nfu, 'params': nparams, 'records': int(D.N), 'train': int(len(tr)), 'val': int(len(va)), 'test': int(len(te)),
         'games': int(len(np.unique(D.gid))), 'testGames': int(len(np.unique(D.gid[te]))), 'epochs': a.epochs, 'trainSeconds': round(train_sec, 1),
-        'threads': a.threads, 'evalXTemp': Tbest, 'history': hist,
+        'threads': a.threads, 'evalXTemp': Tbest, 'history': hist, 'aug': a.aug, 'drop': a.drop, 'h1': a.h1, 'lr': a.lr, 'wd': a.wd, 'seeds': sorted(set(m['seed'] for m in metas)),
         'all': split('all', np.ones(len(te), bool)), 'setupEnd': split('setup', st == 0), 'midGame': split('mid', st == 1),
         'p3': split('3p', n_te == 3), 'p4': split('4p', n_te == 4), 'expertTables': split('x', D.kind[te] == 1),
     }
