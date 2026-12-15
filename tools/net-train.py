@@ -34,7 +34,12 @@ def load(paths):
         a = np.fromfile(f, dtype=np.uint8)
         if a.size == 0:
             continue
-        arrs.append(a.reshape(-1, m['recBytes'])); metas.append(m)
+        a = a.reshape(-1, m['recBytes'])
+        if m.get('version', 1) < 2:  # version 1: no search value q -> 4 float16 NaN (bytes 00 7e) at the end
+            pad = np.tile(np.array([0, 0x7e], dtype=np.uint8), (a.shape[0], 4))
+            a = np.concatenate([a, pad], axis=1)
+            m = dict(m, recBytes=m['recBytes'] + 8, version=2)
+        arrs.append(a); metas.append(m)
     m0 = metas[0]
     for m in metas:
         assert m['recBytes'] == m0['recBytes'] and m['nf'] == m0['nf'], 'mixed data layouts'
@@ -62,6 +67,8 @@ class Data:
         self.G = fl[:, :ng]
         self.F = fl[:, ng:ng + 4 * nf].reshape(-1, 4, nf)
         self.wo = fl[:, ng + 4 * nf:ng + 4 * nf + 4].astype(np.float64)
+        self.q = fl[:, ng + 4 * nf + 4:ng + 4 * nf + 8].astype(np.float32)  # search value (NaN = none)
+        self.hasq = ~np.isnan(self.q[:, 0])
         self.N = R.shape[0]
 
 
@@ -83,7 +90,7 @@ def permute(a, maps, s):  # a (B, K): value at index i moves to index maps[s][i]
     return out
 
 
-def batch(D, idx, nfu, aug=False):
+def batch(D, idx, nfu, aug=False, qmix=0.0):
     """tensors for records idx: shared one-hot (B, NSHARED), own one-hot (B, 4, NOWN), F (B,4,nfu), G, mask, y.
     aug: each record turned/mirrored by a random one of the board's 12 symmetries (the numbers don't change)"""
     B = len(idx)
@@ -119,6 +126,12 @@ def batch(D, idx, nfu, aug=False):
     n = torch.from_numpy(D.n[idx])
     mask = torch.arange(4).unsqueeze(0) < n.unsqueeze(1)
     y = torch.from_numpy(D.win[idx])
+    if qmix > 0:  # soft target: (1 - qmix) x the winner + qmix x the search's value where there is one
+        t = Fn.one_hot(y, 4).float()
+        hq = torch.from_numpy(D.hasq[idx]); q = torch.from_numpy(np.nan_to_num(D.q[idx], nan=0.0))
+        q = q * mask.float(); q = q / q.sum(1, keepdim=True).clamp_min(1e-6)
+        t = torch.where(hq.unsqueeze(1), (1 - qmix) * t + qmix * q, t)
+        return sh, own, F, G, mask, t
     return sh, own, F, G, mask, y
 
 
@@ -177,6 +190,9 @@ def main():
     ap.add_argument('--aug', type=int, default=1)
     ap.add_argument('--drop', type=float, default=0.1)
     ap.add_argument('--h1', type=int, default=128)
+    ap.add_argument('--qmix', type=float, default=0.0)   # share of the search value q in the target (phase 3)
+    ap.add_argument('--rep', type=int, default=1)        # league records (kind 2) appear this many times an epoch
+    ap.add_argument('--maxold', type=int, default=0)     # keep at most this many non-league records (0 = all)
     a = ap.parse_args()
     torch.set_num_threads(a.threads); torch.manual_seed(a.seed); np.random.seed(a.seed)
     t0 = time.time()
@@ -188,7 +204,15 @@ def main():
     tr, te = np.where(~hold)[0], np.where(hold)[0]
     # a validation slice of the training games for early stopping (games with id % 10 == 5)
     va = tr[(D.gid[tr] % 10) == 5]; tr = tr[(D.gid[tr] % 10) != 5]
-    print(f'records {D.N} train {len(tr)} val {len(va)} test {len(te)} nf {nfu} load {time.time() - t0:.1f}s', flush=True)
+    lg = D.kind == 2
+    if a.maxold and (~lg[tr]).sum() > a.maxold:
+        old = tr[~lg[tr]]; keep = np.random.RandomState(a.seed).choice(old, a.maxold, replace=False)
+        tr = np.sort(np.concatenate([tr[lg[tr]], keep]))
+    if a.rep > 1:
+        tr = np.concatenate([tr] + [tr[lg[tr]]] * (a.rep - 1))
+    # with league data, early stopping looks at the league games only (the positions the new Expert will meet)
+    if lg[va].sum() > 1000: va = va[lg[va]]
+    print(f'records {D.N} train {len(tr)} (league {lg[tr].sum()}) val {len(va)} test {len(te)} (league {lg[te].sum()}, with q {D.hasq[te].sum()}) nf {nfu} load {time.time() - t0:.1f}s', flush=True)
     net = Net(nfu, meta['ng'], h1=a.h1, drop=a.drop)
     nparams = sum(p.numel() for p in net.parameters())
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, weight_decay=a.wd)
@@ -199,7 +223,7 @@ def main():
     for ep in range(a.epochs):
         net.train(); perm = np.random.permutation(tr); tot = 0.0; k = 0
         for i in range(0, len(perm), a.bs):
-            sh, own, F, G, mask, y = batch(D, perm[i:i + a.bs], nfu, aug=bool(a.aug))
+            sh, own, F, G, mask, y = batch(D, perm[i:i + a.bs], nfu, aug=bool(a.aug), qmix=a.qmix)
             loss = Fn.cross_entropy(net(sh, own, F, G, mask), y)
             opt.zero_grad(); loss.backward(); opt.step(); sched.step()
             tot += loss.item() * len(y); k += len(y)
@@ -239,7 +263,11 @@ def main():
         'threads': a.threads, 'evalXTemp': Tbest, 'history': hist, 'aug': a.aug, 'drop': a.drop, 'h1': a.h1, 'lr': a.lr, 'wd': a.wd, 'seeds': sorted(set(m['seed'] for m in metas)),
         'all': split('all', np.ones(len(te), bool)), 'setupEnd': split('setup', st == 0), 'midGame': split('mid', st == 1),
         'p3': split('3p', n_te == 3), 'p4': split('4p', n_te == 4), 'expertTables': split('x', D.kind[te] == 1),
+        'league': split('league', D.kind[te] == 2), 'leagueMid': split('league mid', (D.kind[te] == 2) & (st == 1)), 'qmix': a.qmix, 'rep': a.rep, 'maxold': a.maxold,
     }
+    if D.hasq[te].any():  # how well the search value alone predicts the winner (same positions)
+        sel = D.hasq[te]; q = np.clip(np.nan_to_num(D.q[te][sel].astype(np.float64)), 1e-6, 1); q = q / q.sum(1, keepdims=True)
+        res['searchValue'] = {'positions': int(sel.sum()), 'q': ll(np.log(q), y[sel]), 'net': ll(lp[sel], y[sel])}
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(res, open(a.out + '.json', 'w'), indent=1)
     print(json.dumps({k: res[k] for k in ['all', 'setupEnd', 'midGame', 'p3', 'p4', 'trainSeconds', 'params']}, indent=1))

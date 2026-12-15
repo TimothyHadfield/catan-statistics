@@ -9,6 +9,14 @@
 // each from a random seat. Games with no winner are dropped.
 // Output: fixed-size records (REC bytes, little endian), layout in recBytes()/write() below; a .json beside it says
 // how many and the layout. Board seeds differ from the arena's (seed * 100003 + game / n) by using --seed 7001+.
+// Phase 3 (self-play league, Expert Iteration):
+//   --league "spec@weight,spec@weight,..."  every seat of every game is drawn from this list (spec = arena table entry,
+//       e.g. js/expert.js:expert:b8, tests/expert-v1.js:expert, tests/hard-2026-12.js:hard, tests/bots/robber-hater.js:hard);
+//       the robber-hater's target is a random other seat. No --xfrac Expert seat then.
+//   --pme 0.5  chance that a position is seen by the seat about to roll (as the search uses the net) instead of a random seat
+//   Search value target (q): when the viewer is about to roll and plays js/expert.js with the net, the chances the
+//   net gave at the end of the line its first search of that turn chose (mean over worlds), relative seats; NaN if none.
+// Record version 2 = version 1 + 4 floats q at the end (tools/net-train.py pads version 1 records with NaN).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -18,31 +26,46 @@ const AD = require('../js/adapter.js');
 const XP = require('../js/expert.js');
 const NET = require('../js/expert-net.js');
 const WO = require('../js/winodds.js');
-const { mulberry } = require('../tests/arena.js');
+const { mulberry, spec } = require('../tests/arena.js');
 
 const NF = NET.NF, NG = NET.NG;
 // record layout
 const HEAD = 12, BOARD = 19 + 19 + 1 + 54 + 54 + 54 + 72, PADB = (HEAD + BOARD + 3) & ~3;
-const NFL = NG + 4 * NF + 4; // G, F (4 players, unused zero), winodds chance per relative seat
+const NFL1 = NG + 4 * NF + 4; // version 1: G, F (4 players, unused zero), winodds chance per relative seat
+const NFL = NFL1 + 4;         // version 2: + search value q per relative seat (NaN = none)
 const REC = PADB + NFL * 2;  // floats stored as float16
+const REC1 = PADB + NFL1 * 2;
 
 function parse(argv) {
-  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16 };
+  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16, league: '', pme: 0.5 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], v = () => argv[++i];
     if (a === '--from') o.from = +v(); else if (a === '--to') o.to = +v(); else if (a === '--seed') o.seed = +v();
     else if (a === '--out') o.out = v(); else if (a === '--xfrac') o.xfrac = +v(); else if (a === '--p3') o.p3 = +v();
     else if (a === '--ps') o.ps = +v(); else if (a === '--rules') o.rulesFrac = +v(); else if (a === '--budget') o.budget = +v();
+    else if (a === '--league') o.league = v(); else if (a === '--pme') o.pme = +v();
   }
   return o;
 }
+
+// "spec@w,spec@w" -> [{ spec, w }] (weights need not add up to 1)
+function leagueOf(s) {
+  return String(s || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.*)@([\d.]+)$/); return m ? { spec: m[1], w: +m[2] } : { spec: x, w: 1 }; });
+}
+const loaded = {};
+function entry(sp) { return loaded[sp] || (loaded[sp] = spec(sp)); }
 
 function gameCfg(o, g) {
   const r = mulberry((o.seed * 7919 + g * 104729) >>> 0);
   const n = r() < o.p3 ? 3 : 4, expert = r() < o.xfrac ? Math.floor(r() * n) : -1;
   const rules = { first: Math.floor(r() * n) };
   if (r() < o.rulesFrac) { const k = Math.floor(r() * 4); if (k === 0) rules.friendly = true; else if (k === 1) rules.balanced = true; else if (k === 2) rules.spread = true; else rules.board = 'beginner'; }
-  return { n, expert, rules, seed: ((o.seed * 100003 + g) >>> 0) || 1, rng: r };
+  let seats = null;
+  if (o.league) {
+    const L = leagueOf(o.league), tot = L.reduce((a, x) => a + x.w, 0);
+    seats = Array.from({ length: n }, () => { let x = r() * tot; for (const e of L) { if (x < e.w) return e.spec; x -= e.w; } return L[L.length - 1].spec; });
+  }
+  return { n, expert: seats ? -1 : expert, rules, seats, seed: ((o.seed * 100003 + g) >>> 0) || 1, rng: r };
 }
 
 // start-position chances from js/winodds.js (the site's "chance of winning"), absolute seats
@@ -58,32 +81,43 @@ function winOdds(st) {
 function playGame(o, g) {
   const c = gameCfg(o, g), n = c.n;
   const xp = XP.withKnobs('b' + o.budget);
-  let st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: i === c.expert ? 'expert' : 'hard' })), c.rules, c.seed);
+  const ent = c.seats ? c.seats.map(entry) : null;
+  const level = i => (ent ? ent[i].level : i === c.expert ? 'expert' : 'hard');
+  let st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: level(i) })), c.rules, c.seed);
   const rngs = Array.from({ length: n }, (_, i) => mulberry(c.seed * 31 + i * 7919 + 5));
-  const memory = new Map(), ctxs = Array.from({ length: n }, () => ({ memory })); // every seat's card counting (for the samples)
+  // every seat's card counting (for the samples) under 'game:<seat>'; league players keep their own under 'lg:<seat>'
+  const memory = new Map(), ctxs = Array.from({ length: n }, () => ({ memory }));
+  let pending = null; // the sample waiting for its search value
+  const lctx = ent ? Array.from({ length: n }, (_, i) => {
+    let t = Math.floor(c.rng() * (n - 1)); if (t >= i) t++;
+    return { memory, key: 'lg', target: t, entry: i, seats: Array.from({ length: n }, (_, k) => k),
+      qOut: (q, me, vw) => { if (pending && !pending.q && pending.me === me && pending.turns === vw.turns && q.length === n) pending.q = q.slice(); } };
+  }) : null;
   const samples = [];
   let lastTurn = -1, wo = null, moves = 0;
   while (st.phase !== 'over') {
     if (st.phase === 'roll' && st.turns !== lastTurn) {
-      lastTurn = st.turns;
+      lastTurn = st.turns; pending = null;
       const first = !wo;
       if (first) wo = winOdds(st);
       if (first || c.rng() < o.ps) {
-        const me = Math.floor(c.rng() * n), vw = AD.seatView(st, me);
+        const me = ent && c.rng() < o.pme ? st.turn : Math.floor(c.rng() * n), vw = AD.seatView(st, me);
         const T = memory.get('game:' + me), B = XP._t.beliefs(vw, me, T);
         const est = vw.players.map((_, q) => ({ k: B.known[q], u: B.unk[q] }));
-        samples.push({ me, stage: first ? 0 : 1, rec: NET.encode(vw, me, est), turns: st.turns });
+        const sm = { me, stage: first ? 0 : 1, rec: NET.encode(vw, me, est), turns: st.turns, q: null };
+        samples.push(sm);
+        if (ent && me === st.turn) pending = sm;
       }
     }
     const p = E.actors(st)[0];
-    const a = p === c.expert ? xp.choose(st, p, rngs[p], ctxs[p]) : AI.choose(st, p, rngs[p]);
+    const a = ent ? ent[p].ai.choose(st, p, rngs[p], lctx[p]) : p === c.expert ? xp.choose(st, p, rngs[p], ctxs[p]) : AI.choose(st, p, rngs[p]);
     st = E.apply(st, p, a);
-    for (let i = 0; i < n; i++) XP.observe(st, i, ctxs[i]);
+    for (let i = 0; i < n; i++) { XP.observe(st, i, ctxs[i]); if (ent && ent[i].ai.observe) ent[i].ai.observe(st, i, lctx[i]); }
     if (++moves > 60000) throw new Error('stuck in game ' + g);
   }
   const timeout = st.log.some(e => e.k === 'win' && e.timeout);
   if (st.winner < 0 || timeout) return { n, recs: [], win: -1 };
-  return { n, win: st.winner, expert: c.expert, recs: samples.map(s => ({ ...s, winRel: (st.winner - s.me + n) % n, wo: Array.from({ length: n }, (_, k) => wo[(s.me + k) % n]) })) };
+  return { n, win: st.winner, expert: c.expert, seats: c.seats, recs: samples.map(s => ({ ...s, winRel: (st.winner - s.me + n) % n, wo: Array.from({ length: n }, (_, k) => wo[(s.me + k) % n]) })) };
 }
 
 function write(buf, off, g, s, kind) {
@@ -96,10 +130,12 @@ function write(buf, off, g, s, kind) {
   for (const a of [R.port, R.vRel, R.vLvl, R.eRel]) for (let i = 0; i < a.length; i++) dv.setUint8(p++, a[i]);
   const fl = new Float16Array(buf.buffer, buf.byteOffset + off + PADB, NFL);
   fl.set(R.G, 0); fl.set(R.F, NG); for (let k = 0; k < R.n; k++) fl[NG + 4 * NF + k] = s.wo[k];
+  for (let k = 0; k < 4; k++) fl[NFL1 + k] = s.q && k < R.n ? s.q[k] : NaN;
 }
 
-// one record back into encode()'s shape (tests: JS forward = PyTorch on the same bytes)
-function read(buf, off) {
+// one record back into encode()'s shape (tests: JS forward = PyTorch on the same bytes); rec = record size (version 1 or 2)
+function read(buf, off, rec) {
+  const REC = rec || buf.length;
   const dv = new DataView(buf.buffer, buf.byteOffset + (off || 0), REC);
   const n = dv.getUint8(0);
   let p = HEAD;
@@ -113,13 +149,14 @@ function read(buf, off) {
 if (require.main === module) {
   const o = parse(process.argv.slice(2));
   const t0 = Date.now(), chunks = [];
-  let games = 0, kept = 0, recs = 0, xw = 0, xg = 0, n3 = 0;
+  let games = 0, kept = 0, recs = 0, xw = 0, xg = 0, n3 = 0, qn = 0;
   for (let g = o.from; g < o.to; g++) {
     const r = playGame(o, g); games++;
     if (r.win < 0) continue;
     kept++; if (r.n === 3) n3++;
     if (r.expert >= 0) { xg++; if (r.win === r.expert) xw++; }
-    const kind = (r.expert >= 0 ? 1 : 0);
+    const kind = r.seats ? 2 : (r.expert >= 0 ? 1 : 0);
+    for (const s of r.recs) if (s.q) qn++;
     const buf = Buffer.alloc(REC * r.recs.length);
     r.recs.forEach((s, i) => write(buf, i * REC, g, s, kind));
     chunks.push(buf); recs += r.recs.length;
@@ -128,9 +165,9 @@ if (require.main === module) {
   fs.mkdirSync(path.dirname(path.resolve(o.out)), { recursive: true });
   fs.writeFileSync(o.out, Buffer.concat(chunks));
   const sec = (Date.now() - t0) / 1000;
-  const meta = { kind: 'catan-net-data', version: 1, from: o.from, to: o.to, seed: o.seed, games, kept, n3, records: recs, recBytes: REC, head: HEAD, boardBytes: BOARD, floatOffset: PADB,
+  const meta = { kind: 'catan-net-data', version: 2, qRecords: qn, league: o.league ? leagueOf(o.league) : null, from: o.from, to: o.to, seed: o.seed, games, kept, n3, records: recs, recBytes: REC, head: HEAD, boardBytes: BOARD, floatOffset: PADB,
     nf: NF, ng: NG, nr: NET.NR, raw: NET.RAW, der: NET.DER, glob: NET.GLOB, expertGames: xg, expertWins: xw, seconds: +sec.toFixed(1), gamesPerSec: +(games / sec).toFixed(3), opts: o };
   fs.writeFileSync(o.out.replace(/\.bin$/, '') + '.json', JSON.stringify(meta, null, 1));
   console.log(JSON.stringify(meta));
 }
-module.exports = { parse, gameCfg, playGame, write, read, REC, HEAD, BOARD, PADB, NFL };
+module.exports = { parse, gameCfg, playGame, write, read, leagueOf, REC, REC1, HEAD, BOARD, PADB, NFL, NFL1 };

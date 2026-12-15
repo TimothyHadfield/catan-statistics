@@ -18,6 +18,9 @@
 // v2 (phase 2): each turn line's score is half v1's score and half the value net's opinion of who wins from there
 // (js/expert-net.js, trained on 600k Hard / Hard+v1 games; log of my win chance x NETKL, same scale as v1's score) on
 // 3-4 player base-board 10-point tables; other tables and the robber keep v1's score.
+// v3 (phase 3): the net retrained on self-play league games (Expert Iteration: the winner + the search's own values),
+// and the setup judged by the net: each candidate town / road is placed, Hard's setup rule plays the rest of the
+// setup for every seat, and the net's chance at the first roll picks (3-4 player base-board 10-point tables).
 // Knobs: budget (lines searched per decision), slip (chance of a close second-best move), style (weight
 // nudges). Max difficulty = default budget, slip 0, neutral.
 // choose(state, seat, rng, ctx) like the other computers; ctx = { memory: Map, knobs, deadline }.
@@ -34,12 +37,12 @@
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
     const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
-      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40 }; // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
+      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1 }; // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
       robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 },
       net: { NET: 1 }, nonet: { NET: 0 }, netlog: { NET: 1, NETF: 'log' }, nb25: { NET: 0.25, NETF: 'log' }, nb50: { NET: 0.5, NETF: 'log' }, nb75: { NET: 0.75, NETF: 'log' },
-      now: { NETNOW: 1 }, netrob: { ROBNET: 1 } };
+      now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
     const STYLES = {
       neutral: {},
       aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
@@ -64,10 +67,11 @@
         if (/^b\d+$/.test(x)) o.budget = +x.slice(1); else if (/^s[\d.]+$/.test(x)) o.slip = +x.slice(1);
         else if (x === 'nocount') o.count = false; else if (STYLES[x]) o.style = x;
         else if (EXP[x]) o.exp = (o.exp || []).concat(x);
+        else if (/^w[\w-]+$/.test(x)) o.w = x.slice(1); // Node only (arena / training league): other net weights, nets/<name>-w.js
       }
       return o;
     }
-    const tag = k => { k = knobs(k); return `expert@${VERSION}/b${k.budget}/s${k.slip}/${k.style}` + (k.count ? '' : '/nocount') + (k.exp ? '/' + k.exp.join('/') : ''); };
+    const tag = k => { k = knobs(k); return `expert@${VERSION}/b${k.budget}/s${k.slip}/${k.style}` + (k.count ? '' : '/nocount') + (k.exp ? '/' + k.exp.join('/') : '') + (k.w ? '/w' + k.w : ''); };
     function withStyle(style, fn, exp) {
       const S = STYLES[style] || {}, saved = {};
       for (const key in S.X || {}) { saved[key] = X[key]; X[key] = S.X[key]; }
@@ -273,16 +277,23 @@
       }
     }
     // ---- value net (phase 2): my win chance from the net, as Hard-score-sized units (NETK per 100%)
-    let netW = null;
+    let netW = null, wName = '', lastCh = null, qSink = null;
+    const netOther = {}; // Node only: other weights by name (knob w<name>, file nets/<name>-w.js), for arena and training leagues
     function netModel() {
+      if (wName) {
+        if (!(wName in netOther)) { try { netOther[wName] = NET.loadW(require(require('path').join(__dirname, '..', 'nets', wName + '-w.js'))); } catch (e) { netOther[wName] = false; } }
+        return netOther[wName];
+      }
       if (netW !== null) return netW;
       try { const f = NETW(); netW = f ? NET.loadW(f) : false; } catch (e) { netW = false; }
       return netW;
     }
     const useNet = s => Q.NET > 0 && NET && NET.covers(s) && netModel();
+    const oneHot = (n, k) => { const a = new Float64Array(n); a[k] = 1; return a; };
     function netValue(s, me, turnSeat) { // s = a sampled world after my line: opponents' hands are the sampled ones (as card-count estimates)
       const est = s.players.map(P => ({ k: Array.isArray(P.res) ? P.res : [0, 0, 0, 0, 0], u: Array.isArray(P.res) ? 0 : P.res }));
       const ch = NET.forward(NET.encode(s, me, est, turnSeat == null ? me : turnSeat), netModel());
+      lastCh = ch;
       // 'log': NETK x log(chance) is on the same scale as v1's score (Hard's evalX softmax fits ~NETK evalX per log unit),
       // so it blends with it; 'lin': NETK x chance (win-only utility)
       return Q.NETF === 'log' ? Q.NETKL * Math.log(Math.max(1e-6, ch[0])) : Q.NETK * ch[0];
@@ -292,13 +303,13 @@
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
       if (pl.a.t !== 'end') { s = tryApply(s, me, pl.a); if (!s) return null; }
       const log = Q.NETF === 'log';
-      if (s.winner === me) return log ? Q.CLAMP * 2 : Q.NETK;
       const n = s.players.length;
+      if (s.winner === me) { lastCh = oneHot(n, 0); return log ? Q.CLAMP * 2 : Q.NETK; }
       if (Q.NETNOW) { // the net judges the table as my turn ends (the next seat about to roll), as in its training positions
         const v = netValue(s, me, (me + 1) % n);
         return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
       }
-      for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) return log ? Q.NETKL * Math.log(1e-3) : 0; }
+      for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) { lastCh = oneHot(n, j); return log ? Q.NETKL * Math.log(1e-3) : 0; } }
       const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
       const v = netValue(s, me);
       return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
@@ -318,14 +329,19 @@
     // average score of each candidate over W sampled worlds (common worlds for all candidates)
     function search(vw, me, rng, K, B, cands, playFn, deadline) {
       const W = Math.max(1, Math.round(K.budget / cands.length)), tot = cands.map(() => 0), seen = cands.map(() => 0);
+      const qs = qSink ? cands.map(() => null) : null; // training only: the net's chances at each line's end (search value target)
       for (let k = 0; k < W; k++) {
         if (k > 0 && deadline && now() > deadline) break; // page safety net: best move so far
         const world = sampleWorld(vw, me, B, rng);
-        cands.forEach((c, i) => { const v = playFn(world, c); if (v !== null) { tot[i] += v; seen[i]++; } });
+        cands.forEach((c, i) => {
+          lastCh = null;
+          const v = playFn(world, c);
+          if (v !== null) { tot[i] += v; seen[i]++; if (qs && lastCh) { if (!qs[i]) qs[i] = { s: new Float64Array(lastCh.length), k: 0 }; for (let j = 0; j < lastCh.length; j++) qs[i].s[j] += lastCh[j]; qs[i].k++; } }
+        });
       }
       // a line the engine refused counts as impossible (my own moves are legal in every world or in none)
       const most = Math.max(...seen);
-      return cands.map((c, i) => ({ c, v: seen[i] && seen[i] === most ? tot[i] / seen[i] : -1e9 }));
+      return cands.map((c, i) => ({ c, v: seen[i] && seen[i] === most ? tot[i] / seen[i] : -1e9, q: qs && qs[i] ? Array.from(qs[i].s, x => x / qs[i].k) : null }));
     }
     function pickSlip(scored, K, rng) { // max difficulty: the best; with slip, sometimes a close 2nd/3rd
       scored.sort((a, b) => b.v - a.v);
@@ -406,10 +422,50 @@
       const top = all.slice(0, Q.TOP); if (!top.some(x => x.end)) top.push(all.find(x => x.end));
       let pl;
       if (top.length === 1) pl = top[0].pl;
-      else pl = pickSlip(search(vw, me, rng, K, B, top.map(x => x.pl), (world, c) => playLine(world, me, w, c, inBuild), deadline), K, rng);
+      else {
+        const sc = search(vw, me, rng, K, B, top.map(x => x.pl), (world, c) => playLine(world, me, w, c, inBuild), deadline);
+        pl = pickSlip(sc, K, rng);
+        if (qSink) { const x = sc.find(y => y.c === pl); if (x && x.q) qSink(x.q, me, vw); }
+      }
       if (pl.a.t === 'end') return inBuild ? { t: 'end' } : noBuildMove(vw, me, w);
       if (pl.tr.length) { const o = H.hardOffer(vw, me, w, pl); if (o) return o; return pl.tr[0]; }
       return pl.a;
+    }
+
+    // ---------------------------------------------------------------- setup by the net (switch netsetup, phase 3)
+    // Each candidate town (Hard's pick + the best few by Hard's spot value) is placed, the rest of the setup is played
+    // out by Hard's setup rule for every seat, and the net judges the table at the first roll; the best chance wins.
+    function setupChance(s, me) { // play the rest of the setup by Hard's rule, then the net's chance for me at the first roll
+      for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
+      if (!s || s.phase !== 'roll') return -1;
+      return NET.forward(NET.encode(s, me, s.players.map(P => ({ k: P.res, u: 0 })), s.turn), netModel())[0];
+    }
+    function netSetupRoad(vw, me, rng, B, deadline) { // switch netroad: the setup road by the same look
+      const hard = H.hardSetup(vw, me), opts = E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0);
+      if (opts.length < 2) return hard;
+      const world = sampleWorld(vw, me, B, rng);
+      let best = hard.e, bv = -1;
+      for (const e of opts) { if (deadline && bv >= 0 && now() > deadline) break; const v = setupChance(tryApply(cloneW(world), me, { t: 'road', e }), me); if (v > bv + (e === hard.e ? -0.005 : 0)) { bv = v; best = e; } }
+      return { t: 'road', e: best };
+    }
+    function netSetup(vw, me, rng, B, deadline) { // deadline: the page's safety net (best so far)
+      const hard = H.hardSetup(vw, me), w = AI.weights(vw, 'hard');
+      const have = AI.prodOf(vw, me), first = have.every(x => x === 0);
+      const K = Q.NETSETUP >= 2 ? 10 : 6;
+      const cands = E.setupSpots(vw).map(v => ({ v, s: AI.spotValue(vw, v, w, first ? null : have, 'hard') })).sort((a, b) => b.s - a.s).slice(0, K).map(x => x.v);
+      if (!cands.includes(hard.v)) cands.push(hard.v);
+      const world = sampleWorld(vw, me, B, rng);
+      let best = hard.v, bv = -1;
+      for (const v of cands) {
+        if (deadline && bv >= 0 && now() > deadline) break;
+        let s = tryApply(cloneW(world), me, { t: 'settle', v });
+        for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
+        if (!s || s.phase !== 'roll') continue;
+        const est = s.players.map(P => ({ k: P.res, u: 0 }));
+        const ch = NET.forward(NET.encode(s, me, est, s.turn), netModel());
+        if (ch[0] > bv + (v === hard.v ? -0.005 : 0)) { bv = ch[0]; best = v; } // a small tie edge to Hard's own pick
+      }
+      return { t: 'settle', v: best };
     }
 
     // ---------------------------------------------------------------- robber: same search, every seat alike
@@ -482,10 +538,14 @@
       const T = K.count ? trackerFor(ctx, me, vw.players.length) : null;
       if (T) observeLog(T, vw.log || [], vw.players.map(cntOf), me);
       const deadline = ctx.deadline || 0;
+      wName = K.w || ''; qSink = typeof ctx.qOut === 'function' ? ctx.qOut : null;
       return withStyle(K.style, () => {
         const B = () => beliefs(vw, me, T);
         switch (vw.phase) {
-          case 'setup': return H.hardSetup(vw, me);
+          case 'setup':
+            if (Q.NETSETUP && vw.sub === 'settle' && useNet(vw)) return netSetup(vw, me, rng, B(), deadline);
+            if (Q.NETROAD && vw.sub !== 'settle' && useNet(vw)) return netSetupRoad(vw, me, rng, B(), deadline);
+            return H.hardSetup(vw, me);
           case 'main': return mainMove(vw, me, rng, K, B(), false, deadline);
           case 'build': return mainMove(vw, me, rng, K, B(), true, deadline);
           case 'discard': return H.hardDiscard(vw, me);
@@ -514,7 +574,9 @@
       _t: { newTracker, observeLog, beliefs, sampleWorld, track } };
   }
 
-  const VERSION = 'v2.0'; // v2.0 = v1.1's search, turn lines scored half by the value net (js/expert-net.js); v1.1 = switch 'nonet' + b16
+  // v3.0 = v2's search with a net retrained on self-play league games (winner + the search's own values) and the
+  // setup (towns and roads) judged by the net; v2.0 = switch 'hardsetup' with v2's weights; v1.1 = switch 'nonet' + b16
+  const VERSION = 'v3.0';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
