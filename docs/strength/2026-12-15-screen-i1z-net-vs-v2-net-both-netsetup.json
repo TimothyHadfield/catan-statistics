@@ -1,0 +1,160 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "d62f75a",
+ "date": "2026-12-15T20:28:24.212Z",
+ "table": [
+  "js/expert.js:expert:b8/netsetup/netroad/wi1z",
+  "js/expert.js:expert:b8/netsetup/netroad",
+  "js/expert.js:expert:b8/netsetup/netroad",
+  "js/expert.js:expert:b8/netsetup/netroad"
+ ],
+ "tags": [
+  "expert@v2.0/b8/s0/neutral/netsetup/netroad/wi1z",
+  "expert@v2.0/b8/s0/neutral/netsetup/netroad",
+  "expert@v2.0/b8/s0/neutral/netsetup/netroad",
+  "expert@v2.0/b8/s0/neutral/netsetup/netroad"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "games": 4000,
+ "gameRanges": [
+  [
+   0,
+   800
+  ],
+  [
+   800,
+   1600
+  ],
+  [
+   1600,
+   2400
+  ],
+  [
+   2400,
+   3200
+  ],
+  [
+   3200,
+   4000
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  101002
+ ],
+ "jobs": 5,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 5180,
+ "slowestJobSeconds": 324,
+ "gamesPerSecPerProc": 0.772,
+ "hosts": [
+  "AMD EPYC 9V74 80-Core Processor",
+  "Intel(R) Xeon(R) 6975P-C"
+ ],
+ "raw": {
+  "games": 4000,
+  "wins": 1040,
+  "turns": 303233,
+  "timeouts": 0,
+  "vp": 30106,
+  "other": 29750.333333333336,
+  "ms": 1272446.882572,
+  "dec": 603744,
+  "slow": 261.32987,
+  "bySeat": [
+   [
+    286,
+    1000
+   ],
+   [
+    280,
+    1000
+   ],
+   [
+    242,
+    1000
+   ],
+   [
+    232,
+    1000
+   ]
+  ],
+  "entryWins": [
+   1040,
+   1032,
+   979,
+   949
+  ],
+  "entryVp": [
+   30106,
+   29848,
+   29754,
+   29649
+  ],
+  "seatWins": [
+   1091,
+   1025,
+   952,
+   932
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "js/expert.js:expert:b8/netsetup/netroad/wi1z vs 3 x js/expert.js:expert:b8/netsetup/netroad",
+  "players": 4,
+  "games": 4000,
+  "wins": 1040,
+  "winRate": "26.0%",
+  "interval95": "24.7% to 27.4%",
+  "fairShare": "25.0%",
+  "timesFair": 1.04,
+  "avgPoints": 7.53,
+  "avgPointsOthers": 7.44,
+  "bySeat": "28.6% 28.0% 24.2% 23.2%",
+  "avgTurns": 76,
+  "timeouts": 0,
+  "msPerDecision": 2.108,
+  "slowestDecisionMs": 261.3,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "js/expert.js:expert:b8/netsetup/netroad/wi1z",
+    "wins": 1040,
+    "winRate": "26.0%",
+    "interval95": "24.7% to 27.4%",
+    "avgPoints": 7.53
+   },
+   {
+    "entry": 1,
+    "spec": "js/expert.js:expert:b8/netsetup/netroad",
+    "wins": 1032,
+    "winRate": "25.8%",
+    "interval95": "24.5% to 27.2%",
+    "avgPoints": 7.46
+   },
+   {
+    "entry": 2,
+    "spec": "js/expert.js:expert:b8/netsetup/netroad",
+    "wins": 979,
+    "winRate": "24.5%",
+    "interval95": "23.2% to 25.8%",
+    "avgPoints": 7.44
+   },
+   {
+    "entry": 3,
+    "spec": "js/expert.js:expert:b8/netsetup/netroad",
+    "wins": 949,
+    "winRate": "23.7%",
+    "interval95": "22.4% to 25.1%",
+    "avgPoints": 7.41
+   }
+  ],
+  "winsBySeatPosition": "27.3% 25.6% 23.8% 23.3%"
+ }
+}

@@ -1,0 +1,164 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "0ea9af7",
+ "date": "2026-12-15T21:46:04.719Z",
+ "table": [
+  "js/expert.js:expert:b8/netsetup/netroad/wi1q3",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard"
+ ],
+ "tags": [
+  "expert@v2.0/b8/s0/neutral/netsetup/netroad/wi1q3",
+  "hard@2026-12",
+  "hard@2026-12",
+  "hard@2026-12"
+ ],
+ "players": 4,
+ "rules": {
+  "vp": 13
+ },
+ "seed": 1,
+ "target": 0,
+ "games": 800,
+ "gameRanges": [
+  [
+   0,
+   160
+  ],
+  [
+   160,
+   320
+  ],
+  [
+   320,
+   480
+  ],
+  [
+   480,
+   640
+  ],
+  [
+   640,
+   800
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  100202
+ ],
+ "jobs": 5,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 528,
+ "slowestJobSeconds": 33.4,
+ "gamesPerSecPerProc": 1.515,
+ "hosts": [
+  "AMD EPYC 9V45 96-Core Processor",
+  "INTEL(R) XEON(R) PLATINUM 8573C",
+  "AMD EPYC 9V74 80-Core Processor",
+  "Intel(R) Xeon(R) 6975P-C"
+ ],
+ "raw": {
+  "games": 800,
+  "wins": 248,
+  "turns": 78701,
+  "timeouts": 2,
+  "vp": 8003,
+  "other": 7818.333333333334,
+  "ms": 213777.28735499998,
+  "dec": 159031,
+  "slow": 101.204263,
+  "bySeat": [
+   [
+    55,
+    200
+   ],
+   [
+    68,
+    200
+   ],
+   [
+    65,
+    200
+   ],
+   [
+    60,
+    200
+   ]
+  ],
+  "entryWins": [
+   248,
+   172,
+   179,
+   201
+  ],
+  "entryVp": [
+   8003,
+   7760,
+   7825,
+   7870
+  ],
+  "seatWins": [
+   190,
+   212,
+   197,
+   201
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "js/expert.js:expert:b8/netsetup/netroad/wi1q3 vs 3 x tests/hard-2026-12.js:hard",
+  "players": 4,
+  "games": 800,
+  "wins": 248,
+  "winRate": "31.0%",
+  "interval95": "27.9% to 34.3%",
+  "fairShare": "25.0%",
+  "timesFair": 1.24,
+  "avgPoints": 10,
+  "avgPointsOthers": 9.77,
+  "bySeat": "27.5% 34.0% 32.5% 30.0%",
+  "avgTurns": 98,
+  "timeouts": 2,
+  "msPerDecision": 1.344,
+  "slowestDecisionMs": 101.2,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "js/expert.js:expert:b8/netsetup/netroad/wi1q3",
+    "wins": 248,
+    "winRate": "31.0%",
+    "interval95": "27.9% to 34.3%",
+    "avgPoints": 10
+   },
+   {
+    "entry": 1,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 172,
+    "winRate": "21.5%",
+    "interval95": "18.8% to 24.5%",
+    "avgPoints": 9.7
+   },
+   {
+    "entry": 2,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 179,
+    "winRate": "22.4%",
+    "interval95": "19.6% to 25.4%",
+    "avgPoints": 9.78
+   },
+   {
+    "entry": 3,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 201,
+    "winRate": "25.1%",
+    "interval95": "22.2% to 28.2%",
+    "avgPoints": 9.84
+   }
+  ],
+  "winsBySeatPosition": "23.8% 26.5% 24.6% 25.1%"
+ }
+}

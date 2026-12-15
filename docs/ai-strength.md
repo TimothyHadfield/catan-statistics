@@ -208,6 +208,49 @@ weights); laptop width p95 28 ms; speed page p95 31 ms. Real iPhone: NOT measure
 Frozen milestone: `tests/expert-v2.js` (+ `expert-v2-net.js`, `expert-v2-w.js`), checked move for move by
 `tests/expert-frozen.test.js`; v1.1 stays reachable as switch `nonet` with b16.
 
+## 4e. Expert v3, phase 3: self-play league (2026-12-15, GitHub Actions + laptop, seed 1 unless noted)
+**What changed (v3.0):** (1) the net retrained on self-play **league** games (Expert Iteration): `tools/net-data.js --league`
+draws every seat from Expert v2 50%, v1 20%, frozen Hard 15%, the 5 styles 10%, the 3 exploiters 5%; positions at turn
+starts, half seen by the seat about to roll (as the search uses the net); target = 0.7 x the winner + 0.3 x the search's
+own value (the net's chances at the end of the line the search chose, mean over worlds; "q"). Trained on the phase-2 data
++ 80k league games (league records twice an epoch), 10 epochs, symmetry augmentation kept (net run i1, variant q3).
+(2) **Setup judged by the net:** each candidate town (Hard's pick + the 6 best by Hard's spot value) and each setup road
+is placed, Hard's setup rule plays the rest of the setup for every seat, and the net's chance at the first roll picks
+(3-4 players, base board, 10 points). The search, budget (b8) and the 50/50 blend are v2's.
+
+**Screens** (4p, laptop unless noted; JSON `docs/strength/2026-12-15-screen-*`):
+| Variant | vs 3 Expert v2.0 | vs 3 frozen Hard |
+|---|---|---|
+| v2 net + net setup towns (6 candidates) | 31.6% (28.5-34.9, 800) and 32.5% (29.3-35.8, 800, seed 6) | 41.1% (37.8-44.6, 800) |
+| v2 net + net setup towns (10 candidates) | 33.0% (29.8-36.3, 800) | |
+| v2 net + net setup towns + roads | 34.3% (31.0-37.6) and 33.5% (30.3-36.8) (1,600 in all: 33.9%) | 39.6% (36.3-43.1, 800) |
+| Retrained net (q3) + setup vs v2 net + setup (Actions) | 26.5% (25.1-27.8, 4,000) | |
+| Retrained net (winner only, z) + setup vs v2 net + setup (Actions) | 26.0% (24.7-27.4, 4,000) | |
+
+Held-out log-loss (i1, 10% of games held out): q3 1.0377, z 1.0385, league-only-ish (old data cut to 1M) 1.0413; on league
+positions 1.036 / 1.036 / 1.040; the search value q alone predicts the winner at 1.011 vs the net's 1.007 on the same positions.
+
+**Gates, `expert@v3.0/b8/s0/neutral`** (Actions unless noted; JSON `docs/strength/2026-12-15-*v3.0*`):
+| Table | Games | v3.0 b8 | v2.0 b8 | Gate |
+|---|---|---|---|---|
+| **Expert v3 vs 3 Expert v2.0 (head-to-head)** | 4,000 | **36.4%** (34.9-37.9) | — | lower > 25%: pass |
+| Expert vs 3 frozen Hard (4p) | 4,000 | **43.6%** (42.1-45.2) | 32.4% | lower > 25%: pass |
+| Expert vs 2 frozen Hard (3p) | 3,000 | **52.0%** (50.2-53.8) | 41.0% | lower > 33.3%: pass |
+| Frozen Hard vs 3 Expert (real table) | 2,000 | **14.4%** (12.9-16.0) | 19.6% | upper < 25%: pass |
+| Trade spammer vs 3 Expert | 2,000 | 13.6% (12.2-15.2) | 17.7% | baseline 23.2%: pass |
+| Robber-hater vs 3 Expert | 2,000 | 13.0% (11.6-14.5); target 18.6% | 19.3%; target 17.9% | baseline 23.4%: pass |
+| 7-hoarder vs 3 Expert | 2,000 | 3.6% (2.9-4.5) | 5.4% | baseline 6.3%: pass |
+| Expert vs 5 Hard (6p, no net; laptop) | 600 | 18.0% (15.1-21.3) | 18.0% | fair 16.7%: not worse |
+| Friendly robber (4p, net on) | 800 | 42.4% (39.0-45.8) | 30.6% | not worse than 25% |
+| 8 points / 13 points (4p, no net) | 800 each | 25.9% / 31.0% | 25.9% / 31.0% | not worse than 25% |
+
+**Speed:** Actions runner 2.0-2.3 ms a decision on average (slowest 280 ms, a setup move). WebKit 393 px in the Worker
+(`tests/ui.expert.mjs`, laptop CPU, game vs 3 Experts, 2026-12-15): round trip p50 16 ms, **p95 39 ms**, max 1,148 ms (the
+first setup move, which also loads the weights); laptop width p95 31 ms, max 450 ms; speed page p95 46 ms. Setup moves cost
+~100-500 ms on the laptop (Node); a real iPhone (~3x) may take ~1-3 s on the first setup move. NOT measured on a real iPhone.
+Frozen milestone: `tests/expert-v3.js` (+ `expert-v3-w.js`, net code `expert-v2-net.js` unchanged), checked move for move by
+`tests/expert-frozen.test.js`; v2.0 stays reachable as switch `hardsetup` with v2's weights.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades

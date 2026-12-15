@@ -445,15 +445,15 @@
       if (!s || s.phase !== 'roll') return -1;
       return NET.forward(NET.encode(s, me, s.players.map(P => ({ k: P.res, u: 0 })), s.turn), netModel())[0];
     }
-    function netSetupRoad(vw, me, rng, B) { // switch netroad: the setup road by the same look
+    function netSetupRoad(vw, me, rng, B, deadline) { // switch netroad: the setup road by the same look
       const hard = H.hardSetup(vw, me), opts = E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0);
       if (opts.length < 2) return hard;
       const world = sampleWorld(vw, me, B, rng);
       let best = hard.e, bv = -1;
-      for (const e of opts) { const v = setupChance(tryApply(cloneW(world), me, { t: 'road', e }), me); if (v > bv + (e === hard.e ? -0.005 : 0)) { bv = v; best = e; } }
+      for (const e of opts) { if (deadline && bv >= 0 && now() > deadline) break; const v = setupChance(tryApply(cloneW(world), me, { t: 'road', e }), me); if (v > bv + (e === hard.e ? -0.005 : 0)) { bv = v; best = e; } }
       return { t: 'road', e: best };
     }
-    function netSetup(vw, me, rng, B) {
+    function netSetup(vw, me, rng, B, deadline) { // deadline: the page's safety net (best so far)
       const hard = H.hardSetup(vw, me), w = AI.weights(vw, 'hard');
       const have = AI.prodOf(vw, me), first = have.every(x => x === 0);
       const K = Q.NETSETUP >= 2 ? 10 : 6;
@@ -462,6 +462,7 @@
       const world = sampleWorld(vw, me, B, rng);
       let best = hard.v, bv = -1;
       for (const v of cands) {
+        if (deadline && bv >= 0 && now() > deadline) break;
         let s = tryApply(cloneW(world), me, { t: 'settle', v });
         for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
         if (!s || s.phase !== 'roll') continue;
@@ -547,8 +548,8 @@
         const B = () => beliefs(vw, me, T);
         switch (vw.phase) {
           case 'setup':
-            if (Q.NETSETUP && vw.sub === 'settle' && useNet(vw)) return netSetup(vw, me, rng, B());
-            if (Q.NETROAD && vw.sub !== 'settle' && useNet(vw)) return netSetupRoad(vw, me, rng, B());
+            if (Q.NETSETUP && vw.sub === 'settle' && useNet(vw)) return netSetup(vw, me, rng, B(), deadline);
+            if (Q.NETROAD && vw.sub !== 'settle' && useNet(vw)) return netSetupRoad(vw, me, rng, B(), deadline);
             return H.hardSetup(vw, me);
           case 'main': return mainMove(vw, me, rng, K, B(), false, deadline);
           case 'build': return mainMove(vw, me, rng, K, B(), true, deadline);

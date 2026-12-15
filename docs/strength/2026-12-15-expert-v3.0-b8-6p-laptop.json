@@ -1,0 +1,176 @@
+{
+ "kind": "catan-arena",
+ "version": 1,
+ "commit": "3352476",
+ "date": "2026-12-15T20:45:43.371Z",
+ "table": [
+  "js/expert.js:expert:b8/netsetup/netroad/wi1q3",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard"
+ ],
+ "tags": [
+  "expert@v2.0/b8/s0/neutral/netsetup/netroad/wi1q3",
+  "hard@2026-12",
+  "hard@2026-12",
+  "hard@2026-12",
+  "hard@2026-12",
+  "hard@2026-12"
+ ],
+ "players": 6,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "totalGames": 600,
+ "gameRange": [
+  0,
+  600
+ ],
+ "boardSeeds": [
+  100003,
+  100102
+ ],
+ "procs": 1,
+ "seconds": 752.7,
+ "gamesPerSec": 0.797,
+ "gamesPerSecPerProc": 0.797,
+ "host": {
+  "platform": "win32",
+  "cpus": 12,
+  "cpu": "AMD Ryzen 5 PRO 5675U with Radeon Graphics     ",
+  "node": "v24.18.0",
+  "runner": false
+ },
+ "raw": {
+  "games": 600,
+  "wins": 108,
+  "turns": 43570,
+  "timeouts": 0,
+  "vp": 4233,
+  "other": 4124.800000000004,
+  "ms": 243551.85110000017,
+  "dec": 80573,
+  "slow": 150.5551,
+  "bySeat": [
+   [
+    25,
+    100
+   ],
+   [
+    15,
+    100
+   ],
+   [
+    17,
+    100
+   ],
+   [
+    13,
+    100
+   ],
+   [
+    29,
+    100
+   ],
+   [
+    9,
+    100
+   ]
+  ],
+  "entryWins": [
+   108,
+   98,
+   102,
+   104,
+   86,
+   102
+  ],
+  "entryVp": [
+   4233,
+   4108,
+   4135,
+   4188,
+   4069,
+   4124
+  ],
+  "seatWins": [
+   127,
+   79,
+   83,
+   94,
+   144,
+   73
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "js/expert.js:expert:b8/netsetup/netroad/wi1q3 vs 5 x tests/hard-2026-12.js:hard",
+  "players": 6,
+  "games": 600,
+  "wins": 108,
+  "winRate": "18.0%",
+  "interval95": "15.1% to 21.3%",
+  "fairShare": "16.7%",
+  "timesFair": 1.08,
+  "avgPoints": 7.05,
+  "avgPointsOthers": 6.87,
+  "bySeat": "25.0% 15.0% 17.0% 13.0% 29.0% 9.0%",
+  "avgTurns": 73,
+  "timeouts": 0,
+  "msPerDecision": 3.023,
+  "slowestDecisionMs": 150.6,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "js/expert.js:expert:b8/netsetup/netroad/wi1q3",
+    "wins": 108,
+    "winRate": "18.0%",
+    "interval95": "15.1% to 21.3%",
+    "avgPoints": 7.05
+   },
+   {
+    "entry": 1,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 98,
+    "winRate": "16.3%",
+    "interval95": "13.6% to 19.5%",
+    "avgPoints": 6.85
+   },
+   {
+    "entry": 2,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 102,
+    "winRate": "17.0%",
+    "interval95": "14.2% to 20.2%",
+    "avgPoints": 6.89
+   },
+   {
+    "entry": 3,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 104,
+    "winRate": "17.3%",
+    "interval95": "14.5% to 20.6%",
+    "avgPoints": 6.98
+   },
+   {
+    "entry": 4,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 86,
+    "winRate": "14.3%",
+    "interval95": "11.8% to 17.4%",
+    "avgPoints": 6.78
+   },
+   {
+    "entry": 5,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 102,
+    "winRate": "17.0%",
+    "interval95": "14.2% to 20.2%",
+    "avgPoints": 6.87
+   }
+  ],
+  "winsBySeatPosition": "21.2% 13.2% 13.8% 15.7% 24.0% 12.2%"
+ }
+}

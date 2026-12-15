@@ -1,0 +1,142 @@
+{
+ "kind": "catan-arena",
+ "version": 1,
+ "commit": "3352476",
+ "date": "2026-12-15T14:54:36.836Z",
+ "table": [
+  "js/expert.js:expert:b8/netsetup/netroad",
+  "tests/expert-v2.js:expert",
+  "tests/expert-v2.js:expert",
+  "tests/expert-v2.js:expert"
+ ],
+ "tags": [
+  "expert@v2.0/b8/s0/neutral/netsetup/netroad",
+  "expert@v2.0/b8/s0/neutral",
+  "expert@v2.0/b8/s0/neutral",
+  "expert@v2.0/b8/s0/neutral"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 6,
+ "target": 0,
+ "totalGames": 800,
+ "gameRange": [
+  0,
+  800
+ ],
+ "boardSeeds": [
+  600018,
+  600217
+ ],
+ "procs": 1,
+ "seconds": 809.8,
+ "gamesPerSec": 0.988,
+ "gamesPerSecPerProc": 0.988,
+ "host": {
+  "platform": "win32",
+  "cpus": 12,
+  "cpu": "AMD Ryzen 5 PRO 5675U with Radeon Graphics     ",
+  "node": "v24.18.0",
+  "runner": false
+ },
+ "raw": {
+  "games": 800,
+  "wins": 268,
+  "turns": 61159,
+  "timeouts": 0,
+  "vp": 6375,
+  "other": 5788.999999999998,
+  "ms": 212810.05979999978,
+  "dec": 122966,
+  "slow": 125.0268,
+  "bySeat": [
+   [
+    71,
+    200
+   ],
+   [
+    70,
+    200
+   ],
+   [
+    57,
+    200
+   ],
+   [
+    70,
+    200
+   ]
+  ],
+  "entryWins": [
+   268,
+   179,
+   171,
+   182
+  ],
+  "entryVp": [
+   6375,
+   5789,
+   5748,
+   5830
+  ],
+  "seatWins": [
+   229,
+   188,
+   202,
+   181
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "js/expert.js:expert:b8/netsetup/netroad vs 3 x tests/expert-v2.js:expert",
+  "players": 4,
+  "games": 800,
+  "wins": 268,
+  "winRate": "33.5%",
+  "interval95": "30.3% to 36.8%",
+  "fairShare": "25.0%",
+  "timesFair": 1.34,
+  "avgPoints": 7.97,
+  "avgPointsOthers": 7.24,
+  "bySeat": "35.5% 35.0% 28.5% 35.0%",
+  "avgTurns": 76,
+  "timeouts": 0,
+  "msPerDecision": 1.731,
+  "slowestDecisionMs": 125,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "js/expert.js:expert:b8/netsetup/netroad",
+    "wins": 268,
+    "winRate": "33.5%",
+    "interval95": "30.3% to 36.8%",
+    "avgPoints": 7.97
+   },
+   {
+    "entry": 1,
+    "spec": "tests/expert-v2.js:expert",
+    "wins": 179,
+    "winRate": "22.4%",
+    "interval95": "19.6% to 25.4%",
+    "avgPoints": 7.24
+   },
+   {
+    "entry": 2,
+    "spec": "tests/expert-v2.js:expert",
+    "wins": 171,
+    "winRate": "21.4%",
+    "interval95": "18.7% to 24.3%",
+    "avgPoints": 7.18
+   },
+   {
+    "entry": 3,
+    "spec": "tests/expert-v2.js:expert",
+    "wins": 182,
+    "winRate": "22.8%",
+    "interval95": "20.0% to 25.8%",
+    "avgPoints": 7.29
+   }
+  ],
+  "winsBySeatPosition": "28.6% 23.5% 25.3% 22.6%"
+ }
+}
