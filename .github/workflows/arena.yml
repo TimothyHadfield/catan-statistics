@@ -32,6 +32,10 @@ on:
         description: 'House rules as JSON, e.g. {"friendly":true,"vp":8}'
         default: '{}'
         required: false
+  # Until this file is on the default branch, "Run workflow" can't see it: push a branch named arena-run/<name>
+  # whose .github/arena-run.json holds {"games","table","jobs","seed","target","rules"} to run it from any branch.
+  push:
+    branches: ['arena-run/**']
 
 permissions:
   contents: read
@@ -41,23 +45,34 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
-      games: ${{ steps.plan.outputs.games }}
+      cfg: ${{ steps.plan.outputs.cfg }}
     steps:
+      - uses: actions/checkout@v4
       - id: plan
         env:
           GAMES: ${{ inputs.games }}
           TABLE: ${{ inputs.table }}
           JOBS: ${{ inputs.jobs }}
+          SEED: ${{ inputs.seed }}
+          TARGET: ${{ inputs.target }}
+          RULES: ${{ inputs.rules }}
+        # a push to an arena-run/** branch takes its settings from .github/arena-run.json instead of the inputs
         run: |
           node -e '
-            const n = process.env.TABLE.split(",").reduce((a, s) => { const m = s.trim().match(/\*(\d+)$/); return a + (m ? +m[1] : 1); }, 0);
-            const jobs = Math.max(1, Math.min(10, parseInt(process.env.JOBS, 10) || 1));
-            const games = Math.ceil((parseInt(process.env.GAMES, 10) || 0) / n) * n;
+            const fs = require("fs"), e = process.env;
+            let c = { games: e.GAMES, table: e.TABLE, jobs: e.JOBS, seed: e.SEED, target: e.TARGET, rules: e.RULES };
+            if (e.GITHUB_EVENT_NAME === "push") c = JSON.parse(fs.readFileSync(".github/arena-run.json", "utf8"));
+            const table = String(c.table || "tests/hard-2026-12.js:hard*4");
+            const n = table.split(",").reduce((a, s) => { const m = s.trim().match(/\*(\d+)$/); return a + (m ? +m[1] : 1); }, 0);
+            const jobs = Math.max(1, Math.min(10, parseInt(c.jobs, 10) || 1));
+            const games = Math.ceil((parseInt(c.games, 10) || 0) / n) * n;
             if (n < 3 || n > 6 || !games) { console.error("bad table or games"); process.exit(1); }
+            const rules = typeof c.rules === "object" ? JSON.stringify(c.rules) : String(c.rules || "{}"); JSON.parse(rules);
+            const cfg = { games, table, seed: String(parseInt(c.seed, 10) || 1), target: String(parseInt(c.target, 10) || 0), rules };
             const per = Math.ceil(games / n / jobs) * n, parts = [];
             for (let a = 0, i = 0; a < games; a += per, i++) parts.push({ i, from: a, to: Math.min(games, a + per) });
-            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify(parts) + "\ngames=" + games + "\n");
-            console.log(games + " games, " + n + " players, " + parts.length + " jobs: " + JSON.stringify(parts));
+            fs.appendFileSync(e.GITHUB_OUTPUT, "matrix=" + JSON.stringify(parts) + "\ncfg=" + JSON.stringify(cfg) + "\n");
+            console.log(JSON.stringify(cfg) + " -> " + parts.length + " jobs: " + JSON.stringify(parts));
           '
 
   play:
@@ -75,11 +90,11 @@ jobs:
           node-version: '24'
       - name: Play games ${{ matrix.part.from }} to ${{ matrix.part.to }}
         env:
-          GAMES: ${{ needs.plan.outputs.games }}
-          TABLE: ${{ inputs.table }}
-          SEED: ${{ inputs.seed }}
-          TARGET: ${{ inputs.target || '0' }}
-          RULES: ${{ inputs.rules || '{}' }}
+          GAMES: ${{ fromJSON(needs.plan.outputs.cfg).games }}
+          TABLE: ${{ fromJSON(needs.plan.outputs.cfg).table }}
+          SEED: ${{ fromJSON(needs.plan.outputs.cfg).seed }}
+          TARGET: ${{ fromJSON(needs.plan.outputs.cfg).target }}
+          RULES: ${{ fromJSON(needs.plan.outputs.cfg).rules }}
         run: |
           nproc
           node tests/arena.js "$GAMES" --table "$TABLE" --seed "$SEED" --target "$TARGET" --rules "$RULES" \
