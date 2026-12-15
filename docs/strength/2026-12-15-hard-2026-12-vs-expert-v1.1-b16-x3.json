@@ -1,0 +1,183 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "332868e",
+ "date": "2026-12-15T10:50:31.768Z",
+ "table": [
+  "tests/hard-2026-12.js:hard",
+  "js/expert.js:expert:b16",
+  "js/expert.js:expert:b16",
+  "js/expert.js:expert:b16"
+ ],
+ "tags": [
+  "hard@2026-12",
+  "expert@v1.1/b16/s0/neutral",
+  "expert@v1.1/b16/s0/neutral",
+  "expert@v1.1/b16/s0/neutral"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "games": 2000,
+ "gameRanges": [
+  [
+   0,
+   200
+  ],
+  [
+   200,
+   400
+  ],
+  [
+   400,
+   600
+  ],
+  [
+   600,
+   800
+  ],
+  [
+   800,
+   1000
+  ],
+  [
+   1000,
+   1200
+  ],
+  [
+   1200,
+   1400
+  ],
+  [
+   1400,
+   1600
+  ],
+  [
+   1600,
+   1800
+  ],
+  [
+   1800,
+   2000
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  100502
+ ],
+ "jobs": 10,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 1458,
+ "slowestJobSeconds": 48.1,
+ "gamesPerSecPerProc": 1.372,
+ "hosts": [
+  "AMD EPYC 9V74 80-Core Processor",
+  "AMD EPYC 7763 64-Core Processor",
+  "Intel(R) Xeon(R) 6973P-C",
+  "AMD EPYC 9V45 96-Core Processor",
+  "INTEL(R) XEON(R) PLATINUM 8573C"
+ ],
+ "raw": {
+  "games": 2000,
+  "wins": 431,
+  "turns": 147139,
+  "timeouts": 0,
+  "vp": 14536,
+  "other": 14966.999999999998,
+  "ms": 148189.968333,
+  "dec": 288074,
+  "slow": 30.067277,
+  "bySeat": [
+   [
+    112,
+    500
+   ],
+   [
+    119,
+    500
+   ],
+   [
+    102,
+    500
+   ],
+   [
+    98,
+    500
+   ]
+  ],
+  "entryWins": [
+   431,
+   538,
+   528,
+   503
+  ],
+  "entryVp": [
+   14536,
+   15058,
+   14962,
+   14881
+  ],
+  "seatWins": [
+   520,
+   519,
+   495,
+   466
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "tests/hard-2026-12.js:hard vs 3 x js/expert.js:expert:b16",
+  "players": 4,
+  "games": 2000,
+  "wins": 431,
+  "winRate": "21.6%",
+  "interval95": "19.8% to 23.4%",
+  "fairShare": "25.0%",
+  "timesFair": 0.86,
+  "avgPoints": 7.27,
+  "avgPointsOthers": 7.48,
+  "bySeat": "22.4% 23.8% 20.4% 19.6%",
+  "avgTurns": 74,
+  "timeouts": 0,
+  "msPerDecision": 0.514,
+  "slowestDecisionMs": 30.1,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 431,
+    "winRate": "21.6%",
+    "interval95": "19.8% to 23.4%",
+    "avgPoints": 7.27
+   },
+   {
+    "entry": 1,
+    "spec": "js/expert.js:expert:b16",
+    "wins": 538,
+    "winRate": "26.9%",
+    "interval95": "25.0% to 28.9%",
+    "avgPoints": 7.53
+   },
+   {
+    "entry": 2,
+    "spec": "js/expert.js:expert:b16",
+    "wins": 528,
+    "winRate": "26.4%",
+    "interval95": "24.5% to 28.4%",
+    "avgPoints": 7.48
+   },
+   {
+    "entry": 3,
+    "spec": "js/expert.js:expert:b16",
+    "wins": 503,
+    "winRate": "25.1%",
+    "interval95": "23.3% to 27.1%",
+    "avgPoints": 7.44
+   }
+  ],
+  "winsBySeatPosition": "26.0% 25.9% 24.8% 23.3%"
+ }
+}

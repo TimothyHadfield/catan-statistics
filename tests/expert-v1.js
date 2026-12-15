@@ -29,7 +29,8 @@
   function make(E, AI, AD, VERSION) {
     const H = AI._x, X = H.X;
     const { COST, sum, canPay } = E;
-    const DEFAULT = { budget: 48, slip: 0, style: 'neutral', count: true };
+    // budget 16 = the smallest that passed every phase-1 gate (b8 passed 4p/3p too; strength was flat from 8 to 48)
+    const DEFAULT = { budget: 16, slip: 0, style: 'neutral', count: true };
     // Expert's own tuning (styles nudge these and Hard's X)
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
