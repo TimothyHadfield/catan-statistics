@@ -15,6 +15,9 @@
 //  - robber + steal by the same search (every seat alike, never "the human") plus Hard's steal value (v1.1:
 //    a one-turn look misses what a lost card costs a big hand later), Monopoly and Year of Plenty
 //    by exact counts, trade answers = Hard's plus "the partner must gain less than me".
+// v2 (phase 2): each turn line's score is half v1's score and half the value net's opinion of who wins from there
+// (js/expert-net.js, trained on 600k Hard / Hard+v1 games; log of my win chance x NETKL, same scale as v1's score) on
+// 3-4 player base-board 10-point tables; other tables and the robber keep v1's score.
 // Knobs: budget (lines searched per decision), slip (chance of a close second-best move), style (weight
 // nudges). Max difficulty = default budget, slip 0, neutral.
 // choose(state, seat, rng, ctx) like the other computers; ctx = { memory: Map, knobs, deadline }.
@@ -25,13 +28,13 @@
   function make(E, AI, AD, VERSION, NET, NETW) {
     const H = AI._x, X = H.X;
     const { COST, sum, canPay } = E;
-    // budget 16 = the smallest that passed every phase-1 gate (b8 passed 4p/3p too; strength was flat from 8 to 48)
-    const DEFAULT = { budget: 16, slip: 0, style: 'neutral', count: true };
+    // v1: budget 16 = the smallest that passed every phase-1 gate. v2 (value net): budget 8 (docs/expert-computer-plan.md, Phase 2 results)
+    const DEFAULT = { budget: 8, slip: 0, style: 'neutral', count: true };
     // Expert's own tuning (styles nudge these and Hard's X)
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
     const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
-      NET: 0, NETK: 300, NETF: 'lin', NETKL: 40 }; // NET: share of the value net in a turn line's score (0 = v1's evalX score); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
+      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40 }; // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
       robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 },
@@ -511,7 +514,7 @@
       _t: { newTracker, observeLog, beliefs, sampleWorld, track } };
   }
 
-  const VERSION = 'v1.1'; // v1.0 = the first gate runs (robber search without Hard's steal value)
+  const VERSION = 'v2.0'; // v2.0 = v1.1's search, turn lines scored half by the value net (js/expert-net.js); v1.1 = switch 'nonet' + b16
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
