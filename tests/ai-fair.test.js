@@ -70,6 +70,6 @@ test('Expert decides only from its seat view (steals it was in keep their card)'
 test('the check catches an Expert that skips the seat view (sees real hands, deck, dev cards)', () => {
   // same search, but handed the full game state instead of its seat view
   const peeking = { choose: (st, p, rng, ctx) => (st.players[p].level === 'expert' ? XP.decide(JSON.parse(JSON.stringify(st)), p, rng, ctx) : AI.choose(st, p, rng)) };
-  const r = check(peeking, 'expert', 1, 4, 60);
+  const r = check(peeking, 'expert', 2, 4, 120);
   assert.ok(r.diff > 0, 'a peeking Expert must be caught (' + r.checked + ' checked)');
 });

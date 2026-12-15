@@ -591,6 +591,8 @@
     return { t: 'end' };
   }
 
-  const api = { choose, weights, prodOf, spotValue, answer, _x: { evalX, X, S, parts: (st, p, w) => { const o = { endTurn: true, parts: {} }; evalX(st, p, w, o); return o.parts; } } };
+  // 2026-12-15: exports added (no logic changed) so the frozen Expert v1 milestone (tests/expert-v1.js) runs on frozen Hard
+  const api = { choose, weights, prodOf, spotValue, answer, _x: { evalX, X, S, parts: (st, p, w) => { const o = { endTurn: true, parts: {} }; evalX(st, p, w, o); return o.parts; },
+    cloneLite, distFrom, handValue, tradesFor, hardCandidates, scorePlan, devEV, hardOffer, hardAnswer, hardDiscard, hardRoads, hardSetup, hardRobber, plans, prodX, spotProd } };
   if (node) module.exports = api; else root.CatanAI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

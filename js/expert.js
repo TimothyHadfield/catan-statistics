@@ -26,7 +26,11 @@
     const { COST, sum, canPay } = E;
     const DEFAULT = { budget: 48, slip: 0, style: 'neutral', count: true };
     // Expert's own tuning (styles nudge these and Hard's X)
-    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, PW: 3 };
+    // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
+    // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
+    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0 };
+    // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
+    const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 } };
     const STYLES = {
       neutral: {},
       aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
@@ -50,14 +54,15 @@
       for (const x of String(s || '').split('/').filter(Boolean)) {
         if (/^b\d+$/.test(x)) o.budget = +x.slice(1); else if (/^s[\d.]+$/.test(x)) o.slip = +x.slice(1);
         else if (x === 'nocount') o.count = false; else if (STYLES[x]) o.style = x;
+        else if (EXP[x]) o.exp = (o.exp || []).concat(x);
       }
       return o;
     }
-    const tag = k => { k = knobs(k); return `expert@${VERSION}/b${k.budget}/s${k.slip}/${k.style}` + (k.count ? '' : '/nocount'); };
-    function withStyle(style, fn) {
+    const tag = k => { k = knobs(k); return `expert@${VERSION}/b${k.budget}/s${k.slip}/${k.style}` + (k.count ? '' : '/nocount') + (k.exp ? '/' + k.exp.join('/') : ''); };
+    function withStyle(style, fn, exp) {
       const S = STYLES[style] || {}, saved = {};
       for (const key in S.X || {}) { saved[key] = X[key]; X[key] = S.X[key]; }
-      const q0 = Q; Q = Object.assign({}, Q0, S.Q || {});
+      const q0 = Q; Q = Object.assign({}, Q0, ...(exp || []).map(x => EXP[x]), S.Q || {});
       try { return fn(); } finally { Object.assign(X, saved); Q = q0; }
     }
 
@@ -241,7 +246,9 @@
     // the score of a line: my evaluation minus the best opponent's (each capped so a sampled win can't swamp the average)
     function lineScore(s, me, w) {
       let opp = -1e9;
-      for (let q = 0; q < s.players.length; q++) if (q !== me) opp = Math.max(opp, clampV(H.evalX(s, q, w, { endTurn: true })));
+      let tot = 0;
+      for (let q = 0; q < s.players.length; q++) if (q !== me) { const v = clampV(H.evalX(s, q, w, { endTurn: true })); tot += v; opp = Math.max(opp, v); }
+      if (Q.MEANW) opp = (1 - Q.MEANW) * opp + Q.MEANW * tot / (s.players.length - 1);
       return clampV(H.evalX(s, me, w, { endTurn: true })) - Q.OPPW * opp;
     }
     function cheapTurn(s, q, w) { // an opponent's turn in a world: expected dice, then build what it can afford
@@ -379,6 +386,7 @@
         for (const o of vs) cands.push({ a: { t: 'robber', h, from: o }, v: s + X.RSTEAL * lf(o) * Math.min(1, 0.4 + 0.1 * cntOf(vw.players[o])) + (o === grudge ? Q.GRUDGE : 0) });
       }
       cands.sort((a, b) => b.v - a.v);
+      if (Q.ROB === 'hard') return cands[0].a; // Hard's robber (+ the grudge style's bonus)
       const top = cands.slice(0, Q.TOPR);
       if (top.length === 1) return top[0].a;
       const bonus = c => (c.a.from === grudge && grudge >= 0 ? Q.GRUDGE : 0);
@@ -439,7 +447,7 @@
           case 'trade': return vw.offer.stage === 'ask' ? answerMove(vw, me, rng, B()) : pickMove(vw, me, rng, B());
         }
         return { t: 'end' };
-      });
+      }, K.exp);
     }
     // like the other computers: choose(state, seat, rng, ctx). A full game state is cut to the seat view first;
     // seats that aren't 'expert' play Hard (so one module can run a whole test table).
