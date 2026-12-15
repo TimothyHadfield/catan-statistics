@@ -1,0 +1,114 @@
+# Arena on GitHub Actions (Expert plan, phase 0): plays one table of computers in parallel jobs, each job a
+# slice of the game numbers (same seed, so the slices add up to one run), then merges the slices into one
+# report (wins per table entry and per seat, 95% Wilson intervals) shown in the run's summary.
+# Start it from the Actions tab ("Run workflow") or: gh workflow run arena.yml -f games=4000 -f jobs=10
+# Free on this public repo; keep runs small unless a phase gate needs more.
+name: arena
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 'Total games (rounded up to whole rotations of the table)'
+        default: '400'
+        required: true
+      table:
+        description: 'Seat list, file:level per seat, comma separated; spec*k repeats. Entry 0 = the candidate'
+        default: 'tests/hard-2026-12.js:hard*4'
+        required: true
+      jobs:
+        description: 'Parallel jobs, 1 to 10'
+        default: '2'
+        required: true
+      seed:
+        description: 'Board seed base'
+        default: '1'
+        required: true
+      target:
+        description: 'Table entry the robber-hater targets'
+        default: '0'
+        required: false
+      rules:
+        description: 'House rules as JSON, e.g. {"friendly":true,"vp":8}'
+        default: '{}'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      games: ${{ steps.plan.outputs.games }}
+    steps:
+      - id: plan
+        env:
+          GAMES: ${{ inputs.games }}
+          TABLE: ${{ inputs.table }}
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          node -e '
+            const n = process.env.TABLE.split(",").reduce((a, s) => { const m = s.trim().match(/\*(\d+)$/); return a + (m ? +m[1] : 1); }, 0);
+            const jobs = Math.max(1, Math.min(10, parseInt(process.env.JOBS, 10) || 1));
+            const games = Math.ceil((parseInt(process.env.GAMES, 10) || 0) / n) * n;
+            if (n < 3 || n > 6 || !games) { console.error("bad table or games"); process.exit(1); }
+            const per = Math.ceil(games / n / jobs) * n, parts = [];
+            for (let a = 0, i = 0; a < games; a += per, i++) parts.push({ i, from: a, to: Math.min(games, a + per) });
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify(parts) + "\ngames=" + games + "\n");
+            console.log(games + " games, " + n + " players, " + parts.length + " jobs: " + JSON.stringify(parts));
+          '
+
+  play:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Play games ${{ matrix.part.from }} to ${{ matrix.part.to }}
+        env:
+          GAMES: ${{ needs.plan.outputs.games }}
+          TABLE: ${{ inputs.table }}
+          SEED: ${{ inputs.seed }}
+          TARGET: ${{ inputs.target || '0' }}
+          RULES: ${{ inputs.rules || '{}' }}
+        run: |
+          nproc
+          node tests/arena.js "$GAMES" --table "$TABLE" --seed "$SEED" --target "$TARGET" --rules "$RULES" \
+            --range ${{ matrix.part.from }} ${{ matrix.part.to }} --procs "$(nproc)" --json out/part-${{ matrix.part.i }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-part-${{ matrix.part.i }}
+          path: out/part-${{ matrix.part.i }}.json
+          retention-days: 30
+
+  merge:
+    needs: [plan, play]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: arena-part-*
+          path: parts
+          merge-multiple: true
+      - name: Merge and report
+        run: node tests/arena-merge.js parts --out arena-report.json --md "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-report
+          path: |
+            arena-report.json
+            parts/
+          retention-days: 90
