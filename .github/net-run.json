@@ -1,0 +1,4 @@
+{"games": 80000, "jobs": 10, "seed": 7101, "p3": 0.3, "ps": 0.12, "pme": 0.5, "epochs": 10,
+ "league": "js/expert.js:expert:b8@50,tests/expert-v1.js:expert@20,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+ "dataRun": "49527959774,49532517410",
+ "variants": [{"name": "z", "args": "--rep 2"}, {"name": "q3", "args": "--rep 2 --qmix 0.3"}, {"name": "q3new", "args": "--maxold 1000000 --qmix 0.3"}]}
