@@ -102,6 +102,16 @@ Total ~60–150 µs per position on the laptop, ~3x on a phone (reasoned): fine 
 
 **Strength, revised (reasoned):** v1 **~26–29%** vs 3 frozen Hard (option B gave "a few points" in Catanatron); 4,000 games only show it clear of 25% at ~26.4%+, so the arena may need ~8,000. v3: **~30–38%** (Deep Catan gained 8–10 points head-to-head); the older 38–50% had no support. Phase 3 compute likely ~3x the estimate below (~1,200 CPU-hours).
 
+## Built for later: knobs, personalities, saved versions (Tim 2026-12-15)
+> Tim: "if we wanted to create a variety of AI's like a easy, medium, or hard (max difficulty) AI, or even different personality types (agressive, emotional, passive, etc. to maybe be on their own or even go along with the difficulty ... Also, I think maybe saving the AI periodically (don't save like 50, just a few) so we can see our progress in development and also use them later"
+
+Built in from phase 1 (cheap now, costly to retrofit); **what reaches the menu is Tim's call later, nothing changes on the site from this:**
+- **One Expert, three knobs:** `budget` (how far it searches), `slip` (chance of picking the 2nd/3rd best move, scaled by how little it loses), `style` (a small set of weight nudges). Max difficulty = full budget, slip 0, neutral style. Lower settings give an easier ladder from the same brain.
+- **Styles (first set):** *aggressive* (robber and army first, blocks the leader hard), *builder* (expansion and roads), *trader* (offers more, accepts closer deals), *cautious/passive* (spends early to avoid 7s, avoids conflict), *grudge* ("emotional": robs back whoever robbed it last; applies to every seat alike, so it never targets the human). Phase 1 = weight nudges on the hand evaluator; phase 2+ = a style input to the network or a small bonus on the search score, never a change to the win-only training reward.
+- **Styles also help training:** they join the phase-3 league as varied opponents and as extra exploiter tests.
+- **Saved versions (milestones, not every checkpoint):** keep ~5–8 in the repo, < 1 MB each: frozen Hard, v1, the first net, and each net that passes a phase-3 gate at a big step (kept every ~5 iterations, plus the final). Other checkpoints live only as Actions artifacts (they expire). A `tests/ladder.js` run plays the milestones against each other for a strength-over-time table in `docs/ai-strength.md`. The same milestones are ready-made difficulty levels.
+- **Gate impact:** ship gates are measured at max difficulty, neutral style. Each style must still beat Hard (no gate beyond that).
+
 ## Phases (each ships on its own, or ships nothing)
 **0. Bench.** Freeze today's Hard (`tests/hard-2026-12.js`). Test-only bots: Catanatron-style ("CatBot", our own JS from its feature list), exploiters (trade spammer that sends every offer and takes the best; robber-hater that always hits Expert; 7-hoarder). Arena gets mixed tables + `.github/workflows/arena.yml` (matrix over seed ranges, ≤ 10 jobs, merged report). *Done when:* frozen Hard vs 3 frozen Hard on Actions, 4,000 games, interval covers 25%; runner speed measured.
 
@@ -109,7 +119,7 @@ Total ~60–150 µs per position on the laptop, ~3x on a phone (reasoned): fine 
 
 **2. Value net.** Data: ~200k mixed-table games (Hard, Expert v1, CatBot) on Actions, label = who won only. Trainer: PyTorch CPU on the runner or laptop; weights exported to JS; a test checks JS and PyTorch outputs match. Ablation of derived inputs. *Done when:* net predicts winners better (log-loss, held-out games) than `js/winodds.js`; Expert v2 beats v1 head-to-head (≥ 4,000 games, interval clear) and still clears phase 1's bars.
 
-**3. Self-play league (Expert Iteration).** Search + net play; net learns the search's values and the final winner. Opponents: 50% latest, 20% older snapshots, 15% frozen Hard, 10% CatBot, 5% exploiters. Reward = win only. Every checkpoint saved. Each iteration ~5,000 games. *Gate per net:* beats the previous best (≥ 2,000 games) **and** not worse vs frozen Hard, CatBot and exploiters. *Done when:* no gate passes for 3 iterations in a row; ship the best.
+**3. Self-play league (Expert Iteration).** Search + net play; net learns the search's values and the final winner. Opponents: 50% latest, 20% older snapshots, 15% frozen Hard, 10% CatBot, 5% exploiters. Reward = win only. Milestones saved (see "Built for later"), other checkpoints as expiring Actions artifacts. Each iteration ~5,000 games. *Gate per net:* beats the previous best (≥ 2,000 games) **and** not worse vs frozen Hard, CatBot and exploiters. *Done when:* no gate passes for 3 iterations in a row; ship the best.
 
 **4. Trading brain.** *Done when:* Expert with trades beats Expert without (≥ 4,000 games, Hard seats trading); the trade spammer gains nothing from spamming (its win rate within interval of a non-spamming copy); offers stay ≤ 2 a turn.
 
