@@ -32,7 +32,12 @@ const gameRules = () => Object.assign({ board: S.board, vp: S.vp, friendly: !!S.
 const ASSISTS = [['odds', 'Odds'], ['weighted', 'Weighted'], ['advisor', 'Advisor'], ['table', 'Table'], ['chart', 'Dice chart']];
 const assistsRule = () => { const off = {}; ASSISTS.forEach(([k]) => { if (S.assists && S.assists[k] === false) off[k] = false; }); return Object.keys(off).length ? { assists: off } : {}; };
 const PF = window.Profile, CL = window.CatanLog;
-const slot = () => (app.net ? 'online' : 'g'); // game log: the local game and the online room are kept apart
+// game log: the local game, a benchmark game and the online room are kept apart
+const slot = () => (app.net ? 'online' : app.bench ? 'bench' : 'g');
+// Benchmark (js/bench.js): fixed deals and dice vs one computer level; build tag = level@<ai.js ?v=>
+const BN = window.CatanBench, BDATA = window.CatanBenchData || null;
+const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
+const benchBuild = lv => lv + '@' + (AIV ? AIV[1] : '?');
 const challenge = () => !!PF && PF.isChallenge(slot());
 // a challenge game has no Weighted / Mine / Advisor (help with the choice); the plain odds on the board stay
 const allowed = k => !(app.allow && app.allow[k] === false) && !((k === 'weighted' || k === 'advisor') && challenge());
@@ -51,7 +56,7 @@ addEventListener('storage', e => {
 // ------------------------------------------------------------ app state
 const app = {
   tab: 'play', st: null, viewer: 0, coverFor: -1, mode: null, robHex: -1, logN: 0, prevRes: null,
-  net: null, netBusy: false, botTimer: null, busyAnim: false, give: [0, 0, 0, 0, 0], get: [0, 0, 0, 0, 0], discard: [0, 0, 0, 0, 0],
+  net: null, netBusy: false, botTimer: null, busyAnim: false, bench: null, rec: [], give: [0, 0, 0, 0, 0], get: [0, 0, 0, 0, 0], discard: [0, 0, 0, 0, 0],
 };
 const RES_NAME = ['Wood', 'Brick', 'Sheep', 'Wheat', 'Ore'];
 const ART = window.CatanArt; // shared board art (js/board-art.js), also used by In-person play
@@ -115,6 +120,7 @@ let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
 const why = key => `<button class="q" data-why="${key}" aria-label="Why?">?</button>`;
 const WHY = {
+  bench: ['Benchmark', 'Same 10 boards and dice for everyone, so only skill differs. You can change speed, sound, zoom, odds dots, table and dice chart; nothing else.'],
   assists: ['Allowed', 'Helpers anyone in this game may turn on, the same for every player and every online friend. Switch them all off for a game with no help. Each player still chooses which allowed ones they see.'],
   game: ['How to play', 'Roll, collect from tiles next to your towns, build. Road = wood + brick. Town = wood, brick, sheep, wheat. City = 2 wheat + 3 ore. Card = sheep, wheat, ore. First to 10 points wins. A 7 moves the robber: anyone with more than 7 cards gives back half.'],
   oddsAll: ['Red odds', 'Off: corners under 7 dots show no number, since they are rarely worth a town. On: every open corner shows its number. Applies to In-person play too.'],
@@ -425,6 +431,7 @@ function act(a) {
   const before = app.st;
   try { app.st = E.apply(JSON.parse(JSON.stringify(app.st)), c.seat, a); }
   catch (err) { toast(err.message); FX.play('error'); return; }
+  if (app.bench) app.rec.push([c.seat, a]); // benchmark replay: every applied move
   if (UNDO_GAME.includes(a.t) && app.st.phase !== 'over' && !challenge()) pushUndo({ before, after: app.st, inMode: app.mode });
   afterMyMove(a);
   changed();
@@ -492,23 +499,27 @@ function afterMyMove(a) {
 function logBegin(s) { // s = online snapshot, or null for the game on this device; safe to call on every redraw
   if (!PF) return;
   if (s) { if (s.status === 'playing' && s.pub && s.mySeat >= 0) { const g = CG.merge(s.pub, s.mine, s.mySeat); if (g.phase !== 'over') PF.begin(Object.assign(CL.start(g, s.mySeat), { slot: 'online', key: s.code, mode: 'online' })); } }
+  else if (app.st && app.bench) PF.begin(Object.assign(CL.start(app.st, 0), { slot: 'bench', key: 'b' + app.bench.level + app.bench.deal + '.' + (app.st.gid || ''), mode: 'benchmark', challenge: true }));
   else if (app.st) PF.begin(Object.assign(CL.start(app.st, 0), { key: app.st.gid || 'c0', mode: humans(app.st).length > 1 ? 'friends' : 'computer' }));
   const m = document.querySelector('[data-pf-mark]'); if (m && m.dataset.pfMark !== slot()) { m.dataset.pfMark = slot(); PF.refreshChallenge(); }
 }
 function logEnd(s) {
-  if (!PF || !PF.openGame(s ? 'online' : 'g')) return; // already written down
+  const sl = s ? 'online' : slot();
+  if (!PF || !PF.openGame(sl)) return; // already written down
   const g = s ? CG.merge(s.pub, s.mine, s.mySeat) : CG.merge(CG.game.publicView(app.st), CG.game.privateView(app.st, 0), 0), me = s ? s.mySeat : 0;
   if (g.phase !== 'over') return;
   const d = CL.details(g, me, s ? null : app.st.lk), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor'].filter(Boolean).join(',');
-  PF.recordResult({ mode: s ? 'online' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: s ? 'online' : 'g', help: challenge() || many ? null : help || null }) });
+  if (sl === 'bench') Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
+  PF.recordResult({ mode: s ? 'online' : sl === 'bench' ? 'benchmark' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: sl, help: challenge() || many ? null : help || null }) });
 }
 // local game loop: save, draw, then let computers move
 function changed() {
   const st = app.st;
   if (!st) return;
   if (CL) CL.track(st);
-  store.set('catan.game', st);
-  if (st.phase === 'over') logEnd(null);
+  if (app.bench) store.set(BN.gameKey(app.bench.level), { deal: app.bench.deal, level: app.bench.level, build: app.bench.build, st, actions: app.rec });
+  else store.set('catan.game', st);
+  if (st.phase === 'over') { if (app.bench) benchDone(false); logEnd(null); }
   const hs = humans(st), act = E.actors(st).filter(i => st.players[i].kind === 'human');
   const next = act.length ? act[0] : (hs.includes(app.viewer) ? app.viewer : hs[0] ?? 0);
   if (next !== app.viewer && hs.length > 1) app.coverFor = next;
@@ -531,10 +542,11 @@ function scheduleBots() {
     : Math.max(lastE ? PACE[lastE.k] || 900 : 900, (app.fxUntil || 0) - Date.now() + 250);
   app.botTimer = setTimeout(() => {
     if (app.st !== st) return;
-    let s = st;
+    let s = st; const moves = [];
     try {
-      for (const b of bots) if (E.actors(s).includes(b)) s = E.apply(JSON.parse(JSON.stringify(s)), b, AI.choose(s, b, Math.random));
+      for (const b of bots) if (E.actors(s).includes(b)) { const a = AI.choose(s, b, Math.random); s = E.apply(JSON.parse(JSON.stringify(s)), b, a); moves.push([b, a]); }
     } catch (err) { console.error(err); toast('Computer error: ' + err.message); return; }
+    if (app.bench) app.rec.push(...moves);
     app.st = s; changed();
   }, delay);
 }
@@ -927,7 +939,7 @@ function panelHTML(c) {
     // the table log stays one tap away after the end (Tim 2026-12-09: "see how everything went ... if any mistakes were made")
     const rows = g.players.map((Q, i) => ({ i, vp: E.publicVP(g, i) + (Q.vpCards || 0) })).sort((a, b) => b.vp - a.vp)
       .map(x => `<div class="seat endrow"><i style="background:${colorOf(x.i)}"></i><span class="grow">${esc(g.players[x.i].name)}${x.i === w ? ' · winner' : ''}<span class="small muted bd">${parts(x.i)}</span><span class="eh small">${held(x.i)}</span></span><b class="num">${x.vp}</b></div>`).join('');
-    return `<div class="phase">${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn primary sm" id="againBtn">New game</button>`)}${status}${rows}
+    return `<div class="phase">${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn ${app.bench ? '' : 'primary '}sm" id="againBtn">New game</button>`)}${app.bench && BN ? benchResultHTML() : ''}${status}${rows}
       <button class="btn sm block" id="diceBtn" style="margin-top:8px">Dice this game</button></div>`;
   }
   if (!mineTurn) {
@@ -1008,6 +1020,7 @@ function newGamePanel() {
   const rows = Array.from({ length: n }, (_, i) => `<div class="seat"><i style="background:${colorOf(i)}"></i><span>${E.COLORS[i].name}</span>${seatChoice(i)}</div>`).join('');
   return `<div class="phase">
     <div class="head"><span class="h">New game</span>${why('game')}<button class="btn primary sm" id="startBtn" style="min-width:96px" ${app.netBusy ? 'disabled' : ''}>${net ? 'Make room' : 'Start'}</button></div>
+    ${benchBox()}
     ${PF ? PF.challengeHTML() : ''}
     <div class="seg" id="nPl" aria-label="Players">${[3, 4, 5, 6].map(k => `<button aria-pressed="${k === n}" data-n="${k}" aria-label="${k} players">${k}<span class="pl"> players</span></button>`).join('')}</div>
     <div style="margin-top:6px">${rows}</div>
@@ -1050,6 +1063,83 @@ function startGame() {
   view.sig = ''; useGeo(app.st); setVB(Object.assign({}, FIT));
   FX.play('shuffle');
   changed();
+}
+// ---- Benchmark (Tim 2026-12-15: "benchmark ___ AI ... it automatically gives settings so that It tests my
+// capabilities against the AI"). Fixed deal + dice (js/bench.js), always a challenge game, settings locked.
+// A series is exactly 10 games (Tim: "don't make optional games ... they can do another full benchmark").
+const BENCH_LV = 'hard';
+const ord = k => k + (k === 1 ? 'st' : k === 2 ? 'nd' : k === 3 ? 'rd' : 'th');
+const pct = v => Math.round(v * 100) + '%';
+const f1 = v => (Math.round(v * 10) / 10).toString();
+function openBench(st, b, actions) {
+  clearTimeout(app.botTimer);
+  app.wants = {}; app.wantPick = false; app.blocked = {};
+  app.bench = b; app.rec = actions || []; app.st = st;
+  store.set('catan.bench.active', b.level);
+  app.viewer = 0; app.coverFor = -1; app.mode = null; app.robHex = -1; app.finale = null;
+  view.sig = ''; useGeo(st); setVB(Object.assign({}, FIT));
+  logBegin(null);
+}
+function startBench(level) {
+  let Sr = BN.load(store, level);
+  if (!BN.open(Sr)) Sr = BN.startSeries(store, level); // first series, or the next full one after a finished series
+  const deal = BN.nextDeal(Sr); if (!deal) return;
+  const st = BN.newGame(E, deal, level); st.gid = Date.now().toString(36);
+  openBench(st, { level, deal, build: benchBuild(level) }, []);
+  app.logN = 0; app.freshGame = true;
+  FX.play('shuffle');
+  changed();
+}
+function resumeBench(level) {
+  const sv = store.get(BN.gameKey(level), null);
+  if (!sv || !sv.st || sv.st.phase === 'over') return false;
+  openBench(sv.st, { level, deal: sv.deal, build: sv.build }, sv.actions);
+  app.logN = sv.st.logN || 0;
+  return true;
+}
+// the game ended (or was quit): into the series, with its replay
+function benchDone(quit) {
+  const b = app.bench; if (!b || b.done) return;
+  b.done = true;
+  BN.finish(store, b.level, { E, st: app.st, deal: b.deal, build: b.build, actions: app.rec, det: quit ? null : CL.details(app.st, 0, app.st.lk), quit, t: Date.now() });
+  store.del('catan.bench.active');
+}
+function leaveBench(later) { // later: the game stays saved for the Resume button
+  clearTimeout(app.botTimer);
+  if (later) store.del('catan.bench.active');
+  app.bench = null; app.st = null; app.rec = [];
+  render();
+}
+const benchQuitSheet = () => openSheet(`<div class="sheet-h"><span class="h">Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}</span><button class="btn sm ghost" data-close>Keep playing</button></div>
+  <button class="btn block" id="benchLater">Finish later</button><button class="btn block" id="benchQuit" style="margin-top:8px">Quit · counts as a loss</button>`, sh => {
+  sh.querySelector('#benchLater').addEventListener('click', () => { closeSheet(); leaveBench(true); });
+  sh.querySelector('#benchQuit').addEventListener('click', () => { closeSheet(); benchDone(true); if (PF) PF.abandon('bench'); leaveBench(false); });
+});
+// New game panel: one box for the benchmark (progress, Start / Resume, finished series)
+function benchBox() {
+  if (!BN) return '';
+  const lv = BENCH_LV, Sr = BN.load(store, lv), cur = BN.open(Sr), saved = store.get(BN.gameKey(lv), null);
+  const resume = cur && saved && saved.st && saved.st.phase !== 'over' && saved.deal === BN.nextDeal(Sr);
+  const label = resume ? 'Resume' : cur ? 'Play' : Sr.series.length ? 'Start new' : 'Start';
+  const prog = cur ? `${cur.games.length}/${BN.N}` : '';
+  const done = Sr.series.filter(s => s.games.length === BN.N).map(s => { const m = BN.summary(s, BDATA);
+    return `<div class="small muted">Series ${s.n}: ${m.wins} win${m.wins === 1 ? '' : 's'}${m.missing < m.played ? ` · ${f1(m.exp)} expected` : ''}</div>`; }).join('');
+  // a row at the top of the New game box, so phones see it without scrolling
+  return `<div class="bench-row"><div class="row"><b class="grow">Benchmark ${BN.LEVELS[lv]} ${why('bench')}</b>${prog ? `<span class="small muted num" id="benchProg">${prog}</span>` : ''}<button class="btn sm" id="benchBtn" data-bench="${resume ? 'resume' : 'start'}">${label}</button></div>${done}</div>`;
+}
+// End screen of a benchmark game: this game, Hard in your seat on the same deal, the series so far
+function benchResultHTML() {
+  const b = app.bench, Sr = BN.load(store, b.level), ser = Sr.series.find(s => s.games.some(g => g.deal === b.deal));
+  if (!ser) return '';
+  const k = ser.games.findIndex(g => g.deal === b.deal) + 1, g = ser.games[k - 1], y = BDATA && BDATA.deals[g.deal];
+  const m = BN.summary({ games: ser.games.slice(0, k) }, BDATA), fin = k === BN.N;
+  const tbl = m.stats.length ? `<table class="bench-tbl small"><thead><tr><th></th><th>You</th><th>${BN.LEVELS[b.level]}</th></tr></thead><tbody>${m.stats.map(s => `<tr><td>${s.name}</td><td class="num">${f1(s.you)}</td><td class="num">${s.hard == null ? '–' : f1(s.hard)}</td></tr>`).join('')}</tbody></table>` : '';
+  return `<div class="bench-res">
+    <div class="row"><b class="grow">Benchmark ${k} of ${BN.N}</b><span class="num">${g.quit ? 'quit' : ord(g.place)} · ${g.vp} points</span></div>
+    <div class="small muted">${BN.LEVELS[b.level]} in your seat: ${y ? `${pct(y.win)} wins · ${f1(y.vp)} points` : 'coming soon'}</div>
+    <div class="small"><b>${fin ? 'Final' : 'So far'}:</b> ${m.wins} win${m.wins === 1 ? '' : 's'}${m.missing < m.played ? ` · ${f1(m.exp)} expected` : ''} · ${f1(m.vp)} points${m.missing < m.played ? ` vs ${f1(m.expVp)}` : ''}</div>
+    <button class="btn primary block" id="benchNext" style="margin-top:6px">${fin ? 'Start new benchmark' : 'Next benchmark game'}</button>
+    ${tbl}</div>`;
 }
 const netName = () => { const nmEl = $('#netName'); if (nmEl) { S.netName = nmEl.value.trim().slice(0, 20); saveSettings(); } return S.netName || 'Player'; };
 function netReady() { if (window.CatanNet) return true; toast('Online is still loading'); return false; }
@@ -1354,7 +1444,7 @@ function renderMain() {
   $('#panel').innerHTML = app.coverFor >= 0 ? `<div class="phase cover"><div class="h">Pass to ${esc(c.g.players[app.coverFor].name)}</div><button class="btn primary block" id="readyBtn" style="margin-top:10px">I'm ${esc(c.g.players[app.coverFor].name)}</button></div>` : ending ? finaleHTML(c) : panelHTML(c);
   if (app.coverFor < 0) $('#panel').insertAdjacentHTML('beforeend', sideHTML(c));
   if (c.online && !ending) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">Room ${esc(app.net.code)}</span><button class="btn sm ghost" id="leaveBtn">Leave</button></div>`);
-  else if (!over) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow"></span><button class="btn sm ghost" id="quitBtn">Quit game</button></div>`);
+  else if (!over) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">${app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : ''}</span><button class="btn sm ghost" id="quitBtn">Quit game</button></div>`);
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));
   bindPanel();
   fxStep(c); // after the panel and seats are drawn: the dice sit over the new panel, cards fly to the new seats
@@ -1445,9 +1535,11 @@ function bindPanel() {
   on('[data-deal]', b => act({ t: 'deal', with: +b.dataset.deal }));
   on('#cancelDeal', () => act({ t: 'cancel' }));
   on('#readyBtn', () => { app.coverFor = -1; render(); });
-  on('#againBtn', () => { if (PF) PF.abandon(slot()); app.st = null; store.del('catan.game'); if (app.net) leaveRoom(); else render(); });
+  on('#againBtn', () => { if (app.bench) { leaveBench(false); return; } if (PF) PF.abandon(slot()); app.st = null; store.del('catan.game'); if (app.net) leaveRoom(); else render(); });
+  on('#benchNext', () => startBench(app.bench ? app.bench.level : BENCH_LV));
+  on('#benchBtn', b => { if (b.dataset.bench !== 'resume' || !resumeBench(BENCH_LV)) { startBench(BENCH_LV); return; } render(); scheduleBots(); });
   const quitGame = () => { clearTimeout(app.botTimer); if (PF) PF.abandon(); app.st = null; store.del('catan.game'); render(); };
-  on('#quitBtn', async () => { if (challenge()) { if (await PF.confirmQuit()) quitGame(); return; } openSheet(`<div class="sheet-h"><span class="h">Quit this game?</span><button class="btn sm ghost" data-close>Keep playing</button></div><button class="btn block" id="quitYes">Quit</button>`, sh => sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); quitGame(); })); });
+  on('#quitBtn', async () => { if (app.bench) { benchQuitSheet(); return; } if (challenge()) { if (await PF.confirmQuit()) quitGame(); return; } openSheet(`<div class="sheet-h"><span class="h">Quit this game?</span><button class="btn sm ghost" data-close>Keep playing</button></div><button class="btn block" id="quitYes">Quit</button>`, sh => sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); quitGame(); })); });
   on('#diceBtn', () => { const c = current(); if (c) diceSheet(c); });
   on('.side-chart', b => ART.chartPop(b, 'Dice this game'));
   on('#statsBtn', () => { const c = current(); if (c) statsSheet(c); });
@@ -1475,12 +1567,16 @@ function playDev(k) {
 FX.init({ game: 'catan', accent: '#e2b845' });
 if (PF) {
   const me = () => { $('#meBtn').innerHTML = PF.avatarSVG(PF.avatar, 28); };
-  PF.init({ game: 'catan', levels: CL.LEVELS, elo: false, modes: { friends: { name: 'Same screen' }, online: { name: 'Online' } }, log: CL.LOG, onChange: w => { if (w === 'me' || w === 'import') me(); } });
+  PF.init({ game: 'catan', levels: CL.LEVELS, elo: false, modes: { friends: { name: 'Same screen' }, online: { name: 'Online' }, benchmark: { name: 'Benchmark' } }, log: CL.LOG, onChange: w => { if (w === 'me' || w === 'import') me(); } });
   me(); $('#meBtn').addEventListener('click', () => PF.openPanel());
 }
 renderTabs();
 const saved = store.get('catan.game', null);
-if (saved && saved.phase && saved.phase !== 'over' && saved.v === 1) { app.st = saved; app.logN = saved.logN || 0; app.viewer = (humans(saved)[0] ?? 0); logBegin(null); }
+// a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume
+const benchSaved = BN ? store.get(BN.gameKey(BENCH_LV), null) : null;
+if (PF) PF.settle(!!(benchSaved && benchSaved.st && benchSaved.st.phase !== 'over'), 'bench');
+if (BN && store.get('catan.bench.active', null) === BENCH_LV && resumeBench(BENCH_LV)) { /* resumed */ }
+else if (saved && saved.phase && saved.phase !== 'over' && saved.v === 1) { app.st = saved; app.logN = saved.logN || 0; app.viewer = (humans(saved)[0] ?? 0); logBegin(null); }
 else if (PF) PF.settle(false); // a challenge game whose save is gone was given up
 const startTab = location.hash.slice(1);
 if (TABS.some(t => t[0] === startTab)) app.tab = startTab;

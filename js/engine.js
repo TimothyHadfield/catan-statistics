@@ -81,6 +81,7 @@
 
   // ------------------------------------------------------------ rng
   function rnd(st) { let a = (st.seed = (st.seed + 0x6d2b79f5) | 0); let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  function diceRnd(st) { const o = { seed: st.dseed }, r = rnd(o); st.dseed = o.seed; return r; } // same generator, own stream
   function shuffle(st, arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd(st) * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
 
   // ------------------------------------------------------------ boards
@@ -179,6 +180,9 @@
     const Gm = R.big ? BIG : G;
     // rules.layout = a board already dealt (the one shown before Start): used as-is, not kept in rules
     const L = R.layout; delete R.layout;
+    // rules.diceSeed = dice from their own stream (st.dseed): the k-th roll is the same whatever anyone does
+    // (benchmark deals, js/bench.js). Not kept in rules, hidden from views like the seed.
+    const DS = R.diceSeed; delete R.diceSeed;
     const okL = L && Array.isArray(L.res) && Array.isArray(L.nums) && Array.isArray(L.ports) && L.res.length === Gm.HEXES.length && L.nums.length === Gm.HEXES.length && L.ports.length === Gm.portEdges.length;
     const b = okL ? { res: L.res.slice(), nums: L.nums.slice(), ports: L.ports.slice() }
       : R.big || (R.balanced && R.board !== 'beginner') ? bigOrBalancedBoard(st, !!R.big, !!R.balanced, !!R.spread)
@@ -201,6 +205,7 @@
       longest: { p: -1, len: 0 }, army: { p: -1, size: 0 }, roadLen: new Array(n).fill(0),
       winner: -1, log: [], rolls: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     });
+    if (DS != null) st.dseed = (DS >>> 0) || 1;
     return st;
   }
 
@@ -424,7 +429,8 @@
 
   function roll(st) {
     checkWin(st); if (st.phase === 'over') return st; // points gained on another's turn win now
-    const d =[1 + Math.floor(rnd(st) * 6), 1 + Math.floor(rnd(st) * 6)], t = d[0] + d[1];
+    const die = st.dseed != null ? diceRnd : rnd;
+    const d =[1 + Math.floor(die(st) * 6), 1 + Math.floor(die(st) * 6)], t = d[0] + d[1];
     st.dice = d; st.rolls[t]++;
     if (t === 7) {
       { const s = stat(st, st.turn); if (s) s.sev++; }
@@ -609,7 +615,7 @@
   // no hidden victory-point cards, and a steal shows who robbed whom but not the card
   function view(st) {
     const g = JSON.parse(JSON.stringify(st));
-    delete g.seed;
+    delete g.seed; delete g.dseed;
     g.deck = st.deck.length;
     g.players.forEach((P, i) => { P.res = sum(st.players[i].res); P.dev = st.players[i].dev.length; P.fresh = st.players[i].fresh.length; P.vpCards = 0; });
     g.log.forEach(e => { if (e.k === 'robber') e.r = e.from >= 0 ? -2 : -1; });
