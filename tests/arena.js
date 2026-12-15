@@ -24,7 +24,21 @@ const E = require('../js/engine.js');
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const root = path.join(__dirname, '..');
-function spec(s, dflt) { const [f, l] = (s || dflt).split(':'); return { file: f, level: l || 'hard', ai: require(path.resolve(root, f)) }; }
+// "file:level[:knobs]"; knobs go to a module with withKnobs (js/expert.js: "js/expert.js:expert:b48/s0/neutral")
+function spec(s, dflt) {
+  const [f, l, k] = (s || dflt).split(':'); let ai = require(path.resolve(root, f));
+  if (ai.withKnobs) ai = ai.withKnobs(k || '');
+  return { file: f, level: l || 'hard', ai, tag: tagOf(f, l || 'hard', ai) };
+}
+// build tag per table entry (docs/expert-computer-plan.md, Tracking 1): which computer, which version / knobs
+function tagOf(f, l, ai) {
+  if (typeof ai.tag === 'function') return ai.tag();
+  if (ai.bot) return ai.bot + '@2026-12';
+  if (/hard-2026-12\.js$/.test(f)) return l + '@2026-12';
+  if (/baseline-ai\.js$/.test(f)) return l + '@baseline';
+  if (/js\/ai\.js$/.test(f)) return l + '@main';
+  return l + '@' + path.basename(f, '.js');
+}
 const MAXPROCS = 32;
 
 function expand(list) { // "a:hard,b:hard*3" -> ['a:hard', 'b:hard', 'b:hard', 'b:hard']
@@ -64,7 +78,10 @@ function playOne(o, C, B, g) {
   const seatOf = j => (j + rot) % n, seat = seatOf(0);
   let st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: T[entryAt[i]].level })), Object.assign({}, o.rules), seed);
   const rngs = Array.from({ length: n }, (_, i) => mulberry(seed * 31 + i * 7919 + 5));
-  const ctx = Array.from({ length: n }, (_, i) => ({ target: seatOf(o.target || 0), entry: entryAt[i], seats: entryAt.slice() }));
+  // memory = the table's own store for computers that keep notes per game (Expert's card counting), one Map a game
+  const memory = new Map();
+  const ctx = Array.from({ length: n }, (_, i) => ({ target: seatOf(o.target || 0), entry: entryAt[i], seats: entryAt.slice(), memory }));
+  const watchers = Array.from({ length: n }, (_, i) => i).filter(i => typeof T[entryAt[i]].ai.observe === 'function');
   let moves = 0, ms = 0, dec = 0, slow = 0;
   while (st.phase !== 'over') {
     const p = E.actors(st)[0], ai = T[entryAt[p]].ai;
@@ -72,6 +89,7 @@ function playOne(o, C, B, g) {
     if (p === seat) { const t0 = process.hrtime.bigint(); a = ai.choose(st, p, rngs[p], ctx[p]); const d = Number(process.hrtime.bigint() - t0) / 1e6; ms += d; dec++; if (d > slow) slow = d; }
     else a = ai.choose(st, p, rngs[p], ctx[p]);
     st = E.apply(st, p, a);
+    for (const i of watchers) T[entryAt[i]].ai.observe(st, i, ctx[i]); // follows the public log after every move (cheap)
     if (++moves > 60000) throw new Error('stuck in game ' + g + ' at ' + st.phase + ' ' + JSON.stringify(a));
   }
   const vps = st.players.map((_, i) => E.vp(st, i));
@@ -132,7 +150,7 @@ function toJson(o, r, seconds, procs) {
   const from = o.range ? o.range[0] : 0, to = o.range ? o.range[1] : o.games;
   return {
     kind: 'catan-arena', version: 1, commit: commitOf(), date: new Date().toISOString(),
-    table: o.table, players: o.n, rules: o.rules, seed: o.seed, target: o.target, totalGames: o.games, gameRange: [from, to],
+    table: o.table, tags: loadTable(o).map(x => x.tag), players: o.n, rules: o.rules, seed: o.seed, target: o.target, totalGames: o.games, gameRange: [from, to],
     boardSeeds: [(o.seed * 100003 + Math.floor(from / o.n)) >>> 0, (o.seed * 100003 + Math.floor((to - 1) / o.n)) >>> 0],
     procs, seconds: +seconds.toFixed(1), gamesPerSec: +(r.games / seconds).toFixed(3), gamesPerSecPerProc: +(r.games / seconds / procs).toFixed(3),
     host: { platform: process.platform, cpus: os.cpus().length, cpu: (os.cpus()[0] || {}).model, node: process.version, runner: !!process.env.GITHUB_ACTIONS },

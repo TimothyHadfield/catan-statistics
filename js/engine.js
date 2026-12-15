@@ -512,7 +512,7 @@
       let n = 0; st.players.forEach((Q, i) => { if (i !== p) { n += Q.res[r]; if (S) S[i].monoLost += Q.res[r]; Q.res[r] = 0; } });
       if (S) S[p].monoGot += n;
       P.res[r] += n;
-      log(st, { k: 'play', p, card: 'M', r, n });
+      log(st, { k: 'play', p, card: 'M', r, c: n }); // c = cards taken (log() owns e.n)
     }
     checkWin(st);
     return st;

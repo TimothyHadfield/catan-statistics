@@ -30,7 +30,7 @@ function merge(parts) {
   const rep = A.report(o, r);
   return {
     kind: 'catan-arena-merged', version: 1, commit: commits.join(','), date: new Date().toISOString(),
-    table: o.table, players: o.n, rules: o.rules, seed: o.seed, target: o.target,
+    table: o.table, tags: p0.tags || null, players: o.n, rules: o.rules, seed: o.seed, target: o.target,
     games: r.games, gameRanges: ranges, boardSeeds: [Math.min(...parts.map(x => x.boardSeeds[0])), Math.max(...parts.map(x => x.boardSeeds[1]))],
     jobs: parts.length, procsPerJob: [...new Set(parts.map(x => x.procs))], cpuSeconds: Math.round(cpuSec), slowestJobSeconds: wall,
     gamesPerSecPerProc: +(r.games / cpuSec).toFixed(3), hosts: [...new Set(parts.map(x => (x.host && x.host.cpu) || '?'))],
@@ -43,7 +43,7 @@ function markdown(m) {
   L.push('## Arena: ' + m.report.table, '');
   L.push(`${m.games} games, ${m.players} players, seed ${m.seed}, commit ${m.commit}, ${m.jobs} job(s); ${m.gamesPerSecPerProc} games/s per process`, '');
   L.push('| Entry | Computer | Wins | Win rate | 95% interval | Avg points |', '|---|---|---|---|---|---|');
-  for (const e of m.report.entries) L.push(`| ${e.entry} | ${e.spec} | ${e.wins} | ${e.winRate} | ${e.interval95} | ${e.avgPoints} |`);
+  for (const e of m.report.entries) L.push(`| ${e.entry} | ${(m.tags && m.tags[e.entry]) || e.spec} | ${e.wins} | ${e.winRate} | ${e.interval95} | ${e.avgPoints} |`);
   L.push('', `Fair share ${m.report.fairShare}. Entry 0 by seat: ${m.report.bySeat}. Wins by seat position: ${m.report.winsBySeatPosition}. Avg turns ${m.report.avgTurns}, timeouts ${m.report.timeouts}, entry-0 ms/decision ${m.report.msPerDecision}.`);
   return L.join('\n') + '\n';
 }

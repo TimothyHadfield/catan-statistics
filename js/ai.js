@@ -588,6 +588,8 @@
     return { t: 'end' };
   }
 
-  const api = { choose, weights, prodOf, spotValue, answer, _x: { evalX, X, S, parts: (st, p, w) => { const o = { endTurn: true, parts: {} }; evalX(st, p, w, o); return o.parts; } } };
+  // _x: Hard's parts, also used by the Expert computer (js/expert.js), which builds on Hard's evaluation
+  const api = { choose, weights, prodOf, spotValue, answer, _x: { evalX, X, S, parts: (st, p, w) => { const o = { endTurn: true, parts: {} }; evalX(st, p, w, o); return o.parts; },
+    cloneLite, distFrom, handValue, tradesFor, hardCandidates, scorePlan, devEV, hardOffer, hardAnswer, hardDiscard, hardRoads, hardSetup, hardRobber, plans, prodX, spotProd } };
   if (node) module.exports = api; else root.CatanAI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

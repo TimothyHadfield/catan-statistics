@@ -47,6 +47,18 @@
     return g;
   }
 
-  const api = { game, merge };
+  // Everything one seat may know (for the Expert computer): the public table, its own hand, and the card of
+  // EVERY steal it took part in (privateView carries only the last one, which is all a screen needs).
+  // Same result as merge(E.view(st), game.privateView(st, seat), seat) plus those cards, with one copy.
+  function seatView(st, seat) {
+    const g = E.view(st), P = st.players[seat];
+    Object.assign(g.players[seat], { res: P.res.slice(), dev: P.dev.slice().sort((a, b) => order(a) - order(b)), fresh: P.fresh.slice().sort((a, b) => order(a) - order(b)), vpCards: P.vpCards });
+    const mine = new Map();
+    for (const e of st.log) if (e.k === 'robber' && e.from >= 0 && (e.p === seat || e.from === seat)) mine.set(e.n, e.r);
+    if (mine.size) for (const e of g.log) if (mine.has(e.n)) e.r = mine.get(e.n);
+    return g;
+  }
+
+  const api = { game, merge, seatView };
   if (node) module.exports = api; else root.CatanGame = api;
 })(typeof window !== 'undefined' ? window : globalThis);
