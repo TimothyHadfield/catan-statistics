@@ -2,166 +2,134 @@
 
 ## Tim's words
 - 2026-12-14: "I don't necessarily mean perfect, I mean virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human."
-- 2026-12-15: "which board game is the most interesting and would make a cool AI, and also doesn't have very much well done AI with it in real life?" → Catan.
-- 2026-12-15: "Let's start with Catan and then do Ticket to Ride ans Skull king. Make a even more in-depth plan for each of them. Maybe look much more into if anyone has done any work with them and if we can use any of it. Really start to thing about how we can build the AI and what we should do with each step."
-- 2026-12-15: "I'm curious ... if using derived data or information about the game is very useful when training an AI ... in our catan game I used Odds to better get an idea of what position is good and then I also used wheighted odds for an even better idea?"
+- 12-15: "which board game is the most interesting and would make a cool AI, and also doesn't have very much well done AI with it in real life?" → Catan.
+- 12-15: "Let's start with Catan and then do Ticket to Ride ans Skull king. Make a even more in-depth plan for each of them. Maybe look much more into if anyone has done any work with them and if we can use any of it. Really start to thing about how we can build the AI and what we should do with each step."
+- 12-15: "I'm curious ... if using derived data or information about the game is very useful when training an AI ... in our catan game I used Odds to better get an idea of what position is good and then I also used wheighted odds for an even better idea?"
+- 12-15: "if we wanted to create a variety of AI's like a easy, medium, or hard (max difficulty) AI, or even different personality types (agressive, emotional, passive, etc. to maybe be on their own or even go along with the difficulty ... Also, I think maybe saving the AI periodically (don't save like 50, just a few) so we can see our progress in development and also use them later"
+- 12-15: "how do you think building these Ai and whatnot affects tracking the game data ... This is also valuable so that we can measure the change in difficulty between the AI over time."
+- 12-15: "I really don't want any data being deleted ... I don't want to manually export/backup data"
+- 12-15: "after we train AI's we can benchmark them again and see how it changes" · "don't make optional games ... If they want to continue, they can do another full benchmark themselves."
 - Earlier: "using other github code is a useful process for going very far without much more."
 
-**Status:** NOTHING IS BUILT · reviewed by plan-reviewer 2026-12-15 (verdict "ready after fixes"); fixes folded in below under **Review fixes**, which overrule older lines where they conflict. Game #8 of `manager-data/board-games-ai-plan.md`; its shared rule applies. Reading taken: in a 4-player game a "winning record" means winning more than the fair share (25%).
+**Status:** NOTHING IS BUILT (for Expert) · reviewed once by plan-reviewer 12-15 · consolidated 12-15 · go given for phases 0–1 (12-15). First game of `manager-data/board-games-ai-plan.md`; its shared rule applies. Reading: in 4p a "winning record" means beating the fair share (25%).
 
 ## Answer
-Build Expert in three layers on our own JS engine: (1) card counting + a short look-ahead over sampled hidden hands (Catanatron's best idea, made fair), (2) a small value network that predicts who wins, fed the raw board **and** the site's own odds numbers, (3) self-play training on free GitHub Actions against a mixed league, with trading judged by the same network. Take designs from others, not code.
+Expert in three layers on our own JS engine: (1) card counting + a short look-ahead over sampled hidden hands (Catanatron's best idea, made fair), (2) a small value net predicting who wins, fed the raw board **and** the site's own odds numbers, (3) self-play training on free GitHub Actions against a mixed league, with trading judged by the same net. Take designs from others, not code.
 
 ## What others have done (and what we take)
-| Work | Method · measured result | License, language | What we take |
+| Work | Method · measured result | License | What we take |
 |---|---|---|---|
-| [Catanatron](https://github.com/bcollazo/catanatron) (Collazo) | Hand value function; AlphaBeta depth 2 with dice expectation beat it 53–47 (1v1). RL, DQN, supervised nets and MCTS all lost to the value function ([blog](https://medium.com/@bcollazo2010/5-ways-not-to-build-a-catan-ai-e01bc491af17)). Bots never trade with players (code: only maritime trades generated) | **GPL-3**, Python; gym env; stdio bot protocol | Design only (already the base of Hard). A test-only JS sparring bot written from its published feature list. Optional bridge: our bot plays inside Catanatron over its stdio protocol |
-| [JSettlers2](https://github.com/jdmonin/JSettlers2) | Hand-coded robot with a negotiator; the standard research baseline | **GPL-3**, Java | Ideas from `SOCRobotNegotiator` / `SOCPlayerTracker` (hand tracking, trade sense) |
-| Szita, Chaslot, Spronck 2009 | MCTS, perfect information, no trading: 27% (1,000 sims) / 49% (10,000) vs 3 JSettlers | paper | Search works only with large budgets; we need a value net instead of random playouts |
-| [Gendre & Kaneko 2020](https://arxiv.org/abs/2008.07079) | Policy gradient self-play, 2 players, no trading: 56.5% vs JSettlers after ~5 weeks on 2 GPUs. Training vs one fixed opponent **overfit** | paper; [rust-catan](https://github.com/Swynfel/rust-catan) MIT | Mixed-league rule; mixing board and scalar inputs |
-| [Deep Catan](https://www.lamsade.dauphine.fr/~cazenave/papers/DeepCatan.pdf) (Driss & Cazenave) | 4p, no player trades. Value net = win chance per seat (softmax); Expert Iteration 58% vs previous net; net+MCTS 60% vs MCTS (400 games, 1v1 comparisons) | paper | Output shape (one win chance per seat), ExIt loop |
-| [settlers-rl](https://settlers-rl.github.io) (Charlesworth) | PPO, past-self pool, ~1 month 32 cores + GPU; not human level. Learned trading was a mess (bad offers, bad accepts) | no license | Lesson: don't learn trading end-to-end; save every checkpoint |
-| [Eli6th/catan-rl](https://github.com/Eli6th/catan-rl) (Dec 2026) | 4p, first-to-7, **perfect information**. PPO stuck at 65% vs 3 heuristics despite 8x training; policy-pruned search with rollouts 82% | MIT, Rust | Lesson: plain policies plateau, search breaks through; top-K pruning |
-| [jvstokes/catan](https://github.com/jvstokes/catan) (Dec 2026) | 2p: PPO then AlphaZero-style refinement, 487k-param board-graph net, 74/100 vs VINCO | MIT, Python/MLX | Board-as-graph net idea, calibration check |
-| [fastcatan thesis](https://huggingface.co/s1nbo/fastcatan-agents) (TU Berlin 2026) | 4p with trades, win-only reward, league: vs Alpha-Beta DQN 31%, PPO 14.5%, AlphaZero 1.1% (1,000 games) | MIT | Warning: 40–145 GPU-hours of RL still lost to alpha-beta |
-| [alpha-zero-general](https://github.com/cestpasphoto/alpha-zero-general) | CPU AlphaZero, Catan 2–4p, hidden info respected, 1 offer/turn; "90+% vs a simple greedy player" | PolyForm **Noncommercial** | Trade-offer menu design (1–3 for 1–3) |
-| [HexMachina](https://arxiv.org/abs/2506.04651) 2025 | LLM-evolved code, 54% vs AlphaBeta, 2p | paper | Nothing (paid API) |
-| Guhe & Lascarides 2014, Keizer et al. 2017 | JSettlers trade/persuasion studies; persuasion offers raised win rate vs humans | papers | Humans accept offers that look fair; keep offers simple |
-| [Teuber, catan.com 2009](https://www.catan.com/sites/default/files/2021-08/How%20Good%20Should%20an%20Artificial%20Intelligence%20in%20an%20Electronic%20Catan%20Game%20Be%3F.pdf) | Strong no-cheat AI made players say the dice were rigged | essay | Show fairness (open dice seed, fair test), never target the human |
-| Colonist.io bots | No published method; players report exploitable trading | — | The trade-spammer test |
+| [Catanatron](https://github.com/bcollazo/catanatron) | Hand value function; AlphaBeta depth 2 beat it 53–47 (1v1). RL, DQN, nets, MCTS all lost to it ([blog](https://medium.com/@bcollazo2010/5-ways-not-to-build-a-catan-ai-e01bc491af17)). No player trades | GPL-3, Python | Design only (base of Hard); test-only JS "CatBot"; optional stdio bridge |
+| [JSettlers2](https://github.com/jdmonin/JSettlers2) | Hand-coded robot with negotiator; research baseline | GPL-3, Java | Ideas from `SOCRobotNegotiator` / `SOCPlayerTracker` |
+| Szita et al. 2009 | MCTS, perfect info: 27% (1k sims) / 49% (10k) vs 3 JSettlers | paper | Search needs big budgets; use a value net, not random playouts |
+| [Gendre & Kaneko 2020](https://arxiv.org/abs/2008.07079) | Self-play PG, 2p: 56.5% vs JSettlers after ~5 weeks, 2 GPUs. One fixed opponent **overfit** | paper; [rust-catan](https://github.com/Swynfel/rust-catan) MIT | Mixed league; board + scalar inputs |
+| [Deep Catan](https://www.lamsade.dauphine.fr/~cazenave/papers/DeepCatan.pdf) | 4p. Win chance per seat; ExIt 58% vs previous net; net+MCTS 60% vs MCTS (400 games) | paper | Output shape, ExIt loop |
+| [settlers-rl](https://settlers-rl.github.io) | PPO, past-self pool, ~1 month 32 cores + GPU; not human level; learned trading a mess | none | Don't learn trading end-to-end; past selves in the league |
+| [Eli6th/catan-rl](https://github.com/Eli6th/catan-rl) | 4p, perfect info. PPO stuck at 65% vs 3 heuristics; pruned search 82% | MIT, Rust | Policies plateau, search breaks through; top-K pruning |
+| [jvstokes/catan](https://github.com/jvstokes/catan) | 2p PPO → AlphaZero-style, 487k graph net, 74/100 vs VINCO | MIT | Board-as-graph net, calibration check |
+| [fastcatan](https://huggingface.co/s1nbo/fastcatan-agents) (TU Berlin 2026) | 4p with trades, league: vs Alpha-Beta DQN 31%, PPO 14.5%, AlphaZero 1.1% | MIT | 40–145 GPU-hours of RL still lost to alpha-beta |
+| [alpha-zero-general](https://github.com/cestpasphoto/alpha-zero-general) | CPU AlphaZero 2–4p, hidden info; "90+% vs a simple greedy player" | Noncommercial | Trade-offer menu (1–3 for 1–3) |
+| [HexMachina](https://arxiv.org/abs/2506.04651) | LLM-evolved code, 54% vs AlphaBeta | paper | Nothing (paid API) |
+| Guhe & Lascarides 2014, Keizer 2017 | Persuasion offers raised win rate vs humans | papers | Keep offers simple and fair-looking |
+| [Teuber 2009](https://www.catan.com/sites/default/files/2021-08/How%20Good%20Should%20an%20Artificial%20Intelligence%20in%20an%20Electronic%20Catan%20Game%20Be%3F.pdf) | Strong no-cheat AI made players say dice were rigged | essay | Show fairness, never target the human |
+| Colonist.io bots | Unpublished; trading reported exploitable | — | The trade-spammer test |
 
-No trained weights fit our rules and inputs, so none are reused. No Kaggle Catan bot found.
+No outside weights fit our rules. No Kaggle Catan bot.
 
 ## Evidence
 | Fact | Grade |
 |---|---|
-| Hard self-play: **1.34 games/s** (4p), 1.73 (3p) per Node process; Medium 7.1/s; 562 moves, 72 turns per 4p game | measured 12-15, laptop, 1 process, 40 s, throwaway script |
-| Hard decision 1.27 ms avg; engine `apply` ~0.06 ms per move; Hard evaluation 18–32 µs; full JSON copy of a state 0.3–0.7 ms (8 KB) | measured 12-15 |
-| Repo `catan-statistics` is **public** | measured (`gh repo view`) |
-| Actions, public repo: free standard runners, 4 CPU / 16 GB, 6 h per job, 20 jobs at once | documented ([runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [limits](https://docs.github.com/en/actions/reference/limits)) |
-| A runner core is about as fast as a laptop core | reasoned (measure in phase 0) |
+| Hard self-play **1.34 games/s** (4p), 1.73 (3p) per Node process; Medium 7.1/s; 562 moves, 72 turns per 4p game | measured 12-15, laptop, 1 process |
+| Hard decision 1.27 ms; `apply` ~0.06 ms; Hard eval 18–32 µs; JSON state copy 0.3–0.7 ms (8 KB) | measured 12-15 |
+| Repo `catan-statistics` public, Actions enabled, only the Pages workflow | measured 12-15 (`gh`) |
+| Laptop: Node v24.18.0, PyTorch 2.14.1+cpu, no GPU | measured 12-15 |
+| Actions (public repo): free, 4 CPU / 16 GB, 6 h a job, 20 jobs at once | documented ([runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [limits](https://docs.github.com/en/actions/reference/limits)) |
+| Runner core ≈ laptop core | reasoned; **not measured yet** (phase 0) |
 
 ## What exists today
-Easy / Medium / Hard (value function + one-turn look-ahead; 45.9% vs 3 old Hard). `tests/arena.js` (seats rotated, Wilson interval), `tests/ai-fair.test.js` (no peeking), `tests/ai-speed.js`. Engine is pure JSON; `E.view` hides hands. Note: discards are logged as counts only, so card counting must keep uncertainty.
+Easy / Medium / Hard (value function + one-turn look-ahead; 45.9% vs 3 old Hard). `tests/arena.js` (seats rotated, Wilson interval, `--procs` capped at 2, line 25), `tests/ai-fair.test.js`, `tests/ai-speed.js`. `E.view` hides hands; discards logged as counts only. `st.log` keeps 40 entries (engine.js 217); undo/reload rewind it. **Benchmark Hard** is being built on branch `benchmark`.
 
-## How Expert decides (the build)
-- **What it knows:** board, public log, own hand. **Card counting:** per opponent, a set of up to ~128 weighted possible hands, updated from every log line (production is public, builds show costs, trades, monopoly counts; steals and discards add uncertainty). Dev cards: unknown, sampled from what is left.
-- **Search:** sample ~8 worlds (opponent hands, deck order) from the beliefs; in each, list my turn plans (builds + bank trades + dev cards, as Hard does), keep the top ~6, look through the next dice roll and opponents' replies (Hard's fast policy), then score with the evaluator (hand-made in phase 1, network from phase 2). Average over worlds. Runs in a Web Worker with a time cap.
-- **Other decisions:** setup (search over the snake order), robber + steal (search; treats every seat alike, never "the human"), discard, free roads, monopoly / year of plenty, knight before the roll.
-- **Trading (phase 4):** *Answering:* accept only if my win chance rises **and** by at least as much as the partner's (stricter if the partner leads). *Proposing:* score each 1:1, 2:1, 1:2 offer by my gain × chance of acceptance (computers: known; humans: learned from what they declined this game). Max 2 offers a turn, as today. Spamming offers at Expert can't help: every offer is judged the same way.
-- **Network:** inputs per corner / edge / tile + per-player numbers; output one win chance per seat; player count as an input (3p and 4p in one net; 5–6p keep phase 1). Small MLP or board-graph net, ~100k–300k weights (0.1–0.3 MB int8), plain JS.
+## How Expert decides
+- **Sees only** `E.view(st)` for its seat. `ai-fair.test.js`'s `hide()` also blanks the stolen card `r` in the log (engine.js 473); the test must fail against a peeking Expert first.
+- **Card counting:** known cards + an unknown pool per opponent (production public, builds show costs, trades and monopoly counts; steals and discards feed the pool). Dev cards sampled from what is left. Tracker is **per game and per seat** (not a module variable), reads entries by `e.n`, detects gaps/rewinds and falls back to hand counts only until resynced. Phase 1 compares counting vs counts-only.
+- **Own copy:** `cloneLite` (ai.js 286) shares `deck`, `rolls`, `offer` with the live game; Expert uses its own `cloneSearch` that copies them.
+- **Search v1:** **4 worlds** sampled from beliefs × **top 4** turn plans (as Hard lists them), dice **expected** (not branched), opponents answered by a cheap "build what you can afford" rule (Hard's policy there ≈ 30 ms a line: too slow). Score = my `evalX` minus the best opponent's, until the net replaces it. Phase 0 measures cost per move and sets final depth.
+- **Fixed budget, same strength everywhere:** tests, Actions and the page use one fixed node budget, sized so an iPhone finishes in ≤ 1.5 s. The page's time cap is only a safety net (best move so far). Arena numbers = what Tim faces on his phone.
+- **Web Worker:** async move in `scheduleBots`, stale-state check, falls back to Hard on timeout/error, worker versioned `?v=N` with the engine.
+- **Other moves:** setup (search over snake order), robber + steal (search; all seats alike, never "the human"), discard, free roads, monopoly / year of plenty, knight before the roll.
+- **Trading v1:** Hard's offers and answers (`MAXOFF` 2) + "accept only if the partner gains less than me", wired explicitly (a new level falls to Medium's `answer` today, ai.js 579).
+- **Trading brain (phase 4):** accept only if my win chance rises by at least as much as the partner's (stricter if they lead). Propose 1:1, 2:1, 1:2 offers scored by gain × chance of acceptance (humans: learned from this game's declines). Max 2 a turn, today's look.
+- **Network:** per corner / edge / tile + per-player inputs, player count as input (3p and 4p one net; 5–6p keep v1 search); output one win chance per seat. ~100k–300k weights (0.1–0.3 MB int8), plain JS.
+- **Online:** Expert hidden from online rooms in v1 (app.js 1059 / adapter.js).
 
-## Derived inputs (hand-made features)
-Decision: give the network the raw state **and** the site's own numbers, reusing the exact code so the inputs match what the page shows. Exact facts can't mislead; Tim's weighted odds go in as an *opinion* the network may override.
-| Input | Code reused | Cost per position (laptop) |
-|---|---|---|
-| Production odds per player × resource (dice odds, robber) | `AI.prodOf` (js/ai.js) | 5.7 µs for 4 players (measured) |
-| Weighted odds (board scarcity) | `TrackerWeights.weights` (js/weights.js) | 1.6 µs (measured) |
-| "Mine" odds per player | `W.personal` + `W.openDots` (as app.js / advice.js) | 33 µs for 4 (measured, uncached); cache until a build changes it |
-| Port rates per resource | `E.rate` / `E.portsOf` | < 1 µs (reasoned) |
-| Longest-road lengths, army sizes, distance to each title | `st.roadLen`, `st.army` | ~0 (kept by engine) |
-| Road distance to best open corners | `distFrom` (js/ai.js) | ~5 µs per player (reasoned, part of the 18–32 µs evaluation) |
-| Hand counts, card-counted hand estimate, dev cards held | belief tracker | ~0 (updated per log line) |
-| Hard's own score of each seat (opinion) | `AI._x.evalX` | 18–32 µs per seat (measured) |
-Total ~60–150 µs per position on the laptop, ~3x on a phone (reasoned): fine for ~2,000 evaluations a move. Hard itself uses a different scarcity formula (`weights` in ai.js); the net gets Tim's weights.js numbers. **Ablation (phase 2):** same data and compute, net with vs without derived inputs; keep whichever wins the arena (≥ 2,000 games) and note training speed.
+## Derived inputs
+Decision: the net gets the raw state **and** the site's own numbers, from the exact same code. Exact facts can't mislead; Tim's weighted odds go in as an *opinion* the net may override.
+- Production odds per player × resource, `AI.prodOf`: 5.7 µs for 4 (measured).
+- Weighted odds, `TrackerWeights.weights` (weights.js): 1.6 µs (measured). Hard uses its own scarcity formula; the net gets Tim's.
+- "Mine" odds, `W.personal` + `W.openDots`: 33 µs for 4 uncached (measured); cache until a build.
+- Port rates `E.rate`/`E.portsOf` < 1 µs; road distance `distFrom` ~5 µs a player (reasoned); longest road, army, distance to titles, hand counts, counted hands ~0.
+- Hard's score of each seat, `AI._x.evalX`: 18–32 µs a seat (measured).
 
-## Options
-| | Option | Cost | How it fails |
-|---|---|---|---|
-| A | Auto-tune Hard's weights | 1 session | Small gain; a ceiling (Catanatron tried Bayesian tuning: "too slow and ineffective") |
-| B | Search + card counting, hand evaluator (Catanatron AlphaBeta, fair) | 2 sessions | +a few points only (53–47 in Catanatron) |
-| **C** | **B + value net trained by self-play league** | B + ~4 sessions + Actions hours | Net may not beat the hand evaluator; inputs must match exactly |
-| D | Pure RL policy (PPO), no search | Weeks of compute | Plateaus (Eli6th 65% wall; fastcatan PPO 14.5% vs alpha-beta; Catanatron's failures) |
-| E | Adopt an outside engine/net | License + rule mismatch | GPL / no license; our rules (discard counts, 5–6p, house rules) differ |
+Total ~60–150 µs a position on laptop, ~3x on phone (reasoned). **Ablation (phase 2):** with vs without, same data and compute; keep the arena winner (≥ 2,000 games).
 
-## Recommendation (ranked)
-1. **If only one thing is built, build B (phase 1)**: card counting + sampled-world look-ahead. It ships on its own and is the frame C needs.
-2. Then C (phases 2–3), then trading (phase 4).
-3. A only as a side quest; D and E not at all.
+## Knobs, styles, milestones (built in from phase 1)
+Cheap now, costly later. **What reaches the menu is Tim's call; nothing on the site changes from this.**
+- **Knobs:** `budget` (search size), `slip` (chance of the 2nd/3rd best move, scaled by how little it loses), `style`. Max difficulty = full budget, slip 0, neutral.
+- **Styles:** *aggressive* (robber, army, blocks the leader), *builder*, *trader* (offers more, accepts closer deals), *cautious/passive* (spends early, avoids conflict), *grudge* ("emotional": robs back whoever robbed it, same for every seat). Phase 1: weight nudges; phase 2+: a net input or small search bonus, never a change to the win-only reward. Styles join the league and the exploiter tests.
+- **Milestones, not every checkpoint:** ~5–8 in the repo, < 1 MB each: frozen Hard, v1, first net, gate-passing nets at big steps (~every 5 iterations), final. Others only as expiring Actions artifacts. `tests/ladder.js` plays milestones against each other. Milestones double as difficulty levels.
 
-## Review fixes (plan-reviewer, 2026-12-15; code claims spot-checked)
-**Blockers, settled before phase 0:**
-1. **Search cost.** Opponent replies by Hard's policy cost ~1.27 ms a decision × ~8 per turn × 3 opponents ≈ 30 ms per line; 8 worlds × 6 plans ≈ 1.5 s on the laptop before dice branching (~4.5 s on a phone). So v1 starts at **4 worlds × top 4 plans, dice expected (not branched), opponents replied to by a cheap "build what you can afford" rule**, and phase 0 measures cost per move and sets the final depth from that. Arena timing uses the measured per-move cost, not 50 ms.
-2. **Own state copy.** `cloneLite` (ai.js 286) shares `deck`, `rolls` and `offer` with the live game; an applied roll (`st.rolls[t]++`, engine.js 428) or a buy would corrupt the live dice chart and deck. Expert gets its own `cloneSearch` that copies those too.
-3. **Card counting from a 40-entry log.** `st.log` keeps 40 entries (engine.js 217), and undo/reload rewind it. The tracker is **per game and per seat** (keyed on the game, not a module variable), reads new entries by `e.n`, detects gaps/rewinds, and then falls back to "hand counts only" until it resyncs. Belief = known cards + an unknown pool per opponent (not 128 weighted hands); phase 1 compares counting vs counts-only.
-4. **Fairness hole.** Computers get the full state, and the full log shows the stolen card (`r`, engine.js 473). Expert is given **`E.view(st)` for its seat** only, and `ai-fair.test.js`'s `hide()` must also blank robber `r` in the log (test fails against a peeking Expert before it counts).
-5. **Repeatable tests.** Tests and Actions use a **fixed search budget** (node count); the time cap applies only in the page. **Same strength on every device:** the page uses the same fixed budget, sized so an iPhone finishes in ≤ 1.5 s; a laptop just finishes sooner. The time cap is only a safety net (it returns the best move found so far), so the arena numbers are the numbers Tim plays against on his phone.
+## Benchmark (Tim's real-world score)
+**Benchmark Hard** (branch `benchmark`): a fixed 10-game series on fixed deals, separate dice stream, turn position rotating, locked challenge settings, replays saved. Yardstick = Hard in his seat on the same deal (~300 games a deal). No optional games: to continue, play another full series. After each Expert milestone Tim plays the same series vs it: **those scores plus the challenge log are the human measure**, beside the ship rule, **not a blocking gate** (it needs his games).
 
-**Should-fix, now part of the plan:**
-6. **Tim's real table gate:** one Hard (and each exploiter) vs 3 Experts, upper bound **below 25%**, in addition to Expert vs 3 Hard.
-7. **v1 trading:** uses Hard's offers and answers (`MAXOFF` 2) plus "accept only if the partner gains less than me". Wired explicitly (today a new level falls to Medium's `answer`, ai.js 579).
-8. **Exploiters defined:** trade spammer = 3 offers a turn (the engine maximum), takes any accepted offer that helps it; robber-hater = always robs the Expert seat; 7-hoarder = never builds below 8 cards, to bait Expert's robber/discard logic. Each is compared against the same bot's rate vs 3 Hard.
-9. **5–6 players and house rules:** small arena at 6p and with `--rules` (friendly robber, 8 and 13 VP): speed cap met and not worse than Hard.
-10. **Online:** Expert hidden from online rooms in v1 (app.js 1059 / adapter.js would turn it into an empty or Medium seat).
-11. **Phone speed:** WebKit at 393 px still runs on the laptop CPU; one real iPhone timing via a benchmark link Tim opens.
-12. **Web Worker:** async move in `scheduleBots` with a stale-state check, fall back to Hard on timeout/error, worker script versioned with `?v=N` alongside the engine.
-13. **CI maths:** `arena.js` caps `--procs` at 2 (line 25); raise the cap for Actions (4 cores) and redo job-hours from measured speed.
-14. **Search score:** my `evalX` minus the best opponent's `evalX`, until the network (one win chance per seat) replaces it.
-
-**Cut:** CatBot from the phase 0–1 gates (Hard is already built on Catanatron's value function); keep the optional Catanatron bridge. Frozen Hard = one copied file, as in `tests/baseline-ai.js`.
-
-**Strength, revised (reasoned):** v1 **~26–29%** vs 3 frozen Hard (option B gave "a few points" in Catanatron); 4,000 games only show it clear of 25% at ~26.4%+, so the arena may need ~8,000. v3: **~30–38%** (Deep Catan gained 8–10 points head-to-head); the older 38–50% had no support. Phase 3 compute likely ~3x the estimate below (~1,200 CPU-hours).
-
-## Built for later: knobs, personalities, saved versions (Tim 2026-12-15)
-> Tim: "if we wanted to create a variety of AI's like a easy, medium, or hard (max difficulty) AI, or even different personality types (agressive, emotional, passive, etc. to maybe be on their own or even go along with the difficulty ... Also, I think maybe saving the AI periodically (don't save like 50, just a few) so we can see our progress in development and also use them later"
-
-Built in from phase 1 (cheap now, costly to retrofit); **what reaches the menu is Tim's call later, nothing changes on the site from this:**
-- **One Expert, three knobs:** `budget` (how far it searches), `slip` (chance of picking the 2nd/3rd best move, scaled by how little it loses), `style` (a small set of weight nudges). Max difficulty = full budget, slip 0, neutral style. Lower settings give an easier ladder from the same brain.
-- **Styles (first set):** *aggressive* (robber and army first, blocks the leader hard), *builder* (expansion and roads), *trader* (offers more, accepts closer deals), *cautious/passive* (spends early to avoid 7s, avoids conflict), *grudge* ("emotional": robs back whoever robbed it last; applies to every seat alike, so it never targets the human). Phase 1 = weight nudges on the hand evaluator; phase 2+ = a style input to the network or a small bonus on the search score, never a change to the win-only training reward.
-- **Styles also help training:** they join the phase-3 league as varied opponents and as extra exploiter tests.
-- **Saved versions (milestones, not every checkpoint):** keep ~5–8 in the repo, < 1 MB each: frozen Hard, v1, the first net, and each net that passes a phase-3 gate at a big step (kept every ~5 iterations, plus the final). Other checkpoints live only as Actions artifacts (they expire). A `tests/ladder.js` run plays the milestones against each other for a strength-over-time table in `docs/ai-strength.md`. The same milestones are ready-made difficulty levels.
-- **Gate impact:** ship gates are measured at max difficulty, neutral style. Each style must still beat Hard (no gate beyond that).
-
-## Tracking: game data and difficulty over time (Tim 2026-12-15)
-> Tim: "how do you think building these Ai and whatnot affects tracking the game data ... This is also valuable so that we can measure the change in difficulty between the AI over time."
-
-**Today (read from code 12-15):** the `_profile` kit 2.0 (js/profile.js) keeps one record per game in localStorage only: level (`l`), opponents' levels (`o`), players, seat, variant, seed, challenge flag, result, time played. Catan has Elo off (`elo: false`, app.js 1478). **Gap:** a level is just a name, so when Expert improves (v1 → net → later nets) its games all land under "expert" and the change in difficulty is invisible.
-
-**Plan:**
-1. **Version tag on every game.** Each computer seat records a build tag, e.g. `expert@v1.0/b400/s0/neutral` (milestone, budget, slip, style); Easy/Medium/Hard get `hard@2026-12`. New optional field in the game record (`b`, per seat). This is a change in the **`_profile` kit** (shared by every game, additive: old records stay valid), bumped and copied to games as the kit rules say. Level ids stay stable, so My stats keeps working.
-2. **Two scoreboards, kept apart:**
-   - **Computer vs computer (measured, exact):** every arena and the milestone ladder (`tests/ladder.js`) write a JSON file per run (`docs/strength/<date>-<build>.json`: build, opponents, games, wins per seat, 95% interval, seed range, commit) and one line to the table in `docs/ai-strength.md`. From these, one **rating per build** (Elo-style, fixed anchor: frozen Hard = 1500), so "v2 is +80 over v1" is a measured number.
-   - **Tim vs computer (real world):** his game log split by build tag: win rate and fair-share comparison per build, challenge games counted separately. This is the only measure of "can a human keep a winning record".
-3. **Difficulty knobs measured too:** each shipped knob setting (easier levels, styles) gets its own ladder rating, so "Medium" means a measured strength, not a guess.
-4. **Data safety:** Tim 12-15: "I really don't want any data being deleted ... I don't want to manually export/backup data". Automatic cloud copy under his Google account for every game: `_profile/docs/cloud-backup-plan.md`.
-5. **Full replays of games vs Expert (added 12-15, Tim asked whether everything about a game is saved).** Today only a ~170-byte summary is kept per game (gamelog.js `details`: players, seat, levels, rules, scores, turns, towns/cities/roads, knights, cards collected, dice luck, robber hits, trades); the board, dice and moves are gone when the game ends, and Catan doesn't even pass the seed (`sd`) it has a slot for. Plan: for every finished game with an Expert seat, keep a **replay** = rules + seed + build tags + the list of actions (engine is deterministic from seed + actions, so the whole game can be rebuilt). Est. ~3–8 KB a game (reasoned: ~560 moves, compact codes); **Storage (12-15):** not localStorage. Every game site is on the one origin `timothyhadfield.github.io`, so they all share one ~5 MB localStorage, and the summary logs already live there (Catan's cap alone is 3,000 × ~170 B ≈ 0.5 MB). Replays go in **IndexedDB** (Safari allows far more per site, a share of the phone's free disk), packed small (~1–3 KB a game), with `navigator.storage.persist()` requested; keep all challenge games and the latest ~2,000 others. 1,000 games ≈ 3 MB (reasoned). Safari wipes a site's stored data after 7 days without a visit unless the site is opened from the Home Screen. Tim 12-15: no data may ever be lost and no manual export: replays and logs get an automatic cloud copy, plan in `_profile/docs/cloud-backup-plan.md`. Uses: (a) replay the games Tim won to find what beat it (feeds the exploiter tests), (b) per-build record with exact positions, (c) later, optional training data from human games (the plan currently says no human data; that stays until Tim decides). Included in export/import.
-6. **Not decided (Tim's call, plainest default until then):** how any of this shows on the site. Default: nothing new on screen; the data is recorded so a "strength over time" view can be built later.
+## Tracking
+**Today (code, 12-15):** `_profile` kit 2.0 keeps one localStorage record per game (levels, players, seat, variant, seed, challenge flag, result, time) plus a ~170-byte summary (gamelog.js `details`). Elo off (app.js 1478). Board, dice and moves are lost; Catan doesn't pass the seed (`sd`). Every Expert version lands under "expert".
+1. **Build tag per computer seat**, e.g. `expert@v1.0/b400/s0/neutral` (milestone/budget/slip/style), `hard@2026-12`. Optional field `b`, added in the **`_profile` kit** (shared, additive), copied per kit rules. Level ids unchanged.
+2. **Two scoreboards:** *computer vs computer* (measured): each arena/ladder run writes `docs/strength/<date>-<build>.json` (build, opponents, games, wins per seat, 95% interval, seeds, commit) + a line in `docs/ai-strength.md`; Elo-style rating per build and per shipped knob setting, frozen Hard = 1500. *Tim vs computer*: his log by build tag vs fair share; challenge and benchmark games separate.
+3. **Replays** of every game with an Expert seat and every benchmark game: rules + seed + build tags + actions (engine rebuilds the game). In **IndexedDB** (all game sites share one ~5 MB localStorage on `timothyhadfield.github.io`), ~1–3 KB a game packed (reasoned), `navigator.storage.persist()`, keep all challenge/benchmark games + latest ~2,000 others. In export/import. Uses: find what beat it, per-build record, maybe training data later (no human data until Tim decides).
+4. **No loss, no manual export:** Safari wipes data after 7 days unvisited unless opened from the Home Screen, so logs and replays get an automatic cloud copy: `_profile/docs/cloud-backup-plan.md`.
+5. **How it shows on the site:** Tim's call; default nothing new on screen.
 
 ## Phases (each ships on its own, or ships nothing)
-**0. Bench.** Freeze today's Hard (`tests/hard-2026-12.js`). Test-only bots: Catanatron-style ("CatBot", our own JS from its feature list), exploiters (trade spammer that sends every offer and takes the best; robber-hater that always hits Expert; 7-hoarder). Arena gets mixed tables + `.github/workflows/arena.yml` (matrix over seed ranges, ≤ 10 jobs, merged report). *Done when:* frozen Hard vs 3 frozen Hard on Actions, 4,000 games, interval covers 25%; runner speed measured.
+**Ship rule (max difficulty, neutral):** 95% interval clear of fair share vs 3 frozen Hard, **and** real-table gate: one Hard (and each exploiter) vs 3 Experts, upper bound **< 25%**. Each style must still beat Hard. Human measure beside it: benchmark + challenge log.
 
-**1. Expert v1 (option B).** *Done when:* 4p ≥ 4,000 games vs 3 frozen Hard, lower bound > 25% (target ≥ 33%); 3p ≥ 3,000 games, lower bound > 33.3%; vs 3 CatBot lower bound > 25%; no exploiter beats its own baseline rate by a clear interval; `ai-fair` test passes for Expert; ≤ 1.5 s per move (95th percentile) in WebKit at 393 px in a Worker.
+**0. Bench.** Freeze Hard as one file (`tests/hard-2026-12.js`, like `tests/baseline-ai.js`). Test bots: CatBot; *trade spammer* (3 offers a turn, the engine max, takes any accepted offer that helps), *robber-hater* (always robs Expert), *7-hoarder* (never builds below 8 cards), each vs its own rate vs 3 Hard. Raise the `--procs` cap for Actions; mixed tables; `.github/workflows/arena.yml` (seed-range matrix, ≤ 10 jobs, merged report). *Done when:* frozen Hard vs 3 frozen Hard, 4,000 games on Actions, interval covers 25%; runner speed and Expert cost per move measured.
 
-**2. Value net.** Data: ~200k mixed-table games (Hard, Expert v1, CatBot) on Actions, label = who won only. Trainer: PyTorch CPU on the runner or laptop; weights exported to JS; a test checks JS and PyTorch outputs match. Ablation of derived inputs. *Done when:* net predicts winners better (log-loss, held-out games) than `js/winodds.js`; Expert v2 beats v1 head-to-head (≥ 4,000 games, interval clear) and still clears phase 1's bars.
+**1. Expert v1 (option B).** *Done when:* 4p ≥ 4,000 games vs 3 frozen Hard, lower bound > 25% (target ≥ 33%; at the expected 26–29%, ~8,000 games); 3p ≥ 3,000 games, lower bound > 33.3%; real-table gate; no exploiter beats its baseline by a clear interval; `ai-fair` passes; 6p and `--rules` (friendly robber, 8 and 13 VP) small arenas meet speed and are not worse than Hard; ≤ 1.5 s a move (95th pct) in WebKit at 393 px in a Worker, plus one real iPhone timing from a speed-test page Tim opens. CatBot is not a phase 0–1 gate (Hard already uses Catanatron's value function).
 
-**3. Self-play league (Expert Iteration).** Search + net play; net learns the search's values and the final winner. Opponents: 50% latest, 20% older snapshots, 15% frozen Hard, 10% CatBot, 5% exploiters. Reward = win only. Milestones saved (see "Built for later"), other checkpoints as expiring Actions artifacts. Each iteration ~5,000 games. *Gate per net:* beats the previous best (≥ 2,000 games) **and** not worse vs frozen Hard, CatBot and exploiters. *Done when:* no gate passes for 3 iterations in a row; ship the best.
+**2. Value net.** ~200k mixed-table games (Hard, v1, CatBot) on Actions, label = winner only. PyTorch CPU (runner or laptop), weights to JS, a test checks JS = PyTorch. Derived-inputs ablation. *Done when:* lower log-loss than `js/winodds.js` on held-out games; v2 beats v1 (≥ 4,000 games, interval clear) and clears phase 1's bars.
 
-**4. Trading brain.** *Done when:* Expert with trades beats Expert without (≥ 4,000 games, Hard seats trading); the trade spammer gains nothing from spamming (its win rate within interval of a non-spamming copy); offers stay ≤ 2 a turn.
+**3. Self-play league (Expert Iteration).** Net learns the search's values and the winner. Opponents: 50% latest, 20% older snapshots, 15% frozen Hard, 10% CatBot, 5% exploiters (styles mixed in). Win-only reward. ~5,000 games an iteration. *Gate per net:* beats the previous best (≥ 2,000 games) and not worse vs frozen Hard, CatBot, exploiters. *Done when:* no gate passes 3 iterations running; ship the best.
 
-**Optional:** Catanatron stdio bridge: Expert (trades off) vs real Catanatron AlphaBeta in its own engine, as an outside check.
+**4. Trading brain.** *Done when:* with trades beats without (≥ 4,000 games, Hard seats trading); the spammer gains nothing (within interval of a non-spamming copy); ≤ 2 offers a turn.
 
-## Training time on GitHub Actions (reasoned from measured speeds)
-- Phase 2 data: 200k Hard-speed games ÷ (1.34/s × 4 processes) ≈ 10 job-hours → one wave of 10 jobs × ~1 h.
-- Search games (Expert at ~50 ms a decision for all seats): ~28 s a game → ~3,000 games per 6-h job. One phase-3 iteration (5,000) ≈ 10 jobs × 1 h; 20 iterations ≈ 400 CPU-hours ≈ 2–3 weeks at a few waves a week.
-- An Expert arena (4,000 games at the real time cap) ≈ 20 CPU-hours → 10 jobs × 2 h.
-- Data stays in the job; only weights (< 1 MB) and reports are kept.
+**Optional:** Catanatron stdio bridge, Expert (trades off) vs real AlphaBeta, as an outside check.
+
+## Compute (reasoned from measured laptop speeds)
+- Phase 2 data: 200k ÷ (1.34/s × 4 processes a job) ≈ 10 job-hours.
+- Search games use the measured cost of the fixed budget. First estimate (50 ms a decision): ~400 CPU-hours for 20 iterations; review: **~3x, ~1,200 CPU-hours** (≈ 300 job-hours, 2–3 full waves of 20 × 6 h).
+- An Expert arena (4,000 games) ≈ 60 CPU-hours at ~3x (≈ 15 job-hours); double for 8,000.
+- Only weights and reports leave the job.
+
+## Options (ranked)
+**B** search + card counting, hand evaluator (2 sessions; a few points, 53–47 in Catanatron): first, ships alone, frame for C. **C** = B + self-play net (+~4 sessions + Actions; net may not beat the hand evaluator): phases 2–3, then trading. **A** auto-tune Hard (Catanatron: "too slow and ineffective"): side quest only. **D** pure PPO (plateaus: Eli6th 65%, fastcatan 14.5%) and **E** outside engine/net (GPL / no license, rules differ): no.
 
 ## Expected strength (reasoned)
-v1: ~26–29% vs 3 frozen Hard. v3: ~30–38% (revised after review; was 30–35% / 38–50%). Against humans: unknown until Tim's challenge log; dice luck means even a much better player loses many single games.
+v1 **~26–29%** vs 3 frozen Hard (B gave "a few points" in Catanatron); 4,000 games show it clear of 25% only at ~26.4%+. v3 **~30–38%** (Deep Catan gained 8–10 points head-to-head; the older 30–35% / 38–50% had no support). Vs humans: unknown until the benchmark and challenge log.
 
 ## How this could be wrong
-- **Luck caps it:** the hard part is "no human beats fair share long run", which only the challenge log can show.
-- **Nets may not beat the hand evaluator** (Catanatron, fastcatan both saw this). Phase 1 still ships.
+- **Luck caps it:** only Tim's games can show no human beats fair share long run.
+- **Nets may not beat the hand evaluator** (Catanatron, fastcatan). Phase 1 still ships.
 - **Card-counting errors** after unseen discards and steals may mislead the search.
-- **Arena vs bots ≠ vs humans:** humans trade differently; trading rules are tuned only on bots and exploiters.
-- **Runner and phone speed** are estimates until measured.
+- **Bots ≠ humans:** trading tuned only on bots.
+- **Runner and phone speed** unmeasured.
 
 ## Deliberately NOT planned
-Copying GPL, noncommercial or unlicensed code into the site. Learning trades end-to-end. PPO-only. LLM agents or paid APIs. Human game data. Kaggle GPU. ONNX runtime in the page (size). A net for 5–6 players. Expert in online rooms (later). Changing Easy/Medium/Hard. Chat-style negotiation.
+Copying GPL, noncommercial or unlicensed code. Learning trades end-to-end. PPO-only. LLM agents or paid APIs. Human game data. Kaggle (Tim declined). ONNX in the page. A net for 5–6p. Expert online (later). Changing Easy/Medium/Hard. Chat-style negotiation.
 
-## Questions for Tim (recommended answers)
-a. Name the new level "Expert"? · recommended: yes.
-b. Expert's trade offers look exactly like today's computer offers (same picture, at most 2 a turn)? · recommended: yes.
-c. Credits in the repo only (a NOTICE naming Catanatron, Deep Catan, Eli6th etc. as design sources), nothing on the site? · recommended: yes.
-d. Should several Expert computers ever gang up on the human? · recommended: **no**: every seat is treated alike (Teuber's rule; keeps it trustworthy).
-e. Go on phases 0–1? · waiting for your "go".
+## Questions for Tim
+a. Name it "Expert"? · **answered: yes.**
+b. Trade offers look like today's (same picture, ≤ 2 a turn)? · **answered: yes.**
+c. Credits in the repo only (NOTICE naming Catanatron, Deep Catan, Eli6th etc.)? · **answered: yes.**
+d. Experts ever gang up on the human? · **answered: no**, every seat alike.
+e. Go on phases 0–1? · **answered: go given 12-15.**
+f. Which knobs/styles reach the menu, and how tracking shows on the site? · open; default nothing new on screen.
