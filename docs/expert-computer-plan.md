@@ -112,6 +112,20 @@ Built in from phase 1 (cheap now, costly to retrofit); **what reaches the menu i
 - **Saved versions (milestones, not every checkpoint):** keep ~5–8 in the repo, < 1 MB each: frozen Hard, v1, the first net, and each net that passes a phase-3 gate at a big step (kept every ~5 iterations, plus the final). Other checkpoints live only as Actions artifacts (they expire). A `tests/ladder.js` run plays the milestones against each other for a strength-over-time table in `docs/ai-strength.md`. The same milestones are ready-made difficulty levels.
 - **Gate impact:** ship gates are measured at max difficulty, neutral style. Each style must still beat Hard (no gate beyond that).
 
+## Tracking: game data and difficulty over time (Tim 2026-12-15)
+> Tim: "how do you think building these Ai and whatnot affects tracking the game data ... This is also valuable so that we can measure the change in difficulty between the AI over time."
+
+**Today (read from code 12-15):** the `_profile` kit 2.0 (js/profile.js) keeps one record per game in localStorage only: level (`l`), opponents' levels (`o`), players, seat, variant, seed, challenge flag, result, time played. Catan has Elo off (`elo: false`, app.js 1478). **Gap:** a level is just a name, so when Expert improves (v1 → net → later nets) its games all land under "expert" and the change in difficulty is invisible.
+
+**Plan:**
+1. **Version tag on every game.** Each computer seat records a build tag, e.g. `expert@v1.0/b400/s0/neutral` (milestone, budget, slip, style); Easy/Medium/Hard get `hard@2026-12`. New optional field in the game record (`b`, per seat). This is a change in the **`_profile` kit** (shared by every game, additive: old records stay valid), bumped and copied to games as the kit rules say. Level ids stay stable, so My stats keeps working.
+2. **Two scoreboards, kept apart:**
+   - **Computer vs computer (measured, exact):** every arena and the milestone ladder (`tests/ladder.js`) write a JSON file per run (`docs/strength/<date>-<build>.json`: build, opponents, games, wins per seat, 95% interval, seed range, commit) and one line to the table in `docs/ai-strength.md`. From these, one **rating per build** (Elo-style, fixed anchor: frozen Hard = 1500), so "v2 is +80 over v1" is a measured number.
+   - **Tim vs computer (real world):** his game log split by build tag: win rate and fair-share comparison per build, challenge games counted separately. This is the only measure of "can a human keep a winning record".
+3. **Difficulty knobs measured too:** each shipped knob setting (easier levels, styles) gets its own ladder rating, so "Medium" means a measured strength, not a guess.
+4. **Data safety:** the game log is localStorage only (it can be lost if Safari clears site data). The kit already has export/import; nothing new is built for this now; flag to Tim if his log becomes the scoreboard.
+5. **Not decided (Tim's call, plainest default until then):** how any of this shows on the site. Default: nothing new on screen; the data is recorded so a "strength over time" view can be built later.
+
 ## Phases (each ships on its own, or ships nothing)
 **0. Bench.** Freeze today's Hard (`tests/hard-2026-12.js`). Test-only bots: Catanatron-style ("CatBot", our own JS from its feature list), exploiters (trade spammer that sends every offer and takes the best; robber-hater that always hits Expert; 7-hoarder). Arena gets mixed tables + `.github/workflows/arena.yml` (matrix over seed ranges, ≤ 10 jobs, merged report). *Done when:* frozen Hard vs 3 frozen Hard on Actions, 4,000 games, interval covers 25%; runner speed measured.
 
