@@ -21,11 +21,11 @@ function playTo(st, stop, rng) { while (st.phase !== 'over' && !stop(st)) { cons
 const seats = n => Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: 'hard' }));
 
 test('JS forward = PyTorch on the same records (shipped weights)', () => {
-  assert.strictEqual(CHECK.recBytes, D.REC, 'record layout');
+  assert.ok([D.REC, D.REC1].includes(CHECK.recBytes), 'record layout (version 2, or version 1 before phase 3)');
   assert.ok(CHECK.records.length >= 10);
   let worst = 0;
   CHECK.records.forEach((b64, i) => {
-    const rec = D.read(Buffer.from(b64, 'base64'), 0), ch = NET.forward(rec, W);
+    const rec = D.read(Buffer.from(b64, 'base64'), 0, CHECK.recBytes), ch = NET.forward(rec, W);
     let s = 0;
     for (let k = 0; k < rec.n; k++) { worst = Math.max(worst, Math.abs(ch[k] - CHECK.chances[i][k])); s += ch[k]; }
     assert.ok(Math.abs(s - 1) < 1e-9);

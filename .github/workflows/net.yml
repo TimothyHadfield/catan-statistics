@@ -34,8 +34,10 @@ jobs:
             const per = Math.ceil(games / jobs), parts = [];
             for (let a = 0, i = 0; a < games; a += per, i++) parts.push({ i, from: a, to: Math.min(games, a + per) });
             const cfg = { seed: String(parseInt(c.seed, 10) || 7001), xfrac: String(c.xfrac ?? 0.1), p3: String(c.p3 ?? 0.3), epochs: String(c.epochs || 8),
-              dataRun: String(c.dataRun || ""), extra: String(c.trainArgs || "") };
-            const train = (c.derived || [1, 0]).map(d => ({ derived: d }));
+              dataRun: String(c.dataRun || ""), extra: String(c.trainArgs || ""), league: String(c.league || ""), ps: String(c.ps ?? 0.045), pme: String(c.pme ?? 0.5) };
+            // phase 3: "variants": [{"name": "a", "args": "--qmix 0.3"}] (derived inputs on); else one per "derived" value
+            const train = c.variants ? c.variants.map(v => ({ derived: 1, name: String(v.name), args: String(v.args || "") }))
+              : (c.derived || [1, 0]).map(d => ({ derived: d, name: "d" + d, args: "" }));
             fs.appendFileSync(e.GITHUB_OUTPUT, "matrix=" + JSON.stringify(games ? parts : [{ i: -1, from: 0, to: 0 }]) + "\ncfg=" + JSON.stringify(cfg) +
               "\nplay=" + (games ? "yes" : "no") + "\ntrain=" + JSON.stringify(train) + "\n");
             console.log(JSON.stringify(cfg), parts.length, "jobs");
@@ -45,9 +47,10 @@ jobs:
     needs: plan
     if: needs.plan.outputs.play == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
@@ -60,12 +63,15 @@ jobs:
           SEED: ${{ fromJSON(needs.plan.outputs.cfg).seed }}
           XFRAC: ${{ fromJSON(needs.plan.outputs.cfg).xfrac }}
           P3: ${{ fromJSON(needs.plan.outputs.cfg).p3 }}
+          LEAGUE: ${{ fromJSON(needs.plan.outputs.cfg).league }}
+          PS: ${{ fromJSON(needs.plan.outputs.cfg).ps }}
+          PME: ${{ fromJSON(needs.plan.outputs.cfg).pme }}
         run: |
           P=$(nproc); A=${{ matrix.part.from }}; B=${{ matrix.part.to }}; S=$(( (B - A + P - 1) / P ))
           mkdir -p out
           for k in $(seq 0 $((P - 1))); do
             F=$((A + k * S)); T=$((F + S)); [ $T -gt $B ] && T=$B; [ $F -ge $T ] && continue
-            node tools/net-data.js --from $F --to $T --seed "$SEED" --xfrac "$XFRAC" --p3 "$P3" --out out/d-${{ matrix.part.i }}-$k.bin > out/log-$k.txt &
+            node tools/net-data.js --from $F --to $T --seed "$SEED" --xfrac "$XFRAC" --p3 "$P3" --ps "$PS" --pme "$PME" ${LEAGUE:+--league "$LEAGUE"} --out out/d-${{ matrix.part.i }}-$k.bin > out/log-$k.txt &
           done
           wait
           tail -n 1 out/log-*.txt | cut -c1-400
@@ -81,9 +87,10 @@ jobs:
     needs: [plan, play]
     if: always() && needs.plan.result == 'success' && (needs.play.result == 'success' || needs.play.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         t: ${{ fromJSON(needs.plan.outputs.train) }}
     steps:
@@ -104,13 +111,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: for id in $(echo "${{ fromJSON(needs.plan.outputs.cfg).dataRun }}" | tr ',' ' '); do gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'netdata-*' -D "data/run-$id"; done
-      - name: Train (derived inputs = ${{ matrix.t.derived }})
+      - name: Train ${{ matrix.t.name }} (derived inputs = ${{ matrix.t.derived }})
         run: |
           du -sh data; nproc; free -g
-          python tools/net-train.py data --derived ${{ matrix.t.derived }} --epochs ${{ fromJSON(needs.plan.outputs.cfg).epochs }} --threads $(nproc) --out out/net-d${{ matrix.t.derived }} ${{ fromJSON(needs.plan.outputs.cfg).extra }}
-          cat out/net-d${{ matrix.t.derived }}.json >> "$GITHUB_STEP_SUMMARY"
+          python tools/net-train.py data --derived ${{ matrix.t.derived }} --epochs ${{ fromJSON(needs.plan.outputs.cfg).epochs }} --threads $(nproc) --out out/net-${{ matrix.t.name }} ${{ fromJSON(needs.plan.outputs.cfg).extra }} ${{ matrix.t.args }}
+          cat out/net-${{ matrix.t.name }}.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: net-d${{ matrix.t.derived }}
+          name: net-${{ matrix.t.name }}
           path: out/
           retention-days: 90
