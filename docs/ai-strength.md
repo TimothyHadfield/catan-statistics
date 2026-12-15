@@ -64,8 +64,41 @@ Fair play: `tests/ai-fair.test.js` replays Hard decisions with other players' ca
 cards, the deck order and the seed scrambled: no decision changed (and a deliberately peeking computer is caught).
 
 Arena tools: `node tests/arena.js <games> <players> [--cand f:lvl] [--base f:lvl] [--seed n]`,
-`node tests/arena-stats.js` (what each computer does per game), `node tests/ai-speed.js`. Tuning knobs can be
+`node tests/arena-stats.js` (what each computer does per game), `node tests/ai-speed.js`. Since 2026-12-15 also
+`--table "f:lvl,f:lvl*3"` (mixed seats), `--target k`, `--procs` up to 32, `--range a b --json out.json` (one slice,
+raw sums), `node tests/arena-merge.js <files or folder> [--out f] [--md f]`, and the Actions workflow
+`arena.yml` (Run workflow, or push a branch `arena-run/<name>` holding `.github/arena-run.json`). Tuning knobs can be
 overridden in Node only with env `CATAN_X='{"X":{...},"S":{...}}'`.
+
+## 4b. Expert bench, phase 0 (2026-12-15, GitHub Actions, `.github/workflows/arena.yml`, seed 1)
+Yardstick: **frozen Hard** `tests/hard-2026-12.js` (= js/ai.js Hard at 2f02772; `tests/hard-frozen.test.js`
+checks move-for-move equality). Exploiter bots in `tests/bots/` = frozen Hard + one habit. Every row: 4 players,
+same 500 boards x 4 rotations (games 0..1999 of seed 1 are the same boards in every row). Full JSON (commit,
+seeds, wins per entry and per seat, intervals, speed): `docs/strength/2026-12-15-*.json`.
+
+| Table (entry 0 vs 3 frozen Hard) | Games | Entry 0 wins | 95% interval | Notes |
+|---|---|---|---|---|
+| Frozen Hard x 4 (arena check) | 4,000 | 25.0% | 23.7-26.4% | every entry exactly 25.0% (see below) |
+| Trade spammer (3 offers a turn) | 2,000 | 23.2% | 21.4-25.0% | Hard accepts few of its offers |
+| Robber-hater (always robs entry 1) | 2,000 | 23.4% | 21.5-25.3% | its target falls to **15.1%** (13.6-16.7%); the two others rise to 31.4% / 30.2% |
+| 7-hoarder (never builds below 8 cards) | 2,000 | 6.3% | 5.3-7.5% | the others 32.1 / 31.3 / 30.3% |
+
+- **Why exactly 25.0%:** Hard is deterministic and each board is played once per rotation, so four identical
+  computers play the same game four times and each entry wins exactly one of the four. It proves the rotation and
+  the bookkeeping, nothing more. The real seat check is by **seat position** (seat 0 places first):
+  28.3% (26.9-29.7%), 23.3% (22.0-24.6%), 24.9% (23.6-26.3%), 23.5% (22.2-24.8%): a first-seat edge of ~3 points,
+  which the rotation cancels for every computer.
+- **What a robber-hater does to its target** is the number the Expert must survive in phase 1 (target at 15.1%
+  is 10 points under fair share with 3 frozen Hard around it).
+- **Speed:** Actions runner (4 cores, mixed AMD EPYC / Intel Xeon) **3.4-4.4 games/s per process** (frozen Hard,
+  4p; 4,000 games = 10 jobs x 4 processes, slowest job 37 s, 1,190 CPU-s in all). Same 400 games (0..399) on the laptop
+  (Ryzen 5 PRO 5675U, 2 processes, another builder's job also running): 2.57 games/s per process vs 3.96 on that
+  runner job, identical results: **a runner process is ~1.5x a laptop process** (the plan had assumed ~1x).
+- **Expert cost probe** (`node tests/expert-cost-probe.js`, ROUGH PROTOTYPE, laptop, 6 games, 973 mid-game
+  decisions): 4 sampled worlds x top 4 Hard moves, expected dice, opponents "build what you can afford", score =
+  my evalX minus the best opponent's: **3.6 ms a decision on average** (median 2.5, 95th pct 8.2, max 15);
+  9.2 lines a decision (many turns have fewer than 4 options). Hard self-play: 68 main-phase decisions per seat
+  per game (142 of all kinds). The plan's 150 ms assumption is ~40x too high for this shape.
 
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
