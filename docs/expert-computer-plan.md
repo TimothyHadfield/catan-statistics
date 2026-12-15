@@ -7,7 +7,7 @@
 - 2026-12-15: "I'm curious ... if using derived data or information about the game is very useful when training an AI ... in our catan game I used Odds to better get an idea of what position is good and then I also used wheighted odds for an even better idea?"
 - Earlier: "using other github code is a useful process for going very far without much more."
 
-**Status:** NOTHING IS BUILT. Game #8 of `manager-data/board-games-ai-plan.md`; its shared rule applies. Reading taken: in a 4-player game a "winning record" means winning more than the fair share (25%).
+**Status:** NOTHING IS BUILT · reviewed by plan-reviewer 2026-12-15 (verdict "ready after fixes"); fixes folded in below under **Review fixes**, which overrule older lines where they conflict. Game #8 of `manager-data/board-games-ai-plan.md`; its shared rule applies. Reading taken: in a 4-player game a "winning record" means winning more than the fair share (25%).
 
 ## Answer
 Build Expert in three layers on our own JS engine: (1) card counting + a short look-ahead over sampled hidden hands (Catanatron's best idea, made fair), (2) a small value network that predicts who wins, fed the raw board **and** the site's own odds numbers, (3) self-play training on free GitHub Actions against a mixed league, with trading judged by the same network. Take designs from others, not code.
@@ -79,6 +79,29 @@ Total ~60–150 µs per position on the laptop, ~3x on a phone (reasoned): fine 
 2. Then C (phases 2–3), then trading (phase 4).
 3. A only as a side quest; D and E not at all.
 
+## Review fixes (plan-reviewer, 2026-12-15; code claims spot-checked)
+**Blockers, settled before phase 0:**
+1. **Search cost.** Opponent replies by Hard's policy cost ~1.27 ms a decision × ~8 per turn × 3 opponents ≈ 30 ms per line; 8 worlds × 6 plans ≈ 1.5 s on the laptop before dice branching (~4.5 s on a phone). So v1 starts at **4 worlds × top 4 plans, dice expected (not branched), opponents replied to by a cheap "build what you can afford" rule**, and phase 0 measures cost per move and sets the final depth from that. Arena timing uses the measured per-move cost, not 50 ms.
+2. **Own state copy.** `cloneLite` (ai.js 286) shares `deck`, `rolls` and `offer` with the live game; an applied roll (`st.rolls[t]++`, engine.js 428) or a buy would corrupt the live dice chart and deck. Expert gets its own `cloneSearch` that copies those too.
+3. **Card counting from a 40-entry log.** `st.log` keeps 40 entries (engine.js 217), and undo/reload rewind it. The tracker is **per game and per seat** (keyed on the game, not a module variable), reads new entries by `e.n`, detects gaps/rewinds, and then falls back to "hand counts only" until it resyncs. Belief = known cards + an unknown pool per opponent (not 128 weighted hands); phase 1 compares counting vs counts-only.
+4. **Fairness hole.** Computers get the full state, and the full log shows the stolen card (`r`, engine.js 473). Expert is given **`E.view(st)` for its seat** only, and `ai-fair.test.js`'s `hide()` must also blank robber `r` in the log (test fails against a peeking Expert before it counts).
+5. **Repeatable tests.** Tests and Actions use a **fixed search budget** (node count); the time cap applies only in the page.
+
+**Should-fix, now part of the plan:**
+6. **Tim's real table gate:** one Hard (and each exploiter) vs 3 Experts, upper bound **below 25%**, in addition to Expert vs 3 Hard.
+7. **v1 trading:** uses Hard's offers and answers (`MAXOFF` 2) plus "accept only if the partner gains less than me". Wired explicitly (today a new level falls to Medium's `answer`, ai.js 579).
+8. **Exploiters defined:** trade spammer = 3 offers a turn (the engine maximum), takes any accepted offer that helps it; robber-hater = always robs the Expert seat; 7-hoarder = never builds below 8 cards, to bait Expert's robber/discard logic. Each is compared against the same bot's rate vs 3 Hard.
+9. **5–6 players and house rules:** small arena at 6p and with `--rules` (friendly robber, 8 and 13 VP): speed cap met and not worse than Hard.
+10. **Online:** Expert hidden from online rooms in v1 (app.js 1059 / adapter.js would turn it into an empty or Medium seat).
+11. **Phone speed:** WebKit at 393 px still runs on the laptop CPU; one real iPhone timing via a benchmark link Tim opens.
+12. **Web Worker:** async move in `scheduleBots` with a stale-state check, fall back to Hard on timeout/error, worker script versioned with `?v=N` alongside the engine.
+13. **CI maths:** `arena.js` caps `--procs` at 2 (line 25); raise the cap for Actions (4 cores) and redo job-hours from measured speed.
+14. **Search score:** my `evalX` minus the best opponent's `evalX`, until the network (one win chance per seat) replaces it.
+
+**Cut:** CatBot from the phase 0–1 gates (Hard is already built on Catanatron's value function); keep the optional Catanatron bridge. Frozen Hard = one copied file, as in `tests/baseline-ai.js`.
+
+**Strength, revised (reasoned):** v1 **~26–29%** vs 3 frozen Hard (option B gave "a few points" in Catanatron); 4,000 games only show it clear of 25% at ~26.4%+, so the arena may need ~8,000. v3: **~30–38%** (Deep Catan gained 8–10 points head-to-head); the older 38–50% had no support. Phase 3 compute likely ~3x the estimate below (~1,200 CPU-hours).
+
 ## Phases (each ships on its own, or ships nothing)
 **0. Bench.** Freeze today's Hard (`tests/hard-2026-12.js`). Test-only bots: Catanatron-style ("CatBot", our own JS from its feature list), exploiters (trade spammer that sends every offer and takes the best; robber-hater that always hits Expert; 7-hoarder). Arena gets mixed tables + `.github/workflows/arena.yml` (matrix over seed ranges, ≤ 10 jobs, merged report). *Done when:* frozen Hard vs 3 frozen Hard on Actions, 4,000 games, interval covers 25%; runner speed measured.
 
@@ -99,7 +122,7 @@ Total ~60–150 µs per position on the laptop, ~3x on a phone (reasoned): fine 
 - Data stays in the job; only weights (< 1 MB) and reports are kept.
 
 ## Expected strength (reasoned)
-v1: ~30–35% vs 3 frozen Hard. v3: ~38–50%. Against humans: unknown until Tim's challenge log; dice luck means even a much better player loses many single games.
+v1: ~26–29% vs 3 frozen Hard. v3: ~30–38% (revised after review; was 30–35% / 38–50%). Against humans: unknown until Tim's challenge log; dice luck means even a much better player loses many single games.
 
 ## How this could be wrong
 - **Luck caps it:** the hard part is "no human beats fair share long run", which only the challenge log can show.
