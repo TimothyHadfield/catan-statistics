@@ -12,7 +12,8 @@
 //  - turn-plan search: Hard's best few turn plans (a build + the bank trades it needs, or ending) are
 //    played out in each world, the others then take one cheap turn each (expected dice, build what they
 //    can afford), and the plan with the best average of my score minus the best opponent's wins;
-//  - robber + steal by the same search (every seat alike, never "the human"), Monopoly and Year of Plenty
+//  - robber + steal by the same search (every seat alike, never "the human") plus Hard's steal value (v1.1:
+//    a one-turn look misses what a lost card costs a big hand later), Monopoly and Year of Plenty
 //    by exact counts, trade answers = Hard's plus "the partner must gain less than me".
 // Knobs: budget (lines searched per decision), slip (chance of a close second-best move), style (weight
 // nudges). Max difficulty = default budget, slip 0, neutral.
@@ -28,10 +29,10 @@
     // Expert's own tuning (styles nudge these and Hard's X)
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
-    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 0 };
+    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1 }; // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
-      robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 } };
+      robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 } };
     const STYLES = {
       neutral: {},
       aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
@@ -471,7 +472,7 @@
       _t: { newTracker, observeLog, beliefs, sampleWorld, track } };
   }
 
-  const VERSION = 'v1.0';
+  const VERSION = 'v1.1'; // v1.0 = the first gate runs (robber search without Hard's steal value)
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION)
     : make(root.CatanEngine, root.CatanAI, root.CatanGame, VERSION);
   api.make = make;
