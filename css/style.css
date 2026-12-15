@@ -49,6 +49,13 @@ main { min-height: 0; overflow: hidden; position: relative; }
 body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 268px); }
 /* end screen: the board keeps its in-game size (it used to shrink here, Tim 2026-11-25: "zooms out really far"); one-line score rows */
 .phase .seat.endrow { min-height: 0; padding: 4px 0; } .seat.endrow .bd { display: inline; margin-left: 6px; }
+/* benchmark: a row at the top of the New game box, and the result on the end screen (js/bench.js) */
+.bench-row { margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.bench-row .row { align-items: center; gap: 8px; } .bench-row .q { margin-left: 4px; }
+.bench-res { margin: 2px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.bench-res > div + div { margin-top: 2px; }
+.bench-tbl { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.bench-tbl th { font-weight: 400; color: var(--muted); text-align: right; } .bench-tbl td { padding: 0; } .bench-tbl td.num { text-align: right; width: 22%; }
 .ng-lv { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
 /* "Allowed" helpers for this game (same look as the .seg buttons; off = struck through) */
 .ng-al { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
