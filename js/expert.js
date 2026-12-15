@@ -36,7 +36,7 @@
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
       robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 },
       net: { NET: 1 }, nonet: { NET: 0 }, netlog: { NET: 1, NETF: 'log' }, nb25: { NET: 0.25, NETF: 'log' }, nb50: { NET: 0.5, NETF: 'log' }, nb75: { NET: 0.75, NETF: 'log' },
-      now: { NETNOW: 1 } };
+      now: { NETNOW: 1 }, netrob: { ROBNET: 1 } };
     const STYLES = {
       neutral: {},
       aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
@@ -432,7 +432,10 @@
       // a one-turn look can't see what a lost card costs a big hand later (its 7-risk makes cards look worthless):
       // STEALW adds Hard's steal value back into the search's score
       const bonus = c => (c.a.from === grudge && grudge >= 0 ? Q.GRUDGE : 0) + (Q.STEALW && c.a.from >= 0 ? Q.STEALW * (c.st - (c.a.from === grudge ? Q.GRUDGE : 0)) : 0);
-      const scored = search(vw, me, rng, K, B, top, (world, c) => { const s = tryApply(cloneW(world), me, c.a); return s ? (s.winner === me ? Q.CLAMP * 2 : lineScore(s, me, w) + bonus(c)) : null; }, deadline);
+      // ROBNET: the value net's share also in the robber's score (log scale, blended like a turn line)
+      const robNet = Q.ROBNET && Q.NET > 0 && Q.NETF === 'log' && useNet(vw);
+      const robScore = (s, c) => { const v = lineScore(s, me, w) + bonus(c); return robNet ? Q.NET * netValue(s, me, me) + (1 - Q.NET) * v : v; };
+      const scored = search(vw, me, rng, K, B, top, (world, c) => { const s = tryApply(cloneW(world), me, c.a); return s ? (s.winner === me ? Q.CLAMP * 2 : robScore(s, c)) : null; }, deadline);
       return pickSlip(scored, K, rng).a;
     }
 
