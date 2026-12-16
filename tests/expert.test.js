@@ -158,3 +158,23 @@ test('worker client: Expert move from the worker, Hard when the worker fails, ti
   r = await c.move(st, 0, memory);
   assert.strictEqual(r.by, 'expert', 'no worker: thinks on the page thread');
 });
+
+// Trading brain (plan phase 4): at most 2 offers of its own a turn (the engine allows 3), every offer legal, the game ends
+test('Expert trading brain: at most 2 offers a turn, whole games play through', () => {
+  for (const seed of [61, 62]) {
+    let st = E.newGame(Array.from({ length: 4 }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: i < 2 ? 'expert' : 'hard' })), {}, seed);
+    const memory = new Map(), rng = mulberry(seed);
+    let most = 0, offers = 0;
+    while (st.phase !== 'over' && st.turns < 400) {
+      const p = E.actors(st)[0];
+      const a = st.players[p].level === 'expert' ? XP.choose(st, p, rng, { memory, knobs: 'b8/nettrade' }) : H.choose(st, p, rng);
+      if (a.t === 'offer') offers++;
+      st = E.apply(st, p, a);
+      if (st.players[st.turn].level === 'expert') most = Math.max(most, st.offers || 0);
+      for (let i = 0; i < 2; i++) XP.observe(st, i, { memory });
+    }
+    assert.strictEqual(st.phase, 'over');
+    assert.ok(most <= 2, 'offers in one turn: ' + most);
+    assert.ok(offers > 0, 'it made offers');
+  }
+});

@@ -37,12 +37,13 @@
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
     const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
-      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1 }; // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
+      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1,
+      NETTRADE: 1, TMIN: 0.002, TLEAD: 1.5, TOFFER: 0.004, TOPT: 6 }; // phase 4 trading brain (switch nettrade): min gain, leader factor, min offer score, offers judged // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
       robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 },
       net: { NET: 1 }, nonet: { NET: 0 }, netlog: { NET: 1, NETF: 'log' }, nb25: { NET: 0.25, NETF: 'log' }, nb50: { NET: 0.5, NETF: 'log' }, nb75: { NET: 0.75, NETF: 'log' },
-      now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
+      now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, nettrade: { NETTRADE: 1 }, notrade: { NETTRADE: 0 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
     const STYLES = {
       neutral: {},
       aggressive: { X: { KNIGHT: 2.6, ARMY: 1.3, RSTEAL: 8, RL: 0.8 }, Q: { OPPW: 1.25 } }, // robber, army, blocks the leader
@@ -427,7 +428,11 @@
         pl = pickSlip(sc, K, rng);
         if (qSink) { const x = sc.find(y => y.c === pl); if (x && x.q) qSink(x.q, me, vw); }
       }
-      if (pl.a.t === 'end') return inBuild ? { t: 'end' } : noBuildMove(vw, me, w);
+      if (pl.a.t === 'end') {
+        if (inBuild) return { t: 'end' };
+        if (useTrade(vw)) { const o = netOffer(vw, me, rng, B); if (o) return o; }
+        return noBuildMove(vw, me, w);
+      }
       if (pl.tr.length) { const o = H.hardOffer(vw, me, w, pl); if (o) return o; return pl.tr[0]; }
       return pl.a;
     }
@@ -515,13 +520,103 @@
       for (let r = 0; r < 5; r++) R[r] += get[r] - give[r];
       return H.evalX(s, me, w, { endTurn: true }) - H.evalX(vw, me, w, { endTurn: true });
     }
+    // ---- trading brain (phase 4, switch nettrade): win chances from the net, before and after a swap
+    // q gives `give` and gets `get` from p: change in each seat's chance (relative to me), mean over a few sampled worlds
+    function tradeDelta(vw, me, B, rng, q, p, give, get, nw) {
+      const n = vw.players.length, d = new Float64Array(n);
+      let k = 0;
+      for (let i = 0; i < (nw || 3); i++) {
+        const s = sampleWorld(vw, me, B, rng), Rq = s.players[q].res, Rp = s.players[p].res;
+        if (!canPay(Rq, give) || !canPay(Rp, get)) continue;
+        const est = () => s.players.map(P => ({ k: P.res, u: 0 }));
+        const a = NET.forward(NET.encode(s, me, est(), vw.turn), netModel());
+        for (let r = 0; r < 5; r++) { Rq[r] += get[r] - give[r]; Rp[r] += give[r] - get[r]; }
+        const b = NET.forward(NET.encode(s, me, est(), vw.turn), netModel());
+        for (let j = 0; j < n; j++) d[j] += b[j] - a[j];
+        k++;
+      }
+      if (!k) return null;
+      for (let j = 0; j < n; j++) d[j] /= k;
+      return d; // d[(seat - me + n) % n]
+    }
+    function myNetDelta(vw, me, B, rng, give, get) { // my chance after the swap minus before (my cards only), mean of 2 worlds
+      let t = 0;
+      for (let i = 0; i < 2; i++) {
+        const s = sampleWorld(vw, me, B, rng), R = s.players[me].res, est = () => s.players.map(P => ({ k: P.res, u: 0 }));
+        const a = NET.forward(NET.encode(s, me, est(), vw.turn), netModel())[0];
+        for (let r = 0; r < 5; r++) R[r] += get[r] - give[r];
+        t += NET.forward(NET.encode(s, me, est(), vw.turn), netModel())[0] - a;
+      }
+      return t / 2;
+    }
+    const leads = (vw, q, me) => E.publicVP(vw, q) > E.publicVP(vw, me);
+    const useTrade = vw => Q.NETTRADE && useNet(vw);
+    function netAnswer(vw, me, rng, B) { // yes only if my chance rises, and by at least as much as the offerer's
+      const o = vw.offer, n = vw.players.length;
+      if (!canPay(vw.players[me].res, o.get)) return { t: 'answer', yes: false };
+      const d = tradeDelta(vw, me, B, rng, o.from, me, o.give, o.get);
+      if (!d) return { t: 'answer', yes: false };
+      const mine = d[0], theirs = d[(o.from - me + n) % n];
+      return { t: 'answer', yes: mine > Q.TMIN && mine >= theirs * (leads(vw, o.from, me) ? Q.TLEAD : 1) };
+    }
+    function netPick(vw, me, rng, B) { // my offer was accepted: the partner who gains least; cancel if all gain more than me
+      const o = vw.offer, n = vw.players.length;
+      const yes = o.resp.map((r, i) => (r ? i : -1)).filter(i => i >= 0);
+      let best = -1, bg = Infinity, mine = 0;
+      for (const q of yes) {
+        const d = tradeDelta(vw, me, B, rng, me, q, o.give, o.get); if (!d) continue;
+        const g = d[(q - me + n) % n] * (leads(vw, q, me) ? Q.TLEAD : 1);
+        if (g < bg) { bg = g; best = q; mine = d[0]; }
+      }
+      if (best < 0 || mine <= Q.TMIN || mine < bg) return { t: 'cancel' };
+      return { t: 'deal', with: best };
+    }
+    // an offer of my own: 1:1, 2:1 or 1:2, scored by my gain x the chance someone takes it (someone who, in the
+    // sampled worlds, holds the cards and gains by Hard's evaluation); at most MAXOFF a turn, each offer once
+    function netOffer(vw, me, rng, B) {
+      if (vw.offers >= X.MAXOFF) return null;
+      const P = vw.players[me], n = vw.players.length, made = vw.offered || [], w = AI.weights(vw, 'hard');
+      const opps = []; for (let q = 0; q < n; q++) if (q !== me && cntOf(vw.players[q]) > 0) opps.push(q);
+      if (!opps.length) return null;
+      const cands = [];
+      for (let g = 0; g < 5; g++) for (let r = 0; r < 5; r++) {
+        if (g === r) continue;
+        for (const [kg, kr] of [[1, 1], [2, 1], [1, 2]]) {
+          if (P.res[g] < kg) continue;
+          const give = zeros(), get = zeros(); give[g] = kg; get[r] = kr;
+          if (made.includes(E.offerKey(give, get))) continue;
+          const h = P.res.slice(); h[g] -= kg; h[r] += kr;
+          cands.push({ give, get, pre: H.handValue(vw, me, h, w, true) });
+        }
+      }
+      if (!cands.length) return null;
+      cands.sort((a, b) => b.pre - a.pre);
+      let best = null, bs = Q.TOFFER;
+      for (const c of cands.slice(0, Q.TOPT)) { // the few best by Hard's hand value, then the net
+        const s = sampleWorld(vw, me, B, rng);
+        let pAcc = 1;
+        for (const q of opps) {
+          const R = s.players[q].res; if (!canPay(R, c.get)) continue;
+          const before = H.evalX(s, q, w, { endTurn: true }); for (let r = 0; r < 5; r++) R[r] += c.give[r] - c.get[r];
+          const gain = H.evalX(s, q, w, { endTurn: true }) - before; for (let r = 0; r < 5; r++) R[r] -= c.give[r] - c.get[r];
+          if (gain > 0) pAcc *= 0.5;
+        }
+        pAcc = 1 - pAcc; if (pAcc <= 0) continue;
+        const v = myNetDelta(vw, me, B, rng, c.give, c.get) * pAcc;
+        if (v > bs) { bs = v; best = { t: 'offer', give: c.give, get: c.get }; }
+      }
+      return best;
+    }
+
     function answerMove(vw, me, rng, B) {
+      if (useTrade(vw)) return netAnswer(vw, me, rng, B);
       const h = H.hardAnswer(vw, me); if (!h.yes) return h;
       const o = vw.offer, w = AI.weights(vw, 'hard');
       const mine = myGain(vw, me, o.get, o.give, w), theirs = partnerGain(vw, me, o.from, o.give, o.get, B, rng, w);
       return { t: 'answer', yes: mine > Q.PARTNER * theirs };
     }
     function pickMove(vw, me, rng, B) { // my offer was accepted: deal with whoever gains least from it
+      if (useTrade(vw)) return netPick(vw, me, rng, B);
       const o = vw.offer, w = AI.weights(vw, 'hard');
       const yes = o.resp.map((r, i) => (r ? i : -1)).filter(i => i >= 0);
       if (!yes.length) return { t: 'cancel' };
@@ -577,7 +672,9 @@
   // v3.0 = v2's search with a net retrained on self-play league games (winner + the search's own values) and the
   // setup (towns and roads) judged by the net; v2.0 = switch 'hardsetup' with v2's weights; v1.1 = switch 'nonet' + b16
   // v3.1 = v3.0's code with the net retrained after a second league round (net run i2); v3.2 = v3.1 with budget 32
-  const VERSION = 'v3.2';
+  // v3.3 = v3.2 + the trading brain (answers, partner pick and own offers judged by the net; switch notrade = v3.2)
+  // v3.4 = v3.3's code with the net retrained longer (net run i5: 16 epochs, lr 1e-3)
+  const VERSION = 'v3.4';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
