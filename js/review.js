@@ -22,7 +22,7 @@
   function seriesReview(series, data, level) {
     const m = B.summary(series, data), deals = (data && data.deals) || {}, games = series ? series.games : [];
     const all = Object.values(deals).map(y => y.vp);
-    const name = (B.LEVELS && B.LEVELS[level]) || level;
+    const name = B.label(level);
     const hardOk = m.played > 0 && m.missing === 0;   // the yardstick only counts when every game has one
     const out = {
       n: series ? series.n : 0, played: m.played, of: m.of, final: m.final, wins: m.wins, place: m.place, vp: m.vp, stats: m.stats,
@@ -66,6 +66,12 @@
 
   // ---- vs each level, from the game log ----
   const LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard'], ['expert', 'Expert'], ['mixed', 'Mixed']];
+  // Expert is split by version (Tim 2026-12-16: "differentiate which Expert version"): the version comes from the
+  // game's build tag (x.build "expert@v3.2/b32/..."), written for every finished Expert game. A game without one
+  // (given up before the end, or older) stays under plain "Expert".
+  const xver = q => { const m = q && q.x && typeof q.x.build === 'string' && /^expert@(v\d+(?:\.\d+)*)/.exec(q.x.build); return m ? m[1] : null; };
+  const vnum = v => v.slice(1).split('.').map(Number);
+  const vcmp = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
   /** filter: 'all' | 'challenge' (challenge + benchmark games) | 'regular'. Even = sum over games of 1 / players. */
   function vsLevels(records, filter) {
     const acc = {}; let skipped = 0;
@@ -81,11 +87,15 @@
       if (!id && Array.isArray(q.o) && q.o.some(x => x !== 'person')) id = 'mixed';
       if (!id) return;                 // only people at the table: not a game against a computer
       if (!(q.n >= 2)) { skipped++; return; }   // the old list of recent games has no player count
+      if (id === 'expert' && xver(q)) id = 'expert-' + xver(q);
       const a = acc[id] || (acc[id] = { games: 0, wins: 0, even: 0 });
       a.games++; if (won) a.wins++; a.even += 1 / q.n;
     });
     const row = (id, name, a) => ({ id, name, games: a.games, wins: a.wins, pct: a.wins / a.games, even: a.even, diff: a.wins - a.even });
-    const rows = LV.filter(([id]) => acc[id]).map(([id, name]) => row(id, name, acc[id]));
+    const vers = Object.keys(acc).filter(k => k.startsWith('expert-')).map(k => k.slice(7)).sort(vcmp);
+    const order = [];
+    LV.forEach(([id, name]) => { if (id === 'expert') vers.forEach(v => order.push(['expert-' + v, 'Expert ' + v])); order.push([id, name]); });
+    const rows = order.filter(([id]) => acc[id]).map(([id, name]) => row(id, name, acc[id]));
     const t = rows.reduce((s, r) => ({ games: s.games + r.games, wins: s.wins + r.wins, even: s.even + r.even }), { games: 0, wins: 0, even: 0 });
     return { rows, total: t.games ? row('all', 'All', t) : null, skipped };
   }

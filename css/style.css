@@ -655,6 +655,7 @@ table.str th { color: var(--muted); font-weight: 650; font-size: 12px; }
 .pg { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 .pg .phase + .phase { margin-top: 0; }
 .pg .bench-row { border-bottom: 0; margin-bottom: 2px; padding-bottom: 0; }
+.bench-seg { margin-bottom: 10px; } .bench-seg button { padding: 7px 4px; white-space: nowrap; }
 .ser-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 2px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); text-align: left; }
 .ser-row:last-child { border-bottom: 0; }
 .ser-row:active { background: var(--card); }

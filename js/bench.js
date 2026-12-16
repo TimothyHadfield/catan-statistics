@@ -7,6 +7,8 @@
 //   catan.bench.<level>.game       the game going on: { deal, level, build, st, actions }
 //   catan.bench.<level>.r<deal>    its replay once over: { deal, level, build, actions, result } (engine rebuilds it)
 //   catan.bench.active             level whose game was on screen (a reload goes back to it)
+//   catan.bench.pick               level picked in the Benchmark section (js/app.js)
+// <level> = easy | medium | hard | expert-<version> (catan.bench.expert-v3.2): Hard's keys are the first ones, unchanged.
 // A series is exactly 10 games. A new one starts only when the last is finished (no restarting to drop a bad run).
 // Quitting a game counts as a loss and uses up its deal.
 (function (root) {

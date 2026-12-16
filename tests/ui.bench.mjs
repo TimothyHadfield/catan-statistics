@@ -102,6 +102,60 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   check(!errs.length, 'no page errors ' + errs.join(' | '));
   await ctx.close();
 }
+// levels (Tim 2026-12-16: "allow me to choose which AI difficulty to benchmark ... differentiate which Expert
+// version"): Hard's saves untouched, Easy and the site's Expert play their own series, an older Expert's unfinished
+// series can't go on (its code is gone) and never reopens
+for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }], ['laptop', { viewport: { width: 1280, height: 800 } }]]) {
+  const ctx = await b.newContext(opts);
+  const BN = require('../js/bench.js'), EN = require('../js/engine.js'), seed = {};
+  const g = d => ({ deal: d, build: 'hard@5', won: d === 2, place: d === 2 ? 1 : 3, vp: 7, t: 1, x: { got: 50, town: 3 } });
+  seed['catan.bench.hard'] = { v: 1, level: 'hard', series: [{ n: 1, games: [1, 2, 3].map(g) }] };
+  const st = BN.newGame(EN, 4, 'hard'); st.gid = 'h4';
+  seed['catan.bench.hard.game'] = { deal: 4, level: 'hard', build: 'hard@5', st, actions: [] };
+  seed['catan.bench.expert-v3.1'] = { v: 1, level: 'expert-v3.1', series: [{ n: 1, games: [Object.assign(g(1), { build: 'expert@v3.1/b8/s0/neutral' })] }] };
+  const xo = BN.newGame(EN, 2, 'expert-v3.1'); xo.gid = 'x2';
+  seed['catan.bench.expert-v3.1.game'] = { deal: 2, level: 'expert-v3.1', build: 'expert@v3.1/b8/s0/neutral', st: xo, actions: [] };
+  seed['catan.bench.active'] = 'expert-v3.1';
+  seed['catan.settings'] = { speed: 'test' };
+  await ctx.addInitScript(m => { try { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); for (const k in m) localStorage.setItem(k, JSON.stringify(m[k])); sessionStorage.setItem('seeded', '1'); } } catch (e) {} }, seed);
+  const p = await ctx.newPage(); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto(base); await p.waitForTimeout(1200);
+  const XV = await p.evaluate(() => CatanExpert.VERSION);
+  const hardKeys = () => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => /^catan\.bench\.hard/.test(k)).sort().map(k => [k, localStorage.getItem(k)])));
+  const hk0 = await hardKeys();
+  check(!(await p.evaluate(() => !!__catan.app.bench)), `${n}: an older Expert's game (active on reload) does not reopen`);
+  const rs = await p.evaluate(() => (document.querySelector('[data-menu="resume"]') || {}).innerText || '');
+  check(/Benchmark 4\/10/.test(rs.replace(/\s+/g, ' ')), `${n}: Resume = Hard's game set aside: ${rs.replace(/\s+/g, ' ')}`);
+  await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
+  check(await visible(p, '#benchSeg') && await visible(p, '#benchBtn'), `${n}: level picker and Start on screen without scrolling`);
+  await p.click('[data-blv="easy"]'); await p.waitForTimeout(150);
+  await shot(p, `bench-picker-${n}.png`);
+  const eb = await p.evaluate(() => ({ box: document.querySelector('.bench-row').innerText.replace(/\s+/g, ' '), btn: document.querySelector('#benchBtn').textContent }));
+  check(/Benchmark Easy/.test(eb.box) && eb.btn === 'Start', `${n}: Easy picked: ${eb.box}`);
+  await p.click('#benchBtn'); await p.waitForTimeout(400);
+  let s = await p.evaluate(() => ({ lv: __catan.app.bench.level, deal: __catan.app.bench.deal, levels: __catan.app.st.players.map(P => P.kind + ':' + P.level).join(','), bar: (document.querySelector('.netbar .grow') || {}).textContent }));
+  check(s.lv === 'easy' && s.deal === 1 && s.levels === 'human:medium,cpu:easy,cpu:easy,cpu:easy' && /Benchmark 1\/10/.test(s.bar || ''), `${n}: Easy series game 1: ${JSON.stringify(s)}`);
+  await playOut(p, 3);
+  await p.click('#quitBtn'); await p.waitForTimeout(300); await p.click('#benchLater'); await p.waitForTimeout(400);
+  check(await p.evaluate(() => { const e = JSON.parse(localStorage.getItem('catan.bench.easy')); return e.level === 'easy' && e.series.length === 1 && !!localStorage.getItem('catan.bench.easy.game'); }), `${n}: Easy kept in catan.bench.easy (+ .game)`);
+  await p.click(`[data-blv="expert-${XV}"]`); await p.waitForTimeout(150);
+  const xb = await p.evaluate(() => ({ box: document.querySelector('.bench-row').innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('.ser-row')].map(r => r.innerText.replace(/\s+/g, ' ').trim()) }));
+  check(xb.box.includes(`Benchmark Expert ${XV}`) && xb.rows.length === 1 && /^v3\.1 · Series 1 incomplete/.test(xb.rows[0]), `${n}: Expert ${XV} picked, v3.1 kept apart: ${xb.box} | ${xb.rows.join(' | ')}`);
+  await shot(p, `bench-picker-expert-${n}.png`);
+  await p.click('#benchBtn'); await p.waitForTimeout(500);
+  s = await p.evaluate(() => ({ lv: __catan.app.bench.level, deal: __catan.app.bench.deal, build: __catan.app.bench.build, levels: __catan.app.st.players.map(P => P.level).slice(1).join(',') }));
+  check(s.lv === `expert-${XV}` && s.deal === 1 && s.levels === 'expert,expert,expert' && s.build.startsWith(`expert@${XV}/`), `${n}: Expert ${XV} series game 1: ${JSON.stringify(s)}`);
+  await p.click('#quitBtn'); await p.waitForTimeout(300); await p.click('#benchLater'); await p.waitForTimeout(400);
+  await p.evaluate(() => __catan.goTab('menu')); await p.waitForTimeout(200);
+  const r2 = await p.evaluate(() => document.querySelector('[data-menu="resume"]').innerText.replace(/\s+/g, ' '));
+  check(r2.includes(`Benchmark Expert ${XV} 1/10`), `${n}: Resume = the picked level's game: ${r2}`);
+  check(await p.evaluate(() => !!localStorage.getItem('catan.bench.expert-v3.1.game') && JSON.parse(localStorage.getItem('catan.bench.expert-v3.1')).series[0].games.length === 1), `${n}: the older Expert's saves are kept as they were`);
+  check(await hardKeys() === hk0, `${n}: Hard's saves byte-identical after playing other levels`);
+  check(!(await overflow(p)), `${n}: no horizontal overflow`);
+  check(!errs.length, `${n}: no page errors ${errs.slice(0, 3).join(' | ')}`);
+  await ctx.close();
+}
 await b.close();
 console.log(bad ? bad + ' FAILED' : 'all passed');
 process.exit(bad ? 1 : 0);
