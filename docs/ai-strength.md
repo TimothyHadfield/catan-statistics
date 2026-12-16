@@ -267,7 +267,19 @@ weights. Held-out log-loss 1.033 (league positions 1.023). JSON `docs/strength/2
 6p and 8/13 points don't use the net (unchanged from v3.0). Rejected variants (vs 3 v3.0): target 0.5 search value 25.9%
 (24.6-27.3); wider first layer (192) 25.2% (23.9-26.6); on v3.0's net: blend 75% 23.8%, net in the robber 24.2%, setup with
 10 candidates 24.9%, budget 16 27.4% then 24.8% (2,400 in all: 26.1%, not clear), budget 32 27.3% (24.8-29.8, 1,200).
-**Budget 32 with the v3.1 net vs 3 v3.1 b8: 26.9% (25.5-28.2), 4,000 games** (being gated as v3.2).
+**Budget 32 with the v3.1 net vs 3 v3.1 b8: 26.9% (25.5-28.2), 4,000 games** -> shipped as v3.2.
+
+### v3.2 (2026-12-16): v3.1 with budget 32 (`expert@v3.2/b32/s0/neutral`)
+| Table | Games | v3.2 b32 | v3.1 b8 |
+|---|---|---|---|
+| **v3.2 vs 3 v3.1 (head-to-head)** | 4,000 | **26.9%** (25.5-28.2) | — |
+| vs 3 frozen Hard (4p) | 4,000 | **46.5%** (44.9-48.0) | 45.1% |
+| vs 2 frozen Hard (3p) | 3,000 | **52.2%** (50.4-54.0) | 51.5% (laptop) |
+| Hard vs 3 Expert (real table) | 2,000 | **13.3%** (11.9-14.9) | 14.1% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | 13.0% / 11.8% (19.8%) / 3.4% | 13.5% / 11.7% (20.2%) / 3.6% |
+| 6p vs 5 Hard (laptop) / friendly / 8 pts (laptop) / 13 pts | 600 / 800 / 800 / 800 | 17.5% / 43.4% / 26.8% / 30.6% | 18.0% / 41.8% / 25.9% / 31.0% |
+Speed: runner ~5 ms a decision (b8 ~2 ms); WebKit 393 px in the Worker (`tests/ui.expert.mjs`, laptop CPU, 2026-12-16):
+round trip p50 13 ms, **p95 45 ms**, max 623 ms; laptop width p95 37 ms; speed page p95 47 ms. Real iPhone NOT measured.
 
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
