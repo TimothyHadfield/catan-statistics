@@ -1,0 +1,178 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "9ac0723",
+ "date": "2026-12-16T13:53:10.092Z",
+ "table": [
+  "js/expert.js:expert:b32/nettrade",
+  "js/expert.js:expert:b32",
+  "js/expert.js:expert:b32",
+  "js/expert.js:expert:b32"
+ ],
+ "tags": [
+  "expert@v3.2/b32/s0/neutral/nettrade",
+  "expert@v3.2/b32/s0/neutral",
+  "expert@v3.2/b32/s0/neutral",
+  "expert@v3.2/b32/s0/neutral"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "games": 4000,
+ "gameRanges": [
+  [
+   0,
+   1000
+  ],
+  [
+   1000,
+   2000
+  ],
+  [
+   2000,
+   3000
+  ],
+  [
+   3000,
+   4000
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  101002
+ ],
+ "jobs": 4,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 12730,
+ "slowestJobSeconds": 992.9,
+ "gamesPerSecPerProc": 0.314,
+ "hosts": [
+  "INTEL(R) XEON(R) PLATINUM 8573C",
+  "AMD EPYC 9V74 80-Core Processor",
+  "AMD EPYC 7763 64-Core Processor",
+  "AMD EPYC 9V45 96-Core Processor"
+ ],
+ "raw": {
+  "games": 4000,
+  "wins": 1078,
+  "turns": 289181,
+  "timeouts": 0,
+  "vp": 30420,
+  "other": 29888.999999999996,
+  "ms": 3489908.6702689994,
+  "dec": 572141,
+  "slow": 334.321503,
+  "bySeat": [
+   [
+    301,
+    1000
+   ],
+   [
+    246,
+    1000
+   ],
+   [
+    264,
+    1000
+   ],
+   [
+    267,
+    1000
+   ]
+  ],
+  "entryWins": [
+   1078,
+   931,
+   955,
+   1036
+  ],
+  "entryVp": [
+   30420,
+   29672,
+   29882,
+   30113
+  ],
+  "seatWins": [
+   1127,
+   936,
+   994,
+   943
+  ],
+  "entryDeals": [
+   28694,
+   16603,
+   16762,
+   16955
+  ],
+  "entryOffers": [
+   129351,
+   125498,
+   125476,
+   125549
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "js/expert.js:expert:b32/nettrade vs 3 x js/expert.js:expert:b32",
+  "players": 4,
+  "games": 4000,
+  "wins": 1078,
+  "winRate": "27.0%",
+  "interval95": "25.6% to 28.3%",
+  "fairShare": "25.0%",
+  "timesFair": 1.08,
+  "avgPoints": 7.61,
+  "avgPointsOthers": 7.47,
+  "bySeat": "30.1% 24.6% 26.4% 26.7%",
+  "avgTurns": 72,
+  "timeouts": 0,
+  "msPerDecision": 6.1,
+  "slowestDecisionMs": 334.3,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "js/expert.js:expert:b32/nettrade",
+    "wins": 1078,
+    "winRate": "27.0%",
+    "interval95": "25.6% to 28.3%",
+    "avgPoints": 7.61,
+    "dealsPerGame": 7.17,
+    "offersPerGame": 32.34
+   },
+   {
+    "entry": 1,
+    "spec": "js/expert.js:expert:b32",
+    "wins": 931,
+    "winRate": "23.3%",
+    "interval95": "22.0% to 24.6%",
+    "avgPoints": 7.42,
+    "dealsPerGame": 4.15,
+    "offersPerGame": 31.37
+   },
+   {
+    "entry": 2,
+    "spec": "js/expert.js:expert:b32",
+    "wins": 955,
+    "winRate": "23.9%",
+    "interval95": "22.6% to 25.2%",
+    "avgPoints": 7.47,
+    "dealsPerGame": 4.19,
+    "offersPerGame": 31.37
+   },
+   {
+    "entry": 3,
+    "spec": "js/expert.js:expert:b32",
+    "wins": 1036,
+    "winRate": "25.9%",
+    "interval95": "24.6% to 27.3%",
+    "avgPoints": 7.53,
+    "dealsPerGame": 4.24,
+    "offersPerGame": 31.39
+   }
+  ],
+  "winsBySeatPosition": "28.2% 23.4% 24.9% 23.6%"
+ }
+}

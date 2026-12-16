@@ -41,7 +41,7 @@ const XP2 = XP.make(E, require('../js/ai.js'), require('../js/adapter.js'), 'v2.
 test('frozen Expert v2.0 = js/expert.js with v2 weights + hardsetup, move for move', () => {
   assert.strictEqual(FROZEN2.tag({}), 'expert@v2.0/b8/s0/neutral');
   for (const [n, rules, seed] of [[4, {}, 31], [3, {}, 32], [4, { friendly: true, vp: 8 }, 33]]) {
-    const r = compare(n, rules, seed, 100, FROZEN2, 'b8/hardsetup', XP2);
+    const r = compare(n, rules, seed, 100, FROZEN2, 'b8/hardsetup/notrade', XP2);
     assert.ok(r.checked > 80, 'enough Expert decisions: ' + r.checked);
     assert.strictEqual(r.diff, null, n + 'p moves differ: ' + JSON.stringify(r.diff));
   }
@@ -53,9 +53,9 @@ const FROZEN3 = require('./expert-v3.js');
 const XP3 = XP.make(E, require('../js/ai.js'), require('../js/adapter.js'), 'v3.0', require('../js/expert-net.js'), () => require('./expert-v3-w.js'));
 test('frozen Expert v3.0 = js/expert.js with v3.0 weights, move for move', () => {
   assert.strictEqual(FROZEN3.tag({}), 'expert@v3.0/b8/s0/neutral');
-  assert.strictEqual(XP.tag({}), 'expert@v3.2/b32/s0/neutral');
+  assert.strictEqual(XP.tag({}), 'expert@v3.3/b32/s0/neutral');
   for (const [n, rules, seed] of [[4, {}, 41], [3, {}, 42], [4, { friendly: true }, 43]]) {
-    const r = compare(n, rules, seed, 100, FROZEN3, 'b8', XP3);
+    const r = compare(n, rules, seed, 100, FROZEN3, 'b8/notrade', XP3);
     assert.ok(r.checked > 80, 'enough Expert decisions: ' + r.checked);
     assert.strictEqual(r.diff, null, n + 'p moves differ: ' + JSON.stringify(r.diff));
   }

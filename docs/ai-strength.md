@@ -281,6 +281,23 @@ weights. Held-out log-loss 1.033 (league positions 1.023). JSON `docs/strength/2
 Speed: runner ~5 ms a decision (b8 ~2 ms); WebKit 393 px in the Worker (`tests/ui.expert.mjs`, laptop CPU, 2026-12-16):
 round trip p50 13 ms, **p95 45 ms**, max 623 ms; laptop width p95 37 ms; speed page p95 47 ms. Real iPhone NOT measured.
 
+### v3.3 (2026-12-16): phase 4 trading brain (`expert@v3.3/b32/s0/neutral`)
+v3.2 plus trades judged by the net (switch `notrade` = v3.2): answer an offer only if my win chance rises by more than
+0.2 points and by at least the offerer's gain (x1.5 if they lead); pick the partner who gains least, cancel if all gain
+more than me; offer 1:1, 2:1 or 1:2 trades scored by my gain x an acceptance estimate, **at most 2 offers a turn** (test
+in `tests/expert.test.js`). Screen [trading Expert, v3.2, Hard, Hard], 4,000 games: **40.9% (39.4-42.4) vs v3.2's
+30.4%**, 7.3 deals a game vs ~4.2.
+| Table | Games | v3.3 b32 | v3.2 b32 |
+|---|---|---|---|
+| **v3.3 vs 3 v3.2 (head-to-head)** | 4,000 | **27.0%** (25.6-28.3) | — |
+| vs 3 frozen Hard (4p) | 4,000 | **51.9%** (50.4-53.5) | 46.5% |
+| vs 2 frozen Hard (3p) | 3,000 | **53.3%** (51.5-55.0) | 52.2% |
+| Hard vs 3 Expert (real table) | 2,000 | **13.8%** (12.3-15.3) | 13.3% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | **10.1%** / 12.3% (19.2%) / 2.6% | 13.0% / 11.8% (19.8%) / 3.4% |
+| Friendly robber | 800 | **50.7%** (47.3-54.2) | 43.4% |
+6p and 8/13 points don't use the net, so trading is off there too (unchanged from v3.2). Speed: WebKit 393 px in the
+Worker with trading on (`tests/ui.expert.mjs`, laptop CPU): **p95 52 ms**, max 576 ms. Real iPhone NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
