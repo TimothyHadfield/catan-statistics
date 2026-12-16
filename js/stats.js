@@ -11,12 +11,16 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MEASURES = [
     ['vp', 'Points'], ['got', 'Collected'], ['hand', 'Cards in hand'], ['blk', 'Blocked by robber'], ['stolen', 'Cards stolen'],
-    ['disc', 'Discarded on 7s'], ['road', 'Roads'], ['town', 'Towns'], ['city', 'Cities'], ['kn', 'Knights'], ['buy', 'Dev cards bought'], ['len', 'Road length'],
+    ['disc', 'Discarded on 7s'], ['robber', 'Robber'], ['total', 'Total'],
+    ['road', 'Roads'], ['town', 'Towns'], ['city', 'Cities'], ['kn', 'Knights'], ['buy', 'Dev cards bought'], ['len', 'Road length'],
   ];
   let pick = 'vp';
 
-  // value of measure k for player p at history row i
+  // Derived (Tim 2026-12-16): "robber that is cards blocked+cards stollen+cards discarded", "total wich is
+  // collected -robber". "Stolen" is the same count as the "Cards stolen" measure (robber steals + monopoly losses).
   function val(g, i, p, k) {
+    if (k === 'robber') return val(g, i, p, 'blk') + val(g, i, p, 'stolen') + val(g, i, p, 'disc');
+    if (k === 'total') return val(g, i, p, 'got') - val(g, i, p, 'robber');
     const H = E.HIST, row = g.hist[i];
     let v = row[2 + p * H.length + H.indexOf(k)];
     if (k === 'vp' && g.histVp && g.histVp[i]) v += g.histVp[i][p] || 0;
@@ -49,6 +53,7 @@
     const S = g.stats; if (!S) return '<div class="small muted">No counts yet.</div>';
     const order = [seat, ...g.players.map((_, i) => i).filter(i => i !== seat)].filter(i => i >= 0 && g.players[i]);
     const tot = a => a.reduce((x, y) => x + y, 0);
+    const robber = i => tot(S[i].blk) + S[i].robbed + S[i].monoLost + S[i].disc;
     const rows = [
       ['Collected', i => tot(S[i].got), 'b'],
       ...[0, 1, 2, 3, 4].map(r => [resIcon(r), i => S[i].got[r], 'sub']),
@@ -57,6 +62,8 @@
       ['Stole', i => S[i].stole],
       ['Lost to monopoly', i => S[i].monoLost],
       ['Discarded on 7s', i => S[i].disc],
+      ['Robber', i => robber(i), 'b'],
+      ['Total', i => tot(S[i].got) - robber(i), 'b'],
       ['Rolled 7', i => S[i].sev],
       ['Bank trades 4:1', i => S[i].bank],
       ['Harbour trades', i => S[i].port],
@@ -86,11 +93,11 @@
     const box = sh.querySelector('.st-plot'), k = pick, H = g.hist, N = H.length, n = g.players.length;
     const W = Math.max(260, box.clientWidth || 340), Hh = root.matchMedia && root.matchMedia('(min-width: 900px)').matches ? 380 : 190;
     const L = 30, R = 10, T = 10, B = 24, pw = W - L - R, ph = Hh - T - B;
-    let max = 1; for (let i = 0; i < N; i++) for (let p = 0; p < n; p++) max = Math.max(max, val(g, i, p, k));
-    const step = [1, 2, 5, 10, 20, 25, 50, 100].find(s => max / s <= 5) || 100, top = Math.ceil(max / step) * step;
-    const x = i => L + (N > 1 ? i / (N - 1) : 0.5) * pw, y = v => T + ph - v / top * ph;
+    let max = 1, min = 0; for (let i = 0; i < N; i++) for (let p = 0; p < n; p++) { const v = val(g, i, p, k); max = Math.max(max, v); min = Math.min(min, v); }
+    const step = [1, 2, 5, 10, 20, 25, 50, 100].find(s => (max - min) / s <= 5) || 100, top = Math.ceil(max / step) * step, bot = Math.floor(min / step) * step;
+    const x = i => L + (N > 1 ? i / (N - 1) : 0.5) * pw, y = v => T + ph - (v - bot) / (top - bot) * ph;
     let grid = '';
-    for (let v = 0; v <= top; v += step) grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="st-grid"/><text x="${L - 5}" y="${y(v) + 3.5}" class="st-ax" text-anchor="end">${v}</text>`;
+    for (let v = bot; v <= top; v += step) grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="st-grid"/><text x="${L - 5}" y="${y(v) + 3.5}" class="st-ax" text-anchor="end">${v}</text>`;
     const xs = [1, 2, 5, 10, 20, 25, 50, 100].find(s => (N - 1) / s <= Math.floor(pw / 46)) || 100;
     for (let i = 0; i < N; i += xs) grid += `<text x="${x(i)}" y="${Hh - 7}" class="st-ax" text-anchor="middle">${i === 0 ? 'Start' : i}</text>`;
     // the viewer's line last so it sits on top
@@ -119,5 +126,5 @@
     hit.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tip.hidden = true; hov.innerHTML = ''; } });
   }
 
-  root.CatanStats = { sheetHTML, mount, MEASURES };
+  root.CatanStats = { sheetHTML, mount, MEASURES, val };
 })(window);
