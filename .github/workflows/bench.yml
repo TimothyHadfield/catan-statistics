@@ -1,0 +1,115 @@
+# Benchmark yardstick on GitHub Actions (tools/bench-baseline.js): "<Level> in your seat" on the benchmark deals,
+# split by deal over parallel jobs, then merged into the level's data file (js/bench-data-<level>.js), uploaded as
+# the artifact "bench-data". Download it and commit it (gh run download <id> -n bench-data -D js).
+# Used for Expert (slow): every new Expert version needs its own yardstick.
+# Start: push a branch named bench-run/<name> whose .github/bench-run.json holds {"level","games","deals","jobs"}
+# (games = per deal; deals = "1-20"; jobs <= 4 so other runs keep their share), or "Run workflow" once on main.
+name: bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      level:
+        description: 'Level id: easy, medium, hard or expert-<version on the site>'
+        default: 'expert-v3.2'
+        required: true
+      games:
+        description: 'Games per deal'
+        default: '100'
+        required: true
+      deals:
+        description: 'Deal range'
+        default: '1-20'
+        required: true
+      jobs:
+        description: 'Parallel jobs, 1 to 4'
+        default: '4'
+        required: true
+  push:
+    branches: ['bench-run/**']
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      cfg: ${{ steps.plan.outputs.cfg }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          LEVEL: ${{ inputs.level }}
+          GAMES: ${{ inputs.games }}
+          DEALS: ${{ inputs.deals }}
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          node -e '
+            const fs = require("fs"), e = process.env;
+            let c = { level: e.LEVEL, games: e.GAMES, deals: e.DEALS, jobs: e.JOBS };
+            if (e.GITHUB_EVENT_NAME === "push") c = JSON.parse(fs.readFileSync(".github/bench-run.json", "utf8"));
+            const [a, b] = String(c.deals || "1-20").split("-").map(Number), ids = [];
+            for (let i = a; i <= (b || a); i++) ids.push(i);
+            const jobs = Math.max(1, Math.min(4, parseInt(c.jobs, 10) || 1)), per = Math.ceil(ids.length / jobs), parts = [];
+            for (let k = 0; k * per < ids.length; k++) parts.push({ i: k, from: ids[k * per], to: ids[Math.min(ids.length, (k + 1) * per) - 1] });
+            const cfg = { level: String(c.level), games: String(parseInt(c.games, 10) || 100) };
+            fs.appendFileSync(e.GITHUB_OUTPUT, "matrix=" + JSON.stringify(parts) + "\ncfg=" + JSON.stringify(cfg) + "\n");
+            console.log(JSON.stringify(cfg) + " -> " + JSON.stringify(parts));
+          '
+
+  play:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Deals ${{ matrix.part.from }} to ${{ matrix.part.to }}
+        env:
+          LEVEL: ${{ fromJSON(needs.plan.outputs.cfg).level }}
+          GAMES: ${{ fromJSON(needs.plan.outputs.cfg).games }}
+        run: |
+          nproc
+          node tools/bench-baseline.js "$GAMES" --level "$LEVEL" --deals ${{ matrix.part.from }}-${{ matrix.part.to }} \
+            --procs 8 --json out/part-${{ matrix.part.i }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-part-${{ matrix.part.i }}
+          path: out/part-${{ matrix.part.i }}.json
+          retention-days: 30
+
+  merge:
+    needs: [plan, play]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bench-part-*
+          path: parts
+          merge-multiple: true
+      - name: Merge
+        env:
+          LEVEL: ${{ fromJSON(needs.plan.outputs.cfg).level }}
+        run: |
+          node tools/bench-baseline.js --level "$LEVEL" --merge parts --out "out/bench-data-$LEVEL.js"
+          head -c 600 "out/bench-data-$LEVEL.js" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-data
+          path: |
+            out/
+            parts/
+          retention-days: 90

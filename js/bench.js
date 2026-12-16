@@ -14,7 +14,30 @@
   const node = typeof module !== 'undefined' && module.exports;
   const D = node ? require('./bench-deals.js') : root.CatanBenchDeals;
   const N = D.SERIES;
-  const LEVELS = { hard: 'Hard' };
+  // Levels (Tim 2026-12-16: "allow me to choose which AI difficulty to benchmark ... differentiate which Expert
+  // version"). A level id is easy / medium / hard, or expert-<version> (expert-v3.2): an Expert series is kept under
+  // the version it was played against, so it never mixes with a newer one. 'hard' keeps its first keys and format.
+  const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
+  const XRE = /^expert-(v\d+(?:\.\d+)*)$/;
+  /** Expert's version in a level id ('expert-v3.2' -> 'v3.2'), else null. */
+  const version = id => { const m = XRE.exec(id || ''); return m ? m[1] : null; };
+  /** The computers' level in the game ('expert-v3.2' -> 'expert'). */
+  const cpuLevel = id => (version(id) ? 'expert' : id);
+  const expertId = ver => 'expert-' + ver;
+  const valid = id => !!version(id) || (id !== 'expert' && Object.prototype.hasOwnProperty.call(LEVELS, id));
+  /** What the page shows: 'Hard', 'Expert v3.2'. */
+  const label = id => (version(id) ? 'Expert ' + version(id) : LEVELS[id] || id);
+  /** The yardstick file a level's data lives in (tools/bench-baseline.js writes it). */
+  const dataFile = id => (id === 'hard' ? 'js/bench-data.js' : 'js/bench-data-' + id + '.js');
+  /** Expert level ids that have a series in storage, from its key names (oldest version first). */
+  function expertIds(keys) {
+    const out = [];
+    (keys || []).forEach(k => { const m = /^catan\.bench\.(expert-v\d+(?:\.\d+)*)$/.exec(k); if (m && !out.includes(m[1])) out.push(m[1]); });
+    const num = id => version(id).slice(1).split('.').map(Number);
+    return out.sort((a, b) => { const x = num(a), y = num(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; });
+  }
+  /** An Expert series can only be played while the site runs that version (old versions' code is not on the site). */
+  const playable = (id, expertNow) => !version(id) || version(id) === expertNow;
   const key = level => 'catan.bench.' + level;
   const gameKey = level => key(level) + '.game';
   const replayKey = (level, deal) => key(level) + '.r' + deal;
@@ -42,7 +65,8 @@
   function setup(deal, level) {
     const d = typeof deal === 'number' ? D.deal(deal) : deal, n = 4;
     const first = (n - (d.pos - 1)) % n;
-    const seats = [{ name: 'You', kind: 'human', level: 'medium' }].concat(['Blue', 'White', 'Orange'].map(name => ({ name, kind: 'cpu', level })));
+    const lv = cpuLevel(level);
+    const seats = [{ name: 'You', kind: 'human', level: 'medium' }].concat(['Blue', 'White', 'Orange'].map(name => ({ name, kind: 'cpu', level: lv })));
     const rules = { board: 'random', vp: 10, friendly: false, balanced: false, spread: false, assists: { weighted: false, advisor: false }, first, diceSeed: d.dice };
     return { seats, rules, seed: d.seed };
   }
@@ -98,6 +122,6 @@
     return out;
   }
 
-  const api = { N, LEVELS, key, gameKey, replayKey, load, save, open, nextDeal, startSeries, setup, newGame, replay, place, finish, summary, STATS, deal: D.deal };
+  const api = { N, LEVELS, version, cpuLevel, expertId, valid, label, dataFile, expertIds, playable, key, gameKey, replayKey, load, save, open, nextDeal, startSeries, setup, newGame, replay, place, finish, summary, STATS, deal: D.deal };
   if (node) module.exports = api; else root.CatanBench = api;
 })(typeof window !== 'undefined' ? window : globalThis);

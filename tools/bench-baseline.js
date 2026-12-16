@@ -1,9 +1,16 @@
-// Yardstick for the benchmark (js/bench.js): "Hard in your seat". For each deal, plays N games with a Hard computer
-// in your seat against the same 3 Hard computers, same board, deck and dice (the dice have their own stream, so
-// every game of a deal sees the same rolls); only the computers' choices vary (their own random numbers).
-// Writes js/bench-data.js: per deal win share, average points, average place, and the averages of the stats
+// Yardstick for the benchmark (js/bench.js): "<Level> in your seat". For each deal, plays N games with a computer of
+// the level in your seat against the same 3 computers of that level, same board, deck and dice (the dice have their
+// own stream, so every game of a deal sees the same rolls); only the computers' choices vary (their own random numbers).
+// Writes the level's yardstick: per deal win share, average points, average place, and the averages of the stats
 // js/gamelog.js records for you.
-//   node tools/bench-baseline.js [N=300] [--deals 1-20] [--procs 2] [--out js/bench-data.js]
+//   hard        -> js/bench-data.js          (window.CatanBenchData, the first yardstick; format unchanged)
+//   easy/medium -> js/bench-data-<level>.js  (window.CatanBenchYard[<level>])
+//   expert-vX   -> js/bench-data-expert-vX.js (Expert at the version in js/expert.js; refused if it doesn't match)
+// Every new Expert version needs its own yardstick (CLAUDE.md). Expert is slow: run it on GitHub Actions
+// (.github/workflows/bench.yml, branch bench-run/<name>), each job writing --json parts, then --merge them here.
+//   node tools/bench-baseline.js [N=300] [--level hard] [--deals 1-20] [--procs 2] [--out file]
+//   node tools/bench-baseline.js N --level expert-v3.2 --deals 1-5 --json out/part-0.json   (one Actions job)
+//   node tools/bench-baseline.js --level expert-v3.2 --merge parts/                         (parts -> data file)
 'use strict';
 const fs = require('fs'), path = require('path');
 const { fork } = require('child_process');
@@ -11,26 +18,37 @@ const E = require('../js/engine.js'), AI = require('../js/ai.js'), L = require('
 const root = path.join(__dirname, '..');
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const level = 'hard';
-// the build tag the page writes: <level>@<ai.js ?v= in index.html>
-const build = () => level + '@' + ((fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/ai\.js\?v=(\d+)/) || [])[1] || '?');
+// the build tag the page writes (js/app.js benchBuild): <level>@<ai.js ?v= in index.html>; Expert: its own tag
+function build(id) {
+  if (B.version(id)) return require('../js/expert.js').tag({});
+  return id + '@' + ((fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/ai\.js\?v=([\d.]+)/) || [])[1] || '?');
+}
+function computer(id) {
+  const ver = B.version(id);
+  if (!ver) return { choose: AI.choose, observe: null };
+  const XP = require('../js/expert.js');
+  if (XP.VERSION !== ver) throw new Error(`${id}: js/expert.js is ${XP.VERSION}; a yardstick is made only for the Expert on the site`);
+  return { choose: XP.choose, observe: XP.observe };
+}
 
-function playDeal(id, games) {
-  const s = B.setup(id, level);
-  const seats = s.seats.map(q => ({ name: q.name, kind: 'cpu', level }));
+function playDeal(id, games, level) {
+  const s = B.setup(id, level), C = computer(level);
+  const seats = s.seats.map(q => ({ name: q.name, kind: 'cpu', level: B.cpuLevel(level) }));
   const acc = { g: 0, win: 0, vp: 0, place: 0, turns: 0, x: {}, xn: {} };
   for (let k = 0; k < games; k++) {
     let st = E.newGame(seats, s.rules, s.seed); L.track(st);
     // Hard never uses its random numbers (measured 12-15: 10 games of one deal came out identical), so with the
     // board, deck and dice fixed every game would be the same. The one luck left is which card a steal takes
     // (st.seed after the deal is made): game 0 keeps the deal's own, the others draw their own, so the share is
-    // "Hard in your seat over the steal luck". Board, deck and dice are untouched.
+    // "<Level> in your seat over the steal luck". Board, deck and dice are untouched.
     if (k > 0) st.seed = (mulberry(id * 7777 + k)() * 4294967296) | 0 || 1;
     const rngs = [0, 1, 2, 3].map(i => mulberry(id * 1000003 + k * 7919 + i * 104729 + 17));
+    const memory = new Map(), ctx = { memory, key: 'g' }; // Expert's card counting, one store a game (as the page)
     let moves = 0;
     while (st.phase !== 'over') {
       const p = E.actors(st)[0];
-      st = E.apply(st, p, AI.choose(st, p, rngs[p])); L.track(st);
+      st = E.apply(st, p, C.choose(st, p, rngs[p], ctx)); L.track(st);
+      if (C.observe) for (let i = 0; i < 4; i++) C.observe(st, i, ctx);
       if (++moves > 60000) throw new Error('stuck: deal ' + id + ' game ' + k);
     }
     const d = L.details(st, 0, st.lk);
@@ -43,37 +61,69 @@ function playDeal(id, games) {
 }
 
 function parse(argv) {
-  const o = { n: 300, from: 1, to: 20, procs: 2, out: 'js/bench-data.js', part: null };
+  const o = { n: 300, from: 1, to: 20, procs: 2, out: null, part: null, level: 'hard', json: null, merge: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--deals') { const [f, t] = argv[++i].split('-').map(Number); o.from = f; o.to = t || f; }
-    else if (a === '--procs') o.procs = Math.max(1, Math.min(2, +argv[++i]));
+    else if (a === '--procs') o.procs = Math.max(1, Math.min(8, +argv[++i]));
     else if (a === '--out') o.out = argv[++i];
     else if (a === '--part') o.part = argv[++i].split(',').map(Number);
+    else if (a === '--level') o.level = argv[++i];
+    else if (a === '--json') o.json = argv[++i];
+    else if (a === '--merge') o.merge = argv[++i];
     else o.n = +a;
   }
+  if (!B.valid(o.level)) throw new Error('unknown level ' + o.level);
+  o.out = o.out || B.dataFile(o.level);
   return o;
+}
+
+/** The data file's text. Hard keeps its first format (window.CatanBenchData); the others register by level. */
+function fileText(level, data, cmd, note) {
+  const who = B.label(level);
+  const head = '// GENERATED by `' + cmd + '` (' + note + '). Never hand-edit.\n' +
+    `// Benchmark yardstick: ${who} in your seat vs 3 ${who}, same deal and dice, ${data.n} games per deal (js/bench.js).\n`;
+  if (level === 'hard') return head + '(function (root) { const d = ' + JSON.stringify(data) + ';\n' +
+    "  if (typeof module !== 'undefined' && module.exports) module.exports = d; else root.CatanBenchData = d; })(typeof window !== 'undefined' ? window : globalThis);\n";
+  return head + '(function (root) { const d = ' + JSON.stringify(Object.assign({ level }, data)) + ';\n' +
+    "  if (typeof module !== 'undefined' && module.exports) module.exports = d; else (root.CatanBenchYard = root.CatanBenchYard || {})[d.level] = d; })(typeof window !== 'undefined' ? window : globalThis);\n";
 }
 
 if (require.main === module) {
   const o = parse(process.argv.slice(2));
-  if (o.part) { const res = {}; for (const id of o.part) { res[id] = playDeal(id, o.n); process.send({ id, r: res[id] }); } process.exit(0); }
+  if (o.part) { for (const id of o.part) process.send({ id, r: playDeal(id, o.n, o.level) }); process.exit(0); }
+  if (o.merge) { // Actions parts (--json) -> one data file
+    const deals = {}; let n = null, made = null, bt = null, min = 0;
+    for (const f of fs.readdirSync(o.merge).filter(f => f.endsWith('.json')).sort()) {
+      const p = JSON.parse(fs.readFileSync(path.join(o.merge, f), 'utf8'));
+      if (p.level !== o.level) throw new Error(f + ' is ' + p.level);
+      Object.assign(deals, p.deals); n = n == null ? p.n : Math.min(n, p.n); made = p.made; bt = p.build; min += p.min || 0;
+    }
+    const sorted = {}; Object.keys(deals).map(Number).sort((a, b) => a - b).forEach(id => { sorted[id] = deals[id]; });
+    const data = { build: bt, n, made, deals: sorted };
+    fs.mkdirSync(path.dirname(path.resolve(root, o.out)), { recursive: true });
+    fs.writeFileSync(path.resolve(root, o.out), fileText(o.level, data, `node tools/bench-baseline.js ${n} --level ${o.level}`, `GitHub Actions, ${min.toFixed(0)} job-min`));
+    console.log('wrote ' + o.out + ': ' + Object.keys(sorted).length + ' deals, ' + n + ' games each');
+    process.exit(0);
+  }
   const ids = []; for (let id = o.from; id <= o.to; id++) ids.push(id);
   const parts = Array.from({ length: o.procs }, (_, k) => ids.filter((_, i) => i % o.procs === k)).filter(p => p.length);
   const t0 = Date.now(), deals = {};
   Promise.all(parts.map(p => new Promise((res, rej) => {
-    const ch = fork(__filename, [String(o.n), '--part', p.join(',')]);
+    const ch = fork(__filename, [String(o.n), '--level', o.level, '--part', p.join(',')]);
     ch.on('message', m => { deals[m.id] = m.r; console.log(`deal ${m.id}: win ${(m.r.win * 100).toFixed(1)}%  vp ${m.r.vp}  place ${m.r.place}  (${((Date.now() - t0) / 1000).toFixed(0)} s)`); });
     ch.on('error', rej); ch.on('exit', c => (c ? rej(new Error('worker exit ' + c)) : res()));
   }))).then(() => {
     const sorted = {}; ids.forEach(id => { sorted[id] = deals[id]; });
-    const data = { build: build(), n: o.n, made: new Date().toISOString().slice(0, 10), deals: sorted };
-    const txt = '// GENERATED by `node tools/bench-baseline.js ' + o.n + '` (' + ((Date.now() - t0) / 60000).toFixed(1) + ' min). Never hand-edit.\n' +
-      '// Benchmark yardstick: Hard in your seat vs 3 Hard, same deal and dice, ' + o.n + ' games per deal (js/bench.js).\n' +
-      '(function (root) { const d = ' + JSON.stringify(data) + ';\n' +
-      "  if (typeof module !== 'undefined' && module.exports) module.exports = d; else root.CatanBenchData = d; })(typeof window !== 'undefined' ? window : globalThis);\n";
-    fs.writeFileSync(path.resolve(root, o.out), txt);
+    const data = { build: build(o.level), n: o.n, made: new Date().toISOString().slice(0, 10), deals: sorted };
+    const min = (Date.now() - t0) / 60000;
+    if (o.json) { // one Actions job's part
+      fs.mkdirSync(path.dirname(path.resolve(root, o.json)), { recursive: true });
+      fs.writeFileSync(path.resolve(root, o.json), JSON.stringify(Object.assign({ level: o.level, min }, data)));
+      console.log('wrote ' + o.json); return;
+    }
+    fs.writeFileSync(path.resolve(root, o.out), fileText(o.level, data, `node tools/bench-baseline.js ${o.n} --level ${o.level}`, min.toFixed(1) + ' min'));
     console.log('wrote ' + o.out + ' in ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s');
-  });
+  }).catch(e => { console.error(e); process.exit(1); });
 }
-module.exports = { playDeal };
+module.exports = { playDeal, fileText };
