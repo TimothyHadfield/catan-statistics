@@ -174,7 +174,8 @@ await section('roll', async () => {
     if (!dis1) await s.page.click('#backBtn');
     await s.page.waitForTimeout(250);
     const t2 = await s.fr.textContent('[data-total]');
-    check(dis0 && !dis1 && t1 === '46 rolls' && t2 === '45 rolls', `in the site (${tag}): the header's arrow is off with nothing to undo (${dis0}), on after a roll (${!dis1}), and takes the roll back (${t1} -> ${t2})`);
+    // since the main menu (2026-12-16) the arrow is always on in a section: with nothing to undo it goes to the menu
+    check(!dis0 && !dis1 && t1 === '46 rolls' && t2 === '45 rolls' && await s.page.evaluate(() => location.hash) === '#tracker', `in the site (${tag}): the header's arrow is on (${!dis0}), takes the roll back first (${t1} -> ${t2}) and stays on In-person`);
     await s.fr.click('[data-roll="8"]');
     if (tag !== 'phone') await shot(s.page, `roll-takeback-${tag}`);
     await s.ctx.close();
@@ -210,11 +211,11 @@ await section('odds', async () => {
   check(await levers() === l1 && await fr.$eval('[data-act=mine]', l => getComputedStyle(l).visibility) === 'hidden', 'Weighted off: Mine is hidden in place, the other switches do not move');
   await fr.click('[data-act=weighted] .switch');
   // the site's own settings do not undo it: change another setting there, Odds stays off
-  await page.click('#tabsBottom [data-tab=settings]');
+  await page.evaluate(() => __catan.goTab('settings')); // (the tab bar became the main menu, 2026-12-16)
   await page.click('.set-row:has([data-sw=friendly]) .switch');
   const kept = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('catan.settings') || '{}'); return [s.spotOdds, s.friendly].join(); });
   check(kept === 'false,true', `a setting changed in the site keeps Odds off (spotOdds,friendly = ${kept})`);
-  await page.click('#tabsBottom [data-tab=tracker]');
+  await page.evaluate(() => __catan.goTab('tracker'));
   await page.reload({ timeout: 30000 });
   const fr2 = await (async () => { for (let i = 0; i < 150; i++) { const f = page.frames().find(x => /tracker\.html/.test(x.url())); if (f) return f; await page.waitForTimeout(100); } })();
   await fr2.waitForSelector('[data-summary]', { timeout: 30000 });
