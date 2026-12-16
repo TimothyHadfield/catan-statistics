@@ -33,11 +33,17 @@ const ASSISTS = [['odds', 'Odds'], ['weighted', 'Weighted'], ['advisor', 'Adviso
 const assistsRule = () => { const off = {}; ASSISTS.forEach(([k]) => { if (S.assists && S.assists[k] === false) off[k] = false; }); return Object.keys(off).length ? { assists: off } : {}; };
 const PF = window.Profile, CL = window.CatanLog;
 // game log: the local game, a benchmark game and the online room are kept apart
-const slot = () => (app.net ? 'online' : app.bench ? 'bench' : 'g');
-// Benchmark (js/bench.js): fixed deals and dice vs one computer level; build tag = level@<ai.js ?v=>
-const BN = window.CatanBench, BDATA = window.CatanBenchData || null, RV = window.CatanReview || null;
+// each benchmark level has its own slot ('bench' = Hard, as it always was) so a game set aside in one level
+// isn't ended by starting another
+const benchSlot = lv => (lv === 'hard' ? 'bench' : 'bench-' + lv);
+const slot = () => (app.net ? 'online' : app.bench ? benchSlot(app.bench.level) : 'g');
+// Benchmark (js/bench.js): fixed deals and dice vs one computer level; build tag = level@<ai.js ?v=> (Expert: its tag)
+const BN = window.CatanBench, RV = window.CatanReview || null;
+// yardsticks by level id: Hard in js/bench-data.js, the others in js/bench-data-<level>.js (none yet = "pending")
+const YARD = Object.assign({}, window.CatanBenchYard || {}, window.CatanBenchData ? { hard: window.CatanBenchData } : {});
+const yardOf = lv => YARD[lv] || null;
 const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
-const benchBuild = lv => lv + '@' + (AIV ? AIV[1] : '?');
+const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag({}) : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.1 = ai.js with Hard's parts exported).
 const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=2&engine=12&ai=5.1&adapter=5&weights=3&net=1&netw=3&expert=5';
@@ -107,7 +113,8 @@ const ICON = {
   settings: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   resume: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
 };
-const parseHash = h => { const m = /^([a-z]+)(?:-(\d+))?$/.exec(h || ''); return m && SECTIONS.includes(m[1]) ? { tab: m[1], arg: m[2] ? +m[2] : null } : null; };
+// series / review args name their benchmark level: "expert-v3.2:1" (a bare number = the level picked)
+const parseHash = h => { const m = /^([a-z]+)(?:-((?:[a-z][a-z0-9.-]*:)?\d+))?$/.exec(h || ''); return m && SECTIONS.includes(m[1]) ? { tab: m[1], arg: m[2] ? (m[2].includes(':') ? m[2] : +m[2]) : null } : null; };
 const hashOf = (tab, arg) => '#' + tab + (arg != null ? '-' + arg : '');
 // app.trail mirrors the browser history of sections (index = history depth d), so a step can go back
 // instead of stacking a copy of where you were
@@ -158,8 +165,9 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = fal
 const why = key => `<button class="q" data-why="${key}" aria-label="Why?">?</button>`;
 const WHY = {
   bench: ['Benchmark', 'Same 10 boards and dice for everyone, so only skill differs. You can change speed, sound, zoom, odds dots, table and dice chart; nothing else.'],
-  yard: ['Hard in your seat', 'What Hard would score playing your seat on the same board and dice: 300 computer games per deal. Beat it and you played better than Hard would have.'],
-  even: ['Even', 'If everyone at the table were equally good: 1 win in 4 games, 2.5th place on average, and the average points of a Hard player over all benchmark deals.'],
+  // the level on screen (app.yLv): "Expert v3.2 in your seat"
+  get yard() { const lv = app.yLv || 'hard', nm = BN ? BN.label(lv) : 'Hard', y = yardOf(lv); return [nm + ' in your seat', y ? `What ${nm} would score playing your seat on the same board and dice: ${y.n} computer games per deal. Beat it and you played better than ${nm} would have.` : `What ${nm} would score playing your seat on the same board and dice. Its computer games are still being played (yardstick pending).`]; },
+  get even() { const nm = BN ? BN.label(app.yLv || 'hard') : 'Hard'; return ['Even', `If everyone at the table were equally good: 1 win in 4 games, 2.5th place on average, and the average points of a ${nm} player over all benchmark deals.`]; },
   luck: ['Dice luck', 'Cards the dice gave you divided by what your towns would get on average. Over 100% = lucky dice.'],
   vsl: ['Vs each level', 'Every finished game against computers in your game log. Even = what you would win if you were exactly as good as them: 1 in 3 at a 3-player table, 1 in 4 at 4, and so on. Mixed = computers of different levels (or people too) at one table. Challenge counts benchmark games too; a challenge game you quit is a loss, a regular game you left is not counted. Games from before the game log have no player count and are left out.'],
   assists: ['Allowed', 'Helpers anyone in this game may turn on, the same for every player and every online friend. Switch them all off for a game with no help. Each player still chooses which allowed ones they see.'],
@@ -543,7 +551,7 @@ function afterMyMove(a) {
 function logBegin(s) { // s = online snapshot, or null for the game on this device; safe to call on every redraw
   if (!PF) return;
   if (s) { if (s.status === 'playing' && s.pub && s.mySeat >= 0) { const g = CG.merge(s.pub, s.mine, s.mySeat); if (g.phase !== 'over') PF.begin(Object.assign(CL.start(g, s.mySeat), { slot: 'online', key: s.code, mode: 'online' })); } }
-  else if (app.st && app.bench) PF.begin(Object.assign(CL.start(app.st, 0), { slot: 'bench', key: 'b' + app.bench.level + app.bench.deal + '.' + (app.st.gid || ''), mode: 'benchmark', challenge: true }));
+  else if (app.st && app.bench) PF.begin(Object.assign(CL.start(app.st, 0), { slot: benchSlot(app.bench.level), key: 'b' + app.bench.level + app.bench.deal + '.' + (app.st.gid || ''), mode: 'benchmark', challenge: true }));
   else if (app.st) PF.begin(Object.assign(CL.start(app.st, 0), { key: app.st.gid || 'c0', mode: humans(app.st).length > 1 ? 'friends' : 'computer' }));
   const m = document.querySelector('[data-pf-mark]'); if (m && m.dataset.pfMark !== slot()) { m.dataset.pfMark = slot(); PF.refreshChallenge(); }
 }
@@ -553,9 +561,10 @@ function logEnd(s) {
   const g = s ? CG.merge(s.pub, s.mine, s.mySeat) : CG.merge(CG.game.publicView(app.st), CG.game.privateView(app.st, 0), 0), me = s ? s.mySeat : 0;
   if (g.phase !== 'over') return;
   const d = CL.details(g, me, s ? null : app.st.lk), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor'].filter(Boolean).join(',');
-  if (sl === 'bench') Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
+  const bsl = !s && !!app.bench && sl === benchSlot(app.bench.level);
+  if (bsl) Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
   else if (!s && XP && hasExpert(app.st)) d.x.build = XP.tag({}); // which Expert (version / budget / slip / style)
-  PF.recordResult({ mode: s ? 'online' : sl === 'bench' ? 'benchmark' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: sl, help: challenge() || many ? null : help || null }) });
+  PF.recordResult({ mode: s ? 'online' : bsl ? 'benchmark' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: sl, help: challenge() || many ? null : help || null }) });
 }
 // local game loop: save, draw, then let computers move
 function changed() {
@@ -1138,7 +1147,24 @@ function startGame() {
 // ---- Benchmark (Tim 2026-12-15: "benchmark ___ AI ... it automatically gives settings so that It tests my
 // capabilities against the AI"). Fixed deal + dice (js/bench.js), always a challenge game, settings locked.
 // A series is exactly 10 games (Tim: "don't make optional games ... they can do another full benchmark").
-const BENCH_LV = 'hard';
+// Levels (Tim 2026-12-16: "allow me to choose which AI difficulty to benchmark ... differentiate which Expert
+// version"): Easy, Medium, Hard and the Expert on this site (expert-<version>). The pick is kept in
+// catan.bench.pick. An Expert series belongs to its version: when a new Expert ships, the old version's code is
+// gone from the site, so its unfinished series ends there (shown "incomplete", never mixed with the new one) and
+// the new version starts its own series 1.
+const XP_ID = BN && XP ? BN.expertId(XP.VERSION) : null;
+const benchLevels = () => ['easy', 'medium', 'hard'].concat(XP_ID ? [XP_ID] : []);
+const benchPick = () => { const p = store.get('catan.bench.pick', null); return benchLevels().includes(p) ? p : 'hard'; };
+const canPlay = lv => !!BN && BN.valid(lv) && BN.playable(lv, XP ? XP.VERSION : null) && (!BN.version(lv) || !!XP);
+// every Expert version with a series on this device, plus the one on the site (newest first)
+function expertIdsHere() {
+  const keys = []; try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { /* private mode */ }
+  const ids = BN.expertIds(keys); if (XP_ID && !ids.includes(XP_ID)) ids.push(XP_ID);
+  return ids.reverse();
+}
+// a series / review arg: "expert-v3.2:1" or a bare number (the level picked)
+const bArg = (lv, n) => lv + ':' + n;
+const bParse = a => { const s = String(a == null ? '' : a), i = s.lastIndexOf(':'); return i < 0 ? { lv: benchPick(), n: +s } : { lv: s.slice(0, i), n: +s.slice(i + 1) }; };
 const ord = k => k + (k === 1 ? 'st' : k === 2 ? 'nd' : k === 3 ? 'rd' : 'th');
 const pct = v => Math.round(v * 100) + '%';
 const f1 = v => (Math.round(v * 10) / 10).toString();
@@ -1152,6 +1178,7 @@ function openBench(st, b, actions) {
   logBegin(null);
 }
 function startBench(level) {
+  if (!canPlay(level)) return;
   let Sr = BN.load(store, level);
   if (!BN.open(Sr)) Sr = BN.startSeries(store, level); // first series, or the next full one after a finished series
   const deal = BN.nextDeal(Sr); if (!deal) return;
@@ -1162,6 +1189,7 @@ function startBench(level) {
   changed();
 }
 function resumeBench(level) {
+  if (!canPlay(level)) return false; // an older Expert's game can't go on (its code is gone from the site)
   const sv = store.get(BN.gameKey(level), null);
   if (!sv || !sv.st || sv.st.phase === 'over') return false;
   openBench(sv.st, { level, deal: sv.deal, build: sv.build }, sv.actions);
@@ -1198,38 +1226,45 @@ function setBenchAside() {
 const benchQuitSheet = () => openSheet(`<div class="sheet-h"><span class="h">Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}</span><button class="btn sm ghost" data-close>Keep playing</button></div>
   <button class="btn block" id="benchLater">Finish later</button><button class="btn block" id="benchQuit" style="margin-top:8px">Quit · counts as a loss</button>`, sh => {
   sh.querySelector('#benchLater').addEventListener('click', () => closeSheet(false, () => leaveBench(true)));
-  sh.querySelector('#benchQuit').addEventListener('click', () => { clearTimeout(app.botTimer); benchDone(true); if (PF) PF.abandon('bench'); closeSheet(false, () => leaveBench(false)); });
+  sh.querySelector('#benchQuit').addEventListener('click', () => { clearTimeout(app.botTimer); benchDone(true); if (PF) PF.abandon(benchSlot(app.bench.level)); closeSheet(false, () => leaveBench(false)); });
 });
 // Benchmark section: the series going on (progress, Start / Resume) on top
-function benchState() {
-  const lv = BENCH_LV, Sr = BN.load(store, lv), cur = BN.open(Sr), saved = store.get(BN.gameKey(lv), null);
+function benchState(lv = benchPick()) {
+  const Sr = BN.load(store, lv), cur = BN.open(Sr), saved = store.get(BN.gameKey(lv), null);
   const resume = !!(cur && saved && saved.st && saved.st.phase !== 'over' && saved.deal === BN.nextDeal(Sr));
   return { lv, Sr, cur, resume, label: resume ? 'Resume' : cur ? 'Play' : Sr.series.length ? 'Start new' : 'Start', prog: cur ? `${cur.games.length}/${BN.N}` : '' };
+}
+// the level whose benchmark game was set aside, the picked level first ("Finish later" in one, then another picked)
+function benchResumable() {
+  const lvs = benchLevels(), p = benchPick();
+  for (const lv of [p].concat(lvs.filter(l => l !== p))) { const b = benchState(lv); if (b.resume) return b; }
+  return null;
 }
 function benchBox() {
   if (!BN) return '';
   const b = benchState();
-  return `<div class="bench-row"><div class="row"><b class="grow">Benchmark ${BN.LEVELS[b.lv]} ${why('bench')}</b>${b.prog ? `<span class="small muted num" id="benchProg">${b.prog}</span>` : ''}<button class="btn ${b.cur || !b.Sr.series.length ? 'primary ' : ''}sm" id="benchBtn" data-bench="${b.resume ? 'resume' : 'start'}">${b.label}</button></div></div>`;
+  return `<div class="bench-row"><div class="row"><b class="grow">Benchmark ${BN.label(b.lv)} ${why('bench')}</b>${b.prog ? `<span class="small muted num" id="benchProg">${b.prog}</span>` : ''}<button class="btn ${b.cur || !b.Sr.series.length ? 'primary ' : ''}sm" id="benchBtn" data-bench="${b.resume ? 'resume' : 'start'}">${b.label}</button></div></div>`;
 }
 // End screen of a benchmark game: this game, Hard in your seat on the same deal, the series so far.
 // Game 10: "Benchmark complete" with the final numbers and the way into the full review (Tim 2026-12-16).
 function benchResultHTML() {
   const b = app.bench, Sr = BN.load(store, b.level), ser = Sr.series.find(s => s.games.some(g => g.deal === b.deal));
   if (!ser) return '';
-  const k = ser.games.findIndex(g => g.deal === b.deal) + 1, g = ser.games[k - 1], y = BDATA && BDATA.deals[g.deal];
-  const m = BN.summary({ games: ser.games.slice(0, k) }, BDATA), fin = k === BN.N;
+  const YD = yardOf(b.level); app.yLv = b.level;
+  const k = ser.games.findIndex(g => g.deal === b.deal) + 1, g = ser.games[k - 1], y = YD && YD.deals[g.deal];
+  const m = BN.summary({ games: ser.games.slice(0, k) }, YD), fin = k === BN.N;
   if (fin && RV) {
-    const rv = RV.seriesReview(ser, BDATA, b.level), nm = BN.LEVELS[b.level];
+    const rv = RV.seriesReview(ser, YD, b.level), nm = BN.label(b.level);
     return `<div class="bench-res bench-done">
       <div class="row"><b class="grow bd-h">Benchmark complete</b><span class="small muted num">Game 10: ${g.quit ? 'quit' : ord(g.place)} · ${g.vp} pts</span></div>
       <div class="bd-nums"><div><b class="num">${rv.wins}</b><small>${rv.wins === 1 ? 'win' : 'wins'}</small></div><div><b class="num">${rv.hard.wins == null ? '–' : f1(rv.hard.wins)}</b><small>${nm} ${why('yard')}</small></div><div><b class="num">${f1(rv.even.wins)}</b><small>even ${why('even')}</small></div></div>
       <div class="bd-v ${tone(rv)}">${esc(rv.verdict)}</div>
-      <div class="row" style="margin-top:8px"><button class="btn primary grow" id="benchReview" data-series="${ser.n}">See full review</button><button class="btn" id="benchNext">Start new</button></div></div>`;
+      <div class="row" style="margin-top:8px"><button class="btn primary grow" id="benchReview" data-series="${bArg(b.level, ser.n)}">See full review</button><button class="btn" id="benchNext">Start new</button></div></div>`;
   }
-  const tbl = m.stats.length ? `<table class="bench-tbl small"><thead><tr><th></th><th>You</th><th>${BN.LEVELS[b.level]}</th></tr></thead><tbody>${m.stats.map(s => `<tr><td>${s.name}</td><td class="num">${f1(s.you)}</td><td class="num">${s.hard == null ? '–' : f1(s.hard)}</td></tr>`).join('')}</tbody></table>` : '';
+  const tbl = m.stats.length ? `<table class="bench-tbl small"><thead><tr><th></th><th>You</th><th>${BN.label(b.level)}</th></tr></thead><tbody>${m.stats.map(s => `<tr><td>${s.name}</td><td class="num">${f1(s.you)}</td><td class="num">${s.hard == null ? '–' : f1(s.hard)}</td></tr>`).join('')}</tbody></table>` : '';
   return `<div class="bench-res">
     <div class="row"><b class="grow">Benchmark ${k} of ${BN.N}</b><span class="num">${g.quit ? 'quit' : ord(g.place)} · ${g.vp} points</span></div>
-    <div class="small muted">${BN.LEVELS[b.level]} in your seat: ${y ? `${pct(y.win)} wins · ${f1(y.vp)} points` : 'coming soon'}</div>
+    <div class="small muted">${BN.label(b.level)} in your seat: ${y ? `${pct(y.win)} wins · ${f1(y.vp)} points` : 'yardstick pending'}</div>
     <div class="small"><b>${fin ? 'Final' : 'So far'}:</b> ${m.wins} win${m.wins === 1 ? '' : 's'}${m.missing < m.played ? ` · ${f1(m.exp)} expected` : ''} · ${f1(m.vp)} points${m.missing < m.played ? ` vs ${f1(m.expVp)}` : ''}</div>
     <button class="btn primary block" id="benchNext" style="margin-top:6px">${fin ? 'Start new benchmark' : 'Next benchmark game'}</button>
     ${tbl}</div>`;
@@ -1245,7 +1280,7 @@ const benchK = deal => deal - (Math.ceil(deal / BN.N) - 1) * BN.N; // game numbe
 function resumeInfo() {
   if (app.net && app.net.status !== 'none') return { go: 'cur', sub: `Online · room ${app.net.code || ''}` };
   if (app.st && app.st.phase !== 'over') return { go: 'cur', sub: app.bench ? `Benchmark ${benchK(app.bench.deal)}/${BN.N} · turn ${app.st.turns + 1}` : `vs computer · turn ${app.st.turns + 1}` };
-  if (BN) { const b = benchState(), sv = b.resume && store.get(BN.gameKey(b.lv), null); if (sv) return { go: 'bench', sub: `Benchmark ${benchK(sv.deal)}/${BN.N} · turn ${sv.st.turns + 1}` }; }
+  if (BN) { const b = benchResumable(), sv = b && store.get(BN.gameKey(b.lv), null); if (sv) return { go: 'bench', lv: b.lv, sub: `Benchmark ${b.lv === 'hard' ? '' : BN.label(b.lv) + ' '}${benchK(sv.deal)}/${BN.N} · turn ${sv.st.turns + 1}` }; }
   const sv = store.get('catan.game', null);
   if (app.bench && sv && sv.phase && sv.phase !== 'over' && sv.v === 1) return { go: 'local', sub: `vs computer · turn ${sv.turns + 1}` };
   return null;
@@ -1254,7 +1289,7 @@ function menuHTML() {
   const r = resumeInfo(), b = BN ? benchState() : null;
   const tile = (id, label, sub) => `<button class="mn-tile" data-menu="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg><span class="mn-l">${label}</span>${sub ? `<span class="mn-s">${sub}</span>` : ''}</button>`;
   return `<div class="menu">
-    ${r ? `<button class="mn-tile mn-resume" data-menu="resume" data-go="${r.go}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span class="mn-l">Resume</span><span class="mn-s">${esc(r.sub)}</span></button>` : ''}
+    ${r ? `<button class="mn-tile mn-resume" data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r.lv}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span class="mn-l">Resume</span><span class="mn-s">${esc(r.sub)}</span></button>` : ''}
     <div class="mn-grid">${tile('play', 'Play vs computer')}${BN ? tile('bench', 'Benchmark', b.prog) : ''}${ONLINE ? tile('online', 'Online') : ''}${tile('tracker', 'In-person')}${tile('stats', 'My stats')}${tile('settings', 'Settings')}</div>
   </div>`;
 }
@@ -1262,7 +1297,7 @@ function onMenu(b) {
   const id = b.dataset.menu;
   if (id === 'resume') {
     const go = b.dataset.go;
-    if (go === 'bench') { if (!resumeBench(BENCH_LV)) return; }
+    if (go === 'bench') { if (!resumeBench(b.dataset.lv || benchPick())) return; }
     else if (go === 'local') setBenchAside();
     goTab('play'); scheduleBots(); return;
   }
@@ -1271,31 +1306,36 @@ function onMenu(b) {
 }
 // Benchmark section: Start / Resume on top, then every series (newest first) to review
 function benchPageHTML() {
-  const b = benchState(), lv = b.lv;
-  const rows = b.Sr.series.slice().reverse().filter(s => s.games.length).map(s => {
-    const rv = RV.seriesReview(s, BDATA, lv), d = rv.wins - vsBase(rv);
-    return `<button class="ser-row" data-series="${s.n}"><b>Series ${s.n}</b><span class="small muted num">${rv.final ? 'done' : `${rv.played}/${BN.N}`}</span><span class="grow"></span><span class="num">${plural(rv.wins, 'win')}</span><span class="num sr-d ${toneOf(d)}" title="vs ${rv.hard.wins != null ? BN.LEVELS[lv] + ' in your seat' : 'even'}">${signed(d)}</span><span class="more" aria-hidden="true">›</span></button>`;
-  }).join('');
+  const b = benchState(), lv = b.lv; app.yLv = lv;
+  // Expert: this version's series, then older versions' under their own label (an unfinished one there is incomplete)
+  const ids = BN.version(lv) ? expertIdsHere() : [lv];
+  const rows = ids.map(id => BN.load(store, id).series.slice().reverse().filter(s => s.games.length).map(s => {
+    const rv = RV.seriesReview(s, yardOf(id), id), d = rv.wins - vsBase(rv);
+    const name = id === lv ? `Series ${s.n}` : `${BN.version(id)} · Series ${s.n}`;
+    return `<button class="ser-row" data-series="${bArg(id, s.n)}"><b>${name}</b><span class="small muted num">${rv.final ? 'done' : canPlay(id) ? `${rv.played}/${BN.N}` : 'incomplete'}</span><span class="grow"></span><span class="num">${plural(rv.wins, 'win')}</span><span class="num sr-d ${toneOf(d)}" title="vs ${rv.hard.wins != null ? BN.label(id) + ' in your seat' : 'even'}">${signed(d)}</span><span class="more" aria-hidden="true">›</span></button>`;
+  }).join('')).join('');
+  const seg = `<div class="seg bench-seg" id="benchSeg" aria-label="Level">${benchLevels().map(id => `<button data-blv="${id}" aria-pressed="${id === lv}">${BN.label(id)}</button>`).join('')}</div>`;
   return `<div class="pg pg-bench">
-    <div class="phase">${benchBox()}<div class="small muted">10 games on fixed boards and dice vs 3 ${BN.LEVELS[lv]} computers.</div></div>
+    <div class="phase">${seg}${benchBox()}<div class="small muted">10 games on fixed boards and dice vs 3 ${BN.label(lv)} computers.${yardOf(lv) ? '' : ' Yardstick pending.'}</div></div>
     <div class="phase"><div class="cap">Reviews</div>${rows || '<div class="small muted">Finish a game to see it here.</div>'}</div>
   </div>`;
 }
 const placeTxt = r => (r.quit ? 'quit' : ord(r.place));
 // one series: wins / place / points vs Hard in your seat and vs even, a verdict, the games (tap one to review it)
-function seriesPageHTML(n) {
-  const lv = BENCH_LV, Sr = BN.load(store, lv), ser = Sr.series.find(s => s.n === n);
+function seriesPageHTML(arg) {
+  const { lv, n } = bParse(arg), ok = BN.valid(lv), Sr = ok ? BN.load(store, lv) : { series: [] }, ser = Sr.series.find(s => s.n === n);
   if (!ser || !RV) return `<div class="pg"><div class="phase small muted">No series ${esc(n)} on this device.</div></div>`;
-  const rv = RV.seriesReview(ser, BDATA, lv), nm = BN.LEVELS[lv], v = x => (x == null ? '–' : f1(x));
+  app.yLv = lv;
+  const rv = RV.seriesReview(ser, yardOf(lv), lv), nm = BN.label(lv), v = x => (x == null ? '–' : f1(x));
   const sum = `<table class="sr-tbl num"><thead><tr><th></th><th>You</th><th>${nm} ${why('yard')}</th><th>Even ${why('even')}</th></tr></thead><tbody>
     <tr><td>Wins</td><td><b>${rv.wins}</b></td><td>${v(rv.hard.wins)}</td><td>${v(rv.even.wins)}</td></tr>
     <tr><td>Avg place</td><td><b>${v(rv.place)}</b></td><td>${v(rv.hard.place)}</td><td>${v(rv.even.place)}</td></tr>
     <tr><td>Avg points</td><td><b>${v(rv.vp)}</b></td><td>${v(rv.hard.vp)}</td><td>${v(rv.even.vp)}</td></tr></tbody></table>`;
-  const games = rv.rows.map(r => `<tr data-review="${r.deal}" tabindex="0" role="button" aria-label="Review deal ${r.deal}"${r.won ? ' class="won"' : ''}><td>${r.deal}</td><td>${r.pos ? ord(r.pos) : '–'}</td><td>${placeTxt(r)}</td><td>${r.vp}</td><td>${r.hardWin == null ? '–' : pct(r.hardWin)}</td><td>${r.luck == null ? '–' : pct(r.luck)}</td><td class="more" aria-hidden="true">›</td></tr>`).join('');
+  const games = rv.rows.map(r => `<tr data-review="${bArg(lv, r.deal)}" tabindex="0" role="button" aria-label="Review deal ${r.deal}"${r.won ? ' class="won"' : ''}><td>${r.deal}</td><td>${r.pos ? ord(r.pos) : '–'}</td><td>${placeTxt(r)}</td><td>${r.vp}</td><td>${r.hardWin == null ? '–' : pct(r.hardWin)}</td><td>${r.luck == null ? '–' : pct(r.luck)}</td><td class="more" aria-hidden="true">›</td></tr>`).join('');
   const stats = rv.stats.length ? `<div class="phase sr-st"><div class="cap">Average per game</div><table class="bench-tbl small"><thead><tr><th></th><th>You</th><th>${nm}</th></tr></thead><tbody>${rv.stats.map(s => `<tr><td>${s.name}</td><td class="num">${f1(s.you)}</td><td class="num">${s.hard == null ? '–' : f1(s.hard)}</td></tr>`).join('')}</tbody></table></div>` : '';
   return `<div class="pg pg-series">
     <div class="sr-left"><div class="phase">
-      <div class="head"><span class="h">Benchmark ${nm} · series ${ser.n}</span><span class="small muted num">${rv.final ? 'Final' : `${rv.played}/${BN.N} so far`}</span></div>
+      <div class="head"><span class="h">Benchmark ${nm} · series ${ser.n}</span><span class="small muted num">${rv.final ? 'Final' : canPlay(lv) ? `${rv.played}/${BN.N} so far` : `incomplete · ${rv.played}/${BN.N}`}</span></div>
       <div class="bd-v ${tone(rv)}">${esc(rv.verdict)}</div>${sum}</div>${stats}</div>
     <div class="phase sr-games"><table class="sr-list num"><thead><tr><th>Deal</th><th>Turn</th><th>Place</th><th>Pts</th><th>${nm} wins</th><th>Luck ${why('luck')}</th><th></th></tr></thead><tbody>${games}</tbody></table></div>
   </div>`;
@@ -1318,10 +1358,12 @@ function renderPage() {
   pg.scrollTop = 0;
   const on = (sel, f) => pg.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
   on('[data-menu]', onMenu);
-  on('#benchBtn', b => { setBenchAside(); if (b.dataset.bench !== 'resume' || !resumeBench(BENCH_LV)) startBench(BENCH_LV); goTab('play'); scheduleBots(); });
-  on('[data-series]', b => goTab('series', true, +b.dataset.series));
-  on('[data-review]', b => goTab('review', true, +b.dataset.review));
-  pg.querySelectorAll('[data-review]').forEach(b => b.addEventListener('keydown', e => { if (e.key === 'Enter') goTab('review', true, +b.dataset.review); }));
+  on('#benchBtn', b => { const lv = benchPick(); setBenchAside(); if (b.dataset.bench !== 'resume' || !resumeBench(lv)) startBench(lv); goTab('play'); scheduleBots(); });
+  on('[data-blv]', b => { store.set('catan.bench.pick', b.dataset.blv); renderPage(); });
+  const sArg = v => (v.includes(':') ? v : +v);
+  on('[data-series]', b => goTab('series', true, sArg(b.dataset.series)));
+  on('[data-review]', b => goTab('review', true, sArg(b.dataset.review)));
+  pg.querySelectorAll('[data-review]').forEach(b => b.addEventListener('keydown', e => { if (e.key === 'Enter') goTab('review', true, sArg(b.dataset.review)); }));
   on('[data-vsf]', b => { app.vsf = b.dataset.vsf; renderPage(); });
   on('#pfOpen', () => PF.openPanel());
 }
@@ -1329,21 +1371,23 @@ function renderPage() {
 // ---- one benchmark game: the board rebuilt from its saved moves, stepped through turn by turn ----
 // During the game steps the computers' hands, cards and hidden points stay hidden (what you could see then);
 // the last step is the end screen, where everything is shown.
-function reviewData(deal) {
-  if (app.rv && app.rv.deal === deal) return app.rv;
-  const lv = BENCH_LV, Sr = BN.load(store, lv), ser = Sr.series.find(s => s.games.some(x => x.deal === deal));
+function reviewData(arg) {
+  const { lv: pl, n: deal } = bParse(arg), lv = BN.valid(pl) ? pl : 'hard';
+  app.yLv = lv;
+  if (app.rv && app.rv.deal === deal && app.rv.lv === lv) return app.rv;
+  const Sr = BN.load(store, lv), ser = Sr.series.find(s => s.games.some(x => x.deal === deal));
   const g = ser ? ser.games.find(x => x.deal === deal) : null, rec = store.get(BN.replayKey(lv, deal), null);
   let steps = null;
   try { if (rec && RV) steps = RV.steps(E, rec, 0); } catch (err) { console.warn('replay', err); }
   if (!steps) steps = [{ st: BN.newGame(E, deal, lv), lines: [], label: 'Start', p: -1, none: true }];
-  app.rv = { deal, lv, ser, g, k: ser ? ser.games.indexOf(g) + 1 : 0, steps, i: steps.length - 1, y: BDATA && BDATA.deals[deal] };
+  app.rv = { deal, lv, ser, g, k: ser ? ser.games.indexOf(g) + 1 : 0, steps, i: steps.length - 1, y: yardOf(lv) && yardOf(lv).deals[deal] };
   return app.rv;
 }
 const rvCurrent = () => { const rv = app.rv, s = rv.steps[rv.i]; return { g: RV ? RV.view(CG, s, 0) : CG.seatView(s.st, 0), seat: 0, toAct: [], online: false, review: true }; };
 function reviewPanelHTML(rv) {
   const g = rv.g, n = rv.steps.length;
-  return `<div class="phase rv" id="rvBox" data-deal="${rv.deal}">
-    <div class="head"><span class="h">${rv.k ? `Game ${rv.k} of ${BN.N}` : 'Benchmark game'} · deal ${rv.deal}</span>${g ? `<span class="small muted num">${placeTxt(g)} · ${g.vp} pts</span>` : ''}<button class="btn sm" id="rvStats">Stats</button></div>
+  return `<div class="phase rv" id="rvBox" data-deal="${bArg(rv.lv, rv.deal)}">
+    <div class="head"><span class="h">${BN.label(rv.lv)} · ${rv.k ? `game ${rv.k} of ${BN.N}` : 'benchmark game'} · deal ${rv.deal}</span>${g ? `<span class="small muted num">${placeTxt(g)} · ${g.vp} pts</span>` : ''}<button class="btn sm" id="rvStats">Stats</button></div>
     ${n > 1 ? `<div class="rv-ctl"><button class="btn sm" id="rvPrev" aria-label="Previous turn">◀</button><input type="range" id="rvSlider" min="0" max="${n - 1}" step="1" value="${rv.i}" aria-label="Replay turn"><button class="btn sm" id="rvNext" aria-label="Next turn">▶</button></div>` : '<div class="small muted">No replay saved for this game.</div>'}
     <div class="rv-lbl small" id="rvLbl"></div>
     <div id="rvBody"></div></div>`;
@@ -1353,7 +1397,7 @@ function rvStatsHTML(rv) {
   const x = rv.g && rv.g.x, y = rv.y && rv.y.x; if (!x) return '';
   const rows = BN.STATS.concat([['luck', 'Dice luck']]).filter(([k]) => typeof x[k] === 'number')
     .map(([k, name]) => `<tr><td>${name}</td><td class="num">${k === 'luck' ? pct(x[k]) : f1(x[k])}</td><td class="num">${y && typeof y[k] === 'number' ? (k === 'luck' ? pct(y[k]) : f1(y[k])) : '–'}</td></tr>`).join('');
-  return `<table class="bench-tbl small rv-st"><thead><tr><th></th><th>You</th><th>${BN.LEVELS[rv.lv]} ${why('yard')}</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="bench-tbl small rv-st"><thead><tr><th></th><th>You</th><th>${BN.label(rv.lv)} ${why('yard')}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 function paintStep() {
   const rv = app.rv, s = rv.steps[rv.i], c = rvCurrent(), g = c.g, n = rv.steps.length, end = rv.i === n - 1;
@@ -1374,7 +1418,7 @@ function renderReview() {
   app.allow = (rv.steps[0].st.rules && rv.steps[0].st.rules.assists) || null;
   $('#seats').hidden = false; $('#mine').hidden = true; $('#mine').innerHTML = '';
   const box = $('#rvBox');
-  if (!box || +box.dataset.deal !== rv.deal) {
+  if (!box || box.dataset.deal !== bArg(rv.lv, rv.deal)) {
     view.sig = ''; useGeo(rv.steps[0].st); setVB(Object.assign({}, FIT));
     $('#panel').innerHTML = reviewPanelHTML(rv);
     const on = (sel, f) => { const el = $(sel); if (el) el.addEventListener('click', f); };
@@ -1796,8 +1840,8 @@ function bindPanel() {
   on('#cancelDeal', () => act({ t: 'cancel' }));
   on('#readyBtn', () => { app.coverFor = -1; render(); });
   on('#againBtn', () => { if (app.bench) { leaveBench(false); return; } if (PF) PF.abandon(slot()); app.st = null; store.del('catan.game'); if (app.net) leaveRoom(); else render(); });
-  on('#benchNext', () => startBench(app.bench ? app.bench.level : BENCH_LV));
-  on('#benchReview', b => goTab('series', true, +b.dataset.series));
+  on('#benchNext', () => startBench(app.bench ? app.bench.level : benchPick()));
+  on('#benchReview', b => goTab('series', true, b.dataset.series));
   const quitGame = () => { clearTimeout(app.botTimer); if (PF) PF.abandon(); app.st = null; store.del('catan.game'); render(); };
   on('#quitBtn', async () => { if (app.bench) { benchQuitSheet(); return; } if (challenge()) { if (await PF.confirmQuit()) quitGame(); return; } openSheet(`<div class="sheet-h"><span class="h">Quit this game?</span><button class="btn sm ghost" data-close>Keep playing</button></div><button class="btn block" id="quitYes">Quit</button>`, sh => sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); quitGame(); })); });
   on('#diceBtn', () => { const c = current(); if (c) diceSheet(c); });
@@ -1832,9 +1876,10 @@ if (PF) {
 }
 const saved = store.get('catan.game', null);
 // a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume
-const benchSaved = BN ? store.get(BN.gameKey(BENCH_LV), null) : null;
-if (PF) PF.settle(!!(benchSaved && benchSaved.st && benchSaved.st.phase !== 'over'), 'bench');
-if (BN && store.get('catan.bench.active', null) === BENCH_LV && resumeBench(BENCH_LV)) { /* resumed */ }
+// (per level; an older Expert's game can't go on, so its open log entry is settled as given up)
+if (PF && BN) [...new Set(benchLevels().concat(expertIdsHere()))].forEach(lv => { const sv = store.get(BN.gameKey(lv), null); PF.settle(canPlay(lv) && !!(sv && sv.st && sv.st.phase !== 'over'), benchSlot(lv)); });
+const benchActive = BN ? store.get('catan.bench.active', null) : null;
+if (BN && typeof benchActive === 'string' && BN.valid(benchActive) && resumeBench(benchActive)) { /* resumed */ }
 else if (saved && saved.phase && saved.phase !== 'over' && saved.v === 1) { app.st = saved; app.logN = saved.logN || 0; app.viewer = (humans(saved)[0] ?? 0); logBegin(null); }
 else if (PF) PF.settle(false); // a challenge game whose save is gone was given up
 // the menu first (a game going on is one tap away: Resume); a link to a section opens that section

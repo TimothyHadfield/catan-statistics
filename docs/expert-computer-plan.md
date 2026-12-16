@@ -80,6 +80,7 @@ Cheap now, costly later. **What reaches the menu is Tim's call; nothing on the s
 
 ## Benchmark (Tim's real-world score)
 **Benchmark Hard** (branch `benchmark`): a fixed 10-game series on fixed deals, separate dice stream, turn position rotating, locked challenge settings, replays saved. Yardstick = Hard in his seat on the same deal (~300 games a deal). No optional games: to continue, play another full series. After each Expert milestone Tim plays the same series vs it: **those scores plus the challenge log are the human measure**, beside the ship rule, **not a blocking gate** (it needs his games).
+**Levels (12-16, Tim: "allow me to choose which AI difficulty to benchmark ... differentiate which Expert version"):** the Benchmark section picks Easy / Medium / Hard / Expert v<x>; each level has its own series, saves and yardstick on the same 10-deal series. Expert is stored per version (`catan.bench.expert-v3.2`); a new version starts its own series, an older version's unfinished one is "incomplete" (its code is no longer on the site). Each shipped Expert version needs its yardstick run (CLAUDE.md, `bench-run/<name>` on Actions). My stats → vs each level splits Expert by the version in the game's build tag.
 
 ## Tracking
 **Today (code, 12-15):** `_profile` kit 2.0 keeps one localStorage record per game (levels, players, seat, variant, seed, challenge flag, result, time) plus a ~170-byte summary (gamelog.js `details`). Elo off (app.js 1478). Board, dice and moves are lost; Catan doesn't pass the seed (`sd`). Every Expert version lands under "expert".
