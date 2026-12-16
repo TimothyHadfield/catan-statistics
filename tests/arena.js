@@ -97,15 +97,16 @@ function playOne(o, C, B, g) {
     win: st.winner === seat ? 1 : 0, seat, turns: st.turns, timeout: st.log.some(e => e.k === 'win' && e.timeout) ? 1 : 0, vp: vps[seat],
     other: (vps.reduce((a, b) => a + b, 0) - vps[seat]) / (n - 1), ms, dec, slow,
     winner: st.winner, winEntry: st.winner >= 0 ? entryAt[st.winner] : -1, vpEntry: Array.from({ length: n }, (_, j) => vps[seatOf(j)]),
+    dealEntry: Array.from({ length: n }, (_, j) => (st.stats && st.stats[seatOf(j)] ? st.stats[seatOf(j)].deal : 0)), offerEntry: Array.from({ length: n }, (_, j) => (st.stats && st.stats[seatOf(j)] ? st.stats[seatOf(j)].offer : 0)),
   };
 }
 
-function blank(n) { return { games: 0, wins: 0, turns: 0, timeouts: 0, vp: 0, other: 0, ms: 0, dec: 0, slow: 0, bySeat: Array.from({ length: n }, () => [0, 0]), entryWins: Array(n).fill(0), entryVp: Array(n).fill(0), seatWins: Array(n).fill(0), noWinner: 0 }; }
+function blank(n) { return { games: 0, wins: 0, turns: 0, timeouts: 0, vp: 0, other: 0, ms: 0, dec: 0, slow: 0, bySeat: Array.from({ length: n }, () => [0, 0]), entryWins: Array(n).fill(0), entryVp: Array(n).fill(0), seatWins: Array(n).fill(0), entryDeals: Array(n).fill(0), entryOffers: Array(n).fill(0), noWinner: 0 }; }
 function add(r, x) { // sum one raw result into another
   for (const k of ['games', 'wins', 'turns', 'timeouts', 'vp', 'other', 'ms', 'dec', 'noWinner']) r[k] += x[k] || 0;
   r.slow = Math.max(r.slow, x.slow || 0);
   x.bySeat.forEach((s, i) => { r.bySeat[i][0] += s[0]; r.bySeat[i][1] += s[1]; });
-  for (const k of ['entryWins', 'entryVp', 'seatWins']) (x[k] || []).forEach((v, i) => { r[k][i] += v; });
+  for (const k of ['entryWins', 'entryVp', 'seatWins', 'entryDeals', 'entryOffers']) (x[k] || []).forEach((v, i) => { r[k][i] += v; });
   return r;
 }
 
@@ -117,6 +118,7 @@ function runRange(o, from, to) {
     r.bySeat[x.seat][0] += x.win; r.bySeat[x.seat][1]++;
     if (x.winEntry >= 0) { r.entryWins[x.winEntry]++; r.seatWins[x.winner]++; } else r.noWinner++;
     x.vpEntry.forEach((v, j) => { r.entryVp[j] += v; });
+    x.dealEntry.forEach((v, j) => { r.entryDeals[j] += v; }); x.offerEntry.forEach((v, j) => { r.entryOffers[j] += v; });
   }
   return r;
 }
@@ -136,7 +138,7 @@ function report(o, r) {
     bySeat: r.bySeat.map(s => pc(s[0] / Math.max(1, s[1]))).join(' '), avgTurns: Math.round(r.turns / r.games), timeouts: r.timeouts,
     msPerDecision: +(r.ms / Math.max(1, r.dec)).toFixed(3), slowestDecisionMs: +r.slow.toFixed(1),
   };
-  if (r.entryWins) out.entries = o.table.map((s, j) => { const [a, b] = wilson(r.entryWins[j], r.games); return { entry: j, spec: s, wins: r.entryWins[j], winRate: pc(r.entryWins[j] / r.games), interval95: pc(a) + ' to ' + pc(b), avgPoints: +(r.entryVp[j] / r.games).toFixed(2) }; });
+  if (r.entryWins) out.entries = o.table.map((s, j) => { const [a, b] = wilson(r.entryWins[j], r.games); return { entry: j, spec: s, wins: r.entryWins[j], winRate: pc(r.entryWins[j] / r.games), interval95: pc(a) + ' to ' + pc(b), avgPoints: +(r.entryVp[j] / r.games).toFixed(2), dealsPerGame: r.entryDeals ? +(r.entryDeals[j] / r.games).toFixed(2) : undefined, offersPerGame: r.entryOffers ? +(r.entryOffers[j] / r.games).toFixed(2) : undefined }; });
   if (r.seatWins) out.winsBySeatPosition = r.seatWins.map(w => pc(w / r.games)).join(' ');
   return out;
 }
