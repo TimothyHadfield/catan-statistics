@@ -31,8 +31,8 @@
   function make(E, AI, AD, VERSION, NET, NETW) {
     const H = AI._x, X = H.X;
     const { COST, sum, canPay } = E;
-    // v1: budget 16 = the smallest that passed every phase-1 gate. v2 (value net): budget 8 (docs/expert-computer-plan.md, Phase 2 results)
-    const DEFAULT = { budget: 8, slip: 0, style: 'neutral', count: true };
+    // v1: budget 16 = the smallest that passed every phase-1 gate. v2 (value net): budget 8. v3.2: budget 32 (beat b8 with the v3.1 net, docs/ai-strength.md 4e)
+    const DEFAULT = { budget: 32, slip: 0, style: 'neutral', count: true };
     // Expert's own tuning (styles nudge these and Hard's X)
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
@@ -576,8 +576,8 @@
 
   // v3.0 = v2's search with a net retrained on self-play league games (winner + the search's own values) and the
   // setup (towns and roads) judged by the net; v2.0 = switch 'hardsetup' with v2's weights; v1.1 = switch 'nonet' + b16
-  // v3.1 = v3.0's code with the net retrained after a second league round (net run i2)
-  const VERSION = 'v3.1';
+  // v3.1 = v3.0's code with the net retrained after a second league round (net run i2); v3.2 = v3.1 with budget 32
+  const VERSION = 'v3.2';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
