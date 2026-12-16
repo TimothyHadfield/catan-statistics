@@ -1,0 +1,125 @@
+{
+ "kind": "catan-arena",
+ "version": 1,
+ "commit": "182e6a4",
+ "date": "2026-12-16T00:45:51.585Z",
+ "table": [
+  "js/expert.js:expert:b8/wi2q3",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard"
+ ],
+ "tags": [
+  "expert@v3.0/b8/s0/neutral/wi2q3",
+  "hard@2026-12",
+  "hard@2026-12"
+ ],
+ "players": 3,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "totalGames": 1200,
+ "gameRange": [
+  0,
+  1200
+ ],
+ "boardSeeds": [
+  100003,
+  100402
+ ],
+ "procs": 1,
+ "seconds": 839.3,
+ "gamesPerSec": 1.43,
+ "gamesPerSecPerProc": 1.43,
+ "host": {
+  "platform": "win32",
+  "cpus": 12,
+  "cpu": "AMD Ryzen 5 PRO 5675U with Radeon Graphics     ",
+  "node": "v24.18.0",
+  "runner": false
+ },
+ "raw": {
+  "games": 1200,
+  "wins": 618,
+  "turns": 81070,
+  "timeouts": 0,
+  "vp": 10172,
+  "other": 8651,
+  "ms": 539293.7381999998,
+  "dec": 183600,
+  "slow": 143.995,
+  "bySeat": [
+   [
+    230,
+    400
+   ],
+   [
+    210,
+    400
+   ],
+   [
+    178,
+    400
+   ]
+  ],
+  "entryWins": [
+   618,
+   275,
+   307
+  ],
+  "entryVp": [
+   10172,
+   8589,
+   8713
+  ],
+  "seatWins": [
+   442,
+   411,
+   347
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "js/expert.js:expert:b8/wi2q3 vs 2 x tests/hard-2026-12.js:hard",
+  "players": 3,
+  "games": 1200,
+  "wins": 618,
+  "winRate": "51.5%",
+  "interval95": "48.7% to 54.3%",
+  "fairShare": "33.3%",
+  "timesFair": 1.54,
+  "avgPoints": 8.48,
+  "avgPointsOthers": 7.21,
+  "bySeat": "57.5% 52.5% 44.5%",
+  "avgTurns": 68,
+  "timeouts": 0,
+  "msPerDecision": 2.937,
+  "slowestDecisionMs": 144,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "js/expert.js:expert:b8/wi2q3",
+    "wins": 618,
+    "winRate": "51.5%",
+    "interval95": "48.7% to 54.3%",
+    "avgPoints": 8.48
+   },
+   {
+    "entry": 1,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 275,
+    "winRate": "22.9%",
+    "interval95": "20.6% to 25.4%",
+    "avgPoints": 7.16
+   },
+   {
+    "entry": 2,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 307,
+    "winRate": "25.6%",
+    "interval95": "23.2% to 28.1%",
+    "avgPoints": 7.26
+   }
+  ],
+  "winsBySeatPosition": "36.8% 34.3% 28.9%"
+ }
+}

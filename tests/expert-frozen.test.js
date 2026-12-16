@@ -47,12 +47,15 @@ test('frozen Expert v2.0 = js/expert.js with v2 weights + hardsetup, move for mo
   }
 });
 
-// Frozen Expert v3.0 (tests/expert-v3.js: frozen Hard, frozen net code, v3 weights) = today's js/expert.js
+// Frozen Expert v3.0 (tests/expert-v3.js: frozen Hard, frozen net code, v3 weights) = today's js/expert.js code with
+// v3.0's weights (v3.1 changed only the weights)
 const FROZEN3 = require('./expert-v3.js');
-test('frozen Expert v3.0 = js/expert.js, move for move', () => {
-  assert.strictEqual(FROZEN3.tag({}), XP.tag({}));
+const XP3 = XP.make(E, require('../js/ai.js'), require('../js/adapter.js'), 'v3.0', require('../js/expert-net.js'), () => require('./expert-v3-w.js'));
+test('frozen Expert v3.0 = js/expert.js with v3.0 weights, move for move', () => {
+  assert.strictEqual(FROZEN3.tag({}), 'expert@v3.0/b8/s0/neutral');
+  assert.strictEqual(XP.tag({}), 'expert@v3.1/b8/s0/neutral');
   for (const [n, rules, seed] of [[4, {}, 41], [3, {}, 42], [4, { friendly: true }, 43]]) {
-    const r = compare(n, rules, seed, 100, FROZEN3, {});
+    const r = compare(n, rules, seed, 100, FROZEN3, {}, XP3);
     assert.ok(r.checked > 80, 'enough Expert decisions: ' + r.checked);
     assert.strictEqual(r.diff, null, n + 'p moves differ: ' + JSON.stringify(r.diff));
   }
