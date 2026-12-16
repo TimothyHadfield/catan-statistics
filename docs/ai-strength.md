@@ -251,6 +251,24 @@ first setup move, which also loads the weights); laptop width p95 31 ms, max 450
 Frozen milestone: `tests/expert-v3.js` (+ `expert-v3-w.js`, net code `expert-v2-net.js` unchanged), checked move for move by
 `tests/expert-frozen.test.js`; v2.0 stays reachable as switch `hardsetup` with v2's weights.
 
+### v3.1 (2026-12-16): second league round (net run i2)
+League data 50k games with v3.0 as "latest" (v2 10%, v1 10%, Hard 15%, styles 10%, exploiters 5%), trained on all data
+so far (phase-2 + i1 + i2; league records twice an epoch; target 0.7 winner + 0.3 search value). Code unchanged; only the
+weights. Held-out log-loss 1.033 (league positions 1.023). JSON `docs/strength/2026-12-16-*`.
+| Table | Games | v3.1 b8 | v3.0 b8 |
+|---|---|---|---|
+| **v3.1 vs 3 v3.0 (head-to-head)** | 4,000 + 4,000 (seeds 1, 2) | **26.4% (25.0-27.7) and 27.0% (25.6-28.4); 26.7% over 8,000** | — |
+| vs 3 frozen Hard (4p) | 4,000 | **45.1%** (43.5-46.6) | 43.6% |
+| vs 2 frozen Hard (3p, laptop) | 1,200 | 51.5% (48.7-54.3) | 52.0% |
+| Hard vs 3 Expert (real table) | 2,000 | 14.1% (12.6-15.6) | 14.4% |
+| Trade spammer / robber-hater (target) | 2,000 each | 13.5% / 11.7% (20.2%) | 13.6% / 13.0% (18.6%) |
+| 7-hoarder (laptop) | 1,200 | 3.6% (2.7-4.8) | 3.6% |
+| Friendly robber (laptop) | 800 | 41.8% (38.4-45.2) | 42.4% |
+6p and 8/13 points don't use the net (unchanged from v3.0). Rejected variants (vs 3 v3.0): target 0.5 search value 25.9%
+(24.6-27.3); wider first layer (192) 25.2% (23.9-26.6); on v3.0's net: blend 75% 23.8%, net in the robber 24.2%, setup with
+10 candidates 24.9%, budget 16 27.4% then 24.8% (2,400 in all: 26.1%, not clear), budget 32 27.3% (24.8-29.8, 1,200).
+**Budget 32 with the v3.1 net vs 3 v3.1 b8: 26.9% (25.5-28.2), 4,000 games** (being gated as v3.2).
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades

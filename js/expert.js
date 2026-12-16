@@ -576,7 +576,8 @@
 
   // v3.0 = v2's search with a net retrained on self-play league games (winner + the search's own values) and the
   // setup (towns and roads) judged by the net; v2.0 = switch 'hardsetup' with v2's weights; v1.1 = switch 'nonet' + b16
-  const VERSION = 'v3.0';
+  // v3.1 = v3.0's code with the net retrained after a second league round (net run i2)
+  const VERSION = 'v3.1';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
