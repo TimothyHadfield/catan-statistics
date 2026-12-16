@@ -35,7 +35,7 @@ const PF = window.Profile, CL = window.CatanLog;
 // game log: the local game, a benchmark game and the online room are kept apart
 const slot = () => (app.net ? 'online' : app.bench ? 'bench' : 'g');
 // Benchmark (js/bench.js): fixed deals and dice vs one computer level; build tag = level@<ai.js ?v=>
-const BN = window.CatanBench, BDATA = window.CatanBenchData || null;
+const BN = window.CatanBench, BDATA = window.CatanBenchData || null, RV = window.CatanReview || null;
 const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
 const benchBuild = lv => lv + '@' + (AIV ? AIV[1] : '?');
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
@@ -91,27 +91,53 @@ function useGeo(g) {
 }
 const humans = st => st.players.map((P, i) => (P.kind === 'human' ? i : -1)).filter(i => i >= 0);
 
-// ------------------------------------------------------------ tabs, sheet, toast
-const TABS = [
-  ['play', 'Online play', '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
-  ['tracker', 'In-person play', '<path d="M5 20V10M10 20V5M15 20v-7M20 20v-4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'],
-  ['settings', 'Settings', '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
-];
-function renderTabs() {
-  const html = TABS.map(([id, label, svg]) => `<button data-tab="${id}" ${app.tab === id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg><span>${label}</span></button>`).join('');
-  $('#tabsBottom').innerHTML = html; $('#tabsTop').innerHTML = html;
-  document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab, true)));
+// ------------------------------------------------------------ sections, sheet, toast
+// Main menu (Tim 2026-12-16: "there should be a main menu for catan that splits the cite into different sections
+// ... so everything is clear"). It replaces the old tab bar (Online play / In-person play / Settings): every
+// section is one tap from the menu, and the top-left back arrow always leads back to it.
+// Sections: menu, play (vs computer, the table), online (join + make a room), bench (Benchmark), series-<n> (a
+// series review), review-<deal> (one benchmark game: board + replay), tracker (In-person), stats (vs each level), settings.
+const SECTIONS = ['menu', 'play', 'online', 'bench', 'series', 'review', 'tracker', 'stats', 'settings'];
+const ICON = {
+  play: '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  bench: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
+  online: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 12h17M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  tracker: '<path d="M5 20V10M10 20V5M15 20v-7M20 20v-4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  stats: '<path d="M4 19l5-6 4 3 7-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  settings: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  resume: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
+};
+const parseHash = h => { const m = /^([a-z]+)(?:-(\d+))?$/.exec(h || ''); return m && SECTIONS.includes(m[1]) ? { tab: m[1], arg: m[2] ? +m[2] : null } : null; };
+const hashOf = (tab, arg) => '#' + tab + (arg != null ? '-' + arg : '');
+// app.trail mirrors the browser history of sections (index = history depth d), so a step can go back
+// instead of stacking a copy of where you were
+const trail = [];
+function goTab(id, push = true, arg = null) {
+  if (app.tab === id && app.arg === arg) return;
+  if (app.tab === 'settings') for (let i = undo.length - 1; i >= 0; i--) if (undo[i].ui) undo.splice(i, 1); // Back leaves Settings, it doesn't flip switches back
+  app.tab = id; app.arg = arg;
+  const d = (history.state && history.state.d) || 0;
+  if (push === 'replace') { history.replaceState({ tab: id, arg, d }, '', hashOf(id, arg)); trail[d] = { tab: id, arg }; }
+  else if (push) { history.pushState({ tab: id, arg, d: d + 1 }, '', hashOf(id, arg)); trail.length = d + 1; trail[d + 1] = { tab: id, arg }; }
+  render();
 }
-function goTab(id, push) {
-  if (app.tab === id) return;
-  app.tab = id;
-  if (push) history.pushState({ tab: id }, '', '#' + id);
-  renderTabs(); render();
+// to a section: one step back if that is where you came from, otherwise this entry becomes it
+function goBackTo(id, arg = null) {
+  const d = (history.state && history.state.d) || 0, prev = trail[d - 1];
+  if (d > 0 && prev && prev.tab === id && prev.arg === arg) history.back();
+  else goTab(id, 'replace', arg);
+}
+// header back with nothing left to take back here: where you were before, or the menu
+function navBack() {
+  if (app.tab === 'menu') return;
+  if (history.state && history.state.d > 0) history.back(); else goTab('menu', 'replace');
 }
 addEventListener('popstate', e => {
   if (!$('#sheet').hidden) { closeSheet(true); return; }
-  const id = (e.state && e.state.tab) || location.hash.slice(1) || 'play';
-  if (TABS.some(t => t[0] === id)) { app.tab = id; renderTabs(); render(); }
+  const s = (e.state && e.state.tab ? e.state : null) || parseHash(location.hash.slice(1)) || { tab: 'menu', arg: null };
+  if (e.state && e.state.d != null) trail[e.state.d] = { tab: s.tab, arg: s.arg ?? null };
+  app.tab = s.tab; app.arg = s.arg ?? null; render();
+  const f = app.afterPop; app.afterPop = null; if (f) f();
 });
 function openSheet(html, onMount) {
   const sh = $('#sheet'); sh.innerHTML = html; sh.hidden = false; $('#sheetBack').hidden = false;
@@ -120,13 +146,22 @@ function openSheet(html, onMount) {
   if (onMount) onMount(sh);
   updateBack();
 }
-function closeSheet(fromPop) { $('#sheet').hidden = true; $('#sheetBack').hidden = true; if (!fromPop && history.state && history.state.sheet) history.back(); updateBack(); }
+// then: runs once the sheet's history step is gone (so a move to another section isn't undone by that step)
+function closeSheet(fromPop, then) {
+  $('#sheet').hidden = true; $('#sheetBack').hidden = true;
+  if (!fromPop && history.state && history.state.sheet) { app.afterPop = then || null; history.back(); } else if (then) then();
+  updateBack();
+}
 $('#sheetBack').addEventListener('click', () => closeSheet());
 let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
 const why = key => `<button class="q" data-why="${key}" aria-label="Why?">?</button>`;
 const WHY = {
   bench: ['Benchmark', 'Same 10 boards and dice for everyone, so only skill differs. You can change speed, sound, zoom, odds dots, table and dice chart; nothing else.'],
+  yard: ['Hard in your seat', 'What Hard would score playing your seat on the same board and dice: 300 computer games per deal. Beat it and you played better than Hard would have.'],
+  even: ['Even', 'If everyone at the table were equally good: 1 win in 4 games, 2.5th place on average, and the average points of a Hard player over all benchmark deals.'],
+  luck: ['Dice luck', 'Cards the dice gave you divided by what your towns would get on average. Over 100% = lucky dice.'],
+  vsl: ['Vs each level', 'Every finished game against computers in your game log. Even = what you would win if you were exactly as good as them: 1 in 3 at a 3-player table, 1 in 4 at 4, and so on. Mixed = computers of different levels (or people too) at one table. Challenge counts benchmark games too; a challenge game you quit is a loss, a regular game you left is not counted. Games from before the game log have no player count and are left out.'],
   assists: ['Allowed', 'Helpers anyone in this game may turn on, the same for every player and every online friend. Switch them all off for a game with no help. Each player still chooses which allowed ones they see.'],
   game: ['How to play', 'Roll, collect from tiles next to your towns, build. Road = wood + brick. Town = wood, brick, sheep, wheat. City = 2 wheat + 3 ore. Card = sheep, wheat, ore. First to 10 points wins. A 7 moves the robber: anyone with more than 7 cards gives back half.'],
   oddsAll: ['Red odds', 'Off: corners under 7 dots show no number, since they are rarely worth a town. On: every open corner shows its number. Applies to In-person play too.'],
@@ -408,6 +443,7 @@ function toSvg(clientX, clientY) {
 })();
 
 function onBoardTap(e) {
+  if (app.tab !== 'play') return; // the review board only looks
   const c = current(); if (!c) return;
   const v = e.target.closest('[data-v]'), ed = e.target.closest('[data-e]'), hx = e.target.closest('.hl-hex');
   const g = c.g;
@@ -473,14 +509,16 @@ addEventListener('message', e => {
   if (!f || e.source !== f.contentWindow || !e.data || e.data.catanTracker !== 'canBack') return;
   trackerBack = !!e.data.on; updateBack();
 });
-function canBack() { return app.tab === 'tracker' ? trackerBack : sheetOpen() || app.robHex >= 0 || !!app.mode || !!undoTop(); }
+// With the main menu, the arrow first takes back a step where you are (as before), then goes back a section.
+function canBack() { return sheetOpen() || app.tab !== 'menu'; }
 function updateBack() { const b = $('#backBtn'); if (b) b.disabled = !canBack(); }
 function goBack() {
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (f && f.contentWindow) f.contentWindow.postMessage({ catanTracker: 'back' }, '*'); return; }
+  if (app.tab === 'tracker') { if (!trackerBack) { navBack(); return; } const f = $('#trackerFrame'); if (f && f.contentWindow) f.contentWindow.postMessage({ catanTracker: 'back' }, '*'); return; }
   if (sheetOpen()) { closeSheet(); return; }
+  if (app.tab !== 'play') { navBack(); return; }
   if (app.robHex >= 0) { app.robHex = -1; render(); return; }
   const u = undoTop();
-  if (!u) { if (app.mode) { app.mode = null; render(); } return; }
+  if (!u) { if (app.mode) { app.mode = null; render(); return; } navBack(); return; }
   undo.pop();
   if (u.ui) { S[u.ui] = u.prev; saveSettings(); render(); return; }
   if (u.mode) { app.mode = null; render(); return; }
@@ -787,7 +825,7 @@ function seatsHTML(c) {
     // beside the board with small labels under each number (CSS shows the labels only there)
     const won = g.phase === 'over' && g.winner === i && document.body.classList.contains('finale');
     return `<div class="opp${on ? ' on' : ''}${won ? ' won' : ''}" data-p="${i}" style="--pc:${colorOf(i)}">
-      <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}${g.phase !== 'over' ? `<button class="blk${isBlocked(seat, i) ? ' on' : ''}" data-block="${i}" aria-pressed="${isBlocked(seat, i)}" aria-label="${isBlocked(seat, i) ? 'Unblock' : 'Block'} trade offers from ${esc(P.name)}" title="${isBlocked(seat, i) ? 'Trades from this player are declined. Tap to unblock' : 'Block trade offers from this player'}">⊘</button>` : ''}</div>
+      <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}${g.phase !== 'over' && !c.review ? `<button class="blk${isBlocked(seat, i) ? ' on' : ''}" data-block="${i}" aria-pressed="${isBlocked(seat, i)}" aria-label="${isBlocked(seat, i) ? 'Unblock' : 'Block'} trade offers from ${esc(P.name)}" title="${isBlocked(seat, i) ? 'Trades from this player are declined. Tap to unblock' : 'Block trade offers from this player'}">⊘</button>` : ''}</div>
       <div class="opp-s"><span class="st pts" title="Points"><b class="vp">${vpOf(g, i, false)}</b><small>points</small></span><span title="Cards" class="st ct"><span class="sv"><i class="ic-card"></i><b>${P.res}</b></span><small>cards</small></span><span title="Development cards" class="st ct"><span class="sv"><i class="ic-dev"></i><b>${P.dev}</b></span><small>dev</small></span><span title="Knights played" class="st ct kn${P.knights ? '' : ' none'}"><span class="sv">⚔<b>${P.knights}</b></span><small>knights</small></span><span title="Longest consecutive road" class="st ct rd"><span class="sv"><i class="ic-road"></i><b>${(g.roadLen || [])[i] || 0}</b></span><small>road</small></span>${lr ? '<span class="aw" title="Longest Road"><span class="ab">LR</span><span class="af">Longest road</span></span>' : ''}${la ? '<span class="aw" title="Largest Army"><span class="ab">LA</span><span class="af">Largest army</span></span>' : ''}</div>
     </div>`;
   }).join('');
@@ -938,6 +976,18 @@ function panelHTML(c) {
   const head = (t, extra) => `<div class="head"><span class="h">${t}</span>${extra || ''}</div>`;
   const status = `<button class="last small muted" data-feed aria-label="What happened lately">${esc(lastLine(c))}<span class="more" aria-hidden="true">›</span></button>`;
   if (g.phase === 'over') {
+    const w = g.winner, rows = endRowsHTML(g);
+    // the table log stays one tap away after the end (Tim 2026-12-09: "see how everything went ... if any mistakes were made")
+    // a finished benchmark (game 10) puts "Benchmark complete" first (Tim 2026-12-16: "It was unclear when I was done")
+    const br = app.bench && BN ? benchResultHTML() : '', top = br && br.includes('bench-done');
+    return `<div class="phase">${top ? br : ''}${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn ${app.bench ? '' : 'primary '}sm" id="againBtn">New game</button>`)}${top ? '' : br}${status}${rows}
+      <button class="btn sm block" id="diceBtn" style="margin-top:8px">Dice this game</button></div>`;
+  }
+  return panelPlayHTML(c, mineTurn, head, status);
+}
+// the end screen's standings: points, what each player built, and what they held at the end
+function endRowsHTML(g) {
+  { // (block kept from when this sat inside panelHTML)
     const w = g.winner;
     const parts = i => {
       const t = g.vLevel.filter((l, v) => l === 1 && g.vOwner[v] === i).length, ci = g.vLevel.filter((l, v) => l === 2 && g.vOwner[v] === i).length;
@@ -954,12 +1004,12 @@ function panelHTML(c) {
       const dev = Object.keys(cnt).map(k => `<span class="dv">${DEV_NAME[k]}${cnt[k] > 1 ? ' ×' + cnt[k] : ''}</span>`).join('');
       return hid + res + dev;
     };
-    // the table log stays one tap away after the end (Tim 2026-12-09: "see how everything went ... if any mistakes were made")
-    const rows = g.players.map((Q, i) => ({ i, vp: E.publicVP(g, i) + (Q.vpCards || 0) })).sort((a, b) => b.vp - a.vp)
+    return g.players.map((Q, i) => ({ i, vp: E.publicVP(g, i) + (Q.vpCards || 0) })).sort((a, b) => b.vp - a.vp)
       .map(x => `<div class="seat endrow"><i style="background:${colorOf(x.i)}"></i><span class="grow">${esc(g.players[x.i].name)}${x.i === w ? ' · winner' : ''}<span class="small muted bd">${parts(x.i)}</span><span class="eh small">${held(x.i)}</span></span><b class="num">${x.vp}</b></div>`).join('');
-    return `<div class="phase">${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn ${app.bench ? '' : 'primary '}sm" id="againBtn">New game</button>`)}${app.bench && BN ? benchResultHTML() : ''}${status}${rows}
-      <button class="btn sm block" id="diceBtn" style="margin-top:8px">Dice this game</button></div>`;
   }
+}
+function panelPlayHTML(c, mineTurn, head, status) {
+  const { g, seat } = c, P = g.players[seat];
   if (!mineTurn) {
     let t = '';
     const o = g.offer;
@@ -1039,7 +1089,6 @@ function newGamePanel() {
   const rows = Array.from({ length: n }, (_, i) => `<div class="seat"><i style="background:${colorOf(i)}"></i><span>${E.COLORS[i].name}</span>${seatChoice(i)}</div>`).join('');
   return `<div class="phase">
     <div class="head"><span class="h">New game</span>${why('game')}<button class="btn primary sm" id="startBtn" style="min-width:96px" ${app.netBusy ? 'disabled' : ''}>${net ? 'Make room' : 'Start'}</button></div>
-    ${benchBox()}
     ${PF ? PF.challengeHTML() : ''}
     <div class="seg" id="nPl" aria-label="Players">${[3, 4, 5, 6].map(k => `<button aria-pressed="${k === n}" data-n="${k}" aria-label="${k} players">${k}<span class="pl"> players</span></button>`).join('')}</div>
     <div style="margin-top:6px">${rows}</div>
@@ -1049,13 +1098,14 @@ function newGamePanel() {
     <div class="ng-al"><span class="small muted">Allowed ${why('assists')}</span>${ASSISTS.map(([k, l]) => `<button class="chip" data-assist="${k}" aria-pressed="${!(S.assists && S.assists[k] === false)}">${l}</button>`).join('')}</div>
     <div class="ng-lv">${levers()}</div>
     ${houseLine() ? `<div class="small muted" style="margin-top:6px">House rules: ${houseLine()} · <button class="link" data-tab-go="settings">change</button></div>` : ''}
-  </div>${ONLINE ? `
-  <div class="phase" style="margin-top:10px">
+  </div>`;
+}
+// Online section: join a friend's room on top; the New game box under it makes a room ("Online friend" seats)
+const onlineBox = () => (ONLINE ? `<div class="phase" style="margin-bottom:10px">
     <div class="head"><span class="h">Online</span>${why('online')}</div>
     <div class="row"><input class="inp grow" id="netName" maxlength="20" placeholder="Your name" autocomplete="nickname" value="${esc(S.netName || '')}"></div>
     <div class="row" style="margin-top:8px"><input class="inp grow" id="netCode" maxlength="8" placeholder="Room code" autocapitalize="characters" autocomplete="off"><button class="btn sm" id="joinBtn">Join</button></div>
-  </div>` : ''}`;
-}
+  </div>` : '');
 function lobbyPanel() {
   const s = app.net;
   if (s.status === 'joining') return `<div class="phase"><div class="h">Joining ${esc(s.code || '')}…</div><div class="small muted" style="margin-top:6px">${s.askingHost ? 'Waiting for the host to allow you.' : 'Waiting for the host to seat you.'}</div><div class="row" style="margin-top:10px"><button class="btn block" id="leaveBtn">Cancel</button></div></div>`;
@@ -1073,6 +1123,8 @@ function startGame() {
   app.wants = {}; app.wantPick = false; app.blocked = {}; // trade preferences and blocks are per game
   const n = S.n, seats = S.seats.slice(0, n);
   if (seats.includes('online')) { makeRoom(); return; }
+  if (app.bench) { clearTimeout(app.botTimer); store.del('catan.bench.active'); app.bench = null; app.rec = []; } // a finished benchmark game was on the table
+  if (app.tab === 'online') goTab('play', 'replace'); // a game with no online seats is a game vs computer
   const nH = seats.filter((s, i) => i === 0 || s === 'human').length;
   const def = seats.map((s, i) => (i === 0 || s === 'human' ? { name: nH > 1 ? E.COLORS[i].name : (i === 0 ? 'You' : E.COLORS[i].name), kind: 'human', level: 'medium' } : { name: E.COLORS[i].name, kind: 'cpu', level: s }));
   app.st = E.newGame(def, Object.assign(gameRules(),  { first: Math.floor(Math.random() * n), layout: shownLayout() }), newBoardSeed()); // random starter (Tim 2026-11-24); the board shown before Start
@@ -1126,32 +1178,54 @@ function benchDone(quit) {
 function leaveBench(later) { // later: the game stays saved for the Resume button
   clearTimeout(app.botTimer);
   if (later) store.del('catan.bench.active');
-  app.bench = null; app.st = null; app.rec = [];
-  render();
+  app.bench = null; app.rec = []; loadLocal();
+  goBackTo('bench');
+}
+// the game vs computer saved on this device (catan.game), back in memory after a benchmark game was on screen
+function loadLocal() {
+  const sv = store.get('catan.game', null);
+  app.st = sv && sv.phase && sv.phase !== 'over' && sv.v === 1 ? sv : null;
+  app.viewer = app.st ? (humans(app.st)[0] ?? 0) : 0; app.coverFor = -1; app.mode = null; app.robHex = -1; app.finale = null;
+  app.logN = app.st ? app.st.logN || 0 : 0;
+  if (app.st) { view.sig = ''; useGeo(app.st); setVB(Object.assign({}, FIT)); logBegin(null); }
+}
+// a benchmark game on screen is set aside (it stays saved; Resume brings it back) when another section takes the table
+function setBenchAside() {
+  if (!app.bench) return;
+  clearTimeout(app.botTimer); store.del('catan.bench.active');
+  app.bench = null; app.rec = []; loadLocal();
 }
 const benchQuitSheet = () => openSheet(`<div class="sheet-h"><span class="h">Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}</span><button class="btn sm ghost" data-close>Keep playing</button></div>
   <button class="btn block" id="benchLater">Finish later</button><button class="btn block" id="benchQuit" style="margin-top:8px">Quit · counts as a loss</button>`, sh => {
-  sh.querySelector('#benchLater').addEventListener('click', () => { closeSheet(); leaveBench(true); });
-  sh.querySelector('#benchQuit').addEventListener('click', () => { closeSheet(); benchDone(true); if (PF) PF.abandon('bench'); leaveBench(false); });
+  sh.querySelector('#benchLater').addEventListener('click', () => closeSheet(false, () => leaveBench(true)));
+  sh.querySelector('#benchQuit').addEventListener('click', () => { clearTimeout(app.botTimer); benchDone(true); if (PF) PF.abandon('bench'); closeSheet(false, () => leaveBench(false)); });
 });
-// New game panel: one box for the benchmark (progress, Start / Resume, finished series)
+// Benchmark section: the series going on (progress, Start / Resume) on top
+function benchState() {
+  const lv = BENCH_LV, Sr = BN.load(store, lv), cur = BN.open(Sr), saved = store.get(BN.gameKey(lv), null);
+  const resume = !!(cur && saved && saved.st && saved.st.phase !== 'over' && saved.deal === BN.nextDeal(Sr));
+  return { lv, Sr, cur, resume, label: resume ? 'Resume' : cur ? 'Play' : Sr.series.length ? 'Start new' : 'Start', prog: cur ? `${cur.games.length}/${BN.N}` : '' };
+}
 function benchBox() {
   if (!BN) return '';
-  const lv = BENCH_LV, Sr = BN.load(store, lv), cur = BN.open(Sr), saved = store.get(BN.gameKey(lv), null);
-  const resume = cur && saved && saved.st && saved.st.phase !== 'over' && saved.deal === BN.nextDeal(Sr);
-  const label = resume ? 'Resume' : cur ? 'Play' : Sr.series.length ? 'Start new' : 'Start';
-  const prog = cur ? `${cur.games.length}/${BN.N}` : '';
-  const done = Sr.series.filter(s => s.games.length === BN.N).map(s => { const m = BN.summary(s, BDATA);
-    return `<div class="small muted">Series ${s.n}: ${m.wins} win${m.wins === 1 ? '' : 's'}${m.missing < m.played ? ` · ${f1(m.exp)} expected` : ''}</div>`; }).join('');
-  // a row at the top of the New game box, so phones see it without scrolling
-  return `<div class="bench-row"><div class="row"><b class="grow">Benchmark ${BN.LEVELS[lv]} ${why('bench')}</b>${prog ? `<span class="small muted num" id="benchProg">${prog}</span>` : ''}<button class="btn sm" id="benchBtn" data-bench="${resume ? 'resume' : 'start'}">${label}</button></div>${done}</div>`;
+  const b = benchState();
+  return `<div class="bench-row"><div class="row"><b class="grow">Benchmark ${BN.LEVELS[b.lv]} ${why('bench')}</b>${b.prog ? `<span class="small muted num" id="benchProg">${b.prog}</span>` : ''}<button class="btn ${b.cur || !b.Sr.series.length ? 'primary ' : ''}sm" id="benchBtn" data-bench="${b.resume ? 'resume' : 'start'}">${b.label}</button></div></div>`;
 }
-// End screen of a benchmark game: this game, Hard in your seat on the same deal, the series so far
+// End screen of a benchmark game: this game, Hard in your seat on the same deal, the series so far.
+// Game 10: "Benchmark complete" with the final numbers and the way into the full review (Tim 2026-12-16).
 function benchResultHTML() {
   const b = app.bench, Sr = BN.load(store, b.level), ser = Sr.series.find(s => s.games.some(g => g.deal === b.deal));
   if (!ser) return '';
   const k = ser.games.findIndex(g => g.deal === b.deal) + 1, g = ser.games[k - 1], y = BDATA && BDATA.deals[g.deal];
   const m = BN.summary({ games: ser.games.slice(0, k) }, BDATA), fin = k === BN.N;
+  if (fin && RV) {
+    const rv = RV.seriesReview(ser, BDATA, b.level), nm = BN.LEVELS[b.level];
+    return `<div class="bench-res bench-done">
+      <div class="row"><b class="grow bd-h">Benchmark complete</b><span class="small muted num">Game 10: ${g.quit ? 'quit' : ord(g.place)} · ${g.vp} pts</span></div>
+      <div class="bd-nums"><div><b class="num">${rv.wins}</b><small>${rv.wins === 1 ? 'win' : 'wins'}</small></div><div><b class="num">${rv.hard.wins == null ? '–' : f1(rv.hard.wins)}</b><small>${nm} ${why('yard')}</small></div><div><b class="num">${f1(rv.even.wins)}</b><small>even ${why('even')}</small></div></div>
+      <div class="bd-v ${tone(rv)}">${esc(rv.verdict)}</div>
+      <div class="row" style="margin-top:8px"><button class="btn primary grow" id="benchReview" data-series="${ser.n}">See full review</button><button class="btn" id="benchNext">Start new</button></div></div>`;
+  }
   const tbl = m.stats.length ? `<table class="bench-tbl small"><thead><tr><th></th><th>You</th><th>${BN.LEVELS[b.level]}</th></tr></thead><tbody>${m.stats.map(s => `<tr><td>${s.name}</td><td class="num">${f1(s.you)}</td><td class="num">${s.hard == null ? '–' : f1(s.hard)}</td></tr>`).join('')}</tbody></table>` : '';
   return `<div class="bench-res">
     <div class="row"><b class="grow">Benchmark ${k} of ${BN.N}</b><span class="num">${g.quit ? 'quit' : ord(g.place)} · ${g.vp} points</span></div>
@@ -1160,6 +1234,162 @@ function benchResultHTML() {
     <button class="btn primary block" id="benchNext" style="margin-top:6px">${fin ? 'Start new benchmark' : 'Next benchmark game'}</button>
     ${tbl}</div>`;
 }
+// ------------------------------------------------------------ main menu + pages (Tim 2026-12-16)
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const signed = v => (Math.abs(v) < 0.05 ? '±' : v > 0 ? '+' : '−') + f1(Math.abs(v));
+const toneOf = d => (Math.abs(d) < 0.05 ? '' : d > 0 ? 'good' : 'bad');
+const vsBase = rv => (rv.hard.wins != null ? rv.hard.wins : rv.even.wins); // the yardstick, or even when a deal has none
+const tone = rv => toneOf(rv.wins - vsBase(rv));
+const benchK = deal => deal - (Math.ceil(deal / BN.N) - 1) * BN.N; // game number in its series (1-10)
+// the one game that can be picked up again: the one on the table, a benchmark set aside, or the game vs computer
+function resumeInfo() {
+  if (app.net && app.net.status !== 'none') return { go: 'cur', sub: `Online · room ${app.net.code || ''}` };
+  if (app.st && app.st.phase !== 'over') return { go: 'cur', sub: app.bench ? `Benchmark ${benchK(app.bench.deal)}/${BN.N} · turn ${app.st.turns + 1}` : `vs computer · turn ${app.st.turns + 1}` };
+  if (BN) { const b = benchState(), sv = b.resume && store.get(BN.gameKey(b.lv), null); if (sv) return { go: 'bench', sub: `Benchmark ${benchK(sv.deal)}/${BN.N} · turn ${sv.st.turns + 1}` }; }
+  const sv = store.get('catan.game', null);
+  if (app.bench && sv && sv.phase && sv.phase !== 'over' && sv.v === 1) return { go: 'local', sub: `vs computer · turn ${sv.turns + 1}` };
+  return null;
+}
+function menuHTML() {
+  const r = resumeInfo(), b = BN ? benchState() : null;
+  const tile = (id, label, sub) => `<button class="mn-tile" data-menu="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg><span class="mn-l">${label}</span>${sub ? `<span class="mn-s">${sub}</span>` : ''}</button>`;
+  return `<div class="menu">
+    ${r ? `<button class="mn-tile mn-resume" data-menu="resume" data-go="${r.go}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span class="mn-l">Resume</span><span class="mn-s">${esc(r.sub)}</span></button>` : ''}
+    <div class="mn-grid">${tile('play', 'Play vs computer')}${BN ? tile('bench', 'Benchmark', b.prog) : ''}${ONLINE ? tile('online', 'Online') : ''}${tile('tracker', 'In-person')}${tile('stats', 'My stats')}${tile('settings', 'Settings')}</div>
+  </div>`;
+}
+function onMenu(b) {
+  const id = b.dataset.menu;
+  if (id === 'resume') {
+    const go = b.dataset.go;
+    if (go === 'bench') { if (!resumeBench(BENCH_LV)) return; }
+    else if (go === 'local') setBenchAside();
+    goTab('play'); scheduleBots(); return;
+  }
+  if (id === 'play') { setBenchAside(); goTab('play'); scheduleBots(); return; }
+  goTab(id);
+}
+// Benchmark section: Start / Resume on top, then every series (newest first) to review
+function benchPageHTML() {
+  const b = benchState(), lv = b.lv;
+  const rows = b.Sr.series.slice().reverse().filter(s => s.games.length).map(s => {
+    const rv = RV.seriesReview(s, BDATA, lv), d = rv.wins - vsBase(rv);
+    return `<button class="ser-row" data-series="${s.n}"><b>Series ${s.n}</b><span class="small muted num">${rv.final ? 'done' : `${rv.played}/${BN.N}`}</span><span class="grow"></span><span class="num">${plural(rv.wins, 'win')}</span><span class="num sr-d ${toneOf(d)}" title="vs ${rv.hard.wins != null ? BN.LEVELS[lv] + ' in your seat' : 'even'}">${signed(d)}</span><span class="more" aria-hidden="true">›</span></button>`;
+  }).join('');
+  return `<div class="pg pg-bench">
+    <div class="phase">${benchBox()}<div class="small muted">10 games on fixed boards and dice vs 3 ${BN.LEVELS[lv]} computers.</div></div>
+    <div class="phase"><div class="cap">Reviews</div>${rows || '<div class="small muted">Finish a game to see it here.</div>'}</div>
+  </div>`;
+}
+const placeTxt = r => (r.quit ? 'quit' : ord(r.place));
+// one series: wins / place / points vs Hard in your seat and vs even, a verdict, the games (tap one to review it)
+function seriesPageHTML(n) {
+  const lv = BENCH_LV, Sr = BN.load(store, lv), ser = Sr.series.find(s => s.n === n);
+  if (!ser || !RV) return `<div class="pg"><div class="phase small muted">No series ${esc(n)} on this device.</div></div>`;
+  const rv = RV.seriesReview(ser, BDATA, lv), nm = BN.LEVELS[lv], v = x => (x == null ? '–' : f1(x));
+  const sum = `<table class="sr-tbl num"><thead><tr><th></th><th>You</th><th>${nm} ${why('yard')}</th><th>Even ${why('even')}</th></tr></thead><tbody>
+    <tr><td>Wins</td><td><b>${rv.wins}</b></td><td>${v(rv.hard.wins)}</td><td>${v(rv.even.wins)}</td></tr>
+    <tr><td>Avg place</td><td><b>${v(rv.place)}</b></td><td>${v(rv.hard.place)}</td><td>${v(rv.even.place)}</td></tr>
+    <tr><td>Avg points</td><td><b>${v(rv.vp)}</b></td><td>${v(rv.hard.vp)}</td><td>${v(rv.even.vp)}</td></tr></tbody></table>`;
+  const games = rv.rows.map(r => `<tr data-review="${r.deal}" tabindex="0" role="button" aria-label="Review deal ${r.deal}"${r.won ? ' class="won"' : ''}><td>${r.deal}</td><td>${r.pos ? ord(r.pos) : '–'}</td><td>${placeTxt(r)}</td><td>${r.vp}</td><td>${r.hardWin == null ? '–' : pct(r.hardWin)}</td><td>${r.luck == null ? '–' : pct(r.luck)}</td><td class="more" aria-hidden="true">›</td></tr>`).join('');
+  const stats = rv.stats.length ? `<div class="phase sr-st"><div class="cap">Average per game</div><table class="bench-tbl small"><thead><tr><th></th><th>You</th><th>${nm}</th></tr></thead><tbody>${rv.stats.map(s => `<tr><td>${s.name}</td><td class="num">${f1(s.you)}</td><td class="num">${s.hard == null ? '–' : f1(s.hard)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  return `<div class="pg pg-series">
+    <div class="sr-left"><div class="phase">
+      <div class="head"><span class="h">Benchmark ${nm} · series ${ser.n}</span><span class="small muted num">${rv.final ? 'Final' : `${rv.played}/${BN.N} so far`}</span></div>
+      <div class="bd-v ${tone(rv)}">${esc(rv.verdict)}</div>${sum}</div>${stats}</div>
+    <div class="phase sr-games"><table class="sr-list num"><thead><tr><th>Deal</th><th>Turn</th><th>Place</th><th>Pts</th><th>${nm} wins</th><th>Luck ${why('luck')}</th><th></th></tr></thead><tbody>${games}</tbody></table></div>
+  </div>`;
+}
+// My stats section: how you do against each computer level, against what perfectly even would give
+function statsPageHTML() {
+  const f = app.vsf || 'all', v = RV ? RV.vsLevels(PF ? PF.log() : [], f) : { rows: [], total: null };
+  const row = r => `<tr${r.id === 'all' ? ' class="tot"' : ''}><td>${r.name}</td><td>${r.games}</td><td>${r.wins}</td><td>${pct(r.pct)}</td><td>${f1(r.even)}</td><td class="${toneOf(r.diff)}">${signed(r.diff)}</td></tr>`;
+  return `<div class="pg pg-stats"><div class="phase">
+    <div class="head"><span class="h">Vs each level ${why('vsl')}</span></div>
+    <div class="seg" id="vsSeg" aria-label="Games">${[['all', 'All'], ['challenge', 'Challenge'], ['regular', 'Regular']].map(([k, l]) => `<button data-vsf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
+    ${v.rows.length ? `<table class="sr-tbl vs-tbl num"><thead><tr><th>Level</th><th>Games</th><th>Wins</th><th>Win %</th><th>Even</th><th>±</th></tr></thead><tbody>${v.rows.map(row).join('')}${v.rows.length > 1 ? row(v.total) : ''}</tbody></table>`
+      : '<div class="small muted" style="margin-top:10px">No finished games against computers yet.</div>'}
+    ${PF ? '<button class="btn block" id="pfOpen" style="margin-top:12px">Game log</button>' : ''}
+  </div></div>`;
+}
+function renderPage() {
+  const pg = $('#pageView');
+  pg.innerHTML = app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
+  pg.scrollTop = 0;
+  const on = (sel, f) => pg.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
+  on('[data-menu]', onMenu);
+  on('#benchBtn', b => { setBenchAside(); if (b.dataset.bench !== 'resume' || !resumeBench(BENCH_LV)) startBench(BENCH_LV); goTab('play'); scheduleBots(); });
+  on('[data-series]', b => goTab('series', true, +b.dataset.series));
+  on('[data-review]', b => goTab('review', true, +b.dataset.review));
+  pg.querySelectorAll('[data-review]').forEach(b => b.addEventListener('keydown', e => { if (e.key === 'Enter') goTab('review', true, +b.dataset.review); }));
+  on('[data-vsf]', b => { app.vsf = b.dataset.vsf; renderPage(); });
+  on('#pfOpen', () => PF.openPanel());
+}
+
+// ---- one benchmark game: the board rebuilt from its saved moves, stepped through turn by turn ----
+// During the game steps the computers' hands, cards and hidden points stay hidden (what you could see then);
+// the last step is the end screen, where everything is shown.
+function reviewData(deal) {
+  if (app.rv && app.rv.deal === deal) return app.rv;
+  const lv = BENCH_LV, Sr = BN.load(store, lv), ser = Sr.series.find(s => s.games.some(x => x.deal === deal));
+  const g = ser ? ser.games.find(x => x.deal === deal) : null, rec = store.get(BN.replayKey(lv, deal), null);
+  let steps = null;
+  try { if (rec && RV) steps = RV.steps(E, rec, 0); } catch (err) { console.warn('replay', err); }
+  if (!steps) steps = [{ st: BN.newGame(E, deal, lv), lines: [], label: 'Start', p: -1, none: true }];
+  app.rv = { deal, lv, ser, g, k: ser ? ser.games.indexOf(g) + 1 : 0, steps, i: steps.length - 1, y: BDATA && BDATA.deals[deal] };
+  return app.rv;
+}
+const rvCurrent = () => { const rv = app.rv, s = rv.steps[rv.i]; return { g: RV ? RV.view(CG, s, 0) : CG.seatView(s.st, 0), seat: 0, toAct: [], online: false, review: true }; };
+function reviewPanelHTML(rv) {
+  const g = rv.g, n = rv.steps.length;
+  return `<div class="phase rv" id="rvBox" data-deal="${rv.deal}">
+    <div class="head"><span class="h">${rv.k ? `Game ${rv.k} of ${BN.N}` : 'Benchmark game'} · deal ${rv.deal}</span>${g ? `<span class="small muted num">${placeTxt(g)} · ${g.vp} pts</span>` : ''}<button class="btn sm" id="rvStats">Stats</button></div>
+    ${n > 1 ? `<div class="rv-ctl"><button class="btn sm" id="rvPrev" aria-label="Previous turn">◀</button><input type="range" id="rvSlider" min="0" max="${n - 1}" step="1" value="${rv.i}" aria-label="Replay turn"><button class="btn sm" id="rvNext" aria-label="Next turn">▶</button></div>` : '<div class="small muted">No replay saved for this game.</div>'}
+    <div class="rv-lbl small" id="rvLbl"></div>
+    <div id="rvBody"></div></div>`;
+}
+// you vs Hard in your seat on this deal (its 300 computer games), and the dice luck
+function rvStatsHTML(rv) {
+  const x = rv.g && rv.g.x, y = rv.y && rv.y.x; if (!x) return '';
+  const rows = BN.STATS.concat([['luck', 'Dice luck']]).filter(([k]) => typeof x[k] === 'number')
+    .map(([k, name]) => `<tr><td>${name}</td><td class="num">${k === 'luck' ? pct(x[k]) : f1(x[k])}</td><td class="num">${y && typeof y[k] === 'number' ? (k === 'luck' ? pct(y[k]) : f1(y[k])) : '–'}</td></tr>`).join('');
+  return `<table class="bench-tbl small rv-st"><thead><tr><th></th><th>You</th><th>${BN.LEVELS[rv.lv]} ${why('yard')}</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function paintStep() {
+  const rv = app.rv, s = rv.steps[rv.i], c = rvCurrent(), g = c.g, n = rv.steps.length, end = rv.i === n - 1;
+  useGeo(g); drawStatic(g); drawLive(c);
+  $('#seats').innerHTML = seatsHTML(c); $('#seats').classList.toggle('many', g.n >= 5);
+  const who = s.p >= 0 ? (s.p === 0 ? 'You' : esc(g.players[s.p].name)) : '';
+  $('#rvLbl').innerHTML = `${s.p >= 0 ? `<i class="pc" style="background:${colorOf(s.p)}"></i>` : ''}<span class="grow">${esc(s.label)}${who ? ' · ' + who : ''}</span><span class="muted num">you ${vpOf(g, 0, true)} pts${n > 1 ? ` · ${rv.i}/${n - 1}` : ''}</span>`;
+  const lines = s.lines.map(e => ({ e, t: describe(g, e, 0) })).filter(x => x.t).map(x => `<li><i class="pc" style="background:${colorOf(x.e.p)}"></i>${esc(x.t)}</li>`).join('');
+  $('#rvBody').innerHTML = end && g.phase === 'over' ? `${endRowsHTML(g)}${rvStatsHTML(rv)}`
+    : `${lines ? `<ul class="feed rv-lines">${lines}</ul>` : ''}${s.none ? '' : handsHTML(c)}${end && rv.g && rv.g.quit ? '<div class="small muted">You quit here (counts as a loss).</div>' : ''}`;
+  const sl = $('#rvSlider'); if (sl && document.activeElement !== sl) sl.value = rv.i;
+  const pv = $('#rvPrev'), nx = $('#rvNext'); if (pv) pv.disabled = rv.i <= 0; if (nx) nx.disabled = rv.i >= n - 1;
+}
+function rvGo(i) { const rv = app.rv; i = Math.max(0, Math.min(rv.steps.length - 1, i)); if (i === rv.i) return; rv.i = i; paintStep(); }
+function renderReview() {
+  const rv = reviewData(app.arg);
+  document.body.classList.add('at-table'); document.body.classList.remove('game-over', 'finale');
+  app.allow = (rv.steps[0].st.rules && rv.steps[0].st.rules.assists) || null;
+  $('#seats').hidden = false; $('#mine').hidden = true; $('#mine').innerHTML = '';
+  const box = $('#rvBox');
+  if (!box || +box.dataset.deal !== rv.deal) {
+    view.sig = ''; useGeo(rv.steps[0].st); setVB(Object.assign({}, FIT));
+    $('#panel').innerHTML = reviewPanelHTML(rv);
+    const on = (sel, f) => { const el = $(sel); if (el) el.addEventListener('click', f); };
+    on('#rvPrev', () => rvGo(app.rv.i - 1)); on('#rvNext', () => rvGo(app.rv.i + 1));
+    on('#rvStats', () => statsSheet(rvCurrent()));
+    const sl = $('#rvSlider'); if (sl) sl.addEventListener('input', () => rvGo(+sl.value));
+  }
+  paintStep();
+}
+addEventListener('keydown', e => {
+  if (app.tab !== 'review' || !app.rv || sheetOpen() || (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.id !== 'rvSlider')) return;
+  if (e.key === 'ArrowLeft' && e.target.id !== 'rvSlider') rvGo(app.rv.i - 1);
+  if (e.key === 'ArrowRight' && e.target.id !== 'rvSlider') rvGo(app.rv.i + 1);
+});
+
 const netName = () => { const nmEl = $('#netName'); if (nmEl) { S.netName = nmEl.value.trim().slice(0, 20); saveSettings(); } return S.netName || 'Player'; };
 function netReady() { if (window.CatanNet) return true; toast('Online is still loading'); return false; }
 async function makeRoom() {
@@ -1198,6 +1428,7 @@ function onNet(s) {
   logBegin(app.net); if (app.net.pub && app.net.pub.phase === 'over') logEnd(app.net);
   if (!was || !was.pub) { app.logN = 0; app.freshGame = false; view.sig = ''; }
   if (was && was.pub && s.pub && was.pub.logN !== s.pub.logN) app.net.sending = false;
+  if (s.pub && app.tab === 'online') { goTab('play', 'replace'); return; } // the room's game started: the table
   render();
 }
 function hookNet() {
@@ -1205,7 +1436,7 @@ function hookNet() {
   app.netHooked = true;
   N.on('change', onNet);
   N.on('error', m => toast(typeof m === 'string' ? m : (m && m.message) || 'Online error'));
-  N.resume().then(ok => { if (PF) { let key = null; try { key = localStorage.getItem('online.catan'); } catch (e) {} PF.settle(!!key, 'online'); } if (ok) { app.tab = 'play'; renderTabs(); } });
+  N.resume().then(ok => { if (PF) { let key = null; try { key = localStorage.getItem('online.catan'); } catch (e) {} PF.settle(!!key, 'online'); } if (ok) goTab('play', 'replace'); });
 }
 addEventListener('catannet', hookNet);
 
@@ -1425,12 +1656,19 @@ addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== 
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab;
-  $('#playView').hidden = app.tab !== 'play';
+  const page = ['menu', 'bench', 'series', 'stats'].includes(app.tab);
+  $('#playView').hidden = !['play', 'online', 'review'].includes(app.tab);
   $('#trackerView').hidden = app.tab !== 'tracker';
   $('#settingsView').hidden = app.tab !== 'settings';
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.src) f.src = 'tracker.html?v=15'; return; }
+  $('#pageView').hidden = !page;
+  if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
+  // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL('tracker.html?v=15', location.href).href); } return; }
   if (app.tab === 'settings') { renderSettings(); return; }
-  const c = current();
+  if (page) { renderPage(); return; }
+  if (app.tab === 'review') { renderReview(); return; }
+  // Online section: the join box and making a room, unless a room is already open (then the room shows)
+  const c = app.tab === 'online' && !app.net ? null : current();
   const lobby = app.net && (app.net.status === 'lobby' || app.net.status === 'joining');
   app.allow = c && !lobby ? (c.g.rules && c.g.rules.assists) || null : S.assists; // the game's allowed helpers (new-game panel: yours)
   document.body.classList.toggle('at-table', !!c && !lobby);
@@ -1450,7 +1688,9 @@ function renderMain() {
     const demo = demoBoard();
     useGeo(demo); drawStatic(demo); $('#live').innerHTML = previewOdds(demo);
     $('#seats').hidden = true; $('#mine').hidden = true;
-    $('#panel').innerHTML = lobby ? lobbyPanel() : newGamePanel();
+    // a game in progress on this device has to be finished or quit before a room can be made (as before the menu)
+    const busy = (app.st && app.st.phase !== 'over' && !app.bench) || (() => { const sv = store.get('catan.game', null); return !!(sv && sv.phase && sv.phase !== 'over' && sv.v === 1); })();
+    $('#panel').innerHTML = lobby ? lobbyPanel() : app.tab === 'online' ? onlineBox() + (busy ? '<div class="small muted">To make a room, finish or quit your game first.</div>' : newGamePanel()) : newGamePanel();
     bindPanel(); return;
   }
   drawStatic(c.g);
@@ -1557,7 +1797,7 @@ function bindPanel() {
   on('#readyBtn', () => { app.coverFor = -1; render(); });
   on('#againBtn', () => { if (app.bench) { leaveBench(false); return; } if (PF) PF.abandon(slot()); app.st = null; store.del('catan.game'); if (app.net) leaveRoom(); else render(); });
   on('#benchNext', () => startBench(app.bench ? app.bench.level : BENCH_LV));
-  on('#benchBtn', b => { if (b.dataset.bench !== 'resume' || !resumeBench(BENCH_LV)) { startBench(BENCH_LV); return; } render(); scheduleBots(); });
+  on('#benchReview', b => goTab('series', true, +b.dataset.series));
   const quitGame = () => { clearTimeout(app.botTimer); if (PF) PF.abandon(); app.st = null; store.del('catan.game'); render(); };
   on('#quitBtn', async () => { if (app.bench) { benchQuitSheet(); return; } if (challenge()) { if (await PF.confirmQuit()) quitGame(); return; } openSheet(`<div class="sheet-h"><span class="h">Quit this game?</span><button class="btn sm ghost" data-close>Keep playing</button></div><button class="btn block" id="quitYes">Quit</button>`, sh => sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); quitGame(); })); });
   on('#diceBtn', () => { const c = current(); if (c) diceSheet(c); });
@@ -1590,7 +1830,6 @@ if (PF) {
   PF.init({ game: 'catan', levels: CL.LEVELS, elo: false, modes: { friends: { name: 'Same screen' }, online: { name: 'Online' }, benchmark: { name: 'Benchmark' } }, log: CL.LOG, onChange: w => { if (w === 'me' || w === 'import') me(); } });
   me(); $('#meBtn').addEventListener('click', () => PF.openPanel());
 }
-renderTabs();
 const saved = store.get('catan.game', null);
 // a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume
 const benchSaved = BN ? store.get(BN.gameKey(BENCH_LV), null) : null;
@@ -1598,12 +1837,13 @@ if (PF) PF.settle(!!(benchSaved && benchSaved.st && benchSaved.st.phase !== 'ove
 if (BN && store.get('catan.bench.active', null) === BENCH_LV && resumeBench(BENCH_LV)) { /* resumed */ }
 else if (saved && saved.phase && saved.phase !== 'over' && saved.v === 1) { app.st = saved; app.logN = saved.logN || 0; app.viewer = (humans(saved)[0] ?? 0); logBegin(null); }
 else if (PF) PF.settle(false); // a challenge game whose save is gone was given up
-const startTab = location.hash.slice(1);
-if (TABS.some(t => t[0] === startTab)) app.tab = startTab;
-history.replaceState({ tab: app.tab }, '', '#' + app.tab);
-renderTabs();
+// the menu first (a game going on is one tap away: Resume); a link to a section opens that section
+const startAt = parseHash(location.hash.slice(1)) || { tab: 'menu', arg: null };
+app.tab = startAt.tab; app.arg = startAt.arg;
+history.replaceState({ tab: app.tab, arg: app.arg, d: 0 }, '', hashOf(app.tab, app.arg)); trail[0] = { tab: app.tab, arg: app.arg };
+$('.brand').addEventListener('click', () => { if (app.tab !== 'menu') goTab('menu'); }); // the name in the header = home
 setVB(Object.assign({}, FIT));
 render();
 if (app.st) { app.logN = app.st.logN || 0; scheduleBots(); }
 hookNet();
-window.__catan = { app, current, act, E, render, changed }; // for headless checks
+window.__catan = { app, current, act, E, render, changed, goTab, rvGo }; // for headless checks

@@ -1,4 +1,4 @@
-// Benchmark Hard, headless WebKit (Tim 2026-12-15): start from the Play tab, reload mid-game (resumes), finish the
+// Benchmark Hard, headless WebKit (Tim 2026-12-15): start from the Benchmark section, reload mid-game (resumes), finish the
 // game (your seat played by Hard's choice), check the result panel, the series save, the replay, the game log,
 // then "Next" gives deal 2 at the next turn place, and "Finish later" + Resume.
 //   node tests/ui.bench.mjs <baseUrl> [outDir]      (serve the folder first)
@@ -29,7 +29,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto(base + '#play'); await p.waitForTimeout(1200);
+  await p.goto(base + '#bench'); await p.waitForTimeout(1200); // the Benchmark section (main menu, 2026-12-16)
   check(await visible(p, '#benchBtn'), `${n}: "Benchmark Hard" Start is on screen without scrolling`);
   await shot(p, `bench-${n}-panel.png`);
   await p.click('#benchBtn'); await p.waitForTimeout(400);
@@ -86,13 +86,15 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     const games = []; for (let d = 1; d <= 9; d++) games.push({ deal: d, build: 'hard@5', won: d === 3, place: d === 3 ? 1 : 3, vp: 7, t: 1, x: { got: 50, town: 3 } });
     localStorage.setItem('catan.bench.hard', JSON.stringify({ v: 1, level: 'hard', series: [{ n: 1, games }] })); sessionStorage.setItem('seeded', '1'); } } catch (e) {} });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(base + '#play'); await p.waitForTimeout(1200);
+  await p.goto(base + '#bench'); await p.waitForTimeout(1200);
   check((await p.textContent('#benchProg')) === '9/10', 'series of 9: panel shows 9/10');
   await p.click('#benchBtn'); await p.waitForTimeout(300);
   check(await p.evaluate(() => __catan.app.bench.deal === 10 && __catan.app.st.order.indexOf(0) === 1), 'deal 10, you 2nd');
   await playOut(p, 0); await p.waitForTimeout(2500);
   const res = await p.evaluate(() => document.querySelector('.bench-res').innerText);
-  check(/Benchmark 10 of 10/.test(res) && /Final:/.test(res) && /Start new benchmark/.test(res), 'game 10: ' + res.replace(/\s+/g, ' ').slice(0, 120));
+  // 2026-12-16 (Tim: "It was unclear when I was done"): "Benchmark complete", final numbers, See full review
+  check(/Benchmark complete/.test(res) && /wins/.test(res) && /even/.test(res) && /See full review/.test(res) && /Start new/.test(res), 'game 10: ' + res.replace(/\s+/g, ' ').slice(0, 160));
+  check(await visible(p, '.bench-done .bd-h') && await visible(p, '#benchReview'), 'game 10: "Benchmark complete" and See full review on screen without scrolling');
   await shot(p, 'bench-phone-final.png');
   await p.click('#benchNext'); await p.waitForTimeout(300);
   const s = await p.evaluate(() => ({ deal: __catan.app.bench.deal, series: JSON.parse(localStorage.getItem('catan.bench.hard')).series.map(x => x.games.length) }));

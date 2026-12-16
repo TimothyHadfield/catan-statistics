@@ -20,7 +20,7 @@ async function open(tag, name) {
   page.on('pageerror', (e) => { if (!/firestore\.googleapis\.com.*channel/.test(e.message)) errors.push(tag + ' pageerror: ' + e.message); });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(tag + ' console: ' + m.text()); });
   page.on('requestfailed', (r) => { const u = r.url(); if (!/firestore\.googleapis\.com.*(Listen|Write)\/channel/.test(u)) errors.push(tag + ' failed: ' + u); });
-  await page.goto(base + '#play', { waitUntil: 'load' });
+  await page.goto(base + '#online', { waitUntil: 'load' }); // the Online section (main menu, 2026-12-16)
   await page.waitForFunction(() => !!window.CatanNet, null, { timeout: 30000 });
   return page;
 }
