@@ -298,6 +298,20 @@ in `tests/expert.test.js`). Screen [trading Expert, v3.2, Hard, Hard], 4,000 gam
 6p and 8/13 points don't use the net, so trading is off there too (unchanged from v3.2). Speed: WebKit 393 px in the
 Worker with trading on (`tests/ui.expert.mjs`, laptop CPU): **p95 52 ms**, max 576 ms. Real iPhone NOT measured.
 
+### v3.4 (2026-12-16): v3.3 with the net trained longer (net run i5, `expert@v3.4/b32/s0/neutral`)
+No new games (all data so far), 16 epochs at lr 1e-3 (held-out log-loss 1.029 vs 1.033). Alone (no trading) it did not beat v3.2; with
+the trading brain it beats v3.3. Code unchanged; only the weights. JSON `docs/strength/2026-12-16-*v3.4*`.
+| Table | Games | v3.4 b32 | v3.3 b32 |
+|---|---|---|---|
+| **v3.4 vs 3 v3.3 (head-to-head)** | 4,000 | **27.4%** (26.1-28.8) | — |
+| vs 3 frozen Hard (4p) | 4,000 | 51.5% (50.0-53.1) | 51.9% |
+| vs 2 frozen Hard (3p) | 3,000 | **55.3%** (53.5-57.1) | 53.3% |
+| Hard vs 3 Expert (real table) | 2,000 | 14.6% (13.2-16.3) | 13.8% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | **8.3%** / 12.2% (19.9%) / 2.9% | 10.1% / 12.3% (19.2%) / 2.6% |
+| Friendly robber (laptop) | 800 | 51.6% (48.2-55.1) | 50.7% |
+Speed: WebKit 393 px in the Worker (`tests/ui.expert.mjs`, laptop CPU, 2026-12-16): round trip p50 16 ms, **p95 60 ms**,
+max 444 ms; laptop width p95 47 ms; speed page p95 63 ms. Real iPhone NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
