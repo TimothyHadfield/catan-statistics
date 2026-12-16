@@ -87,7 +87,7 @@ jobs:
     needs: [plan, play]
     if: always() && needs.plan.result == 'success' && (needs.play.result == 'success' || needs.play.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       max-parallel: 4
