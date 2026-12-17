@@ -126,5 +126,42 @@
     hit.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tip.hidden = true; hov.innerHTML = ''; } });
   }
 
-  root.CatanStats = { sheetHTML, mount, MEASURES, val };
+  // Live mini chart on the board (Tim 2026-12-17: "show one of the graphs in the top left cornor in small and
+  // have it constantly be live while you play"). Same public numbers as the sheet; mid-game a "now" point is
+  // added after the last finished turn (built like the engine's snap(), from the public view) so it moves with
+  // every play, not only at the end of a turn.
+  function nowRow(g) {
+    const S = g.stats, H = E.HIST; if (!S || !g.hist || !g.hist.length) return null;
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    const cnt = (p, l) => g.vLevel.reduce((a, lv, v) => a + (g.vOwner[v] === p && lv === l ? 1 : 0), 0);
+    const row = [-1, 0];
+    g.players.forEach((P, i) => {
+      const s = S[i]; if (!s) { H.forEach(() => row.push(0)); return; }
+      const m = { vp: E.publicVP(g, i), got: sum(s.got), hand: Array.isArray(P.res) ? sum(P.res) : P.res, blk: sum(s.blk), stolen: s.robbed + s.monoLost, disc: s.disc,
+        road: g.eOwner.filter(o => o === i).length, town: cnt(i, 1), city: cnt(i, 2), kn: P.knights, buy: s.buy, len: (g.roadLen || [])[i] || 0 };
+      H.forEach(k => row.push(m[k] || 0));
+    });
+    return row;
+  }
+  // the rows the mini chart draws: the finished turns, plus "now" while the game goes on (if anything changed)
+  function liveRows(g) {
+    const H = g.hist || []; if (!H.length || g.phase === 'over') return H;
+    const r = nowRow(g), last = H[H.length - 1];
+    return r && r.slice(2).some((v, j) => v !== last[2 + j]) ? H.concat([r]) : H;
+  }
+  const label = k => (MEASURES.find(m => m[0] === k) || MEASURES[0])[1];
+  // thin lines in player colours (yours on top), no axes; the measure's name in small type
+  function miniHTML(g, seat, colorOf, k) {
+    if (!g.hist || !g.hist.length || !MEASURES.some(m => m[0] === k)) return '';
+    const gg = Object.assign({}, g, { hist: liveRows(g) }), N = gg.hist.length, n = g.players.length;
+    const W = 100, Hh = 60, P = 4;
+    let max = 1, min = 0; for (let i = 0; i < N; i++) for (let p = 0; p < n; p++) { const v = val(gg, i, p, k); max = Math.max(max, v); min = Math.min(min, v); }
+    const x = i => P + (N > 1 ? i / (N - 1) : 1) * (W - 2 * P), y = v => P + (1 - (v - min) / (max - min)) * (Hh - 2 * P);
+    const order = g.players.map((_, p) => p).filter(p => p !== seat).concat(seat >= 0 && seat < n ? [seat] : []);
+    const lines = order.map(p => `<polyline fill="none" stroke="${colorOf(p)}" stroke-width="${p === seat ? 2 : 1.5}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" points="${gg.hist.map((_, i) => x(i).toFixed(1) + ',' + y(val(gg, i, p, k)).toFixed(1)).join(' ')}"/>`).join('');
+    return `<span class="lc-k">${esc(label(k))}</span><svg class="lc-svg" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>`;
+  }
+  const setPick = k => { if (MEASURES.some(m => m[0] === k)) pick = k; };
+
+  root.CatanStats = { sheetHTML, mount, MEASURES, val, nowRow, liveRows, miniHTML, setPick, label };
 })(window);

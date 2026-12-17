@@ -58,8 +58,17 @@
   // summarized odds (the default): only yellow and green corners get a number; red ones (under 7 dots,
   // as shown rounded) are hidden. Tim 2026-11-25: "shows only yellow or green odds, no red, because you'd
   // never go there anyways". all = the "Red odds" setting.
-  const ODDS_MIN = 7;
-  const oddsShown = (odds, all) => !!all || Math.round(odds) >= ODDS_MIN;
+  // Tim 2026-12-17: "show a good amount of odds on verticies on the board, no matter how many positions are left
+  // ... Something like the top 20%". So the best open corners always show too: the top 20% of the open corners
+  // by their shown value, at least 5 (all of them when fewer are open), ties at the cutoff included.
+  // oddsCut(values of the open corners) = that cutoff; pass it to oddsShown as cut.
+  const ODDS_MIN = 7, ODDS_TOP = 0.2, ODDS_FEW = 5;
+  const oddsCut = vals => {
+    const s = vals.map(v => Math.round(v)).sort((a, b) => b - a);
+    if (!s.length) return Infinity;
+    return s[Math.min(s.length, Math.max(ODDS_FEW, Math.ceil(s.length * ODDS_TOP))) - 1];
+  };
+  const oddsShown = (odds, all, cut) => !!all || Math.round(odds) >= ODDS_MIN || (cut != null && Math.round(odds) >= cut);
   // dice chart: expected % for 2..12 (n/36) drawn as one smooth line over the rolled bars. Tim 2026-11-25:
   // "a smooth line showing the expected curve of the dice probability rather than a bar for each number".
   // curveD = SVG path in a 0..11 x 0..100 box (column i centred at i+0.5), Catmull-Rom through every point
@@ -91,5 +100,5 @@
     document.body.appendChild(pop);
     requestAnimationFrame(() => pop.classList.add('open'));
   }
-  root.CatanArt = { RES_COL, RES_ICON, DEFS, patterns, houseD, cityD, GOLD, SILVER, adviceRings, oddsFill, ODDS, oddsBadge, ODDS_MIN, oddsShown, DICE_EXP, curveD, diceCurve, chartPop };
+  root.CatanArt = { RES_COL, RES_ICON, DEFS, patterns, houseD, cityD, GOLD, SILVER, adviceRings, oddsFill, ODDS, oddsBadge, ODDS_MIN, oddsShown, oddsCut, DICE_EXP, curveD, diceCurve, chartPop };
 })(typeof window !== 'undefined' ? window : globalThis);

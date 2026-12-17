@@ -18,7 +18,7 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 const S = Object.assign({ n: 4, seats: ['human', 'medium', 'medium', 'medium', 'medium', 'medium'], board: 'random', speed: 'normal', spotOdds: true, oddsAll: false, weighted: false, mine: false, advisor: false, netName: '', assists: {},
-  friendly: false, balanced: false, spread: false, vp: 10 }, store.get('catan.settings', {}));
+  friendly: false, balanced: false, spread: false, vp: 10, liveChart: 'vp' }, store.get('catan.settings', {}));
 while (S.seats.length < 6) S.seats.push('medium');
 if (![3, 4, 5, 6].includes(S.n)) S.n = 4;
 if (!(S.vp >= 8 && S.vp <= 13)) S.vp = 10;
@@ -172,7 +172,7 @@ const WHY = {
   vsl: ['Vs each level', 'Every finished game against computers in your game log. Even = what you would win if you were exactly as good as them: 1 in 3 at a 3-player table, 1 in 4 at 4, and so on. Mixed = computers of different levels (or people too) at one table. Challenge counts benchmark games too; a challenge game you quit is a loss, a regular game you left is not counted. Games from before the game log have no player count and are left out.'],
   assists: ['Allowed', 'Helpers anyone in this game may turn on, the same for every player and every online friend. Switch them all off for a game with no help. Each player still chooses which allowed ones they see.'],
   game: ['How to play', 'Roll, collect from tiles next to your towns, build. Road = wood + brick. Town = wood, brick, sheep, wheat. City = 2 wheat + 3 ore. Card = sheep, wheat, ore. First to 10 points wins. A 7 moves the robber: anyone with more than 7 cards gives back half.'],
-  oddsAll: ['Red odds', 'Off: corners under 7 dots show no number, since they are rarely worth a town. On: every open corner shows its number. Applies to In-person play too.'],
+  oddsAll: ['Red odds', 'Off: corners under 7 dots show no number, since they are rarely worth a town, unless they are among the best 20% of open corners (at least 5 always show). On: every open corner shows its number. Applies to In-person play too.'],
   odds: ['Spot odds', 'Numbers on open corners add up the dots of the tiles around them (a 6 or 8 is 5 dots, a 2 or 12 is 1). Each dot is one roll in 36, the same count as In-person play.'],
   weighted: ['Weighted', 'Corner numbers count a dot of a scarce resource for more and a common one for less. Each resource weighs (average dots per resource) ÷ (its dots on this board), between 0.5 and 2.'],
   mine: ['Mine', 'With Weighted on, weights fit you: a resource counts more the less of it you already get compared with what building needs (2 roads + town + city + card: wheat and ore 4, wood and brick 3, sheep 2). Being scarce on corners still open only nudges it up a little.'],
@@ -278,10 +278,13 @@ function drawLive(c) {
   const spotVal = v => (adv && adv[v] != null ? Math.round(adv[v]) : spotPips(g, v, wNow));
   // Odds on: when not placing a town, every open corner still shows its number (look-only, taps pass through)
   // badges are small and have no coloured ring (Tim 2026-11-24: "making the odds circles smaller and removing the red circle")
-  if (opt('spotOdds') && hl.kind !== 'settle') g.vOwner.forEach((o, v) => {
-    if (!openCorner(g, v)) return;
+  // the best ones always show (top 20%, at least 5: ART.oddsCut), counted among the corners that can show a number:
+  // every open corner, or while placing a town the open ones you may pick
+  const oddsOn = opt('spotOdds'), cand = !oddsOn ? [] : hl.kind === 'settle' ? hl.verts.filter(v => openCorner(g, v)) : g.vOwner.map((_, v) => v).filter(v => openCorner(g, v));
+  const cut = oddsOn && !S.oddsAll ? ART.oddsCut(cand.map(spotVal)) : null;
+  if (oddsOn && hl.kind !== 'settle') cand.forEach(v => {
     const [x, y] = pt(v), odds = spotVal(v);
-    if (!ART.oddsShown(odds, S.oddsAll)) return; // summarized: red corners hidden (Tim 2026-11-25)
+    if (!ART.oddsShown(odds, S.oddsAll, cut)) return; // summarized: red corners hidden (Tim 2026-11-25), but never the best few
     h += `<g class="odds-p">${ART.oddsBadge(x, y, U, odds)}</g>`;
   });
   hl.hexes.forEach(i => { const P = hexPts(i).map(q => q.join(',')).join(' '); h += `<polygon points="${P}" class="hl-hex" data-h="${i}"/>`; });
@@ -294,7 +297,7 @@ function drawLive(c) {
     // a number only where a town may really go: empty corner, no building one road away
     // Odds off: a small soft dot marks the spot instead of an empty white circle; the tap circle stays full size
     let odds = opt('spotOdds') && hl.kind === 'settle' && openCorner(g, v) ? spotVal(v) : '';
-    if (odds !== '' && !ART.oddsShown(odds, S.oddsAll)) odds = ''; // red corners: just the dot
+    if (odds !== '' && !ART.oddsShown(odds, S.oddsAll, cut)) odds = ''; // red corners: just the dot
     h += `<g class="hl-v" data-v="${v}">${odds !== '' ? ART.oddsBadge(x, y, U, odds) : `<circle cx="${x}" cy="${y}" r="${0.11 * U}" class="hl-dot"/>`}<circle cx="${x}" cy="${y}" r="${0.42 * U}" class="hit"/></g>`;
   });
   hl.cities.forEach(v => { const [x, y] = pt(v); h += `<g class="hl-v" data-v="${v}"><circle cx="${x}" cy="${y}" r="${0.42 * U}" class="hl-city"/><circle cx="${x}" cy="${y}" r="${0.45 * U}" class="hit"/></g>`; });
@@ -368,9 +371,10 @@ function previewOdds(g) {
   if (!opt('spotOdds')) return '';
   const w = weightsFor(g, 0), adv = advisorFor(g, 0);
   let h = '';
+  const val = v => (adv && adv[v] != null ? Math.round(adv[v]) : spotPips(g, v, w)), cut = ART.oddsCut(g.vOwner.map((_, v) => val(v)));
   g.vOwner.forEach((o, v) => {
-    const [x, y] = pt(v), odds = adv && adv[v] != null ? Math.round(adv[v]) : spotPips(g, v, w);
-    if (ART.oddsShown(odds, S.oddsAll)) h += `<g class="odds-p">${ART.oddsBadge(x, y, U, odds)}</g>`;
+    const [x, y] = pt(v), odds = val(v);
+    if (ART.oddsShown(odds, S.oddsAll, cut)) h += `<g class="odds-p">${ART.oddsBadge(x, y, U, odds)}</g>`;
   });
   return h;
 }
@@ -621,7 +625,10 @@ function fxStep(c) {
   const g = c.g, newer = g.log.filter(e => e.n > app.logN);
   const first = app.logN === 0 && g.log.length && !app.freshGame;
   app.logN = g.logN || 0; app.freshGame = false;
+  // "Lost to monopoly" counts the screen last saw, per seat (the −N mark compares with them)
+  const mono = app.monoSeen; app.monoSeen = g.stats ? g.stats.map(s => s.monoLost) : null;
   if (first || !newer.length) return;
+  if (window.CatanSteals && app.coverFor < 0) window.CatanSteals.handMarks(g, c.seat, newer, mono ? mono[c.seat] : null).forEach(m => handMark(m.r, m.d));
   const slow = S.speed === 'normal'; // Fast (and the headless 'test' speed) keep the quick effects
   const lastRoll = newer.map(e => e.k).lastIndexOf('roll'); // after a catch-up, only the newest roll plays
   newer.forEach((e, i) => {
@@ -791,6 +798,25 @@ function flySteal(from, to, me) {
   let an = null;
   try { an = el.animate(frames, { duration: 900, delay: 350, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both' }); } catch (x) { /* no animations */ }
   if (an) an.onfinish = an.oncancel = () => el.remove(); else el.remove();
+}
+// "−1" (or "−N" after a Monopoly) floating over the card of yours that was taken, "+1" over one you took; an
+// overlay on the page (the hand never moves or resizes), gone after ~2.5 s (Tim 2026-12-17)
+function handMark(r, d) {
+  const m = $('#mine'), card = m && !m.hidden ? m.querySelector(`.rc[data-r="${r}"]`) : null;
+  if (!card || !d) return;
+  const b = card.getBoundingClientRect();
+  const el = document.createElement('div'); el.className = 'hand-mark' + (d > 0 ? ' plus' : '');
+  el.dataset.r = r; el.textContent = (d > 0 ? '+' : '−') + Math.abs(d);
+  el.style.cssText = `left:${b.left + b.width / 2}px;top:${b.top + b.height * 0.42}px`;
+  document.body.appendChild(el);
+  const up = still() ? 0 : 1;
+  // starts fully shown (a pop, not a fade-in), so it reads at once even on a busy, slow frame
+  const frames = [{ opacity: 1, transform: `translate(-50%,-50%) scale(${up ? 1.35 : 1})` }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: 0.08 },
+    { opacity: 1, transform: `translate(-50%,${up ? -80 : -50}%)`, offset: 0.8 }, { opacity: 0, transform: `translate(-50%,${up ? -110 : -50}%)` }];
+  let an = null;
+  try { an = el.animate(frames, { duration: 2500, easing: 'ease-out', fill: 'both' }); } catch (x) { /* no animations */ }
+  if (an) an.onfinish = an.oncancel = () => el.remove();
+  setTimeout(() => el.remove(), 2700); // also when the animation never ran (a stalled or background tab)
 }
 const nm = (g, p) => (p === current()?.seat && !current()?.online && humans(app.st || g).length === 1 ? 'You' : g.players[p].name);
 function flashNumber(n) {
@@ -1532,6 +1558,27 @@ function statsSheet(c) {
   const ST = window.CatanStats; if (!ST) return;
   openSheet(`<div class="sheet-h"><span class="h">Stats this game</span><button class="btn sm ghost" data-close>Close</button></div>${ST.sheetHTML(c.g, c.seat, colorOf, resIcon)}`, sh => ST.mount(sh, c.g, c.seat, colorOf));
 }
+// Live chart (Tim 2026-12-17: "show one of the graphs in the top left cornor in small and have it constantly be
+// live while you play"): a small copy of a Stats chart on the board, measure picked in Settings (Off = none).
+// Public numbers only, like the Stats sheet, and shown wherever the Stats button is (benchmark too). Redrawn only
+// when something it shows changed. Tap: the Stats sheet on that measure.
+const liveKey = () => (window.CatanStats && window.CatanStats.MEASURES.some(m => m[0] === S.liveChart) ? S.liveChart : null);
+function liveChart(c) {
+  let el = $('#liveChart'); const ST = window.CatanStats, k = liveKey();
+  const show = !!c && !!k && !!(c.g.hist && c.g.hist.length);
+  if (!el) {
+    if (!show) return;
+    el = document.createElement('button'); el.type = 'button'; el.id = 'liveChart'; el.className = 'live-chart';
+    el.addEventListener('click', () => { const d = current(), kk = liveKey(); if (!d || !kk) return; ST.setPick(kk); statsSheet(d); });
+    $('#boardWrap').appendChild(el);
+  }
+  el.hidden = !show; if (!show) return;
+  const key = [k, c.seat, c.g.logN, c.g.hist.length, c.g.phase, c.g.n].join();
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.innerHTML = ST.miniHTML(c.g, c.seat, colorOf, k);
+  el.setAttribute('aria-label', `${ST.label(k)} chart: open Stats`);
+}
 // the table's recent events, for the full log sheet
 function feedLines(c, n) {
   const { g, seat } = c;
@@ -1621,6 +1668,7 @@ function settingsPanel() {
       <div class="set-row"><span class="grow">Advisor ${why('advisor')}</span><label class="switch"><input type="checkbox" data-sw="advisor" ${S.advisor ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Auto-preference<span class="sub">Offers to you are shown only if they give a resource you don't have or need more of to build or buy something; the rest are declined. ☆ marks those cards. Adds to your own ★ picks.</span></span><label class="switch"><input type="checkbox" data-sw="autoWant" ${S.autoWant ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Easy trade<span class="sub">Trade from your cards: tap ⇄ (players) or 4:1 (bank), tap what you give, "for", tap what you want, then offer.</span></span><label class="switch"><input type="checkbox" data-sw="easyTrade" ${S.easyTrade ? 'checked' : ''}><span></span></label></div>
+      <div class="set-row"><span class="grow">Live chart<span class="sub">Small chart on the board. Tap it for Stats.</span></span><select class="inp" id="lcSel" aria-label="Live chart"><option value="off" ${liveKey() ? '' : 'selected'}>Off</option>${(window.CatanStats ? window.CatanStats.MEASURES : []).map(([k, l]) => `<option value="${k}" ${liveKey() === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     </div>
     <div class="phase"><div class="head"><span class="h">House rules</span></div>
       <div class="set-row"><span class="grow">Friendly robber<span class="sub">Robber can't touch a player on 2 points or fewer.</span></span><label class="switch"><input type="checkbox" data-sw="friendly" ${S.friendly ? 'checked' : ''}><span></span></label></div>
@@ -1700,14 +1748,15 @@ addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== 
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab;
-  const page = ['menu', 'bench', 'series', 'stats'].includes(app.tab);
+  { const lc = $('#liveChart'); if (lc) lc.hidden = true; } // shown again below, at a game's table only
+  const page =['menu', 'bench', 'series', 'stats'].includes(app.tab);
   $('#playView').hidden = !['play', 'online', 'review'].includes(app.tab);
   $('#trackerView').hidden = app.tab !== 'tracker';
   $('#settingsView').hidden = app.tab !== 'settings';
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL('tracker.html?v=15', location.href).href); } return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL('tracker.html?v=16', location.href).href); } return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
@@ -1740,6 +1789,7 @@ function renderMain() {
   drawStatic(c.g);
   const dl = $('#diceLive'); if (dl && !$('#sheet').hidden) dl.innerHTML = diceLiveHTML(c);
   drawLive(c);
+  liveChart(c);
   $('#seats').hidden = false; $('#seats').innerHTML = seatsHTML(c); $('#seats').classList.toggle('many', c.g.n >= 5);
   const noHand = app.coverFor >= 0 || (over && !ending); // the end screen needs the room for the scores
   $('#mine').hidden = noHand; $('#mine').innerHTML = noHand ? '' : mineHTML(c);
@@ -1773,6 +1823,7 @@ function renderSettings() {
   $('#oddsAllSw').addEventListener('change', e => setSetting('oddsAll', e.target.checked));
   document.querySelectorAll('[data-sw]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.sw, sw.checked)));
   $('#vpSel').addEventListener('change', e => setSetting('vp', +e.target.value));
+  $('#lcSel').addEventListener('change', e => setSetting('liveChart', e.target.value));
 }
 function bindPanel() {
   const on = (sel, f) => document.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
