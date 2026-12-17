@@ -312,6 +312,21 @@ the trading brain it beats v3.3. Code unchanged; only the weights. JSON `docs/st
 Speed: WebKit 393 px in the Worker (`tests/ui.expert.mjs`, laptop CPU, 2026-12-16): round trip p50 16 ms, **p95 60 ms**,
 max 444 ms; laptop width p95 47 ms; speed page p95 63 ms. Real iPhone NOT measured.
 
+### v3.5 (2026-12-17): league round with trading on (net run i6, `expert@v3.5/b32/s0/neutral`)
+15,000 new league games with v3.4 (trading on) as "latest", trained on all data so far for 16 epochs (held-out league
+log-loss 1.020). Code unchanged; only the weights. Rejected: league records 3x an epoch, 25.2% vs 3 v3.4.
+| Table | Games | v3.5 b32 | v3.4 b32 |
+|---|---|---|---|
+| **v3.5 vs 3 v3.4 (head-to-head)** | 4,000 + 4,000 (seeds 1, 2) | **26.3% and 26.6%; 26.4% (25.5-27.4) over 8,000** | — |
+| vs 3 frozen Hard (4p) | 4,000 | **52.3%** (50.7-53.8) | 51.5% |
+| vs 2 frozen Hard (3p) | 3,000 | 54.3% (52.5-56.0) | 55.3% |
+| Hard vs 3 Expert (real table) | 2,000 | 14.3% (12.8-15.9) | 14.6% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | 9.3% / 13.9% (19.4%) / 2.6% | 8.3% / 12.2% (19.9%) / 2.9% |
+| Friendly robber | 800 | 46.6% (43.2-50.1) | 51.6% (laptop; intervals overlap) |
+Speed: WebKit 393 px in the Worker (`tests/ui.expert.mjs`, laptop CPU busy with an arena run, 2026-12-17): p50 29 ms,
+**p95 154 ms**, max 1,645 ms; laptop width p95 163 ms; speed page p95 212 ms (v3.4's code; only weights changed, so the
+rise is the busy CPU). Real iPhone NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
