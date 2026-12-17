@@ -82,13 +82,30 @@ body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) 
 .zoom svg { width: 17px; height: 17px; }
 .zoom.fit { color: #bfa77a; opacity: .5; transition: color .2s, border-color .2s, opacity .2s; }
 .zoom.fit.lit { color: #ffd98a; border-color: #e0b24f; opacity: .95; }
-/* Live chart (Settings; 2026-12-17): board's top-right corner, the empty sea corner mirroring the zoom buttons
-   (top-left holds them). Sized in % of the board so it stays clear of the harbour below it at every width. */
-.live-chart { position: absolute; right: 2px; top: 2px; width: 19%; height: 14.5%; min-width: 64px; padding: 0; border: 1px solid #a8864a; border-radius: 8px; background: rgba(20,14,9,.72); box-shadow: 0 2px 4px rgba(0,0,0,.5); cursor: pointer; overflow: hidden; }
+/* Live chart (Settings; 2026-12-17, Tim: "as big as it can go above the opponents score boards"): in the top bar,
+   from the back arrow to the profile icon, in place of the logo / title / version (body.lc-on, set by js/app.js).
+   Lines on the left, the measure's name small over them, each player's latest value at the right end. */
+.live-chart { flex: 1 1 auto; min-width: 0; align-self: stretch; margin: 4px 0; position: relative; display: flex; align-items: stretch; gap: 6px; padding: 2px 6px 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); cursor: pointer; overflow: hidden; text-align: left; }
 .live-chart[hidden] { display: none; }
-.live-chart .lc-k { position: absolute; left: 5px; top: 2px; right: 4px; text-align: left; font-size: 9px; line-height: 11px; color: #d9c79f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.live-chart .lc-svg { position: absolute; left: 3px; right: 3px; top: 13px; bottom: 3px; width: calc(100% - 6px); height: calc(100% - 16px); pointer-events: none; }
-@media (min-width: 900px) { .live-chart .lc-k { font-size: 11px; line-height: 14px; } .live-chart .lc-svg { top: 17px; height: calc(100% - 20px); } }
+.live-chart:active { background: var(--card); }
+body.lc-on .top .brand, body.lc-on .top .ver { display: none; }
+body.lc-on .top { gap: 10px; }
+.live-chart .lc-k { position: absolute; left: 7px; top: 1px; font-size: 9.5px; line-height: 12px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+.live-chart .lc-svg { flex: 1 1 auto; min-width: 0; width: 100%; height: auto; margin-top: 11px; pointer-events: none; }
+.live-chart .lc-v { flex: none; display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 1fr); gap: 0 7px; align-content: center; pointer-events: none; }
+.live-chart .lc-v b { display: flex; align-items: center; gap: 3px; font-size: 12px; line-height: 1; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
+.live-chart .lc-v b.me { font-weight: 800; }
+.live-chart .lc-v i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+/* the bar keeps its height: the room under the Dice / Stats / Quit row before a roll is used by the build row after
+   one (a 60px bar made that row scroll at 393x659, measured 2026-12-17) */
+@media (min-width: 900px) {
+  .live-chart { flex: 0 1 720px; margin: 5px 0; padding: 3px 10px 4px; }
+  body.lc-on .top .me-btn { margin-left: auto; }
+  .live-chart .lc-k { font-size: 11px; line-height: 14px; left: 10px; }
+  .live-chart .lc-svg { margin-top: 13px; }
+  .live-chart .lc-v { grid-template-rows: none; grid-auto-flow: column; gap: 0 12px; }
+  .live-chart .lc-v b { font-size: 15px; } .live-chart .lc-v i { width: 9px; height: 9px; }
+}
 /* −1 / +1 over a card of yours taken by a steal or Monopoly (same reds/greens as the hand's trade badges) */
 .hand-mark { position: fixed; z-index: 61; pointer-events: none; transform: translate(-50%,-50%); font-size: 16px; font-weight: 800; line-height: 1; color: #fff; background: #c0392b; border: 1.5px solid #f3e7c9; border-radius: 10px; padding: 3px 7px; box-shadow: 0 2px 6px rgba(0,0,0,.6); font-variant-numeric: tabular-nums; }
 .hand-mark.plus { background: #1f9d5a; }
