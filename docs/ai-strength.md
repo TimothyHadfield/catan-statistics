@@ -327,6 +327,21 @@ Speed: WebKit 393 px in the Worker (`tests/ui.expert.mjs`, laptop CPU busy with 
 **p95 154 ms**, max 1,645 ms; laptop width p95 163 ms; speed page p95 212 ms (v3.4's code; only weights changed, so the
 rise is the busy CPU). Real iPhone NOT measured.
 
+### v3.6 (2026-12-17): another league round (net run i7, `expert@v3.6/b32/s0/neutral`)
+15,000 new league games with v3.5 as "latest", trained on all data so far for 24 epochs (held-out league log-loss
+1.019). Code unchanged; only the weights. The 16-epoch twin scored the same (27.3%) and was not shipped.
+| Table | Games | v3.6 b32 | v3.5 b32 |
+|---|---|---|---|
+| **v3.6 vs 3 v3.5 (head-to-head)** | 4,000 | **27.3%** (25.9-28.7) | — |
+| vs 3 frozen Hard (4p) | 4,000 | 52.3% (50.7-53.8) | 52.3% |
+| vs 2 frozen Hard (3p) | 3,000 | **56.3%** (54.5-58.1) | 54.3% |
+| Hard vs 3 Expert (real table) | 2,000 | **12.9%** (11.5-14.4) | 14.3% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | 8.3% / 11.6% (20.1%) / 2.9% | 9.3% / 13.9% (19.4%) / 2.6% |
+| Friendly robber | 800 | **52.4%** (48.9-55.8) | 46.6% |
+Speed: WebKit 393 px in the Worker on the tree merged with main 4f87e54 (live chart in the top bar), laptop CPU ~94% busy,
+v3.5 and v3.6 nets back to back: **v3.6 p95 62 ms** (max 950 ms), laptop width p95 61 ms, speed page p95 62 ms; v3.5's
+net in the same run p95 336 ms (noise from the busy CPU, not the net). Real iPhone NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
