@@ -46,7 +46,7 @@ const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || ''
 const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag({}) : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.1 = ai.js with Hard's parts exported).
-const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=2&engine=12&ai=5.1&adapter=5&weights=3&net=1&netw=6&expert=9';
+const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=2&engine=12&ai=5.1&adapter=5&weights=3&net=1&netw=7&expert=10';
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, AI, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
