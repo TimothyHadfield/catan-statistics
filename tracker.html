@@ -21,7 +21,7 @@
     <script src="js/advice.js?v=1"></script>
     <script src="js/tracker-advice.js?v=1"></script>
     <script src="js/undo.js?v=1"></script>
-    <script src="js/board-art.js?v=6"></script>
+    <script src="js/board-art.js?v=7"></script>
     <script src="js/history.js?v=1"></script>
     <script src="js/winodds-model.js?v=1"></script>
     <script src="js/winodds.js?v=1"></script>
@@ -548,6 +548,9 @@ const sc = A.scores(Object.assign(inp, {me: selectedPlayer})).score, out = {};
 inp.keys.forEach((k, i) => { if (sc[i] != null) out[k] = sc[i]; });
 return out;
 }, [advisor, isLocked, vertices, neighbours, settlements, roads, boardTotals, selectedPlayer]);
+// the best open corners always get their number (top 20%, at least 5: ART.oddsCut, same as Online play)
+const oddsCut = Object.entries(vertices).filter(([k]) => !blocked.has(k)).map(([k, v]) => (advScore && advScore[k] != null ? advScore[k] : vertexValue(v)));
+const oddsCutoff = ART.oddsCut(oddsCut);
 // Advisor on: gold = best, silver = second best for the selected colour, as in Online play: its starting towns
 // and roads while it is still placing them, then its next town or city, and in Road mode its best roads.
 // Same rules, same module (js/advice.js, through js/tracker-advice.js). Not while placing harbours.
@@ -867,7 +870,7 @@ sett.city ? <path className="bld" style={{fill: playerColors[sett.player]}} d={A
 // no coloured ring (Tim 2026-11-24)
 const val = advScore && advScore[k] != null ? advScore[k] : vertexValue(v), txt = String(Math.round(val)), long = txt.length > 2;
 // summarized odds: red corners get a small soft dot instead of a number (Tim 2026-11-25)
-if (!ART.oddsShown(val, oddsAll)) return <circle cx={v.x} cy={v.y} r={0.11 * U} className="hl-dot" data-low=""/>;
+if (!ART.oddsShown(val, oddsAll, oddsCutoff)) return <circle cx={v.x} cy={v.y} r={0.11 * U} className="hl-dot" data-low=""/>;
 return (<>
 <circle cx={v.x} cy={v.y} r={ART.ODDS.r * U} className="hl-c" style={{fill: ART.oddsFill(val)}}/>
 <text x={v.x} y={v.y + (long ? ART.ODDS.tyLong : ART.ODDS.ty) * U} className={`hl-t${long ? ' long' : ''}`} data-sum="">{txt}</text>
