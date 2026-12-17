@@ -675,7 +675,8 @@
   // v3.3 = v3.2 + the trading brain (answers, partner pick and own offers judged by the net; switch notrade = v3.2)
   // v3.4 = v3.3's code with the net retrained longer (net run i5: 16 epochs, lr 1e-3)
   // v3.5 = v3.4's code with the net retrained after a league round with trading on (net run i6)
-  const VERSION = 'v3.5';
+  // v3.6 = v3.5's code with the net retrained after another league round (net run i7, 24 epochs)
+  const VERSION = 'v3.6';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
