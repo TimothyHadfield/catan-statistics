@@ -1,0 +1,21 @@
+{
+    "games":  15000,
+    "jobs":  3,
+    "seed":  7701,
+    "p3":  0.3,
+    "ps":  0.15,
+    "pme":  0.5,
+    "epochs":  16,
+    "league":  "js/expert.js:expert:b8/wi6e16@50,js/expert.js:expert:b8@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive/wi6e16@2,js/expert.js:expert:b8/trader/wi6e16@2,js/expert.js:expert:b8/cautious/wi6e16@2,js/expert.js:expert:b8/grudge/wi6e16@2,js/expert.js:expert:b8/builder/wi6e16@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+    "dataRun":  "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308",
+    "variants":  [
+                     {
+                         "args":  "--rep 2 --qmix 0.3 --lr 1e-3",
+                         "name":  "e16"
+                     },
+                     {
+                         "args":  "--rep 2 --qmix 0.3 --lr 1e-3 --epochs 24",
+                         "name":  "e24"
+                     }
+                 ]
+}
