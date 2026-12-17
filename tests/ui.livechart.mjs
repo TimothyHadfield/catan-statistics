@@ -1,8 +1,10 @@
 // Live chart + steal marks (Tim 2026-12-17: "show one of the graphs in the top left cornor in small and have it
 // constantly be live while you play" / "when people steal from you ... a -1 or something on or by that resource").
 // Headless WebKit, a real mid-game save vs computers ({speed:'test'}), 4 and 6 players, 393x659 and 1280x800:
-//   - the chart shows on the board, one line per player, and covers no tile, harbour, corner, road spot or dice
-//   - it moves while the game is played; tapping it opens Stats on that measure; Settings has the picker
+//   - the chart shows in the screen's top bar (back arrow .. profile icon), above the opponents, overlapping nothing,
+//     one line + one latest value per player; logo/title/version come back when it's Off or off the table
+//   - it moves while the game is played; tapping it opens Stats on that measure; Settings has the picker;
+//     the Stats drop-down changes the live chart and the setting too (but never turns Off into on)
 //   - a computer robbing you puts "−1" over the stolen kind in your hand; Monopoly "−N"; the hand doesn't move
 //   - no page scroll, no sideways overflow, no page errors
 //   node tests/ui.livechart.mjs <baseUrl> [outDir]      (serve the folder first)
@@ -40,38 +42,39 @@ for (const n of [4, 6]) for (const [nm, opts] of sizes) {
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(base + '#play'); await p.waitForTimeout(1500);
 
-  // 1. visible, one line per player, clear of everything tappable on the board, and of the dice
-  const m = await p.evaluate(() => {
-    const C = window.__catan, c = C.current(), el = document.querySelector('#liveChart');
-    if (!el || el.hidden) return { shown: false };
-    const R = el.getBoundingClientRect(), svg = document.querySelector('#board'), M = svg.getScreenCTM(), inv = M.inverse();
-    const scr = (x, y) => { const q = svg.createSVGPoint(); q.x = x; q.y = y; const s = q.matrixTransform(M); return [s.x, s.y]; };
-    const dist = (x, y) => Math.hypot(Math.max(R.left - x, 0, x - R.right), Math.max(R.top - y, 0, y - R.bottom));
-    const geo = C.E.geo(c.g), U = 40, unit = M.a; // screen px per svg unit
-    const hits = [];
-    geo.V.forEach((v, i) => { const [x, y] = scr(v.x * U, v.y * U); if (dist(x, y) < 0.32 * U * unit) hits.push('corner ' + i); });
-    geo.E.forEach((e, i) => { const a = geo.V[e.v[0]], bb = geo.V[e.v[1]]; for (const t of [0.25, 0.5, 0.75]) { const [x, y] = scr((a.x + (bb.x - a.x) * t) * U, (a.y + (bb.y - a.y) * t) * U); if (dist(x, y) < 0.12 * U * unit) { hits.push('edge ' + i); break; } } });
-    document.querySelectorAll('#static .ptok').forEach((k, i) => { const r = k.getBoundingClientRect(); if (dist(r.left + r.width / 2, r.top + r.height / 2) < r.width / 2) hits.push('harbour ' + i); });
-    const hexes = [...document.querySelectorAll('#static .hex polygon:first-child')];
-    for (let fx = 0.02; fx < 1; fx += 0.08) for (let fy = 0.02; fy < 1; fy += 0.08) {
-      const q = svg.createSVGPoint(); q.x = R.left + R.width * fx; q.y = R.top + R.height * fy; const u = q.matrixTransform(inv);
-      if (hexes.some(h => h.isPointInFill(u))) { hits.push('tile'); fx = fy = 2; }
-    }
-    const dice = document.querySelector('#dice'), D = dice && dice.getBoundingClientRect();
-    const overDice = !!D && D.width > 0 && !(D.right < R.left || D.left > R.right || D.bottom < R.top || D.top > R.bottom);
-    const wrap = document.querySelector('#boardWrap').getBoundingClientRect();
-    return { shown: true, lines: el.querySelectorAll('polyline').length, n: c.g.players.length, label: (el.querySelector('.lc-k') || {}).textContent, rect: [R.left, R.top, R.width, R.height].map(Math.round),
-      inWrap: R.left >= wrap.left - 1 && R.right <= wrap.right + 1 && R.top >= wrap.top - 1 && R.bottom <= wrap.bottom + 1, hits: [...new Set(hits)], overDice,
-      scroll: document.documentElement.scrollHeight - innerHeight, side: document.documentElement.scrollWidth - innerWidth, pts: el.querySelector('polyline:last-of-type').getAttribute('points') };
-  });
-  check(m.shown, `${tag}: live chart shown at the table`);
-  if (!m.shown) { await ctx.close(); continue; }
-  check(m.lines === m.n && m.label === 'Points', `${tag}: ${m.lines} lines for ${m.n} players, measure "${m.label}" (default Points)`);
-  check(m.inWrap, `${tag}: inside the board area ${JSON.stringify(m.rect)}`);
-  check(!m.hits.length, `${tag}: covers no tile, harbour, corner or road spot ${m.hits.join(', ')}`);
-  check(!m.overDice, `${tag}: not over the dice`);
+  // 1. in the screen's top bar (Tim 2026-12-17: "the top left of the entire screen ... as big as it can go above the
+  //    opponents score boards"): from the back arrow to the profile icon, above the opponents, overlapping nothing;
+  //    the logo / title / version step aside; one line and one latest value per player
+  const geom = () => {
+    const el = document.querySelector('#liveChart'), r = e => { if (!e) return null; const R = e.getBoundingClientRect(); return { l: R.left, t: R.top, r: R.right, b: R.bottom, w: R.width, h: R.height }; };
+    const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    return { el: el && !el.hidden ? r(el) : null, top: r(document.querySelector('header.top')), back: r(document.querySelector('#backBtn')), me: r(document.querySelector('#meBtn')),
+      seats: r(document.querySelector('#seats')), board: r(document.querySelector('#boardWrap')), brand: vis(document.querySelector('.brand')), ver: vis(document.querySelector('.ver')),
+      inTop: !!el && !!el.closest('header.top'), others: [...document.querySelectorAll('header.top > *')].filter(e => e !== el && vis(e)).map(r),
+      scroll: document.documentElement.scrollHeight - innerHeight, side: document.documentElement.scrollWidth - innerWidth };
+  };
+  const ov = (a, b) => !(a.r <= b.l + 0.5 || a.l >= b.r - 0.5 || a.b <= b.t + 0.5 || a.t >= b.b - 0.5);
+  const m = await p.evaluate(geom);
+  const ex = await p.evaluate(() => { const el = document.querySelector('#liveChart'), c = window.__catan.current(); return el ? { lines: el.querySelectorAll('polyline').length, vals: el.querySelectorAll('.lc-v b').length, n: c.g.players.length, label: (el.querySelector('.lc-k') || {}).textContent, pts: (el.querySelector('polyline:last-of-type') || { getAttribute: () => '' }).getAttribute('points') } : {}; });
+  check(!!m.el, `${tag}: live chart shown at the table`);
+  if (!m.el) { await ctx.close(); continue; }
+  m.pts = ex.pts;
+  check(ex.lines === ex.n && ex.vals === ex.n && ex.label === 'Points', `${tag}: ${ex.lines} lines and ${ex.vals} values for ${ex.n} players, measure "${ex.label}" (default Points)`);
+  check(m.inTop && m.el.t >= m.top.t - 0.5 && m.el.b <= m.top.b + 0.5, `${tag}: inside the top bar ${JSON.stringify(m.el)} bar ${JSON.stringify(m.top)}`);
+  check(m.el.b <= m.seats.t + 0.5 && m.el.b <= m.board.t + 0.5, `${tag}: above the opponents' boxes and the board`);
+  check(m.el.l >= m.back.r - 0.5 && m.el.r <= m.me.l + 0.5, `${tag}: between the back arrow and the profile icon`);
+  check(!m.others.some(o => ov(o, m.el)), `${tag}: overlaps nothing else in the bar`);
+  check(!m.brand && !m.ver, `${tag}: logo, title and version step aside during the game`);
+  const span = m.me.l - m.back.r;
+  check(nm === 'phone' ? m.el.w >= span - 40 : m.el.w >= Math.min(span - 40, 560) && m.el.w <= 760, `${tag}: as wide as it can go (${Math.round(m.el.w)} of ${Math.round(span)} px)`);
+  check(m.el.h >= m.top.h - 12, `${tag}: uses the bar's height (${Math.round(m.el.h)} of ${Math.round(m.top.h)} px)`);
   check(m.scroll <= 0 && m.side <= 0, `${tag}: no page scroll (${m.scroll}) or sideways overflow (${m.side})`);
   if (out) await p.screenshot({ path: path.join(out, `livechart-${tag}.png`) });
+  // after the roll the build row shows: the panel still fits (a taller bar made it scroll on the phone)
+  await p.evaluate(() => window.__catan.act({ t: 'roll' })); await p.waitForTimeout(600);
+  const pr = await p.evaluate(() => { const c = document.querySelector('#panel'); return { over: c.scrollHeight - c.clientHeight, phase: window.__catan.current().g.phase }; });
+  check(pr.over <= 0, `${tag}: after the roll (${pr.phase}) the panel fits without scrolling (${pr.over})`);
+  if (out) await p.screenshot({ path: path.join(out, `rolled-${tag}.png`) });
 
   // 2. a steal by a computer: "−1" over that kind in your hand, the hand doesn't move
   const s = await p.evaluate(() => {
@@ -126,19 +129,38 @@ for (const n of [4, 6]) for (const [nm, opts] of sizes) {
     const sh = await p.evaluate(() => { const s = document.querySelector('#sheet'); return { open: !s.hidden, h: (s.querySelector('.h') || {}).textContent, pick: (s.querySelector('.st-pick') || {}).value }; });
     check(sh.open && sh.h === 'Stats this game' && sh.pick === 'vp', `${tag}: tap opens Stats on Points ${JSON.stringify(sh)}`);
     if (out && n === 4) await p.screenshot({ path: path.join(out, `tap-${tag}.png`) });
+    // Tim 2026-12-17: "if you go into the graph and change the category of what it's graphing it should change on
+    // the mini board aswell": pick Cards in hand in the sheet, close it; the mini chart and the setting follow
+    await p.selectOption('#sheet .st-pick', 'hand'); await p.waitForTimeout(200);
     await p.evaluate(() => document.querySelector('#sheet [data-close]').click()); await p.waitForTimeout(300);
+    const sy = await p.evaluate(() => ({ k: (document.querySelector('#liveChart .lc-k') || {}).textContent, saved: JSON.parse(localStorage.getItem('catan.settings') || '{}').liveChart }));
+    check(sy.k === 'Cards in hand' && sy.saved === 'hand', `${tag}: Stats drop-down -> mini chart and setting follow ${JSON.stringify(sy)}`);
+    await p.click('#statsBtn'); await p.waitForTimeout(300);
+    check(await p.evaluate(() => document.querySelector('#sheet .st-pick').value) === 'hand', `${tag}: Stats opens on the live chart's measure`);
+    await p.evaluate(() => document.querySelector('#sheet [data-close]').click()); await p.waitForTimeout(300);
+    await p.evaluate(() => window.__catan.goTab('settings')); await p.waitForTimeout(300);
+    check(await p.evaluate(() => document.querySelector('#lcSel').value) === 'hand', `${tag}: Settings "Live chart" shows the same measure`);
+    await p.selectOption('#lcSel', 'vp'); await p.evaluate(() => window.__catan.goTab('play')); await p.waitForTimeout(300);
   }
 
   // 6. Settings: the picker; Off hides it, Collected shows Collected
   if (n === 4) {
     await p.evaluate(() => window.__catan.goTab('settings')); await p.waitForTimeout(300);
+    const sv = await p.evaluate(geom);
+    check(!sv.el && sv.brand && sv.ver, `${tag}: Settings shows the normal logo and title, no chart`);
     const set = await p.evaluate(() => { const s = document.querySelector('#lcSel'); s.scrollIntoView({ block: 'center' }); return { v: s.value, opts: s.options.length }; });
     check(set.v === 'vp' && set.opts === 15, `${tag}: Settings "Live chart" picker (${set.v}, ${set.opts} choices)`);
     if (out) await p.screenshot({ path: path.join(out, `setting-${tag}.png`) });
     await p.selectOption('#lcSel', 'got'); await p.evaluate(() => window.__catan.goTab('play')); await p.waitForTimeout(300);
     check(await p.evaluate(() => (document.querySelector('#liveChart .lc-k') || {}).textContent) === 'Collected', `${tag}: picking Collected shows Collected`);
     await p.evaluate(() => window.__catan.goTab('settings')); await p.selectOption('#lcSel', 'off'); await p.evaluate(() => window.__catan.goTab('play')); await p.waitForTimeout(300);
-    check(await p.evaluate(() => { const el = document.querySelector('#liveChart'); return !el || el.hidden; }), `${tag}: Off hides it`);
+    const off = await p.evaluate(geom);
+    check(!off.el && off.brand && off.ver, `${tag}: Off hides it and the logo and title come back`);
+    check(Math.abs(off.board.h - m.board.h) < 1 && Math.abs(off.board.w - m.board.w) < 1, `${tag}: the board is the same size with the chart on (${Math.round(m.board.w)}x${Math.round(m.board.h)}) and off (${Math.round(off.board.w)}x${Math.round(off.board.h)})`);
+    // Off stays off when the Stats drop-down changes
+    await p.click('#statsBtn'); await p.waitForTimeout(300);
+    await p.selectOption('#sheet .st-pick', 'got'); await p.evaluate(() => document.querySelector('#sheet [data-close]').click()); await p.waitForTimeout(300);
+    check(await p.evaluate(() => { const el = document.querySelector('#liveChart'); return (!el || el.hidden) && JSON.parse(localStorage.getItem('catan.settings')).liveChart === 'off'; }), `${tag}: with Off, the Stats drop-down doesn't turn it on`);
   }
   check(!errs.length, `${tag}: no page errors ${errs.join(' | ')}`);
   await ctx.close();

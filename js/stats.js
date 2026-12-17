@@ -126,7 +126,7 @@
     hit.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tip.hidden = true; hov.innerHTML = ''; } });
   }
 
-  // Live mini chart on the board (Tim 2026-12-17: "show one of the graphs in the top left cornor in small and
+  // Live mini chart in the top bar (Tim 2026-12-17: "show one of the graphs in the top left cornor in small and
   // have it constantly be live while you play"). Same public numbers as the sheet; mid-game a "now" point is
   // added after the last finished turn (built like the engine's snap(), from the public view) so it moves with
   // every play, not only at the end of a turn.
@@ -159,7 +159,9 @@
     const x = i => P + (N > 1 ? i / (N - 1) : 1) * (W - 2 * P), y = v => P + (1 - (v - min) / (max - min)) * (Hh - 2 * P);
     const order = g.players.map((_, p) => p).filter(p => p !== seat).concat(seat >= 0 && seat < n ? [seat] : []);
     const lines = order.map(p => `<polyline fill="none" stroke="${colorOf(p)}" stroke-width="${p === seat ? 2 : 1.5}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" points="${gg.hist.map((_, i) => x(i).toFixed(1) + ',' + y(val(gg, i, p, k)).toFixed(1)).join(' ')}"/>`).join('');
-    return `<span class="lc-k">${esc(label(k))}</span><svg class="lc-svg" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>`;
+    // latest value per player at the right end (player order, so nothing jumps around)
+    const vals = g.players.map((_, p) => `<b${p === seat ? ' class="me"' : ''}><i style="background:${colorOf(p)}"></i>${val(gg, N - 1, p, k)}</b>`).join('');
+    return `<span class="lc-k">${esc(label(k))}</span><svg class="lc-svg" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg><span class="lc-v">${vals}</span>`;
   }
   const setPick = k => { if (MEASURES.some(m => m[0] === k)) pick = k; };
 

@@ -1554,15 +1554,26 @@ function diceSheet(c) {
   openSheet(`<div class="sheet-h"><span class="h">Dice this game</span><button class="btn sm ghost" data-close>Close</button></div><div id="diceLive">${diceLiveHTML(c)}</div>`);
 }
 // game stats: time chart + counts per player (js/stats.js), from the public view; drawn once when opened
+// The live chart and this sheet's drop-down show the same measure (Tim 2026-12-17: "if you go into the graph and
+// change the category of what it's graphing it should change on the mini board aswell"): Stats opens on the live
+// chart's measure, and a pick here becomes the "Live chart" setting, unless that is Off (it stays Off).
 function statsSheet(c) {
   const ST = window.CatanStats; if (!ST) return;
-  openSheet(`<div class="sheet-h"><span class="h">Stats this game</span><button class="btn sm ghost" data-close>Close</button></div>${ST.sheetHTML(c.g, c.seat, colorOf, resIcon)}`, sh => ST.mount(sh, c.g, c.seat, colorOf));
+  if (liveKey()) ST.setPick(liveKey());
+  openSheet(`<div class="sheet-h"><span class="h">Stats this game</span><button class="btn sm ghost" data-close>Close</button></div>${ST.sheetHTML(c.g, c.seat, colorOf, resIcon)}`, sh => {
+    ST.mount(sh, c.g, c.seat, colorOf);
+    const sel = sh.querySelector('.st-pick');
+    if (sel) sel.addEventListener('change', () => { if (!liveKey() || S.liveChart === sel.value) return; S.liveChart = sel.value; saveSettings(); liveChart(current()); });
+  });
 }
 // Live chart (Tim 2026-12-17: "show one of the graphs in the top left cornor in small and have it constantly be
-// live while you play"): a small copy of a Stats chart on the board, measure picked in Settings (Off = none).
+// live while you play", then "the top left of the entire screen ... as big as it can go above the opponents score
+// boards"): a small copy of a Stats chart in the screen's top bar, from the back arrow to the profile icon, in
+// place of the logo, title and version while a game is on screen. Measure picked in Settings (Off = none).
 // Public numbers only, like the Stats sheet, and shown wherever the Stats button is (benchmark too). Redrawn only
-// when something it shows changed. Tap: the Stats sheet on that measure.
+// when something it shows changed. Tap: the Stats sheet on that measure. body.lc-on: CSS hides the brand.
 const liveKey = () => (window.CatanStats && window.CatanStats.MEASURES.some(m => m[0] === S.liveChart) ? S.liveChart : null);
+function liveHide() { const el = $('#liveChart'); if (el) el.hidden = true; document.body.classList.remove('lc-on'); }
 function liveChart(c) {
   let el = $('#liveChart'); const ST = window.CatanStats, k = liveKey();
   const show = !!c && !!k && !!(c.g.hist && c.g.hist.length);
@@ -1570,9 +1581,9 @@ function liveChart(c) {
     if (!show) return;
     el = document.createElement('button'); el.type = 'button'; el.id = 'liveChart'; el.className = 'live-chart';
     el.addEventListener('click', () => { const d = current(), kk = liveKey(); if (!d || !kk) return; ST.setPick(kk); statsSheet(d); });
-    $('#boardWrap').appendChild(el);
+    $('#backBtn').after(el);
   }
-  el.hidden = !show; if (!show) return;
+  el.hidden = !show; document.body.classList.toggle('lc-on', show); if (!show) return;
   const key = [k, c.seat, c.g.logN, c.g.hist.length, c.g.phase, c.g.n].join();
   if (el.dataset.key === key) return;
   el.dataset.key = key;
@@ -1748,7 +1759,7 @@ addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== 
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab;
-  { const lc = $('#liveChart'); if (lc) lc.hidden = true; } // shown again below, at a game's table only
+  liveHide(); // shown again below, at a game's table only
   const page =['menu', 'bench', 'series', 'stats'].includes(app.tab);
   $('#playView').hidden = !['play', 'online', 'review'].includes(app.tab);
   $('#trackerView').hidden = app.tab !== 'tracker';
