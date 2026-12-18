@@ -1,8 +1,13 @@
 // Live chart + steal marks (Tim 2026-12-17: "show one of the graphs in the top left cornor in small and have it
 // constantly be live while you play" / "when people steal from you ... a -1 or something on or by that resource").
-// Headless WebKit, a real mid-game save vs computers ({speed:'test'}), 4 and 6 players, 393x659 and 1280x800:
-//   - the chart shows in the screen's top bar (back arrow .. profile icon), above the opponents, overlapping nothing,
-//     one line + one latest value per player; logo/title/version come back when it's Off or off the table
+// Headless WebKit, a real mid-game save vs computers ({speed:'test'}). Full run: 4 and 6 players at 393x659 and
+// 1280x800; placement only: 3 players on the phone, 3/4/6 players at 1280x800, 1440x900, 1366x700, 1920x1080.
+//   - laptop (Tim 2026-12-18: "just the empty space above the opponents boards that is a nice square-like space"):
+//     the chart fills the room above the first opponent box, inside that column, square-ish (width/height 0.6-1.6),
+//     overlapping nothing (top bar, opponents and their tags, zoom buttons, board, panel, hand, Dice/Quit bar);
+//     the top bar keeps its logo/title/version; the opponents, board, panel and hand are where they are with it Off
+//   - phone (opponents in a row, no room above them): in the top bar (back arrow .. profile icon), logo steps aside
+//   - one line + one latest value per player; logo/title/version come back when it's Off or off the table
 //   - it moves while the game is played; tapping it opens Stats on that measure; Settings has the picker;
 //     the Stats drop-down changes the live chart and the setting too (but never turns Off into on)
 //   - a computer robbing you puts "−1" over the stolen kind in your hand; Monopoly "−N"; the hand doesn't move
@@ -33,43 +38,77 @@ function midGame(n) {
 let bad = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) bad++; };
 const b = await pw.webkit.launch({ headless: true });
-const sizes = [['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }], ['laptop', { viewport: { width: 1280, height: 800 } }]];
-for (const n of [4, 6]) for (const [nm, opts] of sizes) {
-  const tag = `${nm}-${n}p`, st = midGame(n);
+const PHONE = { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }, LAP = (w, h) => ({ viewport: { width: w, height: h } });
+// [name, context options, players, full run (play on, tap, Settings...) or placement only]
+const runs = [];
+for (const n of [4, 6]) runs.push(['phone', PHONE, n, true], ['laptop', LAP(1280, 800), n, true]);
+runs.push(['phone', PHONE, 3, false], ['laptop', LAP(1280, 800), 3, false]);
+for (const [w, h] of [[1440, 900], [1366, 700], [1920, 1080]]) for (const n of [3, 4, 6]) runs.push([`${w}x${h}`, LAP(w, h), n, false]);
+for (const [nm, opts, n, full] of runs) {
+  const tag = `${nm}-${n}p`, st = midGame(n), lap = nm !== 'phone';
   const ctx = await b.newContext(opts);
   await ctx.addInitScript(s => { try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('catan.game', s); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test' })); sessionStorage.setItem('seeded', '1'); } } catch (e) {} }, JSON.stringify(st));
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(base + '#play'); await p.waitForTimeout(1500);
 
-  // 1. in the screen's top bar (Tim 2026-12-17: "the top left of the entire screen ... as big as it can go above the
-  //    opponents score boards"): from the back arrow to the profile icon, above the opponents, overlapping nothing;
-  //    the logo / title / version step aside; one line and one latest value per player
+  // 1. where it sits. Laptop (Tim 2026-12-18: "I don't mean put it in the long bar at the top, just the empty space
+  //    above the opponents boards that is a nice square-like space"): in the opponents' column above the first box.
+  //    Phone (Tim 2026-12-17: "the top left of the entire screen"): the top bar, back arrow .. profile icon.
   const geom = () => {
     const el = document.querySelector('#liveChart'), r = e => { if (!e) return null; const R = e.getBoundingClientRect(); return { l: R.left, t: R.top, r: R.right, b: R.bottom, w: R.width, h: R.height }; };
-    const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    const vis = e => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    const all = s => [...document.querySelectorAll(s)].filter(vis).map(r);
     return { el: el && !el.hidden ? r(el) : null, top: r(document.querySelector('header.top')), back: r(document.querySelector('#backBtn')), me: r(document.querySelector('#meBtn')),
-      seats: r(document.querySelector('#seats')), board: r(document.querySelector('#boardWrap')), brand: vis(document.querySelector('.brand')), ver: vis(document.querySelector('.ver')),
+      seats: r(document.querySelector('#seats')), board: r(document.querySelector('#boardWrap')), frame: r(document.querySelector('#board .frame')), brand: vis(document.querySelector('.brand')), ver: vis(document.querySelector('.ver')),
       inTop: !!el && !!el.closest('header.top'), others: [...document.querySelectorAll('header.top > *')].filter(e => e !== el && vis(e)).map(r),
+      opps: all('#seats .opp'), tags: all('#seats .opp .aw'), zoom: all('.zoom-bar .zoom'), panel: r(document.querySelector('#panel')), mine: vis(document.querySelector('#mine')) ? r(document.querySelector('#mine')) : null, netbar: all('.netbar'),
       scroll: document.documentElement.scrollHeight - innerHeight, side: document.documentElement.scrollWidth - innerWidth };
   };
-  const ov = (a, b) => !(a.r <= b.l + 0.5 || a.l >= b.r - 0.5 || a.b <= b.t + 0.5 || a.t >= b.b - 0.5);
+  const ov = (a, b) => !!a && !!b && !(a.r <= b.l + 0.5 || a.l >= b.r - 0.5 || a.b <= b.t + 0.5 || a.t >= b.b - 0.5);
+  const R = o => o && [o.l, o.t, o.w, o.h].map(Math.round).join(',');
   const m = await p.evaluate(geom);
   const ex = await p.evaluate(() => { const el = document.querySelector('#liveChart'), c = window.__catan.current(); return el ? { lines: el.querySelectorAll('polyline').length, vals: el.querySelectorAll('.lc-v b').length, n: c.g.players.length, label: (el.querySelector('.lc-k') || {}).textContent, pts: (el.querySelector('polyline:last-of-type') || { getAttribute: () => '' }).getAttribute('points') } : {}; });
   check(!!m.el, `${tag}: live chart shown at the table`);
   if (!m.el) { await ctx.close(); continue; }
   m.pts = ex.pts;
   check(ex.lines === ex.n && ex.vals === ex.n && ex.label === 'Points', `${tag}: ${ex.lines} lines and ${ex.vals} values for ${ex.n} players, measure "${ex.label}" (default Points)`);
-  check(m.inTop && m.el.t >= m.top.t - 0.5 && m.el.b <= m.top.b + 0.5, `${tag}: inside the top bar ${JSON.stringify(m.el)} bar ${JSON.stringify(m.top)}`);
-  check(m.el.b <= m.seats.t + 0.5 && m.el.b <= m.board.t + 0.5, `${tag}: above the opponents' boxes and the board`);
-  check(m.el.l >= m.back.r - 0.5 && m.el.r <= m.me.l + 0.5, `${tag}: between the back arrow and the profile icon`);
-  check(!m.others.some(o => ov(o, m.el)), `${tag}: overlaps nothing else in the bar`);
-  check(!m.brand && !m.ver, `${tag}: logo, title and version step aside during the game`);
-  const span = m.me.l - m.back.r;
-  check(nm === 'phone' ? m.el.w >= span - 40 : m.el.w >= Math.min(span - 40, 560) && m.el.w <= 760, `${tag}: as wide as it can go (${Math.round(m.el.w)} of ${Math.round(span)} px)`);
-  check(m.el.h >= m.top.h - 12, `${tag}: uses the bar's height (${Math.round(m.el.h)} of ${Math.round(m.top.h)} px)`);
+  if (lap) {
+    const o1 = m.opps[0], free = o1.t - m.seats.t; // the room above the first opponent box
+    check(!m.inTop && m.el.t >= m.top.b - 0.5, `${tag}: not in the top bar, under it (chart ${R(m.el)}, bar bottom ${Math.round(m.top.b)})`);
+    check(m.el.b <= o1.t - 9 && m.tags.every(t => !ov(t, m.el)), `${tag}: above the first opponent box and its tags (chart bottom ${Math.round(m.el.b)}, box top ${Math.round(o1.t)})`);
+    check(m.el.l >= m.seats.l - 0.5 && m.el.r <= m.seats.r + 0.5, `${tag}: inside the opponents' column (${Math.round(m.el.l)}..${Math.round(m.el.r)} in ${Math.round(m.seats.l)}..${Math.round(m.seats.r)})`);
+    const hits = [['top bar', [m.top]], ['opponent', m.opps], ['zoom', m.zoom], ['board', [m.board, m.frame]], ['panel', [m.panel]], ['hand', [m.mine]], ['Dice/Quit bar', m.netbar]].filter(([, a]) => a.some(x => ov(x, m.el))).map(x => x[0]);
+    check(!hits.length, `${tag}: overlaps nothing ${hits.join(', ')}`);
+    const asp = m.el.w / m.el.h;
+    check(asp >= 0.6 && asp <= 1.6, `${tag}: square-ish ${Math.round(m.el.w)}x${Math.round(m.el.h)} (w/h ${asp.toFixed(2)}; room above the boxes ${Math.round(free)} px tall)`);
+    check(m.el.h >= Math.min(free - 26, 200) && m.el.w >= Math.min(m.seats.w, 1.5 * m.el.h) - 2, `${tag}: fills the room (${Math.round(m.el.h)} of ${Math.round(free)} px tall, ${Math.round(m.el.w)} of ${Math.round(m.seats.w)} wide)`);
+    check(m.brand && m.ver, `${tag}: the top bar keeps its logo, title and version`);
+  } else {
+    check(m.inTop && m.el.t >= m.top.t - 0.5 && m.el.b <= m.top.b + 0.5, `${tag}: inside the top bar ${JSON.stringify(m.el)} bar ${JSON.stringify(m.top)}`);
+    check(m.el.b <= m.seats.t + 0.5 && m.el.b <= m.board.t + 0.5, `${tag}: above the opponents' boxes and the board`);
+    check(m.el.l >= m.back.r - 0.5 && m.el.r <= m.me.l + 0.5, `${tag}: between the back arrow and the profile icon`);
+    check(!m.others.some(o => ov(o, m.el)), `${tag}: overlaps nothing else in the bar`);
+    check(!m.brand && !m.ver, `${tag}: logo, title and version step aside during the game`);
+    const span = m.me.l - m.back.r;
+    check(m.el.w >= span - 40, `${tag}: as wide as it can go (${Math.round(m.el.w)} of ${Math.round(span)} px)`);
+    check(m.el.h >= m.top.h - 12, `${tag}: uses the bar's height (${Math.round(m.el.h)} of ${Math.round(m.top.h)} px)`);
+  }
   check(m.scroll <= 0 && m.side <= 0, `${tag}: no page scroll (${m.scroll}) or sideways overflow (${m.side})`);
   if (out) await p.screenshot({ path: path.join(out, `livechart-${tag}.png`) });
+  // On vs Off: nothing else moves or resizes (opponents, board, zoom, panel, hand)
+  {
+    const lay = g => [R(g.seats), ...g.opps.map(R), R(g.board), R(g.frame), ...g.zoom.map(R), R(g.panel), R(g.mine)].join(' | ');
+    await p.evaluate(() => window.__catan.goTab('settings')); await p.selectOption('#lcSel', 'off');
+    await p.evaluate(() => window.__catan.goTab('play')); await p.waitForTimeout(300);
+    const off = await p.evaluate(geom);
+    check(!off.el && lay(off) === lay(m), `${tag}: with it Off everything else is in the same place${lay(off) === lay(m) ? '' : `\n  on:  ${lay(m)}\n  off: ${lay(off)}`}`);
+    await p.evaluate(() => window.__catan.goTab('settings')); await p.selectOption('#lcSel', 'vp');
+    await p.evaluate(() => window.__catan.goTab('play')); await p.waitForTimeout(300);
+    const back = await p.evaluate(geom);
+    check(!!back.el && R(back.el) === R(m.el), `${tag}: back On, the chart is in the same spot (${R(back.el)})`);
+  }
+  if (!full) { check(!errs.length, `${tag}: no page errors ${errs.join(' | ')}`); await ctx.close(); continue; }
   // after the roll the build row shows: the panel still fits (a taller bar made it scroll on the phone)
   await p.evaluate(() => window.__catan.act({ t: 'roll' })); await p.waitForTimeout(600);
   const pr = await p.evaluate(() => { const c = document.querySelector('#panel'); return { over: c.scrollHeight - c.clientHeight, phase: window.__catan.current().g.phase }; });

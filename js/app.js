@@ -1568,10 +1568,10 @@ function statsSheet(c) {
 }
 // Live chart (Tim 2026-12-17: "show one of the graphs in the top left cornor in small and have it constantly be
 // live while you play", then "the top left of the entire screen ... as big as it can go above the opponents score
-// boards"): a small copy of a Stats chart in the screen's top bar, from the back arrow to the profile icon, in
-// place of the logo, title and version while a game is on screen. Measure picked in Settings (Off = none).
-// Public numbers only, like the Stats sheet, and shown wherever the Stats button is (benchmark too). Redrawn only
-// when something it shows changed. Tap: the Stats sheet on that measure. body.lc-on: CSS hides the brand.
+// boards"): a small copy of a Stats chart while a game is on screen; where it sits: livePlace(). Measure picked in
+// Settings (Off = none). Public numbers only, like the Stats sheet, and shown wherever the Stats button is
+// (benchmark too). Redrawn only when something it shows changed. Tap: the Stats sheet on that measure.
+// body.lc-on (chart in the top bar): CSS hides the logo, title and version.
 const liveKey = () => (window.CatanStats && window.CatanStats.MEASURES.some(m => m[0] === S.liveChart) ? S.liveChart : null);
 function liveHide() { const el = $('#liveChart'); if (el) el.hidden = true; document.body.classList.remove('lc-on'); }
 function liveChart(c) {
@@ -1583,12 +1583,42 @@ function liveChart(c) {
     el.addEventListener('click', () => { const d = current(), kk = liveKey(); if (!d || !kk) return; ST.setPick(kk); statsSheet(d); });
     $('#backBtn').after(el);
   }
-  el.hidden = !show; document.body.classList.toggle('lc-on', show); if (!show) return;
+  el.hidden = !show; if (!show) { document.body.classList.remove('lc-on'); return; }
   const key = [k, c.seat, c.g.logN, c.g.hist.length, c.g.phase, c.g.n].join();
-  if (el.dataset.key === key) return;
-  el.dataset.key = key;
-  el.innerHTML = ST.miniHTML(c.g, c.seat, colorOf, k);
-  el.setAttribute('aria-label', `${ST.label(k)} chart: open Stats`);
+  if (el.dataset.key !== key) {
+    el.dataset.key = key;
+    el.innerHTML = ST.miniHTML(c.g, c.seat, colorOf, k);
+    el.setAttribute('aria-label', `${ST.label(k)} chart: open Stats`);
+  }
+  const n = c.g.players.length; el.style.setProperty('--lc-cols', n <= 3 ? n : n === 4 ? 2 : 3);
+  livePlace();
+}
+// Where the live chart goes (Tim 2026-12-18: "just the empty space above the opponents boards that is a nice
+// square-like space"): on the laptop table (opponents in a column left of the board) it fills the room above the
+// first opponent box (absolute in #playView, so nothing else moves), square-ish, bottom edge just over that box.
+// Too little room there (< 80 px, e.g. 6 players on a short screen), the phone, or no column: the top bar.
+function livePlace() {
+  const el = $('#liveChart'); if (!el || el.hidden) return;
+  const pv = $('#playView'), seats = $('#seats'), first = seats && !seats.hidden ? seats.querySelector('.opp') : null;
+  let box = null;
+  if (first && wideTable() && document.body.classList.contains('at-table') && getComputedStyle(seats).flexDirection === 'column') {
+    const P = pv.getBoundingClientRect(), s = seats.getBoundingClientRect(), f = first.getBoundingClientRect();
+    const top = s.top - P.top + 10, bot = f.top - P.top - 14; // 14: clear of the Longest road / Largest army tags
+    const avail = Math.floor(bot - top);
+    if (avail >= 80) {
+      const h = Math.min(avail, Math.round(s.width * 1.25)), w = Math.min(Math.floor(s.width), Math.round(h * 1.6));
+      box = { l: s.left - P.left + (s.width - w) / 2, t: bot - h, w, h };
+    }
+  }
+  if (box) {
+    if (el.parentNode !== pv) pv.append(el);
+    el.classList.add('lc-side'); el.classList.toggle('lc-tight', box.h < 120); document.body.classList.remove('lc-on');
+    Object.assign(el.style, { left: box.l + 'px', top: box.t + 'px', width: box.w + 'px', height: box.h + 'px' });
+  } else {
+    if (el.previousElementSibling !== $('#backBtn')) $('#backBtn').after(el);
+    el.classList.remove('lc-side', 'lc-tight'); document.body.classList.add('lc-on');
+    Object.assign(el.style, { left: '', top: '', width: '', height: '' });
+  }
 }
 // the table's recent events, for the full log sheet
 function feedLines(c, n) {
@@ -1755,7 +1785,7 @@ function fitHand() {
 // same test as the CSS laptop layout (@media (min-width: 900px) and (min-height: 501px))
 const wideTable = () => matchMedia('(min-width: 900px) and (min-height: 501px)').matches;
 let wasWide = null;
-addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); } catch (e) {} });
+addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); } catch (e) {} });
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab;
@@ -1800,8 +1830,8 @@ function renderMain() {
   drawStatic(c.g);
   const dl = $('#diceLive'); if (dl && !$('#sheet').hidden) dl.innerHTML = diceLiveHTML(c);
   drawLive(c);
-  liveChart(c);
   $('#seats').hidden = false; $('#seats').innerHTML = seatsHTML(c); $('#seats').classList.toggle('many', c.g.n >= 5);
+  liveChart(c); // after the opponents' boxes: on the laptop it sits in the room above them
   const noHand = app.coverFor >= 0 || (over && !ending); // the end screen needs the room for the scores
   $('#mine').hidden = noHand; $('#mine').innerHTML = noHand ? '' : mineHTML(c);
   $('#mine').classList.toggle('won', !!ending && c.g.winner === c.seat);
