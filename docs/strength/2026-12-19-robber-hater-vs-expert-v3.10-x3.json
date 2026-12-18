@@ -1,0 +1,168 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "143148b",
+ "date": "2026-12-18T18:54:55.194Z",
+ "table": [
+  "tests/bots/robber-hater.js:hard",
+  "js/expert.js:expert:b32/wi11e32",
+  "js/expert.js:expert:b32/wi11e32",
+  "js/expert.js:expert:b32/wi11e32"
+ ],
+ "tags": [
+  "robber-hater@2026-12",
+  "expert@v3.9/b32/s0/neutral/wi11e32",
+  "expert@v3.9/b32/s0/neutral/wi11e32",
+  "expert@v3.9/b32/s0/neutral/wi11e32"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 1,
+ "target": 1,
+ "games": 2000,
+ "gameRanges": [
+  [
+   0,
+   1000
+  ],
+  [
+   1000,
+   2000
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  100502
+ ],
+ "jobs": 2,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 5069,
+ "slowestJobSeconds": 853.6,
+ "gamesPerSecPerProc": 0.395,
+ "hosts": [
+  "AMD EPYC 9V45 96-Core Processor",
+  "AMD EPYC 7763 64-Core Processor"
+ ],
+ "raw": {
+  "games": 2000,
+  "wins": 248,
+  "turns": 139147,
+  "timeouts": 0,
+  "vp": 13449,
+  "other": 14861.000000000004,
+  "ms": 119312.55545599997,
+  "dec": 275882,
+  "slow": 24.15763,
+  "bySeat": [
+   [
+    70,
+    500
+   ],
+   [
+    71,
+    500
+   ],
+   [
+    60,
+    500
+   ],
+   [
+    47,
+    500
+   ]
+  ],
+  "entryWins": [
+   248,
+   409,
+   703,
+   640
+  ],
+  "entryVp": [
+   13449,
+   13666,
+   15577,
+   15340
+  ],
+  "seatWins": [
+   569,
+   488,
+   490,
+   453
+  ],
+  "entryDeals": [
+   12786,
+   6933,
+   7486,
+   7299
+  ],
+  "entryOffers": [
+   59752,
+   61614,
+   62431,
+   62202
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "tests/bots/robber-hater.js:hard vs 3 x js/expert.js:expert:b32/wi11e32",
+  "players": 4,
+  "games": 2000,
+  "wins": 248,
+  "winRate": "12.4%",
+  "interval95": "11.0% to 13.9%",
+  "fairShare": "25.0%",
+  "timesFair": 0.5,
+  "avgPoints": 6.72,
+  "avgPointsOthers": 7.43,
+  "bySeat": "14.0% 14.2% 12.0% 9.4%",
+  "avgTurns": 70,
+  "timeouts": 0,
+  "msPerDecision": 0.432,
+  "slowestDecisionMs": 24.2,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "tests/bots/robber-hater.js:hard",
+    "wins": 248,
+    "winRate": "12.4%",
+    "interval95": "11.0% to 13.9%",
+    "avgPoints": 6.72,
+    "dealsPerGame": 6.39,
+    "offersPerGame": 29.88
+   },
+   {
+    "entry": 1,
+    "spec": "js/expert.js:expert:b32/wi11e32",
+    "wins": 409,
+    "winRate": "20.4%",
+    "interval95": "18.7% to 22.3%",
+    "avgPoints": 6.83,
+    "dealsPerGame": 3.47,
+    "offersPerGame": 30.81
+   },
+   {
+    "entry": 2,
+    "spec": "js/expert.js:expert:b32/wi11e32",
+    "wins": 703,
+    "winRate": "35.1%",
+    "interval95": "33.1% to 37.3%",
+    "avgPoints": 7.79,
+    "dealsPerGame": 3.74,
+    "offersPerGame": 31.22
+   },
+   {
+    "entry": 3,
+    "spec": "js/expert.js:expert:b32/wi11e32",
+    "wins": 640,
+    "winRate": "32.0%",
+    "interval95": "30.0% to 34.1%",
+    "avgPoints": 7.67,
+    "dealsPerGame": 3.65,
+    "offersPerGame": 31.1
+   }
+  ],
+  "winsBySeatPosition": "28.4% 24.4% 24.5% 22.7%"
+ }
+}
