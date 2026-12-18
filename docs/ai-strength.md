@@ -372,6 +372,20 @@ Speed: WebKit 393 px in the Worker (laptop, 2026-12-18): p50 16 ms, **p95 49 ms*
 speed page p95 64 ms. Real iPhone NOT measured. Note: gains vs the previous version are shrinking (v3.6 +2.3, v3.7 +1.7,
 v3.8 +1.2 points over a fair share), and v3.8 is level with v3.7 vs Hard.
 
+### v3.9 (2026-12-18): another league round (net run i10, `expert@v3.9/b32/s0/neutral`)
+15,000 new league games with v3.7 as "latest" (i10 started before v3.8 shipped), trained on all data so far for 32 epochs
+(held-out league log-loss 1.020; training timeout raised to 300 min since 32 epochs now take ~150). Code unchanged.
+| Table | Games | v3.9 b32 | v3.8 b32 |
+|---|---|---|---|
+| **v3.9 vs 3 v3.8 (head-to-head)** | 4,000 + 4,000 (seeds 1, 2) | **26.4% and 26.4%; 26.4% (25.4-27.4) over 8,000** | — |
+| vs 3 frozen Hard (4p) | 4,000 | 53.6% (52.1-55.2) | 53.3% |
+| vs 2 frozen Hard (3p) | 3,000 | 54.6% (52.8-56.4) | 54.9% |
+| Hard vs 3 Expert (real table) | 2,000 | 14.6% (13.2-16.3) | 13.5% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | 10.2% / 12.2% (20.1%) / 2.8% | 9.5% / 13.3% (18.8%) / 2.1% |
+| Friendly robber | 800 | 53.5% (50.0-56.9) | 51.5% |
+Speed: WebKit 393 px in the Worker (laptop, 2026-12-18): p50 12 ms, **p95 31 ms**, max 351 ms; laptop width p95 44 ms;
+speed page p95 32 ms. Real iPhone NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
