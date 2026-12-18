@@ -1,0 +1,21 @@
+{
+    "games":  15000,
+    "jobs":  4,
+    "seed":  8101,
+    "p3":  0.3,
+    "ps":  0.15,
+    "pme":  0.5,
+    "epochs":  32,
+    "league":  "js/expert.js:expert:b8@50,js/expert.js:expert:b8/wi8e32@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+    "dataRun":  "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818",
+    "variants":  [
+                     {
+                         "args":  "--rep 2 --qmix 0.3 --lr 1e-3",
+                         "name":  "e32"
+                     },
+                     {
+                         "args":  "--rep 3 --qmix 0.3 --lr 1e-3",
+                         "name":  "e32r3"
+                     }
+                 ]
+}
