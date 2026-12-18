@@ -87,7 +87,7 @@ jobs:
     needs: [plan, play]
     if: always() && needs.plan.result == 'success' && (needs.play.result == 'success' || needs.play.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300 # 32 epochs on all league data took 152 min (i9); Actions allows 360
     strategy:
       fail-fast: false
       max-parallel: 4
