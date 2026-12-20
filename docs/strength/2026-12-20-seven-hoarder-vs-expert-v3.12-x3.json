@@ -1,0 +1,168 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "39f611b",
+ "date": "2026-12-20T10:34:34.149Z",
+ "table": [
+  "tests/bots/seven-hoarder.js:hard",
+  "js/expert.js:expert:b32/wi14e32q2",
+  "js/expert.js:expert:b32/wi14e32q2",
+  "js/expert.js:expert:b32/wi14e32q2"
+ ],
+ "tags": [
+  "seven-hoarder@2026-12",
+  "expert@v3.11/b32/s0/neutral/wi14e32q2",
+  "expert@v3.11/b32/s0/neutral/wi14e32q2",
+  "expert@v3.11/b32/s0/neutral/wi14e32q2"
+ ],
+ "players": 4,
+ "rules": {},
+ "seed": 1,
+ "target": 0,
+ "games": 2000,
+ "gameRanges": [
+  [
+   0,
+   1000
+  ],
+  [
+   1000,
+   2000
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  100502
+ ],
+ "jobs": 2,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 6141,
+ "slowestJobSeconds": 888.2,
+ "gamesPerSecPerProc": 0.326,
+ "hosts": [
+  "AMD EPYC 9V74 80-Core Processor",
+  "AMD EPYC 7763 64-Core Processor"
+ ],
+ "raw": {
+  "games": 2000,
+  "wins": 65,
+  "turns": 141259,
+  "timeouts": 0,
+  "vp": 11283,
+  "other": 15471,
+  "ms": 123232.18433299995,
+  "dec": 283041,
+  "slow": 26.165119,
+  "bySeat": [
+   [
+    14,
+    500
+   ],
+   [
+    14,
+    500
+   ],
+   [
+    20,
+    500
+   ],
+   [
+    17,
+    500
+   ]
+  ],
+  "entryWins": [
+   65,
+   715,
+   616,
+   604
+  ],
+  "entryVp": [
+   11283,
+   15722,
+   15287,
+   15404
+  ],
+  "seatWins": [
+   535,
+   501,
+   478,
+   486
+  ],
+  "entryDeals": [
+   12467,
+   7704,
+   7347,
+   6986
+  ],
+  "entryOffers": [
+   38333,
+   63771,
+   63329,
+   63216
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "tests/bots/seven-hoarder.js:hard vs 3 x js/expert.js:expert:b32/wi14e32q2",
+  "players": 4,
+  "games": 2000,
+  "wins": 65,
+  "winRate": "3.3%",
+  "interval95": "2.6% to 4.1%",
+  "fairShare": "25.0%",
+  "timesFair": 0.13,
+  "avgPoints": 5.64,
+  "avgPointsOthers": 7.74,
+  "bySeat": "2.8% 2.8% 4.0% 3.4%",
+  "avgTurns": 71,
+  "timeouts": 0,
+  "msPerDecision": 0.435,
+  "slowestDecisionMs": 26.2,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "tests/bots/seven-hoarder.js:hard",
+    "wins": 65,
+    "winRate": "3.3%",
+    "interval95": "2.6% to 4.1%",
+    "avgPoints": 5.64,
+    "dealsPerGame": 6.23,
+    "offersPerGame": 19.17
+   },
+   {
+    "entry": 1,
+    "spec": "js/expert.js:expert:b32/wi14e32q2",
+    "wins": 715,
+    "winRate": "35.8%",
+    "interval95": "33.7% to 37.9%",
+    "avgPoints": 7.86,
+    "dealsPerGame": 3.85,
+    "offersPerGame": 31.89
+   },
+   {
+    "entry": 2,
+    "spec": "js/expert.js:expert:b32/wi14e32q2",
+    "wins": 616,
+    "winRate": "30.8%",
+    "interval95": "28.8% to 32.9%",
+    "avgPoints": 7.64,
+    "dealsPerGame": 3.67,
+    "offersPerGame": 31.66
+   },
+   {
+    "entry": 3,
+    "spec": "js/expert.js:expert:b32/wi14e32q2",
+    "wins": 604,
+    "winRate": "30.2%",
+    "interval95": "28.2% to 32.2%",
+    "avgPoints": 7.7,
+    "dealsPerGame": 3.49,
+    "offersPerGame": 31.61
+   }
+  ],
+  "winsBySeatPosition": "26.8% 25.1% 23.9% 24.3%"
+ }
+}

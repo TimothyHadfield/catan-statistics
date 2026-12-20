@@ -417,6 +417,20 @@ Speed: WebKit 393 px in the Worker with the laptop CPU at 100% load (other work)
 max 989 ms; laptop width p95 192 ms; speed page p95 188 ms. Same code and net size as v3.10 (66 ms on a quieter laptop), so
 the rise is load. Real iPhone NOT measured.
 
+### v3.12 (2026-12-20): another league round (net run i14, variant q2, `expert@v3.12/b32/s0/neutral`)
+i14: 15,000 new league games on top of all earlier rounds, 32 epochs, search-value mix 0.2 (held-out league log-loss
+1.021). Rejected twin (mix 0.3): 25.7% (24.4-27.1) vs 3 v3.11. Code unchanged. Best vs-Hard numbers so far.
+| Table | Games | v3.12 b32 | v3.11 b32 |
+|---|---|---|---|
+| **v3.12 vs 3 v3.11 (head-to-head)** | 4,000 + 4,000 (seeds 1, 2) | **26.3% and 25.9%; 26.1% (25.15-27.07) over 8,000** | — |
+| vs 3 frozen Hard (4p) | 4,000 | **54.9%** (53.3-56.4) | 53.9% |
+| vs 2 frozen Hard (3p) | 3,000 | **56.8%** (55.0-58.6) | 55.3% |
+| Hard vs 3 Expert (real table) | 2,000 | **12.8%** (11.4-14.3) | 13.0% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | 9.1% / 13.5% (20.1%) / 3.3% | 9.3% / 11.8% (20.6%) / 2.5% |
+| Friendly robber | 800 | 54.4% (50.9-57.8) | 54.4% |
+Speed: WebKit 393 px speed page (laptop, 2026-12-20): p50 16 ms, **p95 31 ms**, max 123 ms; laptop width p95 31 ms.
+Real iPhone NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
