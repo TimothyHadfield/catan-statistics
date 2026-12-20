@@ -38,8 +38,17 @@
     const num = id => version(id).slice(1).split('.').map(Number);
     return out.sort((a, b) => { const x = num(a), y = num(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; });
   }
-  /** An Expert series can only be played while the site runs that version (old versions' code is not on the site). */
-  const playable = (id, expertNow) => !version(id) || version(id) === expertNow;
+  // Older Experts kept for the benchmark (Tim 2026-12-20: a series started against one version is finished against
+  // it). Each one = today's js/expert.js code + its own net weights, js/nets/expert-net-w-<ver>.js (loaded by the
+  // worker only when that version's game is played) + the knobs that make today's code play exactly like it
+  // (v3.2 had no trading brain: 'notrade'). tests/expert-versions.test.js checks each one move for move against
+  // moves recorded from its own shipped code. Every new Expert ship adds the version it replaces here.
+  const KEPT = { 'v3.2': ['notrade'], 'v3.4': [], 'v3.5': [], 'v3.6': [], 'v3.7': [], 'v3.8': [], 'v3.9': [], 'v3.10': [] };
+  const kept = ver => Object.prototype.hasOwnProperty.call(KEPT, ver || '');
+  /** An Expert series can be played against the version on the site or a kept older one. */
+  const playable = (id, expertNow) => !version(id) || version(id) === expertNow || kept(version(id));
+  /** The knobs an Expert benchmark level's computers play with ({ ver, exp }: which version, its switches), else null. */
+  const expertKnobs = id => { const v = version(id); if (!v) return null; const k = { ver: v }; if (kept(v) && KEPT[v].length) k.exp = KEPT[v].slice(); return k; };
   const key = level => 'catan.bench.' + level;
   const gameKey = level => key(level) + '.game';
   const replayKey = (level, deal) => key(level) + '.r' + deal;
@@ -124,6 +133,6 @@
     return out;
   }
 
-  const api = { N, LEVELS, version, cpuLevel, expertId, valid, label, dataFile, expertIds, playable, key, gameKey, replayKey, load, save, open, nextDeal, startSeries, setup, newGame, replay, place, finish, summary, STATS, deal: D.deal };
+  const api = { N, LEVELS, version, cpuLevel, expertId, valid, label, dataFile, expertIds, playable, KEPT, kept, expertKnobs, key, gameKey, replayKey, load, save, open, nextDeal, startSeries, setup, newGame, replay, place, finish, summary, STATS, deal: D.deal };
   if (node) module.exports = api; else root.CatanBench = api;
 })(typeof window !== 'undefined' ? window : globalThis);
