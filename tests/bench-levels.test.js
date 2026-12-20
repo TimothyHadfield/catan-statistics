@@ -57,7 +57,8 @@ test('levels: ids, labels, the computers at the table; Expert is kept per versio
   assert.equal(B.load(store, 'expert-v3.2').series.length, 1); assert.equal(B.load(store, 'expert-v3.10').series.length, 1);
   store.set('catan.bench.expert-v3.2.game', {}); store.set('catan.bench.expert-v3.2.r1', {});
   assert.deepEqual(B.expertIds(Object.keys(store.m)), ['expert-v3.2', 'expert-v3.10'], 'oldest first, numeric order, no .game/.r keys');
-  assert.equal(B.playable('expert-v3.2', 'v3.2'), true); assert.equal(B.playable('expert-v3.2', 'v3.3'), false);
+  assert.equal(B.playable('expert-v3.2', 'v3.2'), true); assert.equal(B.playable('expert-v3.2', 'v3.3'), true, 'kept (js/bench.js KEPT)');
+  assert.equal(B.playable('expert-v3.1', 'v3.2'), false, 'not kept: incomplete');
   assert.equal(B.playable('hard', 'v3.3'), true);
   assert.equal(B.expertId(XP.VERSION), 'expert-' + XP.VERSION, 'the site Expert has its level id');
 });

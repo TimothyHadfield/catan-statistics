@@ -43,7 +43,7 @@ const BN = window.CatanBench, RV = window.CatanReview || null;
 const YARD = Object.assign({}, window.CatanBenchYard || {}, window.CatanBenchData ? { hard: window.CatanBenchData } : {});
 const yardOf = lv => YARD[lv] || null;
 const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
-const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag({}) : lv + '@' + (AIV ? AIV[1] : '?'));
+const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag({}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.1 = ai.js with Hard's parts exported).
 const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=2&engine=12&ai=5.1&adapter=5&weights=3&net=1&netw=10&expert=13';
@@ -606,7 +606,7 @@ function scheduleBots() {
       for (const b of bots) if (E.actors(s).includes(b)) {
         let a;
         if (s.players[b].level === 'expert') { // async: the worker thinks; Hard's move if it can't
-          const r = XPC ? await XPC.move(s, b, xmem) : null;
+          const r = XPC ? await XPC.move(s, b, xmem, app.bench ? BN.expertKnobs(app.bench.level) || undefined : undefined) : null; // a benchmark game: its own Expert version
           if (app.st !== st) return; // the game changed while it thought (undo, new game, quit): drop this move
           a = r && r.a;
           try { E.apply(JSON.parse(JSON.stringify(s)), b, a); } catch (e) { if (r) console.warn('Expert move refused, Hard plays it', e.message, r.error || ''); a = XPC ? XPC.hard(s, b) : AI.choose(Object.assign({}, s, { players: s.players.map((P, i) => (i === b ? Object.assign({}, P, { level: 'hard' }) : P)) }), b, Math.random); }
@@ -1175,11 +1175,12 @@ function startGame() {
 // A series is exactly 10 games (Tim: "don't make optional games ... they can do another full benchmark").
 // Levels (Tim 2026-12-16: "allow me to choose which AI difficulty to benchmark ... differentiate which Expert
 // version"): Easy, Medium, Hard and the Expert on this site (expert-<version>). The pick is kept in
-// catan.bench.pick. An Expert series belongs to its version: when a new Expert ships, the old version's code is
-// gone from the site, so its unfinished series ends there (shown "incomplete", never mixed with the new one) and
-// the new version starts its own series 1.
+// catan.bench.pick. An Expert series belongs to its version: when a new Expert ships, the new version starts its own
+// series 1, and an older version's unfinished series goes on against that version (js/bench.js KEPT, Tim
+// 2026-12-20): it keeps its own level button until its 10 games are done. A version not kept shows "incomplete".
 const XP_ID = BN && XP ? BN.expertId(XP.VERSION) : null;
-const benchLevels = () => ['easy', 'medium', 'hard'].concat(XP_ID ? [XP_ID] : []);
+const oldOpen = () => (BN && XP ? expertIdsHere().reverse().filter(id => id !== XP_ID && canPlay(id) && !!BN.open(BN.load(store, id))) : []);
+const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_ID ? [XP_ID] : []);
 const benchPick = () => { const p = store.get('catan.bench.pick', null); return benchLevels().includes(p) ? p : 'hard'; };
 const canPlay = lv => !!BN && BN.valid(lv) && BN.playable(lv, XP ? XP.VERSION : null) && (!BN.version(lv) || !!XP);
 // every Expert version with a series on this device, plus the one on the site (newest first)
@@ -1215,7 +1216,7 @@ function startBench(level) {
   changed();
 }
 function resumeBench(level) {
-  if (!canPlay(level)) return false; // an older Expert's game can't go on (its code is gone from the site)
+  if (!canPlay(level)) return false; // an older Expert that isn't kept: its game can't go on
   const sv = store.get(BN.gameKey(level), null);
   if (!sv || !sv.st || sv.st.phase === 'over') return false;
   openBench(sv.st, { level, deal: sv.deal, build: sv.build }, sv.actions);
