@@ -43,7 +43,7 @@
   // worker only when that version's game is played) + the knobs that make today's code play exactly like it
   // (v3.2 had no trading brain: 'notrade'). tests/expert-versions.test.js checks each one move for move against
   // moves recorded from its own shipped code. Every new Expert ship adds the version it replaces here.
-  const KEPT = { 'v3.2': ['notrade'], 'v3.4': [], 'v3.5': [], 'v3.6': [], 'v3.7': [], 'v3.8': [], 'v3.9': [], 'v3.10': [] };
+  const KEPT = { 'v3.2': ['notrade'], 'v3.4': [], 'v3.5': [], 'v3.6': [], 'v3.7': [], 'v3.8': [], 'v3.9': [], 'v3.10': [], 'v3.11': [] };
   const kept = ver => Object.prototype.hasOwnProperty.call(KEPT, ver || '');
   /** An Expert series can be played against the version on the site or a kept older one. */
   const playable = (id, expertNow) => !version(id) || version(id) === expertNow || kept(version(id));
