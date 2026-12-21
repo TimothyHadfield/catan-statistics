@@ -53,7 +53,7 @@ const FROZEN3 = require('./expert-v3.js');
 const XP3 = XP.make(E, require('../js/ai.js'), require('../js/adapter.js'), 'v3.0', require('../js/expert-net.js'), () => require('./expert-v3-w.js'));
 test('frozen Expert v3.0 = js/expert.js with v3.0 weights, move for move', () => {
   assert.strictEqual(FROZEN3.tag({}), 'expert@v3.0/b8/s0/neutral');
-  assert.strictEqual(XP.tag({}), 'expert@v3.13/b32/s0/neutral');
+  assert.strictEqual(XP.tag({}), 'expert@v3.14/b32/s0/neutral');
   for (const [n, rules, seed] of [[4, {}, 41], [3, {}, 42], [4, { friendly: true }, 43]]) {
     const r = compare(n, rules, seed, 100, FROZEN3, 'b8/notrade', XP3);
     assert.ok(r.checked > 80, 'enough Expert decisions: ' + r.checked);
