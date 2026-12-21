@@ -26,8 +26,8 @@ Written 2026-12-21 by the phase-3 builder before a chat reset. Branch `expert-ph
   then `tools/phase3/gates.ps1 -Net i17e32q2 -Ver 315` (background) launches only the missing gates (<= 6 jobs) and waits.
 - **v3.10 check (lead, for Tim's question "is +1 point per version real?"):** if `p4-v315-vs-v310` has no run, launch it:
   `tools/phase3/arun.ps1 -Name p4-v315-vs-v310 -Games 4000 -Jobs 3 -Seed 11 -Table 'js/expert.js:expert:b32/wi17e32q2,js/expert.js:expert:b32/wi11e32*3' -Nets 'i17e32q2,i11e32'`
-  (i11e32 = v3.10's net, byte-identical to `js/nets/expert-net-w-v3.10.js`). **Rule:** >= 27-28% = the gains stack, keep looping;
-  25-26% = self-play gains are not stacking, change lever. Report the number with its interval to the lead either way.
+  (i11e32 = v3.10's net, byte-identical to `js/nets/expert-net-w-v3.10.js`). **Rule (lead, final):** >= 27% = the gains stack, keep
+  looping within the extended budget; below 27% = self-play gains are not stacking, stop the net loop (see Counters). Report the number with its interval to the lead either way.
 - **Collect a result:** `tools/phase3/ares.ps1 <run names>` (prints win% (95% interval), games, wins, per-seat; downloads to p3work/ar).
   Wait on runs: `tools/phase3/wwait.ps1 <names>` with run_in_background (retries network errors). Net/bench runs:
   `gh run view <id> -R TimothyHadfield/catan-statistics --json status,conclusion` in a retry loop.
@@ -57,8 +57,10 @@ Written 2026-12-21 by the phase-3 builder before a chat reset. Branch `expert-ph
   (`arun.ps1 -Name p4-i18e32q2-h2h -Games 4000 -Jobs 3 -Table 'js/expert.js:expert:b32/wi18e32q2,js/expert.js:expert:b32*3' -Nets i18e32q2`).
 - **Counters:** no-gain counter **0 of 3** (i12 was the last no-gain round; i13-i17 all passed). Stop rule: 3 no-gain rounds in a row
   or ~150 job-hours. **Job-hours: 192.5 over 193 runs (measured 2026-12-21, `tools/phase3/jobhours.ps1`; counts arena-run/p3-*,
-  p4-*, net-run/i*, bench-run/expert-v3.*), i.e. past the ~150 budget.** The lead decides whether to finish v3.15 and stop the loop
-  or extend the budget; don't start round 18 without that answer.
+  p4-*, net-run/i*, bench-run/expert-v3.*), i.e. past the ~150 budget.** **Lead decision (2026-12-21):** finish the v3.15 gates and
+  the v3.10 check; ship v3.15 (+ yardstick) if its gates pass. Then: **v3.10 check >= 27%** -> budget extended by 50 job-hours (cap
+  ~245, recount with jobhours.ps1 before each round) and the rounds continue (i18 ...); **below 27%** -> stop the net loop, write the
+  next-lever options (below) with the v3.10 number into this section and into "Phase 3 results", report to the lead, start nothing new.
 - **Levers already tried:** search budget 64 vs 32 = 25.3% (no gain); 2x wider net = ties (i16, i17); qmix 0.1 / 0.3, lr 7e-4,
   40 epochs, 30k-game rounds: no better than the standard round. Next levers if gains stop stacking: a different training signal
   (more weight on search values / longer games), opponent modelling for trades, or a deeper search shape (two-turn look-ahead).
