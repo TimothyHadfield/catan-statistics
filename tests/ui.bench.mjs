@@ -125,9 +125,9 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   const hardKeys = () => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => /^catan\.bench\.hard/.test(k)).sort().map(k => [k, localStorage.getItem(k)])));
   const hk0 = await hardKeys();
   check(!(await p.evaluate(() => !!__catan.app.bench)), `${n}: an older Expert's game (active on reload) does not reopen`);
-  const rs = await p.evaluate(() => (document.querySelector('[data-menu="resume"]') || {}).innerText || '');
+  const rs = await p.evaluate(() => (document.querySelector('.mn-go') || {}).innerText || '');
   check(/Benchmark 4\/10/.test(rs.replace(/\s+/g, ' ')), `${n}: Resume = Hard's game set aside: ${rs.replace(/\s+/g, ' ')}`);
-  await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
+  await p.click('[data-menu="stats"]'); await p.waitForTimeout(150); await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
   check(await visible(p, '#benchSeg') && await visible(p, '#benchBtn'), `${n}: level picker and Start on screen without scrolling`);
   await p.click('[data-blv="easy"]'); await p.waitForTimeout(150);
   await shot(p, `bench-picker-${n}.png`);
@@ -148,7 +148,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   check(s.lv === `expert-${XV}` && s.deal === 1 && s.levels === 'expert,expert,expert' && s.build.startsWith(`expert@${XV}/`), `${n}: Expert ${XV} series game 1: ${JSON.stringify(s)}`);
   await p.click('#quitBtn'); await p.waitForTimeout(300); await p.click('#benchLater'); await p.waitForTimeout(400);
   await p.evaluate(() => __catan.goTab('menu')); await p.waitForTimeout(200);
-  const r2 = await p.evaluate(() => document.querySelector('[data-menu="resume"]').innerText.replace(/\s+/g, ' '));
+  const r2 = await p.evaluate(() => document.querySelector('.mn-go').innerText.replace(/\s+/g, ' '));
   check(r2.includes(`Benchmark Expert ${XV} 1/10`), `${n}: Resume = the picked level's game: ${r2}`);
   check(await p.evaluate(() => !!localStorage.getItem('catan.bench.expert-v3.1.game') && JSON.parse(localStorage.getItem('catan.bench.expert-v3.1')).series[0].games.length === 1), `${n}: the older Expert's saves are kept as they were`);
   check(await hardKeys() === hk0, `${n}: Hard's saves byte-identical after playing other levels`);

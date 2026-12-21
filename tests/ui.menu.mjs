@@ -48,13 +48,17 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   const keys0 = await benchKeys();
   // 1. menu
   const tiles = await p.$$eval('[data-menu]', bs => bs.map(x => x.dataset.menu).join());
-  check(tiles === 'play,bench,online,tracker,stats,settings', `${n}: menu sections ${tiles}`);
+  check(tiles === 'start,start,setup,online,tracker,stats', `${n}: menu sections ${tiles}`);
   check(await p.evaluate(() => { const v = document.querySelector('#pageView'); return v.scrollHeight <= v.clientHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1; }), `${n}: menu fits without scrolling`);
-  check(await visible(p, '[data-menu="settings"]'), `${n}: every tile on screen`);
+  check(await visible(p, '.mn-go') && await visible(p, '[data-menu="stats"]') && await visible(p, '.mn-board') && await visible(p, '#gearBtn'), `${n}: board, Play, tiles and the Settings gear on screen`);
+  check(/^Play\s*vs 3 Medium$/.test((await p.innerText('.mn-go')).trim()), `${n}: Play names the last setup`);
+  await p.click('#gearBtn'); await p.waitForTimeout(150);
+  check(await p.evaluate(() => location.hash === '#settings' && getComputedStyle(document.querySelector('#gearBtn')).display === 'none'), `${n}: the gear opens Settings`);
+  await p.click('#backBtn'); await p.waitForTimeout(150);
   check(!(await p.$('#tabsBottom')) && await p.evaluate(() => document.querySelector('#backBtn').disabled), `${n}: no tab bar; back is off on the menu`);
   await shot(p, `menu-${n}.png`);
   // 2. Benchmark section -> series list
-  await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
+  await p.click('[data-menu="stats"]'); await p.waitForTimeout(150); await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
   const row = await p.evaluate(() => (document.querySelector('[data-series]') || {}).innerText || '');
   check(/Series 1/.test(row) && new RegExp(`${rv.wins} wins?`).test(row), `${n}: bench section lists series 1: ${row.replace(/\s+/g, ' ')}`);
   check(await visible(p, '#benchBtn') && (await p.textContent('#benchBtn')) === 'Start new', `${n}: Start new is on screen`);
@@ -103,10 +107,10 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   check(!(await overflow(p)), `${n}: no sideways overflow`);
   // 5. back: series -> bench -> menu
   const hashes = [];
-  for (let k = 0; k < 3; k++) { await p.click('#backBtn'); await p.waitForTimeout(200); hashes.push(await p.evaluate(() => location.hash)); }
-  check(hashes.join() === '#series-hard:1,#bench,#menu', `${n}: back goes where you were: ${hashes.join(' ')}`);
+  for (let k = 0; k < 4; k++) { await p.click('#backBtn'); await p.waitForTimeout(200); hashes.push(await p.evaluate(() => location.hash)); }
+  check(hashes.join() === '#series-hard:1,#bench,#stats,#menu', `${n}: back goes where you were: ${hashes.join(' ')}`);
   // 5b. pick a level: Expert (this site's version) with its own series, the older version's kept apart
-  await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
+  await p.click('[data-menu="stats"]'); await p.waitForTimeout(150); await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
   const seg = await p.$$eval('#benchSeg button', bs => bs.map(x => x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : '')).join());
   check(seg === `Easy,Medium,Hard*,Expert ${XV}`, `${n}: level picker ${seg}`);
   check(await visible(p, '#benchSeg') && await visible(p, '#benchBtn'), `${n}: picker and Start on screen without scrolling`);
@@ -132,7 +136,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   check(/Benchmark Expert v3\.1 · series 1 incomplete · 3\/10/.test(ob), `${n}: older Expert series keeps its own label: ${ob}`);
   await p.click('#backBtn'); await p.waitForTimeout(150);
   await p.click('[data-blv="hard"]'); await p.waitForTimeout(150);
-  await p.click('#backBtn'); await p.waitForTimeout(200);
+  await p.click('#backBtn'); await p.waitForTimeout(200); await p.click('#backBtn'); await p.waitForTimeout(200);
   // 6. vs each level
   await p.click('[data-menu="stats"]'); await p.waitForTimeout(200);
   const t = await p.evaluate(() => [...document.querySelectorAll('.vs-tbl tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ').trim()));
@@ -154,15 +158,27 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   await shot(p, `bench-complete-${n}.png`);
   await p.click('#benchReview'); await p.waitForTimeout(200);
   check(await p.evaluate(() => location.hash) === '#series-hard:1', `${n}: See full review opens series 1`);
-  // 8. resume entry: a game in progress shows one Resume on the menu
-  await p.evaluate(() => { const a = __catan.app; a.bench = null; a.st = null; __catan.goTab('play'); });
-  await p.click('#startBtn'); await p.waitForTimeout(300);
+  // 8. Play deals the board the menu shows; then the menu says Continue, with that game's board
+  const nums = () => p.$$eval('.mn-board .tokn', x => x.map(e => e.textContent).join());
+  await p.evaluate(() => { const a = __catan.app; a.bench = null; a.st = null; __catan.goTab('menu'); }); await p.waitForTimeout(200);
+  const shown = await nums();
+  await p.click('.mn-go'); await p.waitForTimeout(300);
+  check(shown.length > 20 && await p.evaluate(() => __catan.app.st.hexNum.filter(Boolean).join()) === shown, `${n}: Play starts at once on the board shown`);
   await p.evaluate(() => __catan.goTab('menu')); await p.waitForTimeout(200);
-  check((await p.$$('[data-menu="resume"]')).length === 1 && /vs computer/.test(await p.textContent('[data-menu="resume"]')), `${n}: one Resume tile: ${(await p.textContent('[data-menu="resume"]')).replace(/\s+/g, ' ')}`);
+  const go = (await p.innerText('.mn-go')).replace(/\s+/g, ' ');
+  check(/^ ?Continue vs computer/.test(go) && await nums() === shown && !(await p.$('.mn-side')), `${n}: Continue with that game: ${go}`);
   check(await p.evaluate(() => { const v = document.querySelector('#pageView'); return v.scrollHeight <= v.clientHeight + 1; }), `${n}: menu with Resume still fits`);
   await shot(p, `menu-resume-${n}.png`);
-  await p.click('[data-menu="resume"]'); await p.waitForTimeout(300);
+  await p.click('.mn-go'); await p.waitForTimeout(300);
   check(await p.evaluate(() => location.hash === '#play' && !!document.querySelector('#mine .hand')), `${n}: Resume opens the table`);
+  // 9. a finished game doesn't block Play; Change opens the setup; 6 players show the big board; mixed seats are named
+  await p.evaluate(() => { const a = __catan.app; clearTimeout(a.botTimer); a.st.phase = 'over'; a.st.winner = 0; __catan.goTab('menu'); }); await p.waitForTimeout(200);
+  await p.click('.mn-side'); await p.waitForTimeout(200);
+  check(await visible(p, '#startBtn'), `${n}: Change opens the setup, not the old end screen`);
+  await p.click('#nPl [data-n="6"]'); await p.waitForTimeout(150); await p.click('#backBtn'); await p.waitForTimeout(200);
+  check(await p.evaluate(() => document.querySelector('.mn-board.big') !== null && /vs 5 Medium/.test(document.querySelector('.mn-go').innerText)), `${n}: 6 players: big board, vs 5 Medium`);
+  check(await p.evaluate(() => { const v = document.querySelector('#pageView'); return v.scrollHeight <= v.clientHeight + 1; }) && !(await overflow(p)), `${n}: big board fits`);
+  await shot(p, `menu-six-${n}.png`);
   check(await benchKeys() === keys0, `${n}: benchmark saves and the game log are byte-identical after all of it`);
   check(!errs.length, `${n}: no console errors ${errs.slice(0, 3).join(' | ')}`);
   await ctx.close();

@@ -108,7 +108,7 @@ const ICON = {
   play: '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   bench: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
   online: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 12h17M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17" fill="none" stroke="currentColor" stroke-width="1.8"/>',
-  tracker: '<path d="M5 20V10M10 20V5M15 20v-7M20 20v-4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  tracker: '<rect x="3" y="9" width="11" height="11" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 6.2l1.2-1.6a2.4 2.4 0 0 1 3.4-.5l5 3.8a2.4 2.4 0 0 1 .5 3.4l-3.3 4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g fill="currentColor"><circle cx="6.4" cy="12.4" r="1.2"/><circle cx="10.6" cy="16.6" r="1.2"/><circle cx="6.4" cy="16.6" r="1.2"/><circle cx="10.6" cy="12.4" r="1.2"/></g>',
   stats: '<path d="M4 19l5-6 4 3 7-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   settings: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   resume: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
@@ -212,8 +212,12 @@ function drawStatic(g) {
   const sig = g.hexRes.join() + '|' + g.hexNum.join() + '|' + g.ports.map(p => p.type).join();
   if (view.sig === sig) return;
   view.sig = sig;
+  $('#board').classList.toggle('big', G === E.BIG);
+  $('#static').innerHTML = staticHTML(g);
+}
+// the empty board as SVG (also the picture on the main menu); needs G set to the board of g
+function staticHTML(g) {
   const big = G === E.BIG, tk = TK();
-  $('#board').classList.toggle('big', big);
   const sea = (big ? [[7.05, 0], [7.05, 3.3], [1.2, 6.45], [-1.2, 6.45], [-7.05, 3.3], [-7.05, 0], [-7.05, -3.3], [-1.2, -6.45], [1.2, -6.45], [7.05, -3.3]]
     : [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i; return [Math.cos(a) * 5.55, Math.sin(a) * 5.55]; }))
     .map(([x, y]) => (x * U).toFixed(1) + ',' + (y * U).toFixed(1)).join(' ');
@@ -243,7 +247,7 @@ function drawStatic(g) {
     let dots = ''; for (let k = 0; k < pp; k++) dots += `<circle cx="${cx + (k - (pp - 1) / 2) * 0.1 * tk * U}" cy="${cy + 0.25 * tk * U}" r="${0.034 * tk * U}" />`;
     h += `<g class="tok${red ? ' red' : ''}" data-num="${i}"><circle cx="${cx}" cy="${cy}" r="${0.4 * tk * U}" class="tokc"/><text x="${cx}" y="${cy + 0.1 * tk * U}" class="tokn">${n}</text><g class="pips">${dots}</g></g>`;
   });
-  $('#static').innerHTML = h;
+  return h;
 }
 function house(x, y, s, cls, col) {
   const k = s * U;
@@ -253,10 +257,9 @@ function city(x, y, col) {
   const k = 0.36 * U;
   return `<path class="bld" style="fill:${col}" d="${ART.cityD(x, y, k)}"/>`; // shape shared with In-person play (js/board-art.js)
 }
-function drawLive(c) {
-  const { g } = c, me = c.seat;
+// roads, robber and buildings (the table and the picture on the main menu)
+function piecesHTML(g) {
   let h = '';
-  // roads
   g.eOwner.forEach((o, e) => {
     if (o < 0) return;
     const [a, b] = G.E[e].v, [ax, ay] = pt(a), [bx, by] = pt(b), t = 0.17;
@@ -273,6 +276,11 @@ function drawLive(c) {
     const [x, y] = pt(v);
     h += g.vLevel[v] === 2 ? city(x, y, colorOf(o)) : house(x, y, 0.27, 'bld', colorOf(o));
   });
+  return h;
+}
+function drawLive(c) {
+  const { g } = c, me = c.seat;
+  let h = piecesHTML(g);
   // what I may tap now
   const hl = targets(c), wNow = weightsFor(g, me), adv = opt('spotOdds') ? advisorFor(g, me) : null;
   const spotVal = v => (adv && adv[v] != null ? Math.round(adv[v]) : spotPips(g, v, wNow));
@@ -1312,14 +1320,42 @@ function resumeInfo() {
   if (app.bench && sv && sv.phase && sv.phase !== 'over' && sv.v === 1) return { go: 'local', sub: `vs computer · turn ${sv.turns + 1}` };
   return null;
 }
+// Redesign (Tim 2026-12-20: "I really don't like the catan main menu right now"; go 2026-12-21): the board you are
+// about to play (or left) lies on the table, one big gold Play / Continue under it, then Online, In-person, Stats.
+// Settings = the gear in the header; Benchmark is opened from Stats.
+const savedLocal = () => { const sv = store.get('catan.game', null); return sv && sv.phase && sv.phase !== 'over' && sv.v === 1 ? sv : null; };
+function menuGame(r) { // the game shown on the menu: the one to go on with, else the board Play deals
+  if (!r) return demoBoard();
+  if (r.go === 'bench') return store.get(BN.gameKey(r.lv), null).st;
+  if (r.go === 'local') return savedLocal();
+  const c = current(); return c ? c.g : demoBoard();
+}
+function boardPic(g) { // a still copy of the board; its own ids, because the hidden table's patterns don't draw
+  const G0 = G; G = E.geo(g);
+  const f = fitFor(G), h = (staticHTML(g) + (g.eOwner && g.phase ? piecesHTML(g) : '')).replace(/id="/g, 'id="mn-').replace(/url\(#/g, 'url(#mn-');
+  const big = G === E.BIG; G = G0;
+  return `<svg class="mn-board${big ? ' big' : ''}" viewBox="${f.x} ${f.y} ${f.w} ${f.h}" aria-hidden="true">${h}</svg>`;
+}
+// the last setup in a few words: "vs 3 Hard", "vs 2 Hard, 1 Easy", "1 friend, 2 Medium"
+function setupLine() {
+  const seats = S.seats.slice(1, S.n), n = k => seats.filter(s => s === k).length, fr = n('human');
+  const cpu = ['expert', 'hard', 'medium', 'easy'].filter(n).map(k => `${n(k)} ${cap(k)}`).join(', ');
+  return n('online') ? 'Online room' : fr ? [plural(fr, 'friend'), cpu].filter(Boolean).join(', ') : 'vs ' + cpu;
+}
 function menuHTML() {
-  const r = resumeInfo(), b = BN ? benchState() : null;
-  const tile = (id, label, sub) => `<button class="mn-tile" data-menu="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg><span class="mn-l">${label}</span>${sub ? `<span class="mn-s">${sub}</span>` : ''}</button>`;
+  const r = resumeInfo(), net = r && app.net && app.net.status !== 'none';
+  const tile = (id, label) => `<button class="mn-tile" data-menu="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg><span class="mn-l">${label}</span></button>`;
+  const go = r ? `data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r.lv}"` : ''}` : 'data-menu="start"';
+  // beside it: change the setup, or (a benchmark is the game to go on with) the other game vs computer
+  const side = net ? '' : !r ? '<button class="mn-side" data-menu="setup">Change</button>' : app.bench || r.go === 'bench' ? '<button class="mn-side" data-menu="play">vs computer</button>' : '';
   return `<div class="menu">
-    ${r ? `<button class="mn-tile mn-resume" data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r.lv}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span class="mn-l">Resume</span><span class="mn-s">${esc(r.sub)}</span></button>` : ''}
-    <div class="mn-grid">${tile('play', 'Play vs computer')}${BN ? tile('bench', 'Benchmark', b.prog) : ''}${ONLINE ? tile('online', 'Online') : ''}${tile('tracker', 'In-person')}${tile('stats', 'My stats')}${tile('settings', 'Settings')}</div>
+    <button class="mn-pic" ${go} tabindex="-1" aria-hidden="true">${boardPic(menuGame(r))}</button>
+    <div class="mn-main"><button class="mn-go" ${go}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">${r ? 'Continue' : 'Play'}</span><span class="mn-gs">${esc(r ? r.sub : setupLine())}</span></span></button>${side}</div>
+    <div class="mn-row">${ONLINE ? tile('online', 'Online') : ''}${tile('tracker', 'In-person')}${tile('stats', 'Stats')}</div>
   </div>`;
 }
+// off the table: a finished game (its end screen), so Play / Change start fresh
+function clearOver() { if (app.st && app.st.phase === 'over' && !app.bench) { if (PF) PF.abandon(slot()); app.st = null; store.del('catan.game'); } }
 function onMenu(b) {
   const id = b.dataset.menu;
   if (id === 'resume') {
@@ -1328,7 +1364,12 @@ function onMenu(b) {
     else if (go === 'local') setBenchAside();
     goTab('play'); scheduleBots(); return;
   }
-  if (id === 'play') { setBenchAside(); goTab('play'); scheduleBots(); return; }
+  if (id === 'start' || id === 'setup') {
+    setBenchAside(); clearOver();
+    const ask = id === 'setup' || S.seats.slice(1, S.n).includes('online'); // a room is made from the setup box
+    goTab('play'); if (!ask && !app.st) startGame(); else scheduleBots(); return;
+  }
+  if (id === 'play') { setBenchAside(); clearOver(); goTab('play'); scheduleBots(); return; }
   goTab(id);
 }
 // Benchmark section: Start / Resume on top, then every series (newest first) to review
@@ -1376,7 +1417,7 @@ function statsPageHTML() {
     <div class="seg" id="vsSeg" aria-label="Games">${[['all', 'All'], ['challenge', 'Challenge'], ['regular', 'Regular']].map(([k, l]) => `<button data-vsf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
     ${v.rows.length ? `<table class="sr-tbl vs-tbl num"><thead><tr><th>Level</th><th>Games</th><th>Wins</th><th>Win %</th><th>Even</th><th>±</th></tr></thead><tbody>${v.rows.map(row).join('')}${v.rows.length > 1 ? row(v.total) : ''}</tbody></table>`
       : '<div class="small muted" style="margin-top:10px">No finished games against computers yet.</div>'}
-    ${PF ? '<button class="btn block" id="pfOpen" style="margin-top:12px">Game log</button>' : ''}
+    <div class="row" style="margin-top:12px">${BN ? `<button class="btn grow" data-menu="bench">Benchmark${benchState().prog ? ` <span class="small muted num">${benchState().prog}</span>` : ''}</button>` : ''}${PF ? '<button class="btn grow" id="pfOpen">Game log</button>' : ''}</div>
   </div></div>`;
 }
 function renderPage() {
@@ -1979,6 +2020,7 @@ else if (PF) PF.settle(false); // a challenge game whose save is gone was given 
 const startAt = parseHash(location.hash.slice(1)) || { tab: 'menu', arg: null };
 app.tab = startAt.tab; app.arg = startAt.arg;
 history.replaceState({ tab: app.tab, arg: app.arg, d: 0 }, '', hashOf(app.tab, app.arg)); trail[0] = { tab: app.tab, arg: app.arg };
+$('#gearBtn').addEventListener('click', () => goTab('settings'));
 $('.brand').addEventListener('click', () => { if (app.tab !== 'menu') goTab('menu'); }); // the name in the header = home
 setVB(Object.assign({}, FIT));
 render();
