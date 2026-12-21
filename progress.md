@@ -20,7 +20,7 @@ Written 2026-12-21 by the phase-3 builder before a chat reset. Branch `expert-ph
   The v3.15 candidate is also committed at `tools/phase3/candidates/i17e32q2-*`.
 - **Now (2026-12-21):** v3.15 candidate = **i17e32q2** (round 17, standard size). Head-to-head vs 3 v3.14: 26.0% + 26.0% =
   **2,079/8,000 = 26.0% (25.03-26.95)**, a bare pass. Twin i17e32h256 (2x wider): 2,080/8,000, a tie, not taken.
-  Gate runs: `arena-run/p4-g315-4p` (run 50904534453) and `p4-g315-3p` (50904708124) were running at handoff; **-real, -spam,
+  Gate runs: `arena-run/p4-g315-4p` (run 50904534453, done), `p4-g315-3p` (50904708124) and `p4-g315-real` (50905690283) were running at handoff; **-spam,
   -hater, -hoard, -friendly and the v3.10 check were queued by a script inside the old chat, which dies with it.** First:
   `tools/phase3/ares.ps1 p4-g315-4p,p4-g315-3p,p4-g315-real,p4-g315-spam,p4-g315-hater,p4-g315-hoard,p4-g315-friendly,p4-v315-vs-v310`;
   then `tools/phase3/gates.ps1 -Net i17e32q2 -Ver 315` (background) launches only the missing gates (<= 6 jobs) and waits.
@@ -56,11 +56,14 @@ Written 2026-12-21 by the phase-3 builder before a chat reset. Branch `expert-ph
   `net-<variant>` artifacts into p3work/i18, copy each `-w.js` to `p3work/nets/i18<variant>-w.js`, screen vs 3 current version
   (`arun.ps1 -Name p4-i18e32q2-h2h -Games 4000 -Jobs 3 -Table 'js/expert.js:expert:b32/wi18e32q2,js/expert.js:expert:b32*3' -Nets i18e32q2`).
 - **Counters:** no-gain counter **0 of 3** (i12 was the last no-gain round; i13-i17 all passed). Stop rule: 3 no-gain rounds in a row
-  or ~150 job-hours. Job-hours: JOBHOURS (`tools/phase3/jobhours.ps1`).
+  or ~150 job-hours. **Job-hours: 192.5 over 193 runs (measured 2026-12-21, `tools/phase3/jobhours.ps1`; counts arena-run/p3-*,
+  p4-*, net-run/i*, bench-run/expert-v3.*), i.e. past the ~150 budget.** The lead decides whether to finish v3.15 and stop the loop
+  or extend the budget; don't start round 18 without that answer.
 - **Levers already tried:** search budget 64 vs 32 = 25.3% (no gain); 2x wider net = ties (i16, i17); qmix 0.1 / 0.3, lr 7e-4,
   40 epochs, 30k-game rounds: no better than the standard round. Next levers if gains stop stacking: a different training signal
   (more weight on search values / longer games), opponent modelling for trades, or a deeper search shape (two-turn look-ahead).
-- **Traps:** gh watchers die on network drops (use wwait.ps1 / retry loops; "no run" from ares can be a network error); keep
+- **Traps:** PowerShell variable names ignore case (`$w`/`$W`, `$r`/`$R` are one variable: it broke a copy and a count here);
+  gh watchers die on network drops (use wwait.ps1 / retry loops; "no run" from ares can be a network error); keep
   <= 6 Actions jobs at once (TtR shares the account); robber-hater tables need `-Target 1`; give net-run train jobs the 300-min
   timeout (`.github/workflows/net.yml`); start/stop a local `python -m http.server` inside the same command; don't edit bench.js
   except the KEPT line; Easy/Medium/Hard and the kit files are off limits; delete temp branches (arena-run/*, net-run/*, bench-run/*)
