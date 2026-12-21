@@ -6,7 +6,7 @@ A full base-Catan game (3–6 players; 5–6 use a 30-tile big board with an ext
 - Repo: `TimothyHadfield/catan-statistics` (public), branch `main`, GitHub Pages from the repo root.
 
 ## Files
-- `index.html`: the game page (tabs Play / Tracker / Settings). Scripts load in order: engine, ai, adapter, strength, fx, table (classic), then `app.js` (module). Each has its own `?v=N`; bump the one you change.
+- `index.html`: the game page (main menu -> sections, see `SECTIONS` in app.js). Scripts load in order: engine, ai, adapter, strength, fx, table (classic), then `app.js` (module). Each has its own `?v=N`; bump the one you change.
 - `tracker.html`: the old React/Tailwind tracker (was `index.html`), shown in an iframe on the Tracker tab. Photo-upload button removed 2026-10-27.
 - `js/engine.js`: pure, JSON-safe rules (UMD: `window.CatanEngine` / `require`). All randomness from `st.seed`. Phases: setup, roll, discard, robber, main, build (5–6 extra build), roads, trade, over. Geometry is per board: always use `geo(st)` (base `G` or 30-hex `BIG`), never `G` directly. `st.rules` = `{board, vp, friendly, balanced, spread, big}` (spread = no 3+ same-resource group, 2026-12-03).
 - `js/ai.js`: computers `choose(st, seat, rng)` for easy / medium / hard.
