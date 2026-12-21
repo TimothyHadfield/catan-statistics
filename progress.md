@@ -8,6 +8,83 @@ Last updated 2026-12-04. Read: (1) this file, (2) `CLAUDE.md` (file map, tests, 
 - Current versions (index.html): style v37, stats.css v1, profile.css/js v1, gamelog v1, engine v10, ai v5, board-art v6, stats.js v1, app v47; tracker iframe `tracker.html?v=15`. Bump the `?v=` of any file you change.
 - Live at c71be44 (live-check confirmed 2026-12-03). Tree clean.
 
+## Phase 3 handoff (for a fresh builder)
+Written 2026-12-21 by the phase-3 builder before a chat reset. Branch `expert-phase3`, worktree
+`C:/Users/timha/AppData/Local/Temp/claude/wt/catan-phase3`; spare run worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-p3run`
+(detached; `tools/phase3/arun.ps1` checks branches out there, nothing else should). Results so far: `docs/ai-strength.md` §4e
+(one section per version) and "Phase 3 results" in `docs/expert-computer-plan.md`; reports in `docs/strength/`.
+- **Shipped on this branch:** v3.4 to v3.15 (v3.15 = net run i17, commit 1432b85, all gates passed). Main has v3.14 until the lead merges.
+  v3.15 yardstick: `bench-run/expert-v3.15` (run 50926025067), launched 4:35 PM 12-21; finish it with the Yardstick steps below.
+- **Work folder (outside git, survives resets):** `C:/Users/timha/AppData/Local/Temp/claude/p3work` (`$env:P3WORK` overrides):
+  `nets/<name>-w.js` (every candidate net; knob `w<name>`), `ar/<run>/arena-report.json` (downloaded results), `i14`..`i17/net-<variant>/`
+  (each net run's download: `-w.js`, `-check.json`, `.json` training report). Never commit a `nets/` folder.
+  The v3.15 candidate is also committed at `tools/phase3/candidates/i17e32q2-*`.
+- **v3.15 details (2026-12-21):** net = **i17e32q2** (round 17, standard size). Head-to-head vs 3 v3.14: 26.0% + 26.0% =
+  **2,079/8,000 = 26.0% (25.03-26.95)**, a bare pass. Twin i17e32h256 (2x wider): 2,080/8,000, a tie, not taken.
+  **All 7 strength gates passed (measured 12-21, runs p4-g315-*):** 4p 54.0%, 3p 56.0%, real table 12.8%, spammer 9.8%, hater 11.3%,
+  hoarder 2.1%, friendly 55.9%. Main's menu redesign (a90242c) is merged into this branch; `ship.js` now also bumps `app.js?v=`.
+  `tests/ui.expert.mjs`: ALL PASS on a quieter laptop, WebKit 393 px p95 75 ms. (First run at 100% laptop load: p95 242 ms but one move hit
+  the 6 s worker timeout and Hard played it; a very slow phone could see the same. Rerun this script only when the laptop is quiet.)
+- **NET LOOP STOPPED (2026-12-21).** v3.15 vs 3 v3.10 (run `p4-v315-vs-v310`, 50918588473): **1,053/4,000 = 26.3% (24.98-27.71)**, below
+  the 27% rule. *Reasoned:* if the five measured steps v3.11-v3.15 (+1.0 to +1.7 points each) stacked, this would be ~31.7%, far
+  outside the interval; so five rounds bought at most ~2.7 points together, maybe none. Job-hours 195.4 over 198 runs (measured).
+  Start no round (i18 steps below are kept for reference only) without a new go from the lead.
+- **Next-lever options (nothing started; the order is the builder's suggestion):**
+  1. **Deeper search shape: two-turn look-ahead** with branched dice, in the same worker. The search now stops after one cheap turn each,
+     and more of the same (budget 64) gained nothing, but p95 is far under the 1.5 s bar, so there is time for a deeper line. No training
+     cost; gates only. Test first as a knob vs 3 v3.15 AND vs 3 v3.10.
+  2. **Opponent modelling for trades:** learn from this game's offers and refusals who needs what; the trading brain (v3.3) was the last
+     big jump vs Hard (46.5% -> 51.9%). Bots may not trade like people, so the gain vs humans stays unknown.
+  3. **Different training signal:** more weight on search values, or targets from a stronger (deeper) search. Costs net rounds and
+     looks weak alone (mix 0.1 / 0.3 were no better); makes most sense after 1.
+  - For any new round, gate against an older fixed version too (e.g. 3 v3.10), not only the previous one: that is what hid the plateau.
+- **v3.10 check, how it was launched (for Tim's question "is +1 point per version real?"):**
+  `tools/phase3/arun.ps1 -Name p4-v315-vs-v310 -Games 4000 -Jobs 3 -Seed 11 -Table 'js/expert.js:expert:b32/wi17e32q2,js/expert.js:expert:b32/wi11e32*3' -Nets 'i17e32q2,i11e32'`
+  (i11e32 = v3.10's net, byte-identical to `js/nets/expert-net-w-v3.10.js`). **Rule (lead, final):** >= 27% = the gains stack, keep
+  looping within the extended budget; below 27% = self-play gains are not stacking, stop the net loop (see Counters). Report the number with its interval to the lead either way.
+- **Collect a result:** `tools/phase3/ares.ps1 <run names>` (prints win% (95% interval), games, wins, per-seat; downloads to p3work/ar).
+  Wait on runs: `tools/phase3/wwait.ps1 <names>` with run_in_background (retries network errors). Net/bench runs:
+  `gh run view <id> -R TimothyHadfield/catan-statistics --json status,conclusion` in a retry loop.
+- **Pass bars (all must hold):** head-to-head vs 3 previous version, 4,000 games, lower bound > 25% (if near 25%, a seed-2 wave
+  of 4,000 and judge the 8,000; Wilson 95%); vs 3 frozen Hard 4p and 3p "not worse" than the previous version (intervals overlap
+  or better; ~53-55% / ~55-57%); real table (Hard vs 3 Expert) upper bound < 25% (~12-13%); exploiters below their baselines
+  (spammer 23.2, hater 23.4, hoarder 6.3; ~8-10 / 11-14 / 2-3%); friendly robber ~50-55%; WebKit 393 px p95 <= 1.5 s; all tests.
+- **Ship steps (weights-only version), in the worktree:** `git fetch; git merge origin/main`; copy
+  `p3work/i17/net-e32q2/net-e32q2-w.js` -> `js/expert-net-w.js` and `net-e32q2-check.json` -> `tests/expert-net-check.json`, the
+  `.json` -> `docs/strength/net-v3.15-train.json`; `node tools/phase3/ship.js 3.14 3.15 i17` (VERSION + comment, cache bumps in
+  app.js / expert-worker.js / speed.html / index.html, bench.js?v, frozen-test tag, `'v3.15': []` in KEPT);
+  `node tools/expert-versions.js` (weights file + recorded moves); full suite `node --test (Get-ChildItem tests/*.test.js).FullName`;
+  serve + `node tests/ui.expert.mjs http://127.0.0.1:<port>/ <out>` and `node tests/ui.bench-versions.mjs <url> <out>` (both ALL PASS);
+  docs: a `### v3.15` section in `docs/ai-strength.md` (copy v3.14's table) + one sentence in "Phase 3 results"; copy each report
+  `p3work/ar/<run>/arena-report.json` to `docs/strength/2026-12-<dd>-<name>.json` (names as v3.14's); commit with explicit paths
+  (message file, no BOM, ending `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`), push expert-phase3, report the id.
+- **Yardstick (own commit):** in catan-p3run: `git checkout -q -B bench-run/expert-v3.15 <ship commit>`, write
+  `.github/bench-run.json` `{"level":"expert-v3.15","games":300,"deals":"1-20","jobs":3}`, commit, push; when done
+  `gh run download <id> -R TimothyHadfield/catan-statistics -n bench-data -D <dir>`, copy `out/bench-data-expert-v3.15.js` to `js/`,
+  add `<script src="js/bench-data-expert-v3.15.js?v=1"></script>` after v3.14's in index.html, run `tests/bench-levels.test.js` +
+  phone-view (`--do "click:text=Benchmark" --do "click:text=Expert v3.15"`), commit, push, `git push origin --delete bench-run/expert-v3.15`.
+- **Next round (i18):** in catan-p3run, `git checkout -q -B net-run/i18 <latest ship commit>`; `.github/net-run.json` = i17's
+  (`git show origin/net-run/i17:.github/net-run.json`) with seed 8801, the older-net league entry `wi16e32q2@6` (previous version's net;
+  copy `p3work/nets/i16e32q2-w.js` + `i2q3-w.js` into the branch's `nets/`), and `,50828386909` (i17's run id) appended to `dataRun`.
+  Variants e32q2 (`--rep 2 --qmix 0.2 --lr 1e-3`) and, optional, e32h256 (`... --h1 256`, ~3.8 h train). Push; when done download
+  `net-<variant>` artifacts into p3work/i18, copy each `-w.js` to `p3work/nets/i18<variant>-w.js`, screen vs 3 current version
+  (`arun.ps1 -Name p4-i18e32q2-h2h -Games 4000 -Jobs 3 -Table 'js/expert.js:expert:b32/wi18e32q2,js/expert.js:expert:b32*3' -Nets i18e32q2`).
+- **Counters:** no-gain counter **0 of 3** (i12 was the last no-gain round; i13-i17 all passed). Stop rule: 3 no-gain rounds in a row
+  or ~150 job-hours. **Job-hours: 195.4 over 198 runs (measured 2026-12-21, `tools/phase3/jobhours.ps1`; counts arena-run/p3-*,
+  p4-*, net-run/i*, bench-run/expert-v3.*), i.e. past the ~150 budget.** **Lead decision (2026-12-21):** finish the v3.15 gates and
+  the v3.10 check; ship v3.15 (+ yardstick) if its gates pass. Then: **v3.10 check >= 27%** -> budget extended by 50 job-hours (cap
+  ~245, recount with jobhours.ps1 before each round) and the rounds continue (i18 ...); **below 27%** -> stop the net loop, write the
+  next-lever options (below) with the v3.10 number into this section and into "Phase 3 results", report to the lead, start nothing new.
+- **Levers already tried:** search budget 64 vs 32 = 25.3% (no gain); 2x wider net = ties (i16, i17); qmix 0.1 / 0.3, lr 7e-4,
+  40 epochs, 30k-game rounds: no better than the standard round. Next levers if gains stop stacking: a different training signal
+  (more weight on search values / longer games), opponent modelling for trades, or a deeper search shape (two-turn look-ahead).
+- **Traps:** PowerShell variable names ignore case (`$w`/`$W`, `$r`/`$R` are one variable: it broke a copy and a count here);
+  gh watchers die on network drops (use wwait.ps1 / retry loops; "no run" from ares can be a network error); keep
+  <= 6 Actions jobs at once (TtR shares the account); robber-hater tables need `-Target 1`; give net-run train jobs the 300-min
+  timeout (`.github/workflows/net.yml`); start/stop a local `python -m http.server` inside the same command; don't edit bench.js
+  except the KEPT line; Easy/Medium/Hard and the kit files are off limits; delete temp branches (arena-run/*, net-run/*, bench-run/*)
+  at the end of the phase.
+
 ## Goal right now
 Catan is a playable base game vs computer, 3–6 players, with online rooms and an In-person tracker tab. Nothing open from Tim; 2026-12-03 he asked for a long list of play-screen additions (hand count, stats, pieces left, trade picture, bank, easy trade, wants/auto/block, laptop hand size, fold side boxes): all built and live.
 

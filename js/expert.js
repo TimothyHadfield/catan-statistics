@@ -684,7 +684,8 @@
   // v3.12 = v3.11's code with the net retrained after another league round (net run i14, 32 epochs, variant q2)
   // v3.13 = v3.12's code with the net retrained after another league round (net run i15, 32 epochs, variant q2)
   // v3.14 = v3.13's code with the net retrained after another league round (net run i16, 32 epochs, variant q2)
-  const VERSION = 'v3.14';
+  // v3.15 = v3.14's code with the net retrained after another league round (net run i17, 32 epochs, variant q2)
+  const VERSION = 'v3.15';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
