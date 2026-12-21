@@ -430,6 +430,23 @@ i14: 15,000 new league games on top of all earlier rounds, 32 epochs, search-val
 | Friendly robber | 800 | 54.4% (50.9-57.8) | 54.4% |
 Speed: WebKit 393 px speed page (laptop, 2026-12-20): p50 16 ms, **p95 31 ms**, max 123 ms; laptop width p95 31 ms.
 Real iPhone NOT measured.
+Search budget 64 (v3.12's net, one b64 vs 3 b32): **25.3% (24.0-26.7)** over 4,000: no gain from more search at this net.
+
+### v3.13 (2026-12-21): league round i15 (variant q2, `expert@v3.13/b32/s0/neutral`)
+i15: 15,000 new league games (v3.12 as latest, v3.11 as the older net), 32 epochs, search-value mix 0.2 (held-out league
+log-loss 1.022). Twin (mix 0.1): 26.1% over 8,000, weaker. Code unchanged. Clearest head-to-head margin since v3.10.
+| Table | Games | v3.13 b32 | v3.12 b32 |
+|---|---|---|---|
+| **v3.13 vs 3 v3.12 (head-to-head)** | 4,000 + 4,000 (seeds 1, 2) | **26.2% and 26.9%; 26.6% (25.6-27.5) over 8,000** | — |
+| vs 3 frozen Hard (4p) | 4,000 | 53.3% (51.8-54.9) | 54.9% |
+| vs 2 frozen Hard (3p) | 3,000 | 55.2% (53.4-56.9) | 56.8% |
+| Hard vs 3 Expert (real table) | 2,000 | **13.1%** (11.7-14.6) | 12.8% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | **8.1%** / 12.8% (19.8%) / **2.4%** | 9.1% / 13.5% (20.1%) / 3.3% |
+| Friendly robber | 800 | 51.5% (48.0-54.9) | 54.4% |
+vs Hard is within noise of v3.12 (intervals overlap; the gate is "not worse"); head-to-head is the stronger signal.
+Speed: WebKit 393 px in the Worker (laptop, 2026-12-21): p50 18 ms, **p95 92 ms**, max 966 ms; laptop width p95 48 ms;
+speed page p95 62 ms. Real iPhone NOT measured. The card-counting test now pools 3 games (one game's wrong share swings
+0-6.3% with the net's play; 8 seeds measured, v3.13 mean 3.7%); the 6% bar is unchanged.
 
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log

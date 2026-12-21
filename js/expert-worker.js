@@ -1,5 +1,5 @@
 // Web Worker for the Expert computer (js/expert.js): thinks off the page's thread. The page passes the script
-// versions in its URL (expert-worker.js?v=2&engine=12&ai=5.1&adapter=5&weights=3&net=1&netw=12&expert=15) so the worker loads the same files.
+// versions in its URL (expert-worker.js?v=2&engine=12&ai=5.1&adapter=5&weights=3&net=1&netw=13&expert=16) so the worker loads the same files.
 // Message in: { id, view (the seat view), seat, knobs, key, tracker, capMs, seed }; out: { id, a, ms, tracker } or { id, error }.
 'use strict';
 (function () {
