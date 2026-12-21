@@ -448,6 +448,22 @@ Speed: WebKit 393 px in the Worker (laptop, 2026-12-21): p50 18 ms, **p95 92 ms*
 speed page p95 62 ms. Real iPhone NOT measured. The card-counting test now pools 3 games (one game's wrong share swings
 0-6.3% with the net's play; 8 seeds measured, v3.13 mean 3.7%); the 6% bar is unchanged.
 
+### v3.14 (2026-12-21): league round i16 (variant q2, `expert@v3.14/b32/s0/neutral`)
+i16: 15,000 new league games (v3.13 as latest, v3.12 as the older net), 32 epochs, search-value mix 0.2 (held-out league
+log-loss 1.021). **Twin with a 2x wider hidden layer (h1 256, 318k weights): 26.8% (25.9-27.8) over 8,000, a tie** with
+the chosen net; worse held-out loss (1.023) and twice the download, so the standard size was kept. Its phone speed was
+fine (WebKit 393 px p95 33 ms). Code unchanged.
+| Table | Games | v3.14 b32 | v3.13 b32 |
+|---|---|---|---|
+| **v3.14 vs 3 v3.13 (head-to-head)** | 4,000 + 4,000 (seeds 1, 2) | **26.5% and 26.9%; 26.7% (25.7-27.6) over 8,000** | — |
+| vs 3 frozen Hard (4p) | 4,000 | 53.4% (51.9-55.0) | 53.3% |
+| vs 2 frozen Hard (3p) | 3,000 | 55.2% (53.4-57.0) | 55.2% |
+| Hard vs 3 Expert (real table) | 2,000 | **12.1%** (10.7-13.6), lowest yet | 13.1% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | 9.3% / **10.8%** (20.8%) / 2.4% | 8.1% / 12.8% (19.8%) / 2.4% |
+| Friendly robber | 800 | 53.6% (50.2-57.1) | 51.5% |
+Speed: WebKit 393 px in the Worker (laptop, 2026-12-21): p50 13 ms, **p95 29 ms**, max 516 ms; laptop width p95 28 ms;
+speed page p95 31 ms. Real iPhone NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades

@@ -1,0 +1,170 @@
+{
+ "kind": "catan-arena-merged",
+ "version": 1,
+ "commit": "c1e5deb",
+ "date": "2026-12-21T14:47:49.743Z",
+ "table": [
+  "js/expert.js:expert:b32/wi16e32q2",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard",
+  "tests/hard-2026-12.js:hard"
+ ],
+ "tags": [
+  "expert@v3.13/b32/s0/neutral/wi16e32q2",
+  "hard@2026-12",
+  "hard@2026-12",
+  "hard@2026-12"
+ ],
+ "players": 4,
+ "rules": {
+  "friendly": true
+ },
+ "seed": 1,
+ "target": 0,
+ "games": 800,
+ "gameRanges": [
+  [
+   0,
+   400
+  ],
+  [
+   400,
+   800
+  ]
+ ],
+ "boardSeeds": [
+  100003,
+  100202
+ ],
+ "jobs": 2,
+ "procsPerJob": [
+  4
+ ],
+ "cpuSeconds": 947,
+ "slowestJobSeconds": 140.5,
+ "gamesPerSecPerProc": 0.845,
+ "hosts": [
+  "Intel(R) Xeon(R) 6975P-C",
+  "AMD EPYC 7763 64-Core Processor"
+ ],
+ "raw": {
+  "games": 800,
+  "wins": 429,
+  "turns": 54150,
+  "timeouts": 0,
+  "vp": 6928,
+  "other": 5562,
+  "ms": 770573.09205,
+  "dec": 110713,
+  "slow": 260.701279,
+  "bySeat": [
+   [
+    112,
+    200
+   ],
+   [
+    109,
+    200
+   ],
+   [
+    98,
+    200
+   ],
+   [
+    110,
+    200
+   ]
+  ],
+  "entryWins": [
+   429,
+   111,
+   129,
+   131
+  ],
+  "entryVp": [
+   6928,
+   5473,
+   5587,
+   5626
+  ],
+  "seatWins": [
+   187,
+   216,
+   193,
+   204
+  ],
+  "entryDeals": [
+   5945,
+   3473,
+   3588,
+   3522
+  ],
+  "entryOffers": [
+   24115,
+   23275,
+   23477,
+   23805
+  ],
+  "noWinner": 0
+ },
+ "report": {
+  "table": "js/expert.js:expert:b32/wi16e32q2 vs 3 x tests/hard-2026-12.js:hard",
+  "players": 4,
+  "games": 800,
+  "wins": 429,
+  "winRate": "53.6%",
+  "interval95": "50.2% to 57.1%",
+  "fairShare": "25.0%",
+  "timesFair": 2.15,
+  "avgPoints": 8.66,
+  "avgPointsOthers": 6.95,
+  "bySeat": "56.0% 54.5% 49.0% 55.0%",
+  "avgTurns": 68,
+  "timeouts": 0,
+  "msPerDecision": 6.96,
+  "slowestDecisionMs": 260.7,
+  "entries": [
+   {
+    "entry": 0,
+    "spec": "js/expert.js:expert:b32/wi16e32q2",
+    "wins": 429,
+    "winRate": "53.6%",
+    "interval95": "50.2% to 57.1%",
+    "avgPoints": 8.66,
+    "dealsPerGame": 7.43,
+    "offersPerGame": 30.14
+   },
+   {
+    "entry": 1,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 111,
+    "winRate": "13.9%",
+    "interval95": "11.7% to 16.4%",
+    "avgPoints": 6.84,
+    "dealsPerGame": 4.34,
+    "offersPerGame": 29.09
+   },
+   {
+    "entry": 2,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 129,
+    "winRate": "16.1%",
+    "interval95": "13.7% to 18.8%",
+    "avgPoints": 6.98,
+    "dealsPerGame": 4.49,
+    "offersPerGame": 29.35
+   },
+   {
+    "entry": 3,
+    "spec": "tests/hard-2026-12.js:hard",
+    "wins": 131,
+    "winRate": "16.4%",
+    "interval95": "14.0% to 19.1%",
+    "avgPoints": 7.03,
+    "dealsPerGame": 4.4,
+    "offersPerGame": 29.76
+   }
+  ],
+  "winsBySeatPosition": "23.4% 27.0% 24.1% 25.5%"
+ }
+}
