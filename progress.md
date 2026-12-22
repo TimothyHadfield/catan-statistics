@@ -13,8 +13,13 @@ Written 2026-12-21 by the phase-3 builder before a chat reset. Branch `expert-ph
 `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-phase3`; spare run worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-p3run`
 (detached; `tools/phase3/arun.ps1` checks branches out there, nothing else should). Results so far: `docs/ai-strength.md` §4e
 (one section per version) and "Phase 3 results" in `docs/expert-computer-plan.md`; reports in `docs/strength/`.
-- **Shipped on this branch:** v3.4 to v3.15 (v3.15 = net run i17, commit 1432b85, all gates passed). Main has v3.14 until the lead merges.
-  v3.15 yardstick: `bench-run/expert-v3.15` (run 50926025067), launched 4:35 PM 12-21; finish it with the Yardstick steps below.
+- **PHASE 3 IS CLOSED (2026-12-22): nothing is running.** Shipped v3.4 to v3.15; v3.15 (net run i17, commit 1432b85) and its yardstick
+  (7623c60, run 50926025067) are merged to main. Next step = the lead picks one of the next-lever options below.
+- **Temp branches cleaned up (2026-12-22):** 182 of phase 3's own deleted on GitHub (+ their local copies) after checking the results are
+  saved: all 164 arena reports are in `docs/strength/`, every net config in `docs/strength/net-run-configs.json`. Kept: `net-run/i17`
+  (config for a next round) and the local-only `bench-run/expert-v3.3` (no v3.3 yardstick file is committed). The Actions runs stay, so
+  `ares.ps1` and `jobhours.ps1` should still find them by branch name. **Expiry:** the league data a new net round trains on (`netdata-*` artifacts) expires
+  from 2027-03-15; unshipped nets are only in p3work (a Temp folder) and those artifacts.
 - **Work folder (outside git, survives resets):** `C:/Users/timha/AppData/Local/Temp/claude/p3work` (`$env:P3WORK` overrides):
   `nets/<name>-w.js` (every candidate net; knob `w<name>`), `ar/<run>/arena-report.json` (downloaded results), `i14`..`i17/net-<variant>/`
   (each net run's download: `-w.js`, `-check.json`, `.json` training report). Never commit a `nets/` folder.
@@ -62,7 +67,7 @@ Written 2026-12-21 by the phase-3 builder before a chat reset. Branch `expert-ph
   `.github/bench-run.json` `{"level":"expert-v3.15","games":300,"deals":"1-20","jobs":3}`, commit, push; when done
   `gh run download <id> -R TimothyHadfield/catan-statistics -n bench-data -D <dir>`, copy `out/bench-data-expert-v3.15.js` to `js/`,
   add `<script src="js/bench-data-expert-v3.15.js?v=1"></script>` after v3.14's in index.html, run `tests/bench-levels.test.js` +
-  phone-view (`--do "click:text=Benchmark" --do "click:text=Expert v3.15"`), commit, push, `git push origin --delete bench-run/expert-v3.15`.
+  phone-view (`--do "click:text=Stats" --do "click:text=Benchmark" --do "click:text=Expert v3.15"`), commit, push, `git push origin --delete bench-run/expert-v3.15`.
 - **Next round (i18):** in catan-p3run, `git checkout -q -B net-run/i18 <latest ship commit>`; `.github/net-run.json` = i17's
   (`git show origin/net-run/i17:.github/net-run.json`) with seed 8801, the older-net league entry `wi16e32q2@6` (previous version's net;
   copy `p3work/nets/i16e32q2-w.js` + `i2q3-w.js` into the branch's `nets/`), and `,50828386909` (i17's run id) appended to `dataRun`.
