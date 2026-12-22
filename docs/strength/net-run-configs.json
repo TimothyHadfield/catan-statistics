@@ -1,0 +1,363 @@
+{
+ "i1": {
+  "games": 80000,
+  "jobs": 10,
+  "seed": 7101,
+  "p3": 0.3,
+  "ps": 0.12,
+  "pme": 0.5,
+  "epochs": 10,
+  "league": "js/expert.js:expert:b8@50,tests/expert-v1.js:expert@20,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410",
+  "variants": [
+   {
+    "name": "z",
+    "args": "--rep 2"
+   },
+   {
+    "name": "q3",
+    "args": "--rep 2 --qmix 0.3"
+   },
+   {
+    "name": "q3new",
+    "args": "--maxold 1000000 --qmix 0.3"
+   }
+  ]
+ },
+ "i2": {
+  "games": 50000,
+  "jobs": 10,
+  "seed": 7201,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 10,
+  "league": "js/expert.js:expert:b8@50,tests/expert-v2.js:expert@10,tests/expert-v1.js:expert@10,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510",
+  "variants": [
+   {
+    "name": "q3",
+    "args": "--rep 2 --qmix 0.3"
+   },
+   {
+    "name": "q5",
+    "args": "--rep 2 --qmix 0.5"
+   },
+   {
+    "name": "q3h192",
+    "args": "--rep 2 --qmix 0.3 --h1 192"
+   }
+  ]
+ },
+ "i3": {
+  "games": 30000,
+  "jobs": 5,
+  "seed": 7301,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 10,
+  "league": "js/expert.js:expert:b8/wi2q3@50,tests/expert-v3.js:expert@10,tests/expert-v2.js:expert@5,tests/expert-v1.js:expert@5,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive/wi2q3@2,js/expert.js:expert:b8/trader/wi2q3@2,js/expert.js:expert:b8/cautious/wi2q3@2,js/expert.js:expert:b8/grudge/wi2q3@2,js/expert.js:expert:b8/builder/wi2q3@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539",
+  "variants": [
+   {
+    "name": "q3",
+    "args": "--rep 2 --qmix 0.3"
+   },
+   {
+    "name": "q3r3",
+    "args": "--rep 3 --qmix 0.3 --epochs 12"
+   }
+  ]
+ },
+ "i4": {
+  "games": 25000,
+  "jobs": 5,
+  "seed": 7401,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 10,
+  "league": "js/expert.js:expert:b8/wi2q3@50,tests/expert-v3.js:expert@10,tests/expert-v2.js:expert@5,tests/expert-v1.js:expert@5,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive/wi2q3@2,js/expert.js:expert:b8/trader/wi2q3@2,js/expert.js:expert:b8/cautious/wi2q3@2,js/expert.js:expert:b8/grudge/wi2q3@2,js/expert.js:expert:b8/builder/wi2q3@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3",
+    "name": "q3"
+   },
+   {
+    "args": "--rep 2 --qmix 0.3 --epochs 16 --lr 1e-3",
+    "name": "q3e16"
+   }
+  ]
+ },
+ "i5": {
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e16"
+   },
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3 --drop 0.2 --wd 3e-4",
+    "name": "reg"
+   }
+  ],
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578",
+  "games": 0,
+  "jobs": 1,
+  "epochs": 16,
+  "seed": 7501
+ },
+ "i6": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 7601,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 16,
+  "league": "js/expert.js:expert:b8@50,js/expert.js:expert:b8/notrade/wi2q3@8,tests/expert-v3.js:expert@6,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@3,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e16"
+   },
+   {
+    "args": "--rep 3 --qmix 0.3 --lr 1e-3",
+    "name": "e16r3"
+   }
+  ]
+ },
+ "i7": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 7701,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 16,
+  "league": "js/expert.js:expert:b8/wi6e16@50,js/expert.js:expert:b8@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive/wi6e16@2,js/expert.js:expert:b8/trader/wi6e16@2,js/expert.js:expert:b8/cautious/wi6e16@2,js/expert.js:expert:b8/grudge/wi6e16@2,js/expert.js:expert:b8/builder/wi6e16@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e16"
+   },
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3 --epochs 24",
+    "name": "e24"
+   }
+  ]
+ },
+ "i8": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 7801,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 24,
+  "league": "js/expert.js:expert:b8/wi7e24@50,js/expert.js:expert:b8@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive/wi7e24@2,js/expert.js:expert:b8/trader/wi7e24@2,js/expert.js:expert:b8/cautious/wi7e24@2,js/expert.js:expert:b8/grudge/wi7e24@2,js/expert.js:expert:b8/builder/wi7e24@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e24"
+   },
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3 --epochs 32",
+    "name": "e32"
+   }
+  ]
+ },
+ "i9": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 7901,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 32,
+  "league": "js/expert.js:expert:b8@50,js/expert.js:expert:b8/wi7e24@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e32"
+   },
+   {
+    "args": "--rep 2 --qmix 0.4 --lr 1e-3",
+    "name": "e32q4"
+   }
+  ]
+ },
+ "i10": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 8001,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 32,
+  "league": "js/expert.js:expert:b8@50,js/expert.js:expert:b8/wi7e24@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e32"
+   },
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3 --epochs 40",
+    "name": "e40"
+   }
+  ]
+ },
+ "i11": {
+  "games": 15000,
+  "jobs": 4,
+  "seed": 8101,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 32,
+  "league": "js/expert.js:expert:b8@50,js/expert.js:expert:b8/wi8e32@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e32"
+   },
+   {
+    "args": "--rep 3 --qmix 0.3 --lr 1e-3",
+    "name": "e32r3"
+   }
+  ]
+ },
+ "i12": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 8201,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 32,
+  "league": "js/expert.js:expert:b8/wi11e32@50,js/expert.js:expert:b8@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive/wi11e32@2,js/expert.js:expert:b8/trader/wi11e32@2,js/expert.js:expert:b8/cautious/wi11e32@2,js/expert.js:expert:b8/grudge/wi11e32@2,js/expert.js:expert:b8/builder/wi11e32@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818,50300640297",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e32"
+   },
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 7e-4",
+    "name": "e32lr"
+   }
+  ]
+ },
+ "i13": {
+  "games": 30000,
+  "jobs": 6,
+  "seed": 8301,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 32,
+  "league": "js/expert.js:expert:b8@50,js/expert.js:expert:b8/wi10e32@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818,50300640297,50365890997",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e32"
+   },
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3 --maxold 500000",
+    "name": "e32m5"
+   }
+  ]
+ },
+ "i14": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 8401,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 32,
+  "league": "js/expert.js:expert:b8@50,js/expert.js:expert:b8/wi10e32@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818,50300640297,50365890997,50454839297",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.3 --lr 1e-3",
+    "name": "e32"
+   },
+   {
+    "args": "--rep 2 --qmix 0.2 --lr 1e-3",
+    "name": "e32q2"
+   }
+  ]
+ },
+ "i15": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 8501,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 32,
+  "league": "js/expert.js:expert:b8@50,js/expert.js:expert:b8/wi13e32@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818,50300640297,50365890997,50454839297,50554409144",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.2 --lr 1e-3",
+    "name": "e32q2"
+   },
+   {
+    "args": "--rep 2 --qmix 0.1 --lr 1e-3",
+    "name": "e32q1"
+   }
+  ]
+ },
+ "i16": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 8601,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 32,
+  "league": "js/expert.js:expert:b8@50,js/expert.js:expert:b8/wi14e32q2@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818,50300640297,50365890997,50454839297,50554409144,50614643026",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.2 --lr 1e-3",
+    "name": "e32q2"
+   },
+   {
+    "args": "--rep 2 --qmix 0.2 --lr 1e-3 --h1 256",
+    "name": "e32h256"
+   }
+  ]
+ },
+ "i17": {
+  "games": 15000,
+  "jobs": 3,
+  "seed": 8701,
+  "p3": 0.3,
+  "ps": 0.15,
+  "pme": 0.5,
+  "epochs": 32,
+  "league": "js/expert.js:expert:b8@50,js/expert.js:expert:b8/wi15e32q2@6,js/expert.js:expert:b8/notrade/wi2q3@5,tests/expert-v3.js:expert@4,tests/expert-v2.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@15,js/expert.js:expert:b8/aggressive@2,js/expert.js:expert:b8/trader@2,js/expert.js:expert:b8/cautious@2,js/expert.js:expert:b8/grudge@2,js/expert.js:expert:b8/builder@2,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+  "dataRun": "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818,50300640297,50365890997,50454839297,50554409144,50614643026,50764341510",
+  "variants": [
+   {
+    "args": "--rep 2 --qmix 0.2 --lr 1e-3",
+    "name": "e32q2"
+   },
+   {
+    "args": "--rep 2 --qmix 0.2 --lr 1e-3 --h1 256",
+    "name": "e32h256"
+   }
+  ]
+ }
+}
