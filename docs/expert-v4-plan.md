@@ -83,6 +83,13 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
 **Final loss map (80 games, 1,087 decisions):** towns 6.17 (4.54-7.80), split into **first town 8.9 +-2.6 (n=83)** and second town 3.3 +-1.7 (n=77); offers 0.69 (0.09-1.28); the rest no clear loss. On the first town v4.0's pick is no better on average than the simple ranking's top other spot (0.0 +-3.3).
 **Is the opening loss real in the arena?** `suj` = towns picked by 480 whole games of the old fast search (~3 min a move, never for the site), runs `v5b-suj` and `v5b-base` (1,200 games each, seed 407). If it wins by 4+ points: teach the net openings (training positions from many different openings, not only its own picks). If not: the loss map's opening number is an artefact of its playouts, go to phase 3 as planned.
 
+**Phase 3 started 12-24 (while v5b runs):**
+- Built: points to win as net input `goal` (`G[10]`, header byte 11 in the records, so old data still loads); `meta.vp` in a weights file = the range `covers()` allows; `net-data.js --vps` (8-13 point games) and `--open` (a random top-10 opening town); the look-ahead now reports its win chances (`qOut`), which v4.0 never did, so before f7c176c no v4 position had a search value.
+- Checked 12-24: 2 whole games move for move as v4.0 with 1,550 net positions equal element by element; JS = PyTorch (3.6e-8) on a small net with the new input; Expert tests 29/29, the other `.test.*` files 142/142.
+- Running: `net-run/v4b` (run 51559672509): 16,000 games, seed 9001, mostly v4.0 seats at 180 lines, 25% to 8-13 points, 20% varied opening towns, plus all i1-i17 data; two nets, `v4aq2` (search value share 0.2) and `v4aq5` (0.5). `net-run/v4a` was cancelled (no search values).
+- **Then:** nets into `p3work/nets`, each as `b180/w<net>` vs 3 v3.15 on a fresh seed next to v4.0 (~4,000 games), and at 8 and 13 points vs v4.0's fallback. Winner → full gates → v4.1, with v4.0 kept replayable in KEPT.
+- Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
+
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
 - 2026-12-15 · Experts never gang up on the human. $0. Free Actions.
