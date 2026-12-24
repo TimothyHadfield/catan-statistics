@@ -4,7 +4,26 @@
 > **Also (same chat):** "if we required it to think for a second or something like that, do you think it's results would increase dramatically?" · "What can prevent it from happening in the future so we actually make the optimal route to producing the best AI?"
 > **Instruction:** think and plan. Nothing to be built until he says go.
 
-**Status:** NOTHING IS BUILT · reviewed once by plan-reviewer 12-23 ("build after fixes"; its fixes are folded in) · Builds on `docs/expert-computer-plan.md` (its ship rule, compute rules and "Not doing" list still apply unless changed here).
+**Status:** PHASE 1 IN PROGRESS (nothing live yet) · reviewed once by plan-reviewer 12-23 ("build after fixes"; its fixes are folded in) · Builds on `docs/expert-computer-plan.md` (its ship rule, compute rules and "Not doing" list still apply unless changed here).
+
+## PROGRESS (branch `expert-v4`, started 2026-12-23 on Tim's "alright you're free to go. continue working until the catan is at 100%")
+Also Tim, same night: "alright try to speed it up as much as you can without compromising anything." → up to 20 Actions jobs at once (the "6 jobs" cap below is ~~superseded~~), at most 2 agents.
+
+**Speedup (branch `expert-fast`, merged into `expert-v4`):** same moves bit for bit, all-Expert games ~10x faster (4.5 → ~48 games/min, one laptop process, *measured* by the builder; I replayed 2 games against the 4628dc1 code: identical). Check after any search edit: `tools/speed-check.js`. When it goes to main, bump `?v=` of engine, ai, weights, expert-net and expert together.
+
+**Phase 0 results** (*measured*; arena vs 3 v3.15, seed 401; `docs/strength` reports not copied yet)
+| Switch | Win rate (95%) | Games |
+|---|---|---|
+| `income` (n-1 rolls) | 23.9% (22.6-25.3) | 4,000 |
+| `nb75` | 24.9% (23.5-26.2) | 4,000 |
+| `netrob` | 26.3% (24.9-27.6) | 4,000 |
+| real dice, half Hard's formula (`b72/roll`) | 25.6% (23.7-27.6) | 2,000 |
+| real dice, net alone (`b72/rollpure`) | 27.3% (25.3-29.2) | 2,000 |
+| **real dice, net alone, my turn finishes in the line** (`b72/rollpure/rollgo` = `rg`) | **29.3% (27.3-31.3)** | 2,000 |
+
+Paired spread per line: median 2.4 points (the plan guessed 5), 0.7 ms a line after the speedup (`tools/v4/probe.js`). So the feasibility check passed and phase 1 is on: Hard's formula was holding the search back once the dice were real. Dropped: `income`, `nb75`.
+
+**Phase 1, round 2 (seed 402, 4,000 games each, runs `arena-run/v4b-*`):** `rg` again, 288 lines, 8 plans (`t8`), two rounds (`r2`), robber (`rob`), cards (`dev`), knight before the roll (`kn`). Tools: `tools/v4/arun.ps1`, `wait.ps1`, `ares.ps1`.
 
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
