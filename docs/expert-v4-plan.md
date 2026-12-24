@@ -46,6 +46,14 @@ Paired spread per line: median 2.4 points (the plan guessed 5), 0.7 ms a line af
 All pass the go-on rule (27%). `disc`, `t12` and 240 lines are within noise of `all`.
 
 **Phase 1, round 4 (seed 404, 4,000 games each, runs `v4d-*`):** base = `b180/all/disc/t12`; plus `sh` (plans halved in stages, more lines on the good ones), `ph` (every seat builds by Hard's evaluation in the lines, b120 with `sh`), `tr` (trades judged by the look-ahead). Picking the best of several is biased upwards, so the winner is confirmed on a new seed in the gates.
+| Version | Win rate vs 3 v3.15 (95%) | Verdict |
+|---|---|---|
+| base `b180/all/disc/t12` | 36.4% (34.9-37.9) | |
+| `sh` | 37.5% (36.0-39.0) | within noise of base; tried again with `tr` |
+| `sh/ph` (b120) | 36.4% (35.0-38.0) | dropped: slower, no gain |
+| **`tr`** | **40.0% (38.4-41.5)** | keep |
+
+**Phase 1, round 5 (seed 405, 4,000 games each, runs `v4e-*`):** base + `tr`; base + `sh/tr`; the same with 360 lines.
 
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
