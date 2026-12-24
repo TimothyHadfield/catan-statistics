@@ -17,7 +17,7 @@ on:
         default: 'tests/hard-2026-12.js:hard*4'
         required: true
       jobs:
-        description: 'Parallel jobs, 1 to 10'
+        description: 'Parallel jobs, 1 to 20'
         default: '2'
         required: true
       seed:
@@ -64,7 +64,7 @@ jobs:
             if (e.GITHUB_EVENT_NAME === "push") c = JSON.parse(fs.readFileSync(".github/arena-run.json", "utf8"));
             const table = String(c.table || "tests/hard-2026-12.js:hard*4");
             const n = table.split(",").reduce((a, s) => { const m = s.trim().match(/\*(\d+)$/); return a + (m ? +m[1] : 1); }, 0);
-            const jobs = Math.max(1, Math.min(10, parseInt(c.jobs, 10) || 1));
+            const jobs = Math.max(1, Math.min(20, parseInt(c.jobs, 10) || 1));
             const games = Math.ceil((parseInt(c.games, 10) || 0) / n) * n;
             if (n < 3 || n > 6 || !games) { console.error("bad table or games"); process.exit(1); }
             const rules = typeof c.rules === "object" ? JSON.stringify(c.rules) : String(c.rules || "{}"); JSON.parse(rules);
@@ -78,10 +78,10 @@ jobs:
   play:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 240
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 20
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:

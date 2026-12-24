@@ -58,6 +58,8 @@
       // (slower, truer); tr = trades judged by the look-ahead
       sh: { SH: 1 }, ph: { POLICY: 'hard' }, tr: { TRROLL: 1 },
       // su<R> = opening towns and roads judged by playing R rounds on with real dice (SETR rounds, SETB lines in all), then the net
+      // suj = opening towns judged by whole games of the old fast search, as in tools/v4/lossmap.js (minutes a move: experiments only)
+      suj: { SETJ: 480 },
       su3: { SETR: 3, SETB: 480 }, su6: { SETR: 6, SETB: 240 }, su12: { SETR: 12, SETB: 240 }, su25: { SETR: 25, SETB: 240 },
       // r0 = no dice at all: the net judges the table as my turn ends; disc = discards by the look-ahead; all = the winners of round 2 together
       r0: { ROUNDS: 0 }, disc: { ROLLDISC: 1 }, all: { ROLL: 1, NET: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, TOP: 8 },
@@ -704,6 +706,27 @@
       }
       return alive.length ? alive[0].a : null;
     }
+    function setupGames(vw, me, rng, B, acts) { // SETJ whole games shared out, the better half going on to the next stage
+      const save = [wName, qSink, cutoff], kn = knobs('b8/v3/nocount');
+      let alive = acts.map(a => ({ a, w: 0, k: 0 }));
+      const total = Q.SETJ, stages = Math.max(1, Math.ceil(Math.log2(alive.length)));
+      for (let g = 0; g < stages && alive.length > 1; g++) {
+        const W = Math.max(1, Math.round(total / stages / alive.length));
+        for (let k = 0; k < W; k++) {
+          const world = sampleWorld(vw, me, B, rng), ds = Math.floor(rng() * 2147483647), rs = Math.floor(rng() * 2147483647);
+          for (const x of alive) {
+            let z = rs, s = cloneW(world); s.dseed = ds;
+            const r = () => { z = (z + 0x6d2b79f5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+            s = E.apply(s, me, x.a);
+            for (let i = 0; s.phase !== 'over' && i < 5000; i++) { const q = E.actors(s)[0]; s = E.apply(s, q, decide(AD.seatView(s, q), q, r, { memory: new Map(), knobs: kn })); }
+            x.k++; if (s.winner === me) x.w++;
+          }
+        }
+        alive.sort((a, b) => b.w / b.k - a.w / a.k); alive.length = Math.ceil(alive.length / 2);
+      }
+      [wName, qSink, cutoff] = save;
+      return alive[0].a;
+    }
     function netSetupRoad(vw, me, rng, B, deadline) { // switch netroad: the setup road by the same look
       const hard = H.hardSetup(vw, me), opts = E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0);
       if (opts.length < 2) return hard;
@@ -716,9 +739,10 @@
     function netSetup(vw, me, rng, B, deadline) { // deadline: the page's safety net (best so far)
       const hard = H.hardSetup(vw, me), w = AI.weights(vw, 'hard');
       const have = AI.prodOf(vw, me), first = have.every(x => x === 0);
-      const K = Q.NETSETUP >= 2 || Q.SETR ? 10 : 6;
+      const K = Q.NETSETUP >= 2 || Q.SETR ? 10 : Q.SETJ ? 8 : 6;
       const cands = E.setupSpots(vw).map(v => ({ v, s: AI.spotValue(vw, v, w, first ? null : have, 'hard') })).sort((a, b) => b.s - a.s).slice(0, K).map(x => x.v);
       if (!cands.includes(hard.v)) cands.push(hard.v);
+      if (Q.SETJ) return setupGames(vw, me, rng, B, cands.map(v => ({ t: 'settle', v })));
       if (Q.SETR) return setupRounds(vw, me, rng, B, cands.map(v => ({ t: 'settle', v })), deadline) || hard;
       const world = sampleWorld(vw, me, B, rng);
       let best = hard.v, bv = -1;
