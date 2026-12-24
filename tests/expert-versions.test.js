@@ -43,8 +43,8 @@ test('every kept Expert version is playable in the benchmark, with its weights f
     assert.ok(fs.readFileSync(f, 'utf8').includes(`['${v}'] = W`), v + "'s file registers itself under its own version");
   }
   assert.strictEqual(BN.playable('expert-v3.1', 'v3.10'), false, 'a version that is not kept stays incomplete');
-  assert.deepStrictEqual(BN.expertKnobs('expert-v3.2'), { ver: 'v3.2', exp: ['notrade'] });
-  assert.deepStrictEqual(BN.expertKnobs('expert-v3.7'), { ver: 'v3.7' });
+  assert.deepStrictEqual(BN.expertKnobs('expert-v3.2'), { ver: 'v3.2', exp: ['v3', 'notrade'] });
+  assert.deepStrictEqual(BN.expertKnobs('expert-v3.7'), { ver: 'v3.7', exp: ['v3'] });
   assert.strictEqual(BN.expertKnobs('hard'), null);
   // the newest Expert is kept too, so it stays playable once the next one ships
   assert.ok(vers.includes(XP.VERSION), 'the Expert on the site (' + XP.VERSION + ') is in KEPT: add it when shipping a new one');

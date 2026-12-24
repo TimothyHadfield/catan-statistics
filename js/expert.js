@@ -33,12 +33,14 @@
     const { COST, sum, canPay } = E;
     // v1: budget 16 = the smallest that passed every phase-1 gate. v2 (value net): budget 8. v3.2: budget 32 (beat b8 with the v3.1 net, docs/ai-strength.md 4e)
     const V3_BUDGET = 32;
-    const DEFAULT = { budget: 32, slip: 0, style: 'neutral', count: true };
+    // v4.0: budget 180 with the real look-ahead (docs/expert-v4-plan.md); 360 lines gave no more
+    const DEFAULT = { budget: 180, slip: 0, style: 'neutral', count: true };
     // Expert's own tuning (styles nudge these and Hard's X)
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
-    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
-      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1,
+    // v4.0's look-ahead: ROLL (real dice), ROLLGO, ROLLROB, ROLLDEV, ROLLDISC, SH, TRROLL: see EXP. Tables the net doesn't cover play by EXP.v3.
+    const Q0 = { ROLL: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, ROLLDISC: 1, SH: 1, TRROLL: 1, TOP: 12, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
+      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1,
       NETTRADE: 1, TMIN: 0.002, TLEAD: 1.5, TOFFER: 0.004, TOPT: 6 }; // phase 4 trading brain (switch nettrade): min gain, leader factor, min offer score, offers judged // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
@@ -854,11 +856,16 @@
     // decide from a seat view (or, for the peeking test computer only, a full state)
     function decide(vw, me, rng, ctx) {
       rng = rng || Math.random; ctx = ctx || {};
-      const K = knobs(ctx.knobs);
+      let K = knobs(ctx.knobs);
       const T = K.count ? trackerFor(ctx, me, vw.players.length) : null;
       if (T) observeLog(T, vw.log || [], vw.players.map(cntOf), me);
       const deadline = ctx.deadline || 0;
       wName = K.w || ''; qSink = typeof ctx.qOut === 'function' ? ctx.qOut : null;
+      // no net for this table (5-6 players, other point goals, ...) or net switched off: v3's search and budget, as before v4
+      if (!(K.exp || []).includes('v3') && ((K.exp || []).includes('nonet') || !(NET && NET.covers(vw) && netModel()))) {
+        const k = typeof ctx.knobs === 'string' ? parseKnobs(ctx.knobs) : ctx.knobs || {};
+        K = knobs(Object.assign({}, k, { exp: ['v3'].concat(k.exp || []) }));
+      }
       return withStyle(K.style, () => {
         const B = () => beliefs(vw, me, T);
         switch (vw.phase) {
@@ -910,7 +917,9 @@
   // v3.13 = v3.12's code with the net retrained after another league round (net run i15, 32 epochs, variant q2)
   // v3.14 = v3.13's code with the net retrained after another league round (net run i16, 32 epochs, variant q2)
   // v3.15 = v3.14's code with the net retrained after another league round (net run i17, 32 epochs, variant q2)
-  const VERSION = 'v3.15';
+  // v4.0 = v3.15's net with a real look-ahead: the next round played out with real dice, for builds, cards, robber, discards and
+  // trades (switch v3 = v3.15's search)
+  const VERSION = 'v4.0';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
