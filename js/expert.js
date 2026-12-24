@@ -32,6 +32,7 @@
     const H = AI._x, X = H.X;
     const { COST, sum, canPay } = E;
     // v1: budget 16 = the smallest that passed every phase-1 gate. v2 (value net): budget 8. v3.2: budget 32 (beat b8 with the v3.1 net, docs/ai-strength.md 4e)
+    const V3_BUDGET = 32;
     const DEFAULT = { budget: 32, slip: 0, style: 'neutral', count: true };
     // Expert's own tuning (styles nudge these and Hard's X)
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
@@ -49,6 +50,8 @@
       // rg = rollpure + rollgo, the best of phase 0; on top of it: t8 / t12 = more plans looked at; r2 = two rounds; rob = robber and steal by the
       // look-ahead; dev = card plays compared with builds by the look-ahead (not Hard's rules); kn = knight before the roll or not, the same way
       rg: { ROLL: 1, NET: 1, ROLLGO: 1 }, t8: { TOP: 8 }, t12: { TOP: 12 }, r2: { ROUNDS: 2 }, rob: { ROLLROB: 1 }, dev: { ROLLDEV: 1 }, kn: { ROLLKN: 1 },
+      // v3 = the search every v3.x played with (KEPT in js/bench.js uses it, with V3_BUDGET lines): must restore each default v4 changes
+      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, NET: 0.5, TOP: 5 },
       // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
       // (slower, truer); tr = trades judged by the look-ahead
       sh: { SH: 1 }, ph: { POLICY: 'hard' }, tr: { TRROLL: 1 },
@@ -68,7 +71,7 @@
     // ---------------------------------------------------------------- knobs + build tag
     function knobs(k) {
       if (typeof k === 'string') k = parseKnobs(k);
-      const o = Object.assign({}, DEFAULT, k || {});
+      const o = Object.assign({}, DEFAULT, k && k.exp && k.exp.includes('v3') ? { budget: V3_BUDGET } : null, k || {});
       if (!STYLES[o.style]) o.style = 'neutral';
       o.budget = Math.max(1, Math.round(+o.budget || DEFAULT.budget)); o.slip = Math.max(0, Math.min(1, +o.slip || 0));
       return o;
