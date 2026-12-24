@@ -49,6 +49,8 @@
       // rg = rollpure + rollgo, the best of phase 0; on top of it: t8 / t12 = more plans looked at; r2 = two rounds; rob = robber and steal by the
       // look-ahead; dev = card plays compared with builds by the look-ahead (not Hard's rules); kn = knight before the roll or not, the same way
       rg: { ROLL: 1, NET: 1, ROLLGO: 1 }, t8: { TOP: 8 }, t12: { TOP: 12 }, r2: { ROUNDS: 2 }, rob: { ROLLROB: 1 }, dev: { ROLLDEV: 1 }, kn: { ROLLKN: 1 },
+      // r0 = no dice at all: the net judges the table as my turn ends; disc = discards by the look-ahead; all = the winners of round 2 together
+      r0: { ROUNDS: 0 }, disc: { ROLLDISC: 1 }, all: { ROLL: 1, NET: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, TOP: 8 },
       now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, nettrade: { NETTRADE: 1 }, notrade: { NETTRADE: 0 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
     const STYLES = {
       neutral: {},
@@ -382,6 +384,9 @@
       if (s.phase === 'over') return false;
       s.dseed = dice;
       tryApply(s, q, { t: 'roll' });
+      return finishTurn(s, q, w);
+    }
+    function finishTurn(s, q, w) { // the rest of q's turn after its roll (discards, robber, builds, end)
       for (let guard = 0; s.phase === 'discard' && guard < 8; guard++) { const p = E.actors(s)[0]; if (!tryApply(s, p, H.hardDiscard(s, p))) return false; }
       if (s.phase === 'robber') tryApply(s, q, H.hardRobber(s, q));
       if (s.phase === 'main') fastBuild(s, q, w);
@@ -395,19 +400,21 @@
       const n = s.players.length, a = pl.a, roll = a.t === 'roll';
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
       if (a.t !== 'end' && !roll) { s = tryApply(s, me, a); if (!s) return null; }
+      if (s.phase === 'discard' || s.turn !== me) finishTurn(s, s.turn, w); // I discarded: the player who rolled the 7 goes on
       if (s.phase === 'robber') tryApply(s, me, H.hardRobber(s, me));
       for (let guard = 0; s.phase === 'roads' && guard < 3; guard++) tryApply(s, me, H.hardRoads(s, me));
       if (s.phase === 'main') { if (Q.ROLLGO && a.t !== 'end') fastBuild(s, me, w); if (s.phase === 'main') tryApply(s, me, { t: 'end' }); }
       else if (s.phase === 'roll' && s.turn === me) fastTurn(s, me, w, dice[0], true); // a move before my own roll
-      for (let j = 1; j < n * (Q.ROUNDS || 1) && s.phase === 'roll'; j++) if (!fastTurn(s, (me + j) % n, w, dice[j])) break;
+      const rounds = Q.ROUNDS == null ? 1 : Q.ROUNDS;
+      if (rounds) for (let j = 1, seen = 0; s.phase === 'roll'; j++) { if (s.turn === me && ++seen >= rounds) break; if (!fastTurn(s, s.turn, w, dice[j])) break; }
       if (s.phase === 'over') return s.winner === me ? { p: 1, h: Q.CLAMP * 2 } : { p: 0, h: -Q.CLAMP };
-      if (s.phase !== 'roll' || s.turn !== me) return null; // stuck line: should not happen
-      if (E.vp(s, me) >= s.rules.vp) return { p: 1, h: Q.CLAMP * 2 }; // points gained on another's turn win at my roll
-      const look = H.look(s); netValue(s, me, me, look);
+      if (s.phase !== 'roll' || (rounds && s.turn !== me)) return null; // stuck line: should not happen
+      if (rounds && E.vp(s, me) >= s.rules.vp) return { p: 1, h: Q.CLAMP * 2 }; // points gained on another's turn win at my roll
+      const look = H.look(s); netValue(s, me, s.turn, look);
       return { p: lastCh[0], h: Q.NET < 1 ? lineScore(s, me, w, look) : 0 };
     }
     function searchRound(vw, me, rng, K, B, cands, w, deadline, raw) { // raw: experiments only, gets every line
-      const W = Math.max(1, Math.round(K.budget / cands.length)), n = vw.players.length, dice = dicePlan(W, n * (Q.ROUNDS || 1), rng);
+      const W = Math.max(1, Math.round(K.budget / cands.length)), n = vw.players.length, dice = dicePlan(W, n * (Q.ROUNDS || 1) + 1, rng);
       const p = cands.map(() => 0), h = cands.map(() => 0); let k = 0;
       for (; k < W; k++) {
         if (k > 0 && deadline && now() > deadline) break;
@@ -535,6 +542,19 @@
         best(l, 3);
       }
       return out;
+    }
+    function discardMove(vw, me, rng, K, B, deadline) { // Hard's discard, or the best of the 6 hands Hard likes most by the look-ahead
+      const hard = H.hardDiscard(vw, me);
+      if (!(Q.ROLL && Q.ROLLDISC && useNet(vw))) return hard;
+      const w = AI.weights(vw, 'hard'), R = vw.players[me].res, k = vw.discard[me], list = [], out = zeros();
+      (function deal(r, left) {
+        if (r === 5) { if (!left) list.push({ cards: out.slice(), v: H.handValue(vw, me, R.map((c, i) => c - out[i]), w, false) }); return; }
+        for (let c = 0; c <= Math.min(left, R[r]); c++) { out[r] = c; deal(r + 1, left - c); }
+        out[r] = 0;
+      })(0, k);
+      const key = hard.cards.join(), top = list.filter(x => x.cards.join() !== key).sort((a, b) => b.v - a.v).slice(0, 5);
+      const cands = [hard].concat(top.map(x => ({ t: 'discard', cards: x.cards }))).map(a => ({ a, tr: [] }));
+      return cands.length === 1 ? hard : pickSlip(searchRound(vw, me, rng, K, B(), cands, w, deadline), K, rng).a;
     }
     function rollMove(vw, me, rng, K, B, deadline) { // knight before the roll, or keep it
       if (vw.devUsed || E.playable(vw, me, 'K') < 1) return { t: 'roll' };
@@ -797,7 +817,7 @@
             return H.hardSetup(vw, me);
           case 'main': return mainMove(vw, me, rng, K, B(), false, deadline);
           case 'build': return mainMove(vw, me, rng, K, B(), true, deadline);
-          case 'discard': return H.hardDiscard(vw, me);
+          case 'discard': return discardMove(vw, me, rng, K, B, deadline);
           case 'robber': return robberMove(vw, me, rng, K, B(), T, deadline);
           case 'roll': return rollMove(vw, me, rng, K, Q.ROLLKN ? B() : null, deadline);
           case 'roads': return H.hardRoads(vw, me);
