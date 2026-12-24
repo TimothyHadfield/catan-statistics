@@ -1,0 +1,71 @@
+# Loss map (tools/v4/lossmap.js, docs/expert-v4-plan.md phase 2) on GitHub Actions: which kinds of decision cost Expert the
+# most win chance. Start: push a new branch lossmap-run/<name> whose .github/lossmap-run.json holds
+# {"games":80,"n":120,"seed":900,"jobs":20}. The report is in the run's summary and the artifact "lossmap".
+name: lossmap
+
+on:
+  push:
+    branches: ['lossmap-run/**']
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      n: ${{ steps.plan.outputs.n }}
+      seed: ${{ steps.plan.outputs.seed }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: |
+          node -e '
+            const fs = require("fs"), c = JSON.parse(fs.readFileSync(".github/lossmap-run.json", "utf8"));
+            const games = Math.max(1, parseInt(c.games, 10) || 1), jobs = Math.max(1, Math.min(20, parseInt(c.jobs, 10) || 1)), per = Math.ceil(games / jobs), parts = [];
+            for (let a = 0, i = 0; a < games; a += per, i++) parts.push({ i, from: a, to: Math.min(games, a + per) - 1 });
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify(parts) + "\nn=" + (parseInt(c.n, 10) || 120) + "\nseed=" + (parseInt(c.seed, 10) || 900) + "\n");
+          '
+
+  map:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tools/v4/lossmap.js --games ${{ matrix.part.from }}-${{ matrix.part.to }} --n ${{ needs.plan.outputs.n }} --seed ${{ needs.plan.outputs.seed }} --procs "$(nproc)" --json out/part-${{ matrix.part.i }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lossmap-part-${{ matrix.part.i }}
+          path: out/
+          retention-days: 30
+
+  merge:
+    needs: [plan, map]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lossmap-part-*
+          path: parts
+          merge-multiple: true
+      - run: node tools/v4/lossmap.js --merge parts | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lossmap
+          path: parts/
+          retention-days: 90
