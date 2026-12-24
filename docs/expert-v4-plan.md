@@ -1,0 +1,137 @@
+# Catan Expert v4 — plan (what to do instead of more self-play rounds)
+
+> **Tim asked (2026-12-23):** "alright do a really big thinking about this whole process and what we are looking for and whatnot until you get a really good idea of what we should do next with the AI instead of what we're doing now. Also, flexability to some rule changes should be important to the model and future rule changes aswell, so say if I want to change trading so you say what you want and other's offer something in exchange, which might be more effecient. Or maybe if we switch to another variation of catan, like an expansion, it will still be good. Is making the AI flexible making it weaker overall, so we have to train it for every rule variation and whatnot, or is that something we can do just fine?"
+> **Also (same chat):** "if we required it to think for a second or something like that, do you think it's results would increase dramatically?" · "What can prevent it from happening in the future so we actually make the optimal route to producing the best AI?"
+> **Instruction:** think and plan. Nothing to be built until he says go.
+
+**Status:** NOTHING IS BUILT · reviewed once by plan-reviewer 12-23 ("build after fixes"; its fixes are folded in) · Builds on `docs/expert-computer-plan.md` (its ship rule, compute rules and "Not doing" list still apply unless changed here).
+
+## Decided by Tim
+- 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
+- 2026-12-15 · Experts never gang up on the human. $0. Free Actions.
+- 2026-12-23 · Rule flexibility matters, for rules we have and rules we add later.
+
+## The answer (one sentence)
+Replace the simplified future Expert imagines with a real look-ahead that plays the actual rules forward (real dice, sevens, robber), check cheaply that it can beat the dice noise, prove that it wins, and only then retrain, with the rules given to the network as inputs.
+
+**Would a second of thinking help?** With today's search, no sign of it: 32 to 64 lines was flat. With a real look-ahead, unknown; step 1 below measures whether it can.
+
+## Deciding constraint: noise per second
+Dice swing a position far more than one good move does. *Reasoned (reviewer):* telling two moves 1 point apart needs ~100 paired lines each, if the paired spread is about 5 points. For 5 candidates in 1 s that is ~2 ms a line. Playing a round with Hard as the move-picker costs ~41 ms (from 1.34 games/s), about 5 lines per candidate: far too few. Today's simplified line costs ~1.3 ms. So a **fast move-picker** is essential, and the idea stands or falls on two numbers nobody has measured: the paired spread and the lines per second.
+
+## What the evidence says
+**What v3.15 does today** (read in the code 12-23; counts *measured* over 18 four-Expert games, laptop, small sample)
+1. **The look-ahead is one simplified round** (`cheapTurn` / `playLineNet`, `js/expert.js`). No dice are rolled and no sevens happen (the formula only charges for holding over 7 cards). Opponents build a city, town or card they can afford; they never build roads, play cards, trade or move the robber.
+2. **It counts too little income.** Each seat gets the average of *one* roll. The network judges the moment before my next roll, so in 4 players the right count is *three* rolls. Effect on strength: never tested.
+3. **More of this search has stopped helping.** Budget 8 to 32 gained (26.9%, shipped as v3.2); 32 to 64 was flat (25.3%, 24.0-26.7). Extra lines only re-deal hidden hands into the same simplified round. This says nothing about a deeper look-ahead.
+4. **Half of each build decision is still Hard's hand-written formula** (`NET: 0.5`). A 75% network share (23.8%, 21.5-26.3) and the network in the robber (24.2%, 21.8-26.7) were tried once, 1,200 games each, with the v3.0 network. Both inconclusive, never retried with the 13 newer networks.
+5. **It looks at the top 5 plans by Hard's formula, plus ending the turn.** One build per plan. A good move Hard ranks 6th is never examined.
+6. **Several decisions use fixed rules.** It always plays a knight before rolling if it can. Discards and Road Building placement are Hard's rules.
+7. **It uses little of its time.** 0.23% of decisions took over 100 ms; searched ones averaged 42 ms. Ship limit 1.5 s; page cut-off 2.5 s.
+8. **Self-play gains did not stack:** v3.15 vs 3 v3.10 = 26.3% (24.98-27.71).
+
+*Reasoned from these:* self-play opponents share the same formula, move list and simplified future, so a mistake they all make is rarely punished.
+
+**Outside evidence**
+- KataGo (Go) trains one network on randomized rules, with the settings as inputs. *Documented.* We found no figure for what that costs in strength.
+- Jones 2021 (Hex): search time and training compute can substitute for each other. *Documented*, for a two-player game without dice.
+- Deep Catan: plain tree search with 10,000 simulations was still easy to beat; doubling its rollouts won 28-35% (200 games each, so rough). *Documented.*
+- The "27% to 49% with 10x the simulations" figure in the older plan could not be confirmed on 12-23. Don't lean on it.
+- We found no published Catan computer that beats expert humans.
+
+## Is flexible weaker?
+Not much, *reasoned*. **The network judges positions, it doesn't memorize moves, and the search plays whatever the engine allows.** What is inflexible is the hand-written part: move lists, the move-picker, a few hard-coded numbers (the 7-card limit sits in the engine, `ai.js` and `expert.js`) and a network tied to 19 tiles.
+
+**Our own evidence:** friendly robber is already an input and in the training mix, and v3.15 wins 55.9% vs 3 Hard with it on, against 54.0% without.
+
+| Kind of change | Example | What it needs | Cost to base strength |
+|---|---|---|---|
+| **Rule switch, same board** | Ask-and-offer trading, 8 or 13 points, hand limit | Engine change, any new move added to the search, the rule as an input, one training mix with rules varied | Expected small, **untested** |
+| **More players, bigger board** | 5-6 players | A network that reads each tile and corner the same way wherever it is | One redesign, **untested** |
+| **Expansion** | Ships and islands; cities with knights and commodities | New engine rules, inputs, moves, and its own training. Pipeline, tests and search frame carry over | None: it gets its own copy. Starting from the base network should help, **untested** |
+
+Today `covers()` allows only 3-4 players, base board, 10 points. Everything else falls back to v1's formula: 6 players 17.5% (fair 16.7%), 8 points 26.8%, 13 points 30.6% (fair 25%). Those tables have the most room to improve.
+
+**Ask-and-offer trading** ("I want wheat", others name a price, you pick one or none): the engine only has fixed offers (`offer` / `answer` / `deal`), so it needs an ask, bids and a pick. The network already scores a swap from both sides, so Expert could play it before retraining. Whether it speeds games up is something to measure.
+
+## Options
+| Option | What it is | How it fails |
+|---|---|---|
+| A | **Real look-ahead** with real dice, judged by the network at the end | Too noisy or too slow |
+| B | **Loss map**: how much win chance each kind of decision throws away, checked by A at 5 s | Needs A first; shares some blind spots |
+| C | **Switch tests** that already exist: more network (`nb75`), network robber (`netrob`), plus corrected income | No gain |
+| D | **Rules as inputs + position-independent network** | Costs base strength or speed |
+| E | **Teach the network from A's answers** | Only works if A is clearly stronger |
+| F | More self-play as before | Already flat |
+
+## Recommendation (ranked)
+1. If only one thing is built, build **A**, after its cheap feasibility check.
+2. **C runs alongside**: the switches exist, so it is nearly free.
+3. **B after A**, then **D + E in one retrain**.
+4. **F stays off** unless the search gets clearly stronger.
+
+## Phases (each has a stop)
+**0. Cheap checks (cap 15 job-hours).**
+- *Feasibility:* a throwaway prototype on ~300 real positions. Measure the paired spread between candidates and lines per second. **Build phase 1 only if the lines needed fit in about 1 s.** If not, try a faster picker once, then stop.
+- *Switches:* `nb75`, `netrob` and corrected income (n-1 rolls per seat, each opponent's share before its build), each vs 3 v3.15, 4,000 games.
+- *iPhone speed:* Tim opens `speed.html` once.
+
+**1. Real look-ahead.**
+- First version is deliberately small: one round, today's candidates, builds only. Then add one at a time, each tested: wider candidates, knights, robber, discards, a second round.
+- Same dice for every candidate (set `dseed` in each sampled world; steals and dice share one stream otherwise). Drop clearly worse candidates early.
+- **Average the win chance itself**, not its log: a win now counts +800 and a loss about -276, which distorts risky moves once dice are real. Test with and without the Hard-formula half.
+- **Budget is a number of lines, not seconds**, chosen from the iPhone timing, so strength is the same everywhere and kept versions replay exactly.
+- *Ship:* the standing rule (lower bound above 25% vs 3 v3.15, all gates), and not worse than v3.15 was against v3.10.
+- *Go on to phase 2:* at least 27% vs 3 v3.15 over 8,000 games.
+- *Stop:* the 5 s version's upper bound is under 28%. Then deeper thinking is not the limit.
+- *Ship steps change:* `expert.js` changes, so v3.2-v3.15 need a frozen copy of today's code for Tim's old benchmark series.
+
+**2. Loss map.** ~1,000 positions from lost games plus a random control, checked at 5 s. Pick the best move on half the samples and score it on the other half, or noise looks like mistakes. Report loss per game by kind (opening, build, robber, knight, trade, discard). It ranks the next fixes.
+
+**3. Flexible network, taught by the stronger search.**
+- Inputs: points to win, players, friendly robber, trade style, hand limit. Shared weights per tile and corner so 5-6 players fit. (**This reverses the older plan's "no net for 5-6p"**, because flexibility is now a goal.)
+- Full thinking on a sample of positions, fast play for the rest (KataGo's trick).
+- *Gates:* beats today's fallback at 6 players, 8 and 13 points; base Catan not worse than the version before. A strict within-1-point check needs ~15,000 games and a twin training run, so it is optional.
+
+**4. Blind spots.** Train attackers whose only goal is beating v4. Review Tim's benchmark games.
+
+**Later, each on Tim's go:** ask-and-offer trading (any time after phase 1), then an expansion.
+
+## Working rules (so we don't loop again)
+1. **Two references:** every version is measured against the previous one *and* one about five versions back.
+2. **Two small gains in a row (under 1.5 points) = stop and rethink**, even if the gate passed.
+3. **Cheap test before big spend.** No method gets more than a quarter of the budget before the other top ideas have had a small test.
+4. **One ranked idea list**, in this file, reread after every version. An old "no gain" is retried when what it depended on has changed.
+5. **Write what a test did and did not show.** "More search doesn't help" was really "more of this search doesn't help".
+6. **Loss map after every big step.**
+
+## How this could be wrong
+- The dice noise can't be beaten at 1 s → phase 0 shows it for a few job-hours.
+- v3.15 is already near Catan's luck ceiling → 5 s doesn't win and the loss map is tiny. Then spend on flexibility.
+- Stronger against computers, no better against people → Tim's benchmark series; still the only human evidence.
+
+## Compute
+*Reasoned:* one 1 s seat has ~37 searched decisions a game, so 4,000 games ≈ 12 job-hours, and three-seat tables cost three times that. Full-size gates at 1 s would be ~170 job-hours, so: three-seat gates at 500 games (results sit far from their bars), 5 s tests at 1,000, a smaller yardstick. Recompute the phase 1 cap from phase 0's real line cost before starting. At most 6 jobs at once.
+
+## Reuse
+| Piece | Candidate | Decision |
+|---|---|---|
+| Catan engine + search | Catanatron, JSettlers2 (GPL-3) | Ideas only; our engine stays |
+| Training tricks | KataGo paper | Method only, no code |
+
+## Deliberately NOT planned
+- ~~More rounds of the same self-play~~ · flat.
+- ~~Bigger network~~ · tied twice; revisit after phase 3.
+- ~~One network for base and expansions~~ · risks base strength for no benefit.
+- ~~Loss map first~~ · it needs a stronger checker than v3.15, which doesn't exist until phase 1.
+- ~~Training on other people's games~~ · Tim's open privacy call.
+
+## Defaults taken (Tim can overrule)
+- Up to about 1 s of thinking per Expert move, his own number.
+- Ask-and-offer trading would be a Settings switch, off by default, like the other house rules.
+
+## Sources
+- KataGo paper: https://arxiv.org/abs/1902.10565 · methods: https://github.com/lightvector/KataGo/blob/master/docs/KataGoMethods.md
+- Jones 2021: https://arxiv.org/abs/2104.03113
+- Deep Catan: https://www.lamsade.dauphine.fr/~cazenave/papers/DeepCatan.pdf
+- Own results: `docs/ai-strength.md` §4e, `docs/expert-computer-plan.md` "Phase 3 results"
