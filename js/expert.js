@@ -443,17 +443,17 @@
     function searchRound(vw, me, rng, K, B, cands, w, deadline, raw) { // raw: experiments only, gets every line
       if (Q.SH && !raw && cands.length > 3) return searchHalving(vw, me, rng, K, B, cands, w, deadline);
       const W = Math.max(1, Math.round(K.budget / cands.length)), n = vw.players.length, dice = dicePlan(W, n * (Q.ROUNDS || 1) + 1, rng);
-      const p = cands.map(() => 0), h = cands.map(() => 0); let k = 0;
+      const p = cands.map(() => 0), h = cands.map(() => 0), qs = qSink ? cands.map(() => new Float64Array(n)) : null; let k = 0; // qs: training only, every seat's chance (search value target)
       for (; k < W; k++) {
         if (k > 0 && deadline && now() > deadline) break;
         const world = sampleWorld(vw, me, B, rng);
-        cands.forEach((c, i) => { const x = playRound(world, me, w, c, dice[k]); if (raw) raw(k, i, x); if (!x) p[i] = -1e9; else { p[i] += x.p; h[i] += x.h; } });
+        cands.forEach((c, i) => { const x = playRound(world, me, w, c, dice[k]); if (raw) raw(k, i, x); if (!x) p[i] = -1e9; else { p[i] += x.p; h[i] += x.h; if (qs) for (let j = 0; j < n; j++) qs[i][j] += x.ch[j]; } });
       }
       // the chance is averaged first and only then put on Hard's scale: averaging logs would overrate a few bad rolls
-      return cands.map((c, i) => ({ c, v: p[i] < 0 ? -1e9 : Q.NET * Q.NETKL * Math.log(Math.max(1e-6, p[i] / k)) + (1 - Q.NET) * h[i] / k, q: null }));
+      return cands.map((c, i) => ({ c, v: p[i] < 0 ? -1e9 : Q.NET * Q.NETKL * Math.log(Math.max(1e-6, p[i] / k)) + (1 - Q.NET) * h[i] / k, q: qs && p[i] >= 0 ? Array.from(qs[i], x => x / k) : null }));
     }
     function searchHalving(vw, me, rng, K, B, cands, w, deadline) { // the same lines in all, but more of them on the plans that look good
-      const n = vw.players.length, st = cands.map(c => ({ c, p: 0, h: 0, k: 0, v: 0 })), stages = Math.max(1, Math.ceil(Math.log2(cands.length / 2)));
+      const n = vw.players.length, st = cands.map(c => ({ c, p: 0, h: 0, k: 0, v: 0, qs: qSink ? new Float64Array(n) : null })), stages = Math.max(1, Math.ceil(Math.log2(cands.length / 2)));
       const score = x => (x.p < 0 ? -1e9 : Q.NET * Q.NETKL * Math.log(Math.max(1e-6, x.p / x.k)) + (1 - Q.NET) * x.h / x.k);
       let alive = st.slice(), late = false;
       for (let g = 0; g < stages && !late; g++) {
@@ -461,12 +461,12 @@
         for (let k = 0; k < W; k++) {
           if ((g || k) && deadline && now() > deadline) { late = true; break; }
           const world = sampleWorld(vw, me, B, rng);
-          for (const x of alive) { const y = playRound(world, me, w, x.c, dice[k]); x.k++; if (!y) x.p = -1e9; else { x.p += y.p; x.h += y.h; } }
+          for (const x of alive) { const y = playRound(world, me, w, x.c, dice[k]); x.k++; if (!y) x.p = -1e9; else { x.p += y.p; x.h += y.h; if (x.qs) for (let j = 0; j < n; j++) x.qs[j] += y.ch[j]; } }
         }
         for (const x of alive) x.v = score(x);
         if (g < stages - 1 && !late) { alive.sort((a, b) => b.v - a.v); for (const x of alive.splice(Math.ceil(alive.length / 2))) x.v = Math.max(-1e9, x.v - 1e4); }
       }
-      return st.map(x => ({ c: x.c, v: x.v, q: null }));
+      return st.map(x => ({ c: x.c, v: x.v, q: x.qs && x.p >= 0 ? Array.from(x.qs, y => y / x.k) : null }));
     }
     // a swap against no swap by the look-ahead, same worlds and dice: change in every seat's chance (relative to me)
     function swapDelta(vw, me, B, rng, q, p, give, get, W) {

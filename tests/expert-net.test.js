@@ -94,3 +94,11 @@ test('Expert with the net plays legal moves through a whole game', () => {
   assert.ok(decisions > 30);
   assert.strictEqual(st.phase, 'over');
 });
+
+test('training: the look-ahead reports the chance of every seat for the move it chose (the search value target)', () => {
+  let st = playTo(E.newGame(seats(4), {}, 44), s => s.turns >= 24 && s.phase === 'roll', mulberry(44));
+  const got = [], rng = mulberry(1), ctx = { memory: new Map(), knobs: 'b24', force: true, qOut: q => got.push(q) };
+  for (let i = 0; i < 60 && st.phase !== 'over'; i++) { const p = E.actors(st)[0]; st = E.apply(st, p, st.phase === 'main' && p === st.turn ? XP.choose(st, p, rng, ctx) : H.choose(st, p, rng)); }
+  assert.ok(got.length >= 5, got.length + ' reported');
+  for (const q of got) { assert.strictEqual(q.length, 4); assert.ok(Math.abs(q.reduce((a, b) => a + b, 0) - 1) < 1e-6); assert.ok(q.every(x => x >= 0 && x <= 1)); }
+});
