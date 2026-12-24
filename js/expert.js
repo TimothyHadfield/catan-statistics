@@ -46,6 +46,9 @@
       // v4 phase 0/1 (docs/expert-v4-plan.md): income = every seat gets n-1 rolls of average income, not one;
       // roll = real look-ahead (playRound); rollpure = the same, judged by the net alone; rollgo = my own turn goes on after the candidate build
       income: { INC: 1 }, roll: { ROLL: 1 }, rollpure: { ROLL: 1, NET: 1 }, rollgo: { ROLL: 1, ROLLGO: 1 },
+      // rg = rollpure + rollgo, the best of phase 0; on top of it: t8 / t12 = more plans looked at; r2 = two rounds; rob = robber and steal by the
+      // look-ahead; dev = card plays compared with builds by the look-ahead (not Hard's rules); kn = knight before the roll or not, the same way
+      rg: { ROLL: 1, NET: 1, ROLLGO: 1 }, t8: { TOP: 8 }, t12: { TOP: 12 }, r2: { ROUNDS: 2 }, rob: { ROLLROB: 1 }, dev: { ROLLDEV: 1 }, kn: { ROLLKN: 1 },
       now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, nettrade: { NETTRADE: 1 }, notrade: { NETTRADE: 0 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
     const STYLES = {
       neutral: {},
@@ -374,8 +377,8 @@
       }
       return -1;
     }
-    function fastTurn(s, q, w, dice) { // one whole turn by the real rules; true when the game goes on
-      if (E.playable(s, q, 'K') > 0) { if (!tryApply(s, q, { t: 'play', card: 'K' })) return false; if (s.phase === 'robber') tryApply(s, q, H.hardRobber(s, q)); }
+    function fastTurn(s, q, w, dice, noKnight) { // one whole turn by the real rules; true when the game goes on
+      if (!noKnight && !s.devUsed && E.playable(s, q, 'K') > 0) { if (!tryApply(s, q, { t: 'play', card: 'K' })) return false; if (s.phase === 'robber') tryApply(s, q, H.hardRobber(s, q)); }
       if (s.phase === 'over') return false;
       s.dseed = dice;
       tryApply(s, q, { t: 'roll' });
@@ -385,22 +388,26 @@
       if (s.phase === 'main') tryApply(s, q, { t: 'end' });
       return s.phase === 'roll';
     }
-    // one line: { p: my win chance at my next roll, h: Hard's score there }
+    // one line: { p: my win chance at my next roll (ROUNDS 2: the one after), h: Hard's score there }.
+    // pl.a: a build, 'end', a card play, a robber move, or 'roll' (= roll without a knight first)
     function playRound(world, me, w, pl, dice) {
       let s = cloneW(world);
+      const n = s.players.length, a = pl.a, roll = a.t === 'roll';
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
-      if (pl.a.t !== 'end') { s = tryApply(s, me, pl.a); if (!s) return null; }
-      const n = s.players.length;
-      if (s.phase === 'main') { if (Q.ROLLGO && pl.a.t !== 'end') fastBuild(s, me, w); if (s.phase === 'main') tryApply(s, me, { t: 'end' }); }
-      for (let j = 1; j < n && s.phase === 'roll'; j++) if (!fastTurn(s, (me + j) % n, w, dice[j - 1])) break;
-      if (s.phase !== 'over' && s.phase !== 'roll') return null; // stuck line: should not happen
+      if (a.t !== 'end' && !roll) { s = tryApply(s, me, a); if (!s) return null; }
+      if (s.phase === 'robber') tryApply(s, me, H.hardRobber(s, me));
+      for (let guard = 0; s.phase === 'roads' && guard < 3; guard++) tryApply(s, me, H.hardRoads(s, me));
+      if (s.phase === 'main') { if (Q.ROLLGO && a.t !== 'end') fastBuild(s, me, w); if (s.phase === 'main') tryApply(s, me, { t: 'end' }); }
+      else if (s.phase === 'roll' && s.turn === me) fastTurn(s, me, w, dice[0], true); // a move before my own roll
+      for (let j = 1; j < n * (Q.ROUNDS || 1) && s.phase === 'roll'; j++) if (!fastTurn(s, (me + j) % n, w, dice[j])) break;
       if (s.phase === 'over') return s.winner === me ? { p: 1, h: Q.CLAMP * 2 } : { p: 0, h: -Q.CLAMP };
+      if (s.phase !== 'roll' || s.turn !== me) return null; // stuck line: should not happen
       if (E.vp(s, me) >= s.rules.vp) return { p: 1, h: Q.CLAMP * 2 }; // points gained on another's turn win at my roll
       const look = H.look(s); netValue(s, me, me, look);
       return { p: lastCh[0], h: Q.NET < 1 ? lineScore(s, me, w, look) : 0 };
     }
     function searchRound(vw, me, rng, K, B, cands, w, deadline, raw) { // raw: experiments only, gets every line
-      const W = Math.max(1, Math.round(K.budget / cands.length)), n = vw.players.length, dice = dicePlan(W, n - 1, rng);
+      const W = Math.max(1, Math.round(K.budget / cands.length)), n = vw.players.length, dice = dicePlan(W, n * (Q.ROUNDS || 1), rng);
       const p = cands.map(() => 0), h = cands.map(() => 0); let k = 0;
       for (; k < W; k++) {
         if (k > 0 && deadline && now() > deadline) break;
@@ -509,6 +516,33 @@
       }
       return best;
     }
+    function cardPlays(vw, me, w) { // the card plays worth a look: knight, roads, the best 2 monopolies and 3 Year of Plenty picks by Hard's one-ply value
+      const P = vw.players[me], out = [], has = k => E.playable(vw, me, k) > 0;
+      if (has('K')) out.push({ t: 'play', card: 'K' });
+      if (has('R') && E.roadsLeft(vw, me) > 0 && E.legalRoads(vw, me).length) out.push({ t: 'play', card: 'R' });
+      const best = (list, k) => list.sort((a, b) => b.v - a.v).slice(0, k).forEach(x => out.push(x.a));
+      if (has('M')) {
+        const l = [];
+        for (let r = 0; r < 5; r++) { const got = TOTAL(vw) - vw.bank[r] - P.res[r]; if (got <= 0) continue; const s = H.cloneLite(vw); s.players[me].res[r] += got; l.push({ a: { t: 'play', card: 'M', r1: r }, v: onePlyBest(s, me, w) }); }
+        best(l, 2);
+      }
+      if (has('P')) {
+        const l = [];
+        for (let r1 = 0; r1 < 5; r1++) for (let r2 = r1; r2 < 5; r2++) {
+          if (vw.bank[r1] < 1 + (r1 === r2 ? 1 : 0) || vw.bank[r2] < 1) continue;
+          const s = H.cloneLite(vw); s.players[me].res[r1]++; s.players[me].res[r2]++; s.bank[r1]--; s.bank[r2]--; l.push({ a: { t: 'play', card: 'P', r1, r2 }, v: onePlyBest(s, me, w) });
+        }
+        best(l, 3);
+      }
+      return out;
+    }
+    function rollMove(vw, me, rng, K, B, deadline) { // knight before the roll, or keep it
+      if (vw.devUsed || E.playable(vw, me, 'K') < 1) return { t: 'roll' };
+      const kn = { t: 'play', card: 'K' };
+      if (!(Q.ROLL && Q.ROLLKN && useNet(vw))) return kn;
+      const sc = searchRound(vw, me, rng, K, B, [{ a: kn, tr: [] }, { a: { t: 'roll' }, tr: [] }], AI.weights(vw, 'hard'), deadline);
+      return pickSlip(sc, K, rng).a;
+    }
     function noBuildMove(vw, me, w) { // Hard's move when nothing is worth building: ask for a missing card, or a better swap
       const P = vw.players[me];
       const wish = [{ c: COST.city, ok: E.citiesLeft(vw, me) && vw.vOwner.some((o, v) => o === me && vw.vLevel[v] === 1) }, { c: COST.settle, ok: E.settlesLeft(vw, me) && E.legalSettles(vw, me).length }];
@@ -527,7 +561,8 @@
     }
     function mainMove(vw, me, rng, K, B, inBuild, deadline) {
       const w = AI.weights(vw, 'hard'), P = vw.players[me];
-      if (!inBuild) { const d = devStep(vw, me, w); if (d) return d; }
+      const look = Q.ROLL && !inBuild && useNet(vw), cards = look && Q.ROLLDEV && !vw.devUsed;
+      if (!inBuild && !cards) { const d = devStep(vw, me, w); if (d) return d; }
       const dOpp = H.distFrom(vw, o => o !== me);
       const all = H.hardCandidates(vw, me, inBuild).map(pl => ({ pl, v: H.scorePlan(vw, me, w, pl, dOpp) }));
       all.push({ pl: { a: { t: 'end' }, tr: [] }, v: H.evalX(vw, me, w, { endTurn: true, dOpp }) + X.EPS, end: true });
@@ -537,10 +572,11 @@
       }
       all.sort((a, b) => b.v - a.v);
       const top = all.slice(0, Q.TOP); if (!top.some(x => x.end)) top.push(all.find(x => x.end));
+      if (cards) for (const a of cardPlays(vw, me, w)) top.push({ pl: { a, tr: [] } });
       let pl;
       if (top.length === 1) pl = top[0].pl;
       else {
-        const sc = Q.ROLL && !inBuild && useNet(vw) ? searchRound(vw, me, rng, K, B, top.map(x => x.pl), w, deadline)
+        const sc = look ? searchRound(vw, me, rng, K, B, top.map(x => x.pl), w, deadline)
           : search(vw, me, rng, K, B, top.map(x => x.pl), lineMemo(me, w, inBuild), deadline);
         if (probe) probe({ vw, me, B, w, top: top.map(x => x.pl), sc: sc.slice() });
         pl = pickSlip(sc, K, rng);
@@ -610,6 +646,7 @@
       if (Q.ROB === 'hard') return cands[0].a; // Hard's robber (+ the grudge style's bonus)
       const top = cands.slice(0, Q.TOPR);
       if (top.length === 1) return top[0].a;
+      if (Q.ROLL && Q.ROLLROB && useNet(vw)) return pickSlip(searchRound(vw, me, rng, K, B, top.map(c => ({ a: c.a, tr: [] })), w, deadline), K, rng).a;
       // a one-turn look can't see what a lost card costs a big hand later (its 7-risk makes cards look worthless):
       // STEALW adds Hard's steal value back into the search's score
       const bonus = c => (c.a.from === grudge && grudge >= 0 ? Q.GRUDGE : 0) + (Q.STEALW && c.a.from >= 0 ? Q.STEALW * (c.st - (c.a.from === grudge ? Q.GRUDGE : 0)) : 0);
@@ -762,7 +799,7 @@
           case 'build': return mainMove(vw, me, rng, K, B(), true, deadline);
           case 'discard': return H.hardDiscard(vw, me);
           case 'robber': return robberMove(vw, me, rng, K, B(), T, deadline);
-          case 'roll': return !vw.devUsed && E.playable(vw, me, 'K') > 0 ? { t: 'play', card: 'K' } : { t: 'roll' };
+          case 'roll': return rollMove(vw, me, rng, K, Q.ROLLKN ? B() : null, deadline);
           case 'roads': return H.hardRoads(vw, me);
           case 'trade': return vw.offer.stage === 'ask' ? answerMove(vw, me, rng, B()) : pickMove(vw, me, rng, B());
         }
