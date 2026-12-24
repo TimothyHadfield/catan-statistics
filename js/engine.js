@@ -79,6 +79,22 @@
   // Games never carry it: newGame does not set it, so Online play always gets G or BIG.
   const geo = st => (st && st.geom) || (st && st.rules && st.rules.big ? BIG : G);
 
+  // the same geometry as flat number tables for the loops that run thousands of times a second: corner v's edges,
+  // neighbours and tiles sit at v * W .. v * W + W - 1 (-1 = none), edge e's two corners at 2e and 2e + 1.
+  // Kept per geometry object (a built geometry never changes).
+  const TABLES = new WeakMap(); let lastG = null, lastT = null;
+  function tables(g) {
+    if (g === lastG) return lastT;
+    let T = TABLES.get(g);
+    if (!T) {
+      const nV = g.V.length, nE = g.E.length, W = g.V.reduce((a, v) => Math.max(a, v.edges.length, v.adj.length, v.hexes.length), 3);
+      const flat = k => { const a = new Int16Array(nV * W).fill(-1); g.V.forEach((v, i) => v[k].forEach((x, j) => { a[i * W + j] = x; })); return a; };
+      T = { nV, nE, W, edges: flat('edges'), adj: flat('adj'), hexes: flat('hexes'), ends: Int16Array.from(g.E.flatMap(e => e.v)), used: new Uint8Array(nE), seen: new Uint8Array(nV), queue: new Int16Array(nV) };
+      TABLES.set(g, T);
+    }
+    lastG = g; lastT = T; return T;
+  }
+
   // ------------------------------------------------------------ rng
   function rnd(st) { let a = (st.seed = (st.seed + 0x6d2b79f5) | 0); let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   function diceRnd(st) { const o = { seed: st.dseed }, r = rnd(o); st.dseed = o.seed; return r; } // same generator, own stream
@@ -210,11 +226,13 @@
   }
 
   // ------------------------------------------------------------ helpers
-  const sum = a => (typeof a === 'number' ? a : a.reduce((x, y) => x + y, 0)); // views hold other hands as counts
-  const canPay = (res, cost) => cost.every((c, i) => res[i] >= c);
-  function pay(st, p, cost) { const P = st.players[p]; cost.forEach((c, i) => { P.res[i] -= c; st.bank[i] += c; }); }
-  const count = (st, p, lvl) => st.vLevel.reduce((a, l, v) => a + (st.vOwner[v] === p && l === lvl ? 1 : 0), 0);
-  const roadsLeft = (st, p) => PIECES.road - st.eOwner.filter(o => o === p).length;
+  function addUp(a) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]; return s; }
+  const sum = a => (typeof a === 'number' ? a : addUp(a)); // views hold other hands as counts
+  function canPay(res, cost) { for (let i = 0; i < cost.length; i++) if (!(res[i] >= cost[i])) return false; return true; }
+  function pay(st, p, cost) { const P = st.players[p]; for (let i = 0; i < cost.length; i++) { P.res[i] -= cost[i]; st.bank[i] += cost[i]; } }
+  function count(st, p, lvl) { const O = st.vOwner, L = st.vLevel; let a = 0; for (let v = 0; v < O.length; v++) if (O[v] === p && L[v] === lvl) a++; return a; }
+  function roadsOf(st, p) { const O = st.eOwner; let a = 0; for (let e = 0; e < O.length; e++) if (O[e] === p) a++; return a; }
+  const roadsLeft = (st, p) => PIECES.road - roadsOf(st, p);
   const settlesLeft = (st, p) => PIECES.settle - count(st, p, 1);
   const citiesLeft = (st, p) => PIECES.city - count(st, p, 2);
   function publicVP(st, p) { return count(st, p, 1) + 2 * count(st, p, 2) + (st.longest.p === p ? 2 : 0) + (st.army.p === p ? 2 : 0); }
@@ -248,38 +266,65 @@
     });
     st.hist.push(row); st.histVp.push(st.players.map(P => P.vpCards));
   }
-  function farEnough(st, v) { return st.vOwner[v] < 0 && geo(st).V[v].adj.every(u => st.vOwner[u] < 0); }
+  function farEnough(st, v) {
+    const O = st.vOwner; if (!(O[v] < 0)) return false;
+    const adj = geo(st).V[v].adj; for (let i = 0; i < adj.length; i++) if (!(O[adj[i]] < 0)) return false;
+    return true;
+  }
   function portsOf(st, p) {
     const out = new Set();
-    st.ports.forEach(pt => { if (geo(st).E[pt.e].v.some(v => st.vOwner[v] === p)) out.add(pt.type); });
+    const E = geo(st).E, O = st.vOwner;
+    for (const pt of st.ports) { const ends = E[pt.e].v; if (O[ends[0]] === p || O[ends[1]] === p) out.add(pt.type); }
     return out;
   }
-  function rate(st, p, r) { const ps = portsOf(st, p); return ps.has(RES[r]) ? 2 : ps.has('any') ? 3 : 4; }
+  function rate(st, p, r) {
+    const E = geo(st).E, O = st.vOwner; let k = 4;
+    for (const pt of st.ports) { const ends = E[pt.e].v; if (O[ends[0]] === p || O[ends[1]] === p) { if (pt.type === RES[r]) return 2; if (pt.type === 'any') k = 3; } }
+    return k;
+  }
   // a road may go on edge e if it's empty and touches p's building, or p's road through a vertex nobody else holds
   function roadOk(st, p, e) {
     if (st.eOwner[e] >= 0) return false;
-    return geo(st).E[e].v.some(v => st.vOwner[v] === p || (st.vOwner[v] < 0 && geo(st).V[v].edges.some(f => f !== e && st.eOwner[f] === p)));
+    const T = tables(geo(st)), W = T.W, O = st.vOwner, R = st.eOwner;
+    for (let i = 2 * e; i < 2 * e + 2; i++) {
+      const v = T.ends[i], o = O[v];
+      if (o === p) return true;
+      if (o < 0) for (let j = v * W; j < v * W + W; j++) { const f = T.edges[j]; if (f >= 0 && f !== e && R[f] === p) return true; }
+    }
+    return false;
   }
-  function settleOk(st, p, v) { return farEnough(st, v) && geo(st).V[v].edges.some(e => st.eOwner[e] === p); }
-  function legalRoads(st, p) { const out = []; for (let e = 0; e < geo(st).E.length; e++) if (roadOk(st, p, e)) out.push(e); return out; }
-  function legalSettles(st, p) { const out = []; for (let v = 0; v < geo(st).V.length; v++) if (settleOk(st, p, v)) out.push(v); return out; }
-  function setupSpots(st) { const out = []; for (let v = 0; v < geo(st).V.length; v++) if (farEnough(st, v)) out.push(v); return out; }
+  function settleOk(st, p, v) {
+    if (!farEnough(st, v)) return false;
+    const edges = geo(st).V[v].edges; for (let i = 0; i < edges.length; i++) if (st.eOwner[edges[i]] === p) return true;
+    return false;
+  }
+  function legalRoads(st, p) { const out = []; const n = geo(st).E.length; for (let e = 0; e < n; e++) if (roadOk(st, p, e)) out.push(e); return out; }
+  function legalSettles(st, p) { const out = []; const n = geo(st).V.length; for (let v = 0; v < n; v++) if (settleOk(st, p, v)) out.push(v); return out; }
+  function setupSpots(st) { const out = []; const n = geo(st).V.length; for (let v = 0; v < n; v++) if (farEnough(st, v)) out.push(v); return out; }
   function playable(st, p, k) { const P = st.players[p]; return P.dev.filter(c => c === k).length - P.fresh.filter(c => c === k).length; }
 
   // longest continuous road for p (roads are cut by other players' buildings)
   function longestRoad(st, p) {
-    const mine = []; st.eOwner.forEach((o, e) => { if (o === p) mine.push(e); });
-    if (!mine.length) return 0;
-    let best = 0; const used = new Set();
-    function dfs(v, len) {
-      if (len > best) best = len;
-      if (st.vOwner[v] >= 0 && st.vOwner[v] !== p && len > 0) return;
-      for (const e of geo(st).V[v].edges) {
-        if (st.eOwner[e] !== p || used.has(e)) continue;
-        used.add(e); const [a, b] = geo(st).E[e].v; dfs(a === v ? b : a, len + 1); used.delete(e);
-      }
+    const T = tables(geo(st)), R = st.eOwner, ends = T.ends, seen = T.seen;
+    let mine = 0; for (let e = 0; e < R.length; e++) if (R[e] === p) mine++;
+    if (!mine) return 0;
+    let best = 0; T.used.fill(0); seen.fill(0);
+    for (let e = 0; e < R.length && best < mine; e++) {
+      if (R[e] !== p) continue;
+      for (let i = 2 * e; i < 2 * e + 2; i++) { const v = ends[i]; if (!seen[v]) { seen[v] = 1; best = walk(T, st.vOwner, R, p, v, 0, best); } }
     }
-    for (const e of mine) for (const v of geo(st).E[e].v) dfs(v, 0);
+    return best;
+  }
+  // every way on from corner v over p's roads not used yet (T.used); returns the longest length seen
+  function walk(T, O, R, p, v, len, best) {
+    if (len > best) best = len;
+    if (len > 0 && O[v] >= 0 && O[v] !== p) return best;
+    const { edges, ends, used, W } = T;
+    for (let j = v * W; j < v * W + W; j++) {
+      const e = edges[j];
+      if (e < 0 || used[e] || R[e] !== p) continue;
+      used[e] = 1; best = walk(T, O, R, p, ends[2 * e] === v ? ends[2 * e + 1] : ends[2 * e], len + 1, best); used[e] = 0;
+    }
     return best;
   }
   function updateLongest(st) {
@@ -611,15 +656,22 @@
   }
 
   // ------------------------------------------------------------ views
+  // same result as JSON.parse(JSON.stringify(x)) for a game state (plain objects, arrays, numbers, strings), without the text
+  function copy(x) {
+    if (typeof x === 'number') return Number.isFinite(x) ? x + 0 : null;
+    if (x === null || typeof x !== 'object') return x;
+    if (Array.isArray(x)) { const a = []; for (let i = 0; i < x.length; i++) { const y = copy(x[i]); a.push(y === undefined ? null : y); } return a; }
+    const o = {}; for (const k of Object.keys(x)) { const y = copy(x[k]); if (y !== undefined) o[k] = y; } return o;
+  }
   // what everyone at the table can see: hands and dev cards as counts, no deck order, no seed,
   // no hidden victory-point cards, and a steal shows who robbed whom but not the card
   function view(st) {
-    const g = JSON.parse(JSON.stringify(st));
-    delete g.seed; delete g.dseed;
+    const g = {};
+    for (const k of Object.keys(st)) if (k !== 'seed' && k !== 'dseed' && !(k === 'histVp' && st.phase !== 'over') && st[k] !== undefined) g[k] = copy(st[k]);
     g.deck = st.deck.length;
     g.players.forEach((P, i) => { P.res = sum(st.players[i].res); P.dev = st.players[i].dev.length; P.fresh = st.players[i].fresh.length; P.vpCards = 0; });
     g.log.forEach(e => { if (e.k === 'robber') e.r = e.from >= 0 ? -2 : -1; });
-    if (g.phase !== 'over') { g.winner = -1; delete g.histVp; }
+    if (g.phase !== 'over') g.winner = -1;
     else {
       // game over: everything is shown, so the end screen can say how close it was (Tim 2026-11-25)
       g.players.forEach((P, i) => { P.vpCards = st.players[i].vpCards; });
@@ -628,7 +680,7 @@
     return g;
   }
 
-  const api = { RES, COST, PIECES, DEV, DEV_BIG, COLORS, G, BIG, geo, build, BEGIN_PORTS, HEXES, pips, hexAdj, newGame, apply, actors, vp, publicVP, rate, portsOf,
+  const api = { RES, COST, PIECES, DEV, DEV_BIG, COLORS, G, BIG, geo, build, BEGIN_PORTS, HEXES, pips, hexAdj, tables, newGame, apply, actors, vp, publicVP, rate, portsOf,
     robberHexes, canBuildAny, HIST, stats,
     roadOk, settleOk, legalRoads, legalSettles, setupSpots, farEnough, playable, longestRoad, victims, view, sum, canPay, offerKey,
     roadsLeft, settlesLeft, citiesLeft, rnd, BEGIN_RES, BEGIN_NUM, maxCluster };

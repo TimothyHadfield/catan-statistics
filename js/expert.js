@@ -214,14 +214,15 @@
       return { known, unk, pool, prior, devPool };
     }
     function cloneW(st) { // a copy the engine may change freely (own arrays for everything it writes)
-      return Object.assign({}, st, {
-        players: st.players.map(P => Object.assign({}, P, { res: Array.isArray(P.res) ? P.res.slice() : P.res, dev: Array.isArray(P.dev) ? P.dev.slice() : P.dev, fresh: Array.isArray(P.fresh) ? P.fresh.slice() : P.fresh })),
+      return {
+        ...st,
+        players: st.players.map(P => ({ ...P, res: Array.isArray(P.res) ? P.res.slice() : P.res, dev: Array.isArray(P.dev) ? P.dev.slice() : P.dev, fresh: Array.isArray(P.fresh) ? P.fresh.slice() : P.fresh })),
         vOwner: st.vOwner.slice(), vLevel: st.vLevel.slice(), eOwner: st.eOwner.slice(), bank: st.bank.slice(),
-        longest: Object.assign({}, st.longest), army: Object.assign({}, st.army), roadLen: (st.roadLen || []).slice(),
+        longest: { ...st.longest }, army: { ...st.army }, roadLen: (st.roadLen || []).slice(),
         deck: Array.isArray(st.deck) ? st.deck.slice() : st.deck, log: [], offered: (st.offered || []).slice(), rolls: (st.rolls || []).slice(),
-        build: st.build ? { queue: st.build.queue.slice() } : st.build, discard: st.discard ? Object.assign({}, st.discard) : st.discard,
+        build: st.build ? { queue: st.build.queue.slice() } : st.build, discard: st.discard ? { ...st.discard } : st.discard,
         stats: null, hist: null, histVp: null,
-      });
+      };
     }
     // one world: the seat view with every hidden thing dealt from the beliefs
     function sampleWorld(vw, me, B, rng) {
@@ -258,12 +259,13 @@
     function tryApply(s, p, a) { try { return E.apply(s, p, a); } catch (e) { return null; } }
     const clampV = v => Math.max(-Q.CLAMP * 10, Math.min(Q.CLAMP, v));
     // the score of a line: my evaluation minus the best opponent's (each capped so a sampled win can't swamp the average)
-    function lineScore(s, me, w) {
+    function lineScore(s, me, w, look) { // look = readBoard(s), if known
+      if (!look) look = readBoard(s);
       let opp = -1e9;
       let tot = 0;
-      for (let q = 0; q < s.players.length; q++) if (q !== me) { const v = clampV(H.evalX(s, q, w, { endTurn: true })); tot += v; opp = Math.max(opp, v); }
+      for (let q = 0; q < s.players.length; q++) if (q !== me) { const v = clampV(H.evalX(s, q, w, { endTurn: true, look })); tot += v; opp = Math.max(opp, v); }
       if (Q.MEANW) opp = (1 - Q.MEANW) * opp + Q.MEANW * tot / (s.players.length - 1);
-      return clampV(H.evalX(s, me, w, { endTurn: true })) - Q.OPPW * opp;
+      return clampV(H.evalX(s, me, w, { endTurn: true, look })) - Q.OPPW * opp;
     }
     function cheapTurn(s, q, w) { // an opponent's turn in a world: expected dice, then build what it can afford
       const pr = H.prodX(s, q), P = s.players[q];
@@ -271,12 +273,15 @@
       s.turn = q; s.phase = 'main'; s.offer = null; s.devUsed = false;
       for (let guard = 0; guard < 4 && s.phase === 'main'; guard++) {
         let a = null;
-        if (canPay(P.res, COST.city) && E.citiesLeft(s, q)) { let bv = -1, bs = -1; s.vOwner.forEach((o, v) => { if (o === q && s.vLevel[v] === 1) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; bv = v; } } }); if (bv >= 0) a = { t: 'city', v: bv }; }
+        if (canPay(P.res, COST.city) && E.citiesLeft(s, q)) { let bv = -1, bs = -1; for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] === q && s.vLevel[v] === 1) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; bv = v; } } if (bv >= 0) a = { t: 'city', v: bv }; }
         if (!a && canPay(P.res, COST.settle) && E.settlesLeft(s, q)) { let bv = -1, bs = -1; for (const v of E.legalSettles(s, q)) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; bv = v; } } if (bv >= 0) a = { t: 'settle', v: bv }; }
         if (!a && canPay(P.res, COST.dev) && s.deck.length) a = { t: 'buy' };
         if (!a || !tryApply(s, q, a)) break;
       }
     }
+    // everything the scores read off the board (H.look). One at a time: the next readBoard overwrites it
+    let boardRead = null;
+    const readBoard = s => (boardRead = H.look(s, boardRead));
     // ---- value net (phase 2): my win chance from the net, as Hard-score-sized units (NETK per 100%)
     let netW = null, wName = '', lastCh = null, qSink = null;
     const netOther = {}; // Node only: other weights by name (knob w<name>, file nets/<name>-w.js), for arena and training leagues
@@ -291,9 +296,12 @@
     }
     const useNet = s => Q.NET > 0 && NET && NET.covers(s) && netModel();
     const oneHot = (n, k) => { const a = new Float64Array(n); a[k] = 1; return a; };
-    function netValue(s, me, turnSeat) { // s = a sampled world after my line: opponents' hands are the sampled ones (as card-count estimates)
+    let rec = null; // the last net input, overwritten by the next one
+    function chances(s, me, est, turnSeat, look) { rec = NET.encode(s, me, est, turnSeat, look, rec); return NET.forward(rec, netModel()); }
+    const allKnown = s => s.players.map(P => ({ k: P.res, u: 0 }));
+    function netValue(s, me, turnSeat, look) { // s = a sampled world after my line: opponents' hands are the sampled ones (as card-count estimates)
       const est = s.players.map(P => ({ k: Array.isArray(P.res) ? P.res : [0, 0, 0, 0, 0], u: Array.isArray(P.res) ? 0 : P.res }));
-      const ch = NET.forward(NET.encode(s, me, est, turnSeat == null ? me : turnSeat), netModel());
+      const ch = chances(s, me, est, turnSeat == null ? me : turnSeat, look);
       lastCh = ch;
       // 'log': NETK x log(chance) is on the same scale as v1's score (Hard's evalX softmax fits ~NETK evalX per log unit),
       // so it blends with it; 'lin': NETK x chance (win-only utility)
@@ -307,13 +315,13 @@
       const n = s.players.length;
       if (s.winner === me) { lastCh = oneHot(n, 0); return log ? Q.CLAMP * 2 : Q.NETK; }
       if (Q.NETNOW) { // the net judges the table as my turn ends (the next seat about to roll), as in its training positions
-        const v = netValue(s, me, (me + 1) % n);
-        return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
+        const look = readBoard(s), v = netValue(s, me, (me + 1) % n, look);
+        return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w, look);
       }
       for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) { lastCh = oneHot(n, j); return log ? Q.NETKL * Math.log(1e-3) : 0; } }
       const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
-      const v = netValue(s, me);
-      return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
+      const look = readBoard(s), v = netValue(s, me, me, look);
+      return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w, look);
     }
     function playLine(world, me, w, pl, inBuild) {
       if (!inBuild && useNet(world)) return playLineNet(world, me, w, pl);
@@ -443,7 +451,7 @@
     function setupChance(s, me) { // play the rest of the setup by Hard's rule, then the net's chance for me at the first roll
       for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
       if (!s || s.phase !== 'roll') return -1;
-      return NET.forward(NET.encode(s, me, s.players.map(P => ({ k: P.res, u: 0 })), s.turn), netModel())[0];
+      return chances(s, me, allKnown(s), s.turn)[0];
     }
     function netSetupRoad(vw, me, rng, B, deadline) { // switch netroad: the setup road by the same look
       const hard = H.hardSetup(vw, me), opts = E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0);
@@ -466,8 +474,7 @@
         let s = tryApply(cloneW(world), me, { t: 'settle', v });
         for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
         if (!s || s.phase !== 'roll') continue;
-        const est = s.players.map(P => ({ k: P.res, u: 0 }));
-        const ch = NET.forward(NET.encode(s, me, est, s.turn), netModel());
+        const ch = chances(s, me, allKnown(s), s.turn);
         if (ch[0] > bv + (v === hard.v ? -0.005 : 0)) { bv = ch[0]; best = v; } // a small tie edge to Hard's own pick
       }
       return { t: 'settle', v: best };
@@ -528,10 +535,10 @@
       for (let i = 0; i < (nw || 3); i++) {
         const s = sampleWorld(vw, me, B, rng), Rq = s.players[q].res, Rp = s.players[p].res;
         if (!canPay(Rq, give) || !canPay(Rp, get)) continue;
-        const est = () => s.players.map(P => ({ k: P.res, u: 0 }));
-        const a = NET.forward(NET.encode(s, me, est(), vw.turn), netModel());
+        const look = readBoard(s); // a swap moves cards only, so the board is read once
+        const a = chances(s, me, allKnown(s), vw.turn, look);
         for (let r = 0; r < 5; r++) { Rq[r] += get[r] - give[r]; Rp[r] += give[r] - get[r]; }
-        const b = NET.forward(NET.encode(s, me, est(), vw.turn), netModel());
+        const b = chances(s, me, allKnown(s), vw.turn, look);
         for (let j = 0; j < n; j++) d[j] += b[j] - a[j];
         k++;
       }
@@ -542,10 +549,10 @@
     function myNetDelta(vw, me, B, rng, give, get) { // my chance after the swap minus before (my cards only), mean of 2 worlds
       let t = 0;
       for (let i = 0; i < 2; i++) {
-        const s = sampleWorld(vw, me, B, rng), R = s.players[me].res, est = () => s.players.map(P => ({ k: P.res, u: 0 }));
-        const a = NET.forward(NET.encode(s, me, est(), vw.turn), netModel())[0];
+        const s = sampleWorld(vw, me, B, rng), R = s.players[me].res, look = readBoard(s);
+        const a = chances(s, me, allKnown(s), vw.turn, look)[0];
         for (let r = 0; r < 5; r++) R[r] += get[r] - give[r];
-        t += NET.forward(NET.encode(s, me, est(), vw.turn), netModel())[0] - a;
+        t += chances(s, me, allKnown(s), vw.turn, look)[0] - a;
       }
       return t / 2;
     }
@@ -656,7 +663,7 @@
     // seats that aren't 'expert' play Hard (so one module can run a whole test table).
     function choose(st, p, rng, ctx) {
       if (st.players[p].level !== 'expert' && !(ctx && ctx.force)) return AI.choose(st, p, rng);
-      const vw = Array.isArray(st.deck) ? AD.seatView(st, p) : st;
+      const vw = Array.isArray(st.deck) ? AD.seatView({ ...st, hist: undefined, histVp: undefined }, p) : st; // the chart history is never read here: don't copy it
       return decide(vw, p, rng, ctx);
     }
     // a computer with fixed knobs (arena table entries "js/expert.js:expert:b48/s0/neutral")
