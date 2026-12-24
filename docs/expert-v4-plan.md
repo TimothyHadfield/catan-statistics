@@ -79,6 +79,10 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
 
 **Loss map result (19 of 20 parts, 76 games, 1,032 decisions):** opening towns 6.15 win points per decision (4.47-7.83); trade offers 0.82 (0.20-1.43); no clear loss in robber, knight, setup roads, discards, builds or answers. **Fix being tested:** `su3/su6/su12/su25` = opening towns and roads judged by playing that many rounds on with real dice (runs `v5a-*`, seed 406, vs 3 v3.15, with v4.0 itself as the base).
 
+**Result (4,000 games each, vs 3 v3.15, seed 406): no gain.** v4.0 41.6% (40.1-43.1), `su3` 40.9%, `su6` 41.8%, `su12` 40.9%, `su25` 36.9% (35.4-38.4, worse). *Reasoned:* the fast rule in the lines is too crude to judge an opening; dropped.
+**Final loss map (80 games, 1,087 decisions):** towns 6.17 (4.54-7.80), split into **first town 8.9 +-2.6 (n=83)** and second town 3.3 +-1.7 (n=77); offers 0.69 (0.09-1.28); the rest no clear loss. On the first town v4.0's pick is no better on average than the simple ranking's top other spot (0.0 +-3.3).
+**Is the opening loss real in the arena?** `suj` = towns picked by 480 whole games of the old fast search (~3 min a move, never for the site), runs `v5b-suj` and `v5b-base` (1,200 games each, seed 407). If it wins by 4+ points: teach the net openings (training positions from many different openings, not only its own picks). If not: the loss map's opening number is an artefact of its playouts, go to phase 3 as planned.
+
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
 - 2026-12-15 · Experts never gang up on the human. $0. Free Actions.
