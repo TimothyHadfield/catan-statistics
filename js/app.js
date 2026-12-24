@@ -43,10 +43,10 @@ const BN = window.CatanBench, RV = window.CatanReview || null;
 const YARD = Object.assign({}, window.CatanBenchYard || {}, window.CatanBenchData ? { hard: window.CatanBenchData } : {});
 const yardOf = lv => YARD[lv] || null;
 const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
-const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag({}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
+const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
-// The worker loads the same scripts; keep these versions in step with index.html (ai 5.1 = ai.js with Hard's parts exported).
-const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=2&engine=12&ai=5.1&adapter=5&weights=3&net=1&netw=15&expert=18';
+// The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported).
+const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=2&engine=13&ai=5.2&adapter=5&weights=4&net=2&netw=16&expert=19';
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, AI, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
@@ -1839,7 +1839,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL('tracker.html?v=16', location.href).href); } return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL('tracker.html?v=17', location.href).href); } return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }

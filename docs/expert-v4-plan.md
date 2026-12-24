@@ -4,7 +4,76 @@
 > **Also (same chat):** "if we required it to think for a second or something like that, do you think it's results would increase dramatically?" · "What can prevent it from happening in the future so we actually make the optimal route to producing the best AI?"
 > **Instruction:** think and plan. Nothing to be built until he says go.
 
-**Status:** NOTHING IS BUILT · reviewed once by plan-reviewer 12-23 ("build after fixes"; its fixes are folded in) · Builds on `docs/expert-computer-plan.md` (its ship rule, compute rules and "Not doing" list still apply unless changed here).
+**Status:** PHASE 1 DONE (v4.0, 2026-12-24); phases 2-4 next, authorized · reviewed once by plan-reviewer 12-23 ("build after fixes"; its fixes are folded in) · Builds on `docs/expert-computer-plan.md` (its ship rule, compute rules and "Not doing" list still apply unless changed here).
+
+## PROGRESS (branch `expert-v4`, started 2026-12-23 on Tim's "alright you're free to go. continue working until the catan is at 100%")
+Also Tim, same night: "alright try to speed it up as much as you can without compromising anything." → up to 20 Actions jobs at once (the "6 jobs" cap below is ~~superseded~~), at most 2 agents.
+
+**Speedup (branch `expert-fast`, merged into `expert-v4`):** same moves bit for bit, all-Expert games ~10x faster (4.5 → ~48 games/min, one laptop process, *measured* by the builder; I replayed 2 games against the 4628dc1 code: identical). Check after any search edit: `tools/speed-check.js`. When it goes to main, bump `?v=` of engine, ai, weights, expert-net and expert together.
+
+**Phase 0 results** (*measured*; arena vs 3 v3.15, seed 401; `docs/strength` reports not copied yet)
+| Switch | Win rate (95%) | Games |
+|---|---|---|
+| `income` (n-1 rolls) | 23.9% (22.6-25.3) | 4,000 |
+| `nb75` | 24.9% (23.5-26.2) | 4,000 |
+| `netrob` | 26.3% (24.9-27.6) | 4,000 |
+| real dice, half Hard's formula (`b72/roll`) | 25.6% (23.7-27.6) | 2,000 |
+| real dice, net alone (`b72/rollpure`) | 27.3% (25.3-29.2) | 2,000 |
+| **real dice, net alone, my turn finishes in the line** (`b72/rollpure/rollgo` = `rg`) | **29.3% (27.3-31.3)** | 2,000 |
+
+Paired spread per line: median 2.4 points (the plan guessed 5), 0.7 ms a line after the speedup (`tools/v4/probe.js`). So the feasibility check passed and phase 1 is on: Hard's formula was holding the search back once the dice were real. Dropped: `income`, `nb75`.
+
+**Phase 1, round 2 (seed 402, 4,000 games each, runs `arena-run/v4b-*`):** `rg` again, 288 lines, 8 plans (`t8`), two rounds (`r2`), robber (`rob`), cards (`dev`), knight before the roll (`kn`). Tools: `tools/v4/arun.ps1`, `wait.ps1`, `ares.ps1`.
+| Switch (on top of `rg`) | Win rate vs 3 v3.15 (95%) | Verdict |
+|---|---|---|
+| none | 29.3% (27.9-30.7) | confirms phase 0 |
+| 288 lines | 29.5% (28.1-30.9) | flat |
+| `t8` | 30.2% (28.8-31.6) | keep |
+| `rob` | 30.2% (28.8-31.6) | keep |
+| **`dev`** | **31.3% (29.8-32.7)** | keep |
+| `kn` | 28.1% (26.8-29.6) | dropped |
+| `r2` (two rounds) | 26.3% (24.9-27.7) | dropped, worse |
+
+**Phase 1, round 3 (seed 403, 4,000 games each, runs `v4c-*`):** `all` = `rg` + `t8` + `rob` + `dev`.
+| Version | Win rate vs 3 v3.15 (95%) |
+|---|---|
+| `b120/all` | 35.1% (33.6-36.6) |
+| `b240/all` | 35.3% (33.8-36.8) |
+| `b120/all/disc` (discards searched) | 35.7% (34.2-37.2) |
+| `b120/all/r0` (no dice) | 33.1% (31.7-34.6) |
+| `b180/all/t12` | 36.1% (34.6-37.6) |
+
+All pass the go-on rule (27%). `disc`, `t12` and 240 lines are within noise of `all`.
+
+**Phase 1, round 4 (seed 404, 4,000 games each, runs `v4d-*`):** base = `b180/all/disc/t12`; plus `sh` (plans halved in stages, more lines on the good ones), `ph` (every seat builds by Hard's evaluation in the lines, b120 with `sh`), `tr` (trades judged by the look-ahead). Picking the best of several is biased upwards, so the winner is confirmed on a new seed in the gates.
+| Version | Win rate vs 3 v3.15 (95%) | Verdict |
+|---|---|---|
+| base `b180/all/disc/t12` | 36.4% (34.9-37.9) | |
+| `sh` | 37.5% (36.0-39.0) | within noise of base; tried again with `tr` |
+| `sh/ph` (b120) | 36.4% (35.0-38.0) | dropped: slower, no gain |
+| **`tr`** | **40.0% (38.4-41.5)** | keep |
+
+**Phase 1, round 5 (seed 405, 4,000 games each, runs `v4e-*`):** base + `tr`; base + `sh/tr`; the same with 360 lines.
+| Version | Win rate vs 3 v3.15 (95%) |
+|---|---|
+| `tr` | 40.7% (39.2-42.2) |
+| **`sh/tr`** | **41.3% (39.7-42.8)** |
+| `sh/tr`, 360 lines | 40.8% (39.3-42.3) |
+
+**Candidate = `b180/all/disc/t12/sh/tr`.** More lines don't help; `sh` is within noise but never behind. **Full gates (seed 500, runs `v4-g1-*`, `tools/v4/gates.ps1 -Knobs b180/all/disc/t12/sh/tr -Tag g1`), 12-24:**
+| Gate | Result (95%) | Games |
+|---|---|---|
+| vs 3 v3.15 | **40.3% (39.3-41.4)** | 8,000 |
+| vs 3 Hard | **70.0% (68.6-71.4)** | 4,000 |
+| real table: 1 Hard vs 3 candidates (Hard's share, lower is better) | **10.9% (9.7-12.4)** | 2,000 |
+| vs 3 v3.10 | 41.7% (40.2-43.2) | 4,000 |
+| 3 players, vs 2 Hard | 71.0% (69.4-72.6) | 3,000 |
+| friendly robber, vs 3 Hard | 68.0% (65.9-70.0) | 2,000 |
+| exploiters' own share vs 3 candidates: spammer / robber-hater (its target) / hoarder | 7.8% / 9.3% (19.4%) / 2.8% | 2,000 each |
+
+**All nine pass → v4.0 ships. PHASE 1 DONE.** Next: phase 2 (loss map), then phase 3 (retrain with v4.0 as the teacher, rules as inputs).
+
+Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms in two games, slowest 865 ms. Release prepared on branch `expert-v4-ship` as **v4.0**.
 
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.

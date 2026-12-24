@@ -31,7 +31,6 @@
 
   function make(E, AI, W) {
     const H = AI && AI._x;
-    const cnt = a => (typeof a === 'number' ? a : (a ? (a.reduce ? a.reduce((x, y) => x + (typeof y === 'number' ? y : 1), 0) : a.length) : 0));
     const devN = d => (typeof d === 'number' ? d : (d ? d.length : 0));
     const handN = r => (typeof r === 'number' ? r : r[0] + r[1] + r[2] + r[3] + r[4]);
     const Wt = () => W || root.TrackerWeights;
@@ -39,74 +38,81 @@
     // which tables the net knows: 3-4 players, base board, 10 points (other tables keep Expert v1's score)
     function covers(st) { const n = st.players.length; return (n === 3 || n === 4) && !(st.rules && st.rules.big) && E.geo(st).V.length === NV && (!st.rules || !st.rules.vp || st.rules.vp === 10); }
 
+    // the inputs that depend on the board alone (tiles, numbers, harbours), kept for the last board (AI's boardOf compares contents)
+    let kept = null;
+    function boardPart(B) {
+      if (kept && kept.B === B) return kept;
+      const TW = Wt(), totals = TW.totals(B.res.map((r, h) => ({ resource: E.RES[r], number: B.num[h] }))), wb = TW.weights(totals);
+      const tRes = new Uint8Array(NT), tNum = new Uint8Array(NT), port = new Uint8Array(NV);
+      for (let h = 0; h < NT; h++) { tRes[h] = B.res[h] < 0 ? 5 : B.res[h]; tNum[h] = Math.max(0, Math.min(12, B.num[h] | 0)); }
+      for (let i = 0; i < B.portE.length; i++) { const c = PORTCODE[B.portT[i]] || 0; for (const v of B.g.E[B.portE[i]].v) port[v] = c; }
+      kept = { B, tRes, tNum, port, totals: E.RES.map(r => totals[r]), wb: E.RES.map(r => wb[r]), spot: Float32Array.from(B.spot) };
+      return kept;
+    }
+
+    const blank = n => ({ n, tRes: new Uint8Array(NT), tNum: new Uint8Array(NT), robber: -1, port: new Uint8Array(NV),
+      vRel: new Uint8Array(NV), vLvl: new Uint8Array(NV), eRel: new Uint8Array(NE), F: new Float32Array(n * NF), G: new Float32Array(NG) });
+
     // st = a seat view (or a sampled world) as seen from me; turnSeat = whose turn it is (default st.turn)
-    function encode(st, me, est, turnSeat) {
-      const n = st.players.length, g = E.geo(st), TW = Wt();
+    // Speed only: look = AI._x.look(st) if the caller already has it; into = an old record of the same n to overwrite.
+    function encode(st, me, est, turnSeat, look, into) {
+      const n = st.players.length, L = look || H.look(st), BP = boardPart(L.B), TW = Wt();
       const rel = q => (q - me + n) % n;
       const ts = turnSeat == null ? st.turn : turnSeat, first = st.order ? st.order[0] : 0;
-      const rec = { n, tRes: new Uint8Array(NT), tNum: new Uint8Array(NT), robber: st.robber, port: new Uint8Array(NV),
-        vRel: new Uint8Array(NV).fill(255), vLvl: new Uint8Array(NV), eRel: new Uint8Array(NE).fill(255), F: new Float32Array(n * NF), G: new Float32Array(NG) };
-      for (let h = 0; h < NT; h++) { rec.tRes[h] = st.hexRes[h] < 0 ? 5 : st.hexRes[h]; rec.tNum[h] = Math.max(0, Math.min(12, st.hexNum[h] | 0)); }
-      for (const pt of st.ports) { const c = PORTCODE[pt.type] || 0; for (const v of g.E[pt.e].v) rec.port[v] = c; }
-      for (let v = 0; v < NV; v++) if (st.vOwner[v] >= 0) { rec.vRel[v] = rel(st.vOwner[v]); rec.vLvl[v] = st.vLevel[v]; }
-      for (let e = 0; e < NE; e++) if (st.eOwner[e] >= 0) rec.eRel[e] = rel(st.eOwner[e]);
-      const G = rec.G;
+      const rec = into && into.n === n ? into : blank(n);
+      rec.robber = st.robber;
+      rec.tRes.set(BP.tRes); rec.tNum.set(BP.tNum); rec.port.set(BP.port);
+      for (let v = 0; v < NV; v++) { const o = st.vOwner[v]; if (o >= 0) { rec.vRel[v] = rel(o); rec.vLvl[v] = st.vLevel[v]; } else { rec.vRel[v] = 255; rec.vLvl[v] = 0; } }
+      for (let e = 0; e < NE; e++) { const o = st.eOwner[e]; rec.eRel[e] = o >= 0 ? rel(o) : 255; }
+      const G = rec.G, F = rec.F; F.fill(0);
       G[0] = n === 3 ? 1 : 0; G[1] = n === 4 ? 1 : 0;
       for (let r = 0; r < 5; r++) G[2 + r] = st.bank[r] / 19;
       G[7] = (Array.isArray(st.deck) ? st.deck.length : st.deck) / 25; G[8] = (st.turns || 0) / 100; G[9] = st.rules && st.rules.friendly ? 1 : 0;
 
-      // what me sees of each player: others' hands and dev cards as counts only (so Hard's evalX reads the same
-      // thing in a real seat view and in a sampled world)
-      const seen = Object.assign({}, st, { players: st.players.map((P, q) => (q === me ? P : Object.assign({}, P, { res: handN(P.res), dev: devN(P.dev), vpCards: 0 }))) });
-      const wHard = AI.weights(st, 'hard');
-      const board = TW.totals(st.hexRes.map((r, h) => ({ resource: E.RES[r], number: st.hexNum[h] })));
-      const wb = TW.weights(board);
+      const wHard = L.B.w, { spot, wb } = BP, { T, res, pip } = L.B;
       // open corners (nobody can build next to them yet) for "Mine"
-      const openD = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }, spot = new Float32Array(NV), open = new Uint8Array(NV);
-      for (let v = 0; v < NV; v++) {
-        let sp = 0;
-        for (const h of g.V[v].hexes) { const r = st.hexRes[h]; if (r >= 0) sp += E.pips(st.hexNum[h]) * wHard[r]; }
-        spot[v] = sp;
-        if (E.farEnough(st, v)) { open[v] = 1; for (const h of g.V[v].hexes) { const r = st.hexRes[h]; if (r >= 0) openD[E.RES[r]] += E.pips(st.hexNum[h]); } }
-      }
-      let maxRoad = [], maxKn = [];
-      for (let q = 0; q < n; q++) { maxRoad.push((st.roadLen && st.roadLen[q]) || 0); maxKn.push(st.players[q].knights || 0); }
+      const openD = [0, 0, 0, 0, 0];
+      for (let i = 0; i < L.nOpen; i++) { const a = L.open[i] * T.W; for (let j = a; j < a + T.W; j++) { const h = T.hexes[j]; if (h < 0) break; const r = res[h]; if (r >= 0) openD[r] += pip[h]; } }
+      const roadLen = [], knights = [];
+      for (let q = 0; q < n; q++) { roadLen.push((st.roadLen && st.roadLen[q]) || 0); knights.push(st.players[q].knights || 0); }
+      const own = [0, 0, 0, 0, 0], best = [0, 0, 0, 0], parts = { vp: 0, prod: 0, grow: 0, hand: 0 };
       for (let q = 0; q < n; q++) {
-        const k = rel(q), P = st.players[q], o = k * NF, F = rec.F;
+        const k = rel(q), P = st.players[q], o = k * NF, hand = handN(P.res);
         F[o] = q === me ? 1 : 0;
         F[o + 1 + ((q - ts + n) % n)] = 1;
         F[o + 5 + ((q - first + n) % n)] = 1;
-        F[o + 9] = E.publicVP(st, q) / 10; F[o + 10] = handN(P.res) / 10; F[o + 11] = devN(P.dev) / 5; F[o + 12] = (P.knights || 0) / 5;
-        F[o + 13] = maxRoad[q] / 10; F[o + 14] = st.longest && st.longest.p === q ? 1 : 0; F[o + 15] = st.army && st.army.p === q ? 1 : 0;
-        F[o + 16] = E.settlesLeft(st, q) / 5; F[o + 17] = E.citiesLeft(st, q) / 4; F[o + 18] = E.roadsLeft(st, q) / 15;
+        F[o + 9] = L.vp[q] / 10; F[o + 10] = hand / 10; F[o + 11] = devN(P.dev) / 5; F[o + 12] = (P.knights || 0) / 5;
+        F[o + 13] = roadLen[q] / 10; F[o + 14] = st.longest && st.longest.p === q ? 1 : 0; F[o + 15] = st.army && st.army.p === q ? 1 : 0;
+        const settles = E.PIECES.settle - L.towns[q];
+        F[o + 16] = settles / 5; F[o + 17] = (E.PIECES.city - L.cities[q]) / 4; F[o + 18] = (E.PIECES.road - L.roads[q]) / 15;
         if (q === me) {
           F[o + 19] = (P.vpCards || 0) / 2;
           for (let r = 0; r < 5; r++) F[o + 20 + r] = P.res[r] / 5;
           if (Array.isArray(P.dev)) for (const c of P.dev) { const i = 'KRPM'.indexOf(c); if (i >= 0) F[o + 25 + i] += 1 / 2; }
         }
         // ---- derived inputs
-        const d = o + NR;
-        const pr = AI.prodOf(st, q), own = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+        const d = o + NR, q5 = q * 5, prod = L.prod;
         let pt = 0, wt = 0;
-        for (let r = 0; r < 5; r++) { F[d + r] = pr[r] / 10; pt += pr[r]; const x = pr[r] * wb[E.RES[r]]; F[d + 6 + r] = x / 10; wt += x; }
+        for (let r = 0; r < 5; r++) { const y = prod[q5 + r]; F[d + r] = y / 10; pt += y; const x = y * wb[r]; F[d + 6 + r] = x / 10; wt += x; own[r] = L.own[q5 + r]; }
         F[d + 5] = pt / 20; F[d + 11] = wt / 20;
-        st.vOwner.forEach((ow, v) => { if (ow !== q) return; for (const h of g.V[v].hexes) { const r = st.hexRes[h]; if (r >= 0) own[E.RES[r]] += E.pips(st.hexNum[h]) * st.vLevel[v]; } });
-        const mw = TW.personal(own, openD, board);
-        let mt = 0; for (let r = 0; r < 5; r++) { const m = mw[E.RES[r]]; F[d + 12 + r] = m; mt += pr[r] * m; }
+        const mw = TW.personal5(own, openD, BP.totals);
+        let mt = 0; for (let r = 0; r < 5; r++) { F[d + 12 + r] = mw[r]; mt += prod[q5 + r] * mw[r]; }
         F[d + 17] = mt / 20;
-        for (let r = 0; r < 5; r++) F[d + 18 + r] = 2 / E.rate(st, q, r);
-        const dist = H.distFrom(st, x => x === q), best = [0, 0, 0, 0];
-        let nOpen = 0;
-        for (let v = 0; v < NV; v++) { if (!open[v] || dist[v] > 3) continue; if (spot[v] > best[dist[v]]) best[dist[v]] = spot[v]; if (dist[v] <= 2) nOpen++; }
+        const ports = L.ports[q]; // bit r = a 2:1 harbour of r, bit 5 = a 3:1
+        for (let r = 0; r < 5; r++) F[d + 18 + r] = 2 / ((ports >> r) & 1 ? 2 : ports & 32 ? 3 : 4);
+        let nOpen = 0; best[0] = best[1] = best[2] = best[3] = 0;
+        for (let i = 0; i < L.nOpen; i++) { const v = L.open[i], x = L.near[q * NV + v]; if (x > 3) continue; if (spot[v] > best[x]) best[x] = spot[v]; if (x <= 2) nOpen++; }
         for (let i = 0; i < 4; i++) F[d + 23 + i] = best[i] / 15;
-        F[d + 27] = nOpen / 10; F[d + 28] = (E.settlesLeft(st, q) > 0 ? E.legalSettles(st, q).length : 0) / 5;
-        let or = 0, ok = 0; for (let x = 0; x < n; x++) if (x !== q) { or = Math.max(or, maxRoad[x]); ok = Math.max(ok, maxKn[x]); }
-        F[d + 29] = (maxRoad[q] - or) / 5; F[d + 30] = (maxKn[q] - ok) / 3;
-        const parts = {}, ev = H.evalX(seen, q, wHard, { endTurn: true, parts });
+        F[d + 27] = nOpen / 10; F[d + 28] = (settles > 0 ? L.spots[q] : 0) / 5;
+        let or = 0, ok = 0; for (let x = 0; x < n; x++) if (x !== q) { or = Math.max(or, roadLen[x]); ok = Math.max(ok, knights[x]); }
+        F[d + 29] = (roadLen[q] - or) / 5; F[d + 30] = (knights[q] - ok) / 3;
+        // Hard's evalX as me sees each player: the others' hands and dev cards are hidden (hide), so a real seat view and a sampled world read the same
+        parts.prod = parts.grow = parts.hand = 0;
+        const ev = H.evalX(st, q, wHard, { endTurn: true, parts, look: L, hide: q !== me });
         F[d + 31] = ev / 100; F[d + 32] = (parts.prod || 0) / 50; F[d + 33] = (parts.grow || 0) / 50; F[d + 34] = (parts.hand || 0) / 20;
-        const es = q === me ? { k: P.res, u: 0 } : (est && est[q]) || { k: [0, 0, 0, 0, 0], u: handN(P.res) };
-        for (let r = 0; r < 5; r++) F[d + 35 + r] = es.k[r] / 5;
-        F[d + 40] = es.u / 5;
+        if (q === me) for (let r = 0; r < 5; r++) F[d + 35 + r] = P.res[r] / 5; // my own hand: all known
+        else if (est && est[q]) { const es = est[q]; for (let r = 0; r < 5; r++) F[d + 35 + r] = es.k[r] / 5; F[d + 40] = es.u / 5; }
+        else F[d + 40] = hand / 5;
       }
       return rec;
     }
@@ -135,43 +141,128 @@
     }
     return Object.assign({}, file.meta, { t });
   }
+  // The weights laid out for forward(): one list of first-layer columns (H1 numbers each: ownership, then per-player
+  // numbers, then table numbers) and the second and third layers turned so that each INPUT's weights are a column too.
+  // Adding columns, eight at a time, gives every unit exactly the same additions in the same order as the plain sum
+  // over its inputs (floating-point sums depend on the order), and an input of 0 can be left out.
+  const PREP = new WeakMap(); let lastM = null, lastP = null;
+  function prep(M) {
+    if (M === lastM) return lastP;
+    let p = PREP.get(M);
+    if (!p) {
+      const { h1: H1, h2: H2, h3: H3, nf } = M, t = M.t, first = new Float32Array((NOWN + nf + NG) * H1);
+      first.set(t.wo.subarray(0, NOWN * H1), 0); first.set(t.wf.subarray(0, nf * H1), NOWN * H1); first.set(t.wg.subarray(0, NG * H1), (NOWN + nf) * H1);
+      const turn = (w, rows, cols) => { const a = new Float32Array(rows * cols); for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) a[j * rows + i] = w[i * cols + j]; return a; };
+      const most = Math.max(NV + NE + nf, H1) + 8;
+      p = { first, second: turn(t.w2, H2, H1), third: turn(t.w3, H3, 2 * H2), at: new Int32Array(most), by: new Float64Array(most),
+        a: new Float64Array(H1), S: new Float64Array(H1), z: new Float64Array(H3), c: new Float64Array(H2), hs: [0, 1, 2, 3].map(() => new Float64Array(H2)),
+        tRes: new Uint8Array(NT), tNum: new Uint8Array(NT), port: new Uint8Array(NV), base: null, baseId: null, memo: newMemo(H2) };
+      PREP.set(M, p);
+    }
+    lastM = M; lastP = p; return p;
+  }
+  // out[j] += by[0] * W[at[0] + j], then by[1] * W[at[1] + j], ... for m columns of H numbers
+  function addColumns(out, H, W, at, by, m) {
+    let i = 0;
+    for (; i + 8 <= m; i += 8) {
+      const a = at[i], b = at[i + 1], c = at[i + 2], d = at[i + 3], e = at[i + 4], f = at[i + 5], g = at[i + 6], h = at[i + 7];
+      const A = by[i], B = by[i + 1], C = by[i + 2], D = by[i + 3], E = by[i + 4], F = by[i + 5], G = by[i + 6], I = by[i + 7];
+      for (let j = 0; j < H; j++) out[j] = out[j] + A * W[a + j] + B * W[b + j] + C * W[c + j] + D * W[d + j] + E * W[e + j] + F * W[f + j] + G * W[g + j] + I * W[h + j];
+    }
+    for (; i < m; i++) { const a = at[i], A = by[i]; for (let j = 0; j < H; j++) out[j] += A * W[a + j]; }
+  }
+  const same = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  // the first layer's sum over tiles, robber and harbours: the same all game, so kept per robber tile for the last board
+  function boardSum(rec, M, P) {
+    if (!P.base || !same(rec.tRes, P.tRes) || !same(rec.tNum, P.tNum) || !same(rec.port, P.port)) { P.tRes.set(rec.tRes); P.tNum.set(rec.tNum); P.port.set(rec.port); P.base = new Array(NT).fill(null); P.baseId = new Array(NT).fill(0); }
+    if (P.base[rec.robber]) return P.base[rec.robber];
+    const H1 = M.h1, t = M.t, S = new Float64Array(H1);
+    for (let j = 0; j < H1; j++) S[j] = t.b1[j];
+    const addCol = col => { const o = col * H1; for (let j = 0; j < H1; j++) S[j] += t.ws[o + j]; };
+    for (let h = 0; h < NT; h++) { addCol(C_TRES + h * 6 + rec.tRes[h]); addCol(C_TNUM + h * 13 + rec.tNum[h]); }
+    addCol(C_ROB + rec.robber);
+    for (let v = 0; v < NV; v++) if (rec.port[v]) addCol(C_PORT + v * 6 + rec.port[v] - 1);
+    P.base[rec.robber] = S; P.baseId[rec.robber] = ++P.memo.serial; return S;
+  }
+
+  // While thinking about one move the same player rows come back again and again (4 of 5: the same table, only one hand
+  // changed). So the last results are remembered: a position (who owns what, table numbers, board) gets a number, a
+  // row = position number + that player's inputs, a table = its rows. Nothing is trusted to a hash: every remembered
+  // input is compared bit for bit before its result is used again.
+  const POSN = 32, ROWN = 512, OWNW = (NV + NV + NE) / 4, POSW = OWNW + NG + 1; // positions, rows kept; words per position
+  function newMemo(H2) {
+    const pos = new Uint32Array(POSW);
+    return { serial: 0, pos, own: new Uint8Array(pos.buffer, 0, OWNW * 4), num: new Float32Array(pos.buffer, OWNW * 4, NG),
+      posKeys: new Uint32Array(POSN * POSW), posHash: new Int32Array(POSN), posId: new Float64Array(POSN), posNext: 0,
+      rowKeys: new Uint32Array(ROWN * NF), rowPos: new Float64Array(ROWN), rowId: new Float64Array(ROWN), rowH: new Float64Array(ROWN * H2),
+      ids: new Float64Array(4), outKeys: new Float64Array(ROWN * 4), outs: new Float64Array(ROWN * 4) };
+  }
+  const mix = (h, x) => { h = Math.imul(h ^ x, 0x9e3779b1); return h ^ (h >>> 15); };
+  function sameWords(a, i, b, j, n) { for (let k = 0; k < n; k++) if (a[i + k] !== b[j + k]) return false; return true; }
+  function positionId(rec, baseId, Y) {
+    const w = Y.pos; Y.own.set(rec.vRel, 0); Y.own.set(rec.vLvl, NV); Y.own.set(rec.eRel, 2 * NV); Y.num.set(rec.G); w[POSW - 1] = baseId;
+    let h = 0; for (let i = 0; i < POSW; i++) h = mix(h, w[i]);
+    for (let i = 0; i < POSN; i++) if (Y.posId[i] && Y.posHash[i] === h && sameWords(Y.posKeys, i * POSW, w, 0, POSW)) return Y.posId[i];
+    const i = Y.posNext; Y.posNext = (i + 1) % POSN;
+    Y.posKeys.set(w, i * POSW); Y.posHash[i] = h; return Y.posId[i] = ++Y.serial;
+  }
   // rec -> chances (Float64Array, entry k = relative seat k)
   function forward(rec, M) {
-    const { h1: H1, h2: H2, h3: H3 } = M, nf = M.nf, t = M.t, n = rec.n;
-    const S = new Float64Array(H1);
-    for (let j = 0; j < H1; j++) S[j] = t.b1[j];
-    const addCol = (Wm, col) => { const o = col * H1; for (let j = 0; j < H1; j++) S[j] += Wm[o + j]; };
-    for (let h = 0; h < NT; h++) { addCol(t.ws, C_TRES + h * 6 + rec.tRes[h]); addCol(t.ws, C_TNUM + h * 13 + rec.tNum[h]); }
-    addCol(t.ws, C_ROB + rec.robber);
-    for (let v = 0; v < NV; v++) if (rec.port[v]) addCol(t.ws, C_PORT + v * 6 + rec.port[v] - 1);
-    for (let i = 0; i < NG; i++) { const x = rec.G[i]; if (x) { const o = i * H1; for (let j = 0; j < H1; j++) S[j] += x * t.wg[o + j]; } }
-    const hs = [];
+    const { h1: H1, h2: H2, h3: H3 } = M, nf = M.nf, t = M.t, n = rec.n, P = prep(M);
+    const { first, second, third, at, by, a, S, z, c, hs } = P, { vRel, vLvl, eRel, F, G } = rec;
+    const base = boardSum(rec, M, P), Y = P.memo, id = positionId(rec, P.baseId[rec.robber], Y), ids = Y.ids, bits = new Uint32Array(F.buffer, F.byteOffset, n * NF);
+    let m = 0, summed = false, hash = 0;
+    ids[3] = 0;
     for (let k = 0; k < n; k++) {
-      const a = Float64Array.from(S);
-      const add = col => { const o = col * H1; for (let j = 0; j < H1; j++) a[j] += t.wo[o + j]; };
-      for (let v = 0; v < NV; v++) if (rec.vRel[v] !== 255) add(O_V + v * 4 + (rec.vRel[v] === k ? 0 : 2) + rec.vLvl[v] - 1);
-      for (let e = 0; e < NE; e++) if (rec.eRel[e] !== 255) add(O_E + e * 2 + (rec.eRel[e] === k ? 0 : 1));
-      for (let i = 0; i < nf; i++) { const x = rec.F[k * NF + i]; if (x) { const o = i * H1; for (let j = 0; j < H1; j++) a[j] += x * t.wf[o + j]; } }
-      for (let j = 0; j < H1; j++) if (a[j] < 0) a[j] = 0;
-      const h = new Float64Array(H2);
-      for (let i = 0; i < H2; i++) { let s = t.b2[i]; const o = i * H1; for (let j = 0; j < H1; j++) s += t.w2[o + j] * a[j]; h[i] = s > 0 ? s : 0; }
-      hs.push(h);
+      let x = mix(k, id); for (let i = k * NF; i < k * NF + NF; i++) x = mix(x, bits[i]);
+      const slot = x & (ROWN - 1), h = hs[k], from = slot * H2;
+      if (Y.rowPos[slot] === id * 4 + k && sameWords(Y.rowKeys, slot * NF, bits, k * NF, NF)) {
+        for (let i = 0; i < H2; i++) h[i] = Y.rowH[from + i];
+        ids[k] = Y.rowId[slot]; hash = mix(hash, ids[k]); continue;
+      }
+      if (!summed) { // the part all players share
+        summed = true; S.set(base); m = 0;
+        for (let i = 0; i < NG; i++) if (G[i]) { at[m] = (NOWN + nf + i) * H1; by[m++] = G[i]; }
+        addColumns(S, H1, first, at, by, m);
+      }
+      m = 0;
+      for (let v = 0; v < NV; v++) if (vRel[v] !== 255) { at[m] = (O_V + v * 4 + (vRel[v] === k ? 0 : 2) + vLvl[v] - 1) * H1; by[m++] = 1; }
+      for (let e = 0; e < NE; e++) if (eRel[e] !== 255) { at[m] = (O_E + e * 2 + (eRel[e] === k ? 0 : 1)) * H1; by[m++] = 1; }
+      for (let i = 0; i < nf; i++) { const x = F[k * NF + i]; if (x) { at[m] = (NOWN + i) * H1; by[m++] = x; } }
+      a.set(S); addColumns(a, H1, first, at, by, m);
+      m = 0;
+      for (let j = 0; j < H1; j++) if (a[j] > 0) { at[m] = j * H2; by[m++] = a[j]; }
+      for (let i = 0; i < H2; i++) h[i] = t.b2[i];
+      addColumns(h, H2, second, at, by, m);
+      for (let i = 0; i < H2; i++) { if (!(h[i] > 0)) h[i] = 0; Y.rowH[from + i] = h[i]; }
+      for (let i = 0; i < NF; i++) Y.rowKeys[slot * NF + i] = bits[k * NF + i];
+      Y.rowPos[slot] = id * 4 + k; ids[k] = Y.rowId[slot] = ++Y.serial; hash = mix(hash, ids[k]);
     }
+    const out = new Float64Array(n), kept = (hash & (ROWN - 1)) * 4;
+    if (Y.outKeys[kept] === ids[0] && Y.outKeys[kept + 1] === ids[1] && Y.outKeys[kept + 2] === ids[2] && Y.outKeys[kept + 3] === ids[3]) { for (let k = 0; k < n; k++) out[k] = Y.outs[kept + k]; return out; }
     const sc = new Float64Array(n);
     for (let k = 0; k < n; k++) {
-      const c = new Float64Array(H2);
-      for (let q = 0; q < n; q++) if (q !== k) for (let i = 0; i < H2; i++) c[i] += hs[q][i] / (n - 1);
-      let s = t.b4[0];
-      for (let i = 0; i < H3; i++) {
-        let z = t.b3[i]; const o = i * 2 * H2;
-        for (let j = 0; j < H2; j++) z += t.w3[o + j] * hs[k][j] + t.w3[o + H2 + j] * c[j];
-        if (z > 0) s += t.w4[i] * z;
+      const hk = hs[k];
+      c.fill(0);
+      for (let q = 0; q < n; q++) if (q !== k) { const hq = hs[q]; for (let i = 0; i < H2; i++) c[i] += hq[i] / (n - 1); }
+      for (let i = 0; i < H3; i++) z[i] = t.b3[i];
+      m = 0; for (let j = 0; j < H2; j++) if (hk[j] || c[j]) at[m++] = j;
+      let i = 0;
+      for (; i + 4 <= m; i += 4) { // four inputs at a time; each adds (own weight x own + others' weight x others' mean)
+        const j0 = at[i], j1 = at[i + 1], j2 = at[i + 2], j3 = at[i + 3], x0 = hk[j0], x1 = hk[j1], x2 = hk[j2], x3 = hk[j3], y0 = c[j0], y1 = c[j1], y2 = c[j2], y3 = c[j3];
+        const a0 = j0 * H3, a1 = j1 * H3, a2 = j2 * H3, a3 = j3 * H3, b0 = a0 + H2 * H3, b1 = a1 + H2 * H3, b2 = a2 + H2 * H3, b3 = a3 + H2 * H3;
+        for (let r = 0; r < H3; r++) z[r] = z[r] + (third[a0 + r] * x0 + third[b0 + r] * y0) + (third[a1 + r] * x1 + third[b1 + r] * y1) + (third[a2 + r] * x2 + third[b2 + r] * y2) + (third[a3 + r] * x3 + third[b3 + r] * y3);
       }
+      for (; i < m; i++) { const j = at[i], x = hk[j], y = c[j], o = j * H3, u = o + H2 * H3; for (let r = 0; r < H3; r++) z[r] += third[o + r] * x + third[u + r] * y; }
+      let s = t.b4[0];
+      for (let r = 0; r < H3; r++) if (z[r] > 0) s += t.w4[r] * z[r];
       sc[k] = s;
     }
     let mx = -Infinity; for (let k = 0; k < n; k++) mx = Math.max(mx, sc[k]);
-    let tot = 0; const out = new Float64Array(n); for (let k = 0; k < n; k++) { out[k] = Math.exp(sc[k] - mx); tot += out[k]; }
+    let tot = 0; for (let k = 0; k < n; k++) { out[k] = Math.exp(sc[k] - mx); tot += out[k]; }
     for (let k = 0; k < n; k++) out[k] /= tot;
+    for (let k = 0; k < n; k++) Y.outs[kept + k] = out[k];
+    for (let k = 0; k < 4; k++) Y.outKeys[kept + k] = ids[k];
     return out;
   }
 

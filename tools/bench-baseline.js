@@ -21,7 +21,7 @@ function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = 
 // the build tag the page writes (js/app.js benchBuild): <level>@<ai.js ?v= in index.html>; Expert: its own tag
 function build(id) {
   if (B.version(id)) return require('../js/expert.js').tag({});
-  return id + '@' + ((fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/ai\.js\?v=([\d.]+)/) || [])[1] || '?');
+  return id + '@' + ((fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/ai\.js\?v=(\d+)/) || [])[1] || '?');
 }
 function computer(id) {
   const ver = B.version(id);

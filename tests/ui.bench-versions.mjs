@@ -66,7 +66,7 @@ for (const [n, opts, resume] of [['phone', { ...pw.devices['iPhone 15'], viewpor
   const turns = await playOut(p, n === 'phone' ? 16 : 6);
   const xq = await p.evaluate(() => window.__xq);
   const ms = xq.map(q => q.ms).sort((x, y) => x - y), p95 = ms.length ? ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))] : NaN;
-  check(xq.length > 20 && xq.every(q => q.knobs && q.knobs.ver === 'v3.2' && JSON.stringify(q.knobs.exp) === '["notrade"]'), `${n}: ${xq.length} Expert moves over ${turns} turns, every one asked of v3.2 + notrade`);
+  check(xq.length > 20 && xq.every(q => q.knobs && q.knobs.ver === 'v3.2' && JSON.stringify(q.knobs.exp) === '["v3","notrade"]'), `${n}: ${xq.length} Expert moves over ${turns} turns, every one asked of v3.2 + notrade`);
   check(xq.every(q => !q.error && q.by === 'expert'), `${n}: no worker errors (${xq.filter(q => q.error).map(q => q.error).slice(0, 2).join(' | ')})`);
   check(p95 <= 1500, `${n}: Expert move p95 ${Math.round(p95)} ms (max ${Math.round(ms[ms.length - 1])} ms, median ${Math.round(ms[Math.floor(ms.length / 2)])} ms)`);
   console.log(`INFO ${n}: weights request seen by the browser: ${reqs.filter(u => /nets\//.test(u)).map(u => u.replace(/^.*\/js\//, 'js/')).join(', ') || 'none (worker requests may not be reported)'}`);

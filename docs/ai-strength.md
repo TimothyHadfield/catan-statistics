@@ -480,6 +480,23 @@ Speed: WebKit 393 px in the Worker (laptop, load ~40% before the run, 2026-12-21
 laptop width p95 47 ms; speed page p95 78 ms. An earlier run with the laptop at 100% load (a game and renders) gave p95 242 ms
 and one move that hit the 6 s worker timeout and was played by Hard. Real iPhone NOT measured.
 
+### v4.0 (2026-12-24): the real look-ahead (`expert@v4.0/b180/s0/neutral`)
+Same net as v3.15; the search changed. Each candidate move is played out to my next roll with the real rules and real dice
+(same dice for every candidate, stratified), every seat building by a fast rule, then judged by the net alone. It covers
+builds, cards, robber, discards and trades. Tables the net doesn't cover (5-6 players, other point goals) keep v3's search and budget.
+How each part was measured: `docs/expert-v4-plan.md` PROGRESS. All gates on seed 500, which no tuning round used.
+| Table | Games | v4.0 b180 | v3.15 b32 |
+|---|---|---|---|
+| **vs 3 v3.15 (head-to-head)** | 8,000 | **40.3% (39.3-41.4)** | 25% = even |
+| vs 3 v3.10 | 4,000 | **41.7% (40.2-43.2)** | 26.3% |
+| vs 3 frozen Hard (4p) | 4,000 | **70.0% (68.6-71.4)** | 54.0% |
+| vs 2 frozen Hard (3p) | 3,000 | **71.0% (69.4-72.6)** | 56.0% |
+| Hard vs 3 Expert (real table) | 2,000 | 10.9% (9.7-12.4) | 12.8% |
+| Trade spammer / robber-hater (target) / 7-hoarder | 2,000 each | 7.8% / 9.3% (19.4%) / 2.8% | 9.8% / 11.3% (20.0%) / 2.1% |
+| Friendly robber | 2,000 | **68.0% (65.9-70.0)** | 55.9% |
+Speed: WebKit 393 px in the Worker (laptop, 2026-12-24): p95 232 and 373 ms in two games, max 865 ms; laptop width p95 287 ms;
+speed page p95 352 ms. Real iPhone NOT measured. Strength against people NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades

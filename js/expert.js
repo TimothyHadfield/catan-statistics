@@ -32,17 +32,33 @@
     const H = AI._x, X = H.X;
     const { COST, sum, canPay } = E;
     // v1: budget 16 = the smallest that passed every phase-1 gate. v2 (value net): budget 8. v3.2: budget 32 (beat b8 with the v3.1 net, docs/ai-strength.md 4e)
-    const DEFAULT = { budget: 32, slip: 0, style: 'neutral', count: true };
+    const V3_BUDGET = 32;
+    // v4.0: budget 180 with the real look-ahead (docs/expert-v4-plan.md); 360 lines gave no more
+    const DEFAULT = { budget: 180, slip: 0, style: 'neutral', count: true };
     // Expert's own tuning (styles nudge these and Hard's X)
     // ROB: 'search' = robber by the sampled-world search; 'hard' = Hard's robber heuristic (leaders and big hands).
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
-    const Q0 = { TOP: 5, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
-      NET: 0.5, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1,
+    // v4.0's look-ahead: ROLL (real dice), ROLLGO, ROLLROB, ROLLDEV, ROLLDISC, SH, TRROLL: see EXP. Tables the net doesn't cover play by EXP.v3.
+    const Q0 = { ROLL: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, ROLLDISC: 1, SH: 1, TRROLL: 1, TOP: 12, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
+      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1,
       NETTRADE: 1, TMIN: 0.002, TLEAD: 1.5, TOFFER: 0.004, TOPT: 6 }; // phase 4 trading brain (switch nettrade): min gain, leader factor, min offer score, offers judged // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
       robvictim: { ROBV: 'hard' }, stealw1: { STEALW: 1 }, stealw0: { STEALW: 0 },
       net: { NET: 1 }, nonet: { NET: 0 }, netlog: { NET: 1, NETF: 'log' }, nb25: { NET: 0.25, NETF: 'log' }, nb50: { NET: 0.5, NETF: 'log' }, nb75: { NET: 0.75, NETF: 'log' },
+      // v4 phase 0/1 (docs/expert-v4-plan.md): income = every seat gets n-1 rolls of average income, not one;
+      // roll = real look-ahead (playRound); rollpure = the same, judged by the net alone; rollgo = my own turn goes on after the candidate build
+      income: { INC: 1 }, roll: { ROLL: 1 }, rollpure: { ROLL: 1, NET: 1 }, rollgo: { ROLL: 1, ROLLGO: 1 },
+      // rg = rollpure + rollgo, the best of phase 0; on top of it: t8 / t12 = more plans looked at; r2 = two rounds; rob = robber and steal by the
+      // look-ahead; dev = card plays compared with builds by the look-ahead (not Hard's rules); kn = knight before the roll or not, the same way
+      rg: { ROLL: 1, NET: 1, ROLLGO: 1 }, t8: { TOP: 8 }, t12: { TOP: 12 }, r2: { ROUNDS: 2 }, rob: { ROLLROB: 1 }, dev: { ROLLDEV: 1 }, kn: { ROLLKN: 1 },
+      // v3 = the search every v3.x played with (KEPT in js/bench.js uses it, with V3_BUDGET lines): must restore each default v4 changes
+      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, NET: 0.5, TOP: 5 },
+      // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
+      // (slower, truer); tr = trades judged by the look-ahead
+      sh: { SH: 1 }, ph: { POLICY: 'hard' }, tr: { TRROLL: 1 },
+      // r0 = no dice at all: the net judges the table as my turn ends; disc = discards by the look-ahead; all = the winners of round 2 together
+      r0: { ROUNDS: 0 }, disc: { ROLLDISC: 1 }, all: { ROLL: 1, NET: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, TOP: 8 },
       now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, nettrade: { NETTRADE: 1 }, notrade: { NETTRADE: 0 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
     const STYLES = {
       neutral: {},
@@ -52,12 +68,12 @@
       cautious: { X: { RSTEAL: 4, SYN: 0.5 }, Q: { OPPW: 0.75 } },                        // spends early, less conflict
       grudge: { Q: { GRUDGE: 6 } },                                                       // robs back whoever robbed it last
     };
-    let Q = Q0;
+    let Q = Q0, cutoff = 0; // cutoff = this decision's deadline, for the trade look-ahead
 
     // ---------------------------------------------------------------- knobs + build tag
     function knobs(k) {
       if (typeof k === 'string') k = parseKnobs(k);
-      const o = Object.assign({}, DEFAULT, k || {});
+      const o = Object.assign({}, DEFAULT, k && k.exp && k.exp.includes('v3') ? { budget: V3_BUDGET } : null, k || {});
       if (!STYLES[o.style]) o.style = 'neutral';
       o.budget = Math.max(1, Math.round(+o.budget || DEFAULT.budget)); o.slip = Math.max(0, Math.min(1, +o.slip || 0));
       return o;
@@ -214,14 +230,15 @@
       return { known, unk, pool, prior, devPool };
     }
     function cloneW(st) { // a copy the engine may change freely (own arrays for everything it writes)
-      return Object.assign({}, st, {
-        players: st.players.map(P => Object.assign({}, P, { res: Array.isArray(P.res) ? P.res.slice() : P.res, dev: Array.isArray(P.dev) ? P.dev.slice() : P.dev, fresh: Array.isArray(P.fresh) ? P.fresh.slice() : P.fresh })),
+      return {
+        ...st,
+        players: st.players.map(P => ({ ...P, res: Array.isArray(P.res) ? P.res.slice() : P.res, dev: Array.isArray(P.dev) ? P.dev.slice() : P.dev, fresh: Array.isArray(P.fresh) ? P.fresh.slice() : P.fresh })),
         vOwner: st.vOwner.slice(), vLevel: st.vLevel.slice(), eOwner: st.eOwner.slice(), bank: st.bank.slice(),
-        longest: Object.assign({}, st.longest), army: Object.assign({}, st.army), roadLen: (st.roadLen || []).slice(),
+        longest: { ...st.longest }, army: { ...st.army }, roadLen: (st.roadLen || []).slice(),
         deck: Array.isArray(st.deck) ? st.deck.slice() : st.deck, log: [], offered: (st.offered || []).slice(), rolls: (st.rolls || []).slice(),
-        build: st.build ? { queue: st.build.queue.slice() } : st.build, discard: st.discard ? Object.assign({}, st.discard) : st.discard,
+        build: st.build ? { queue: st.build.queue.slice() } : st.build, discard: st.discard ? { ...st.discard } : st.discard,
         stats: null, hist: null, histVp: null,
-      });
+      };
     }
     // one world: the seat view with every hidden thing dealt from the beliefs
     function sampleWorld(vw, me, B, rng) {
@@ -258,27 +275,29 @@
     function tryApply(s, p, a) { try { return E.apply(s, p, a); } catch (e) { return null; } }
     const clampV = v => Math.max(-Q.CLAMP * 10, Math.min(Q.CLAMP, v));
     // the score of a line: my evaluation minus the best opponent's (each capped so a sampled win can't swamp the average)
-    function lineScore(s, me, w) {
+    function lineScore(s, me, w, look) { // look = H.look(s), if known
+      if (!look) look = H.look(s);
       let opp = -1e9;
       let tot = 0;
-      for (let q = 0; q < s.players.length; q++) if (q !== me) { const v = clampV(H.evalX(s, q, w, { endTurn: true })); tot += v; opp = Math.max(opp, v); }
+      for (let q = 0; q < s.players.length; q++) if (q !== me) { const v = clampV(H.evalX(s, q, w, { endTurn: true, look })); tot += v; opp = Math.max(opp, v); }
       if (Q.MEANW) opp = (1 - Q.MEANW) * opp + Q.MEANW * tot / (s.players.length - 1);
-      return clampV(H.evalX(s, me, w, { endTurn: true })) - Q.OPPW * opp;
+      return clampV(H.evalX(s, me, w, { endTurn: true, look })) - Q.OPPW * opp;
     }
+    function avgRoll(s) { for (let i = 0; i < s.players.length; i++) { const pr = H.prodX(s, i), R = s.players[i].res; for (let r = 0; r < 5; r++) R[r] += pr[r] / 36; } } // one average roll for every seat
     function cheapTurn(s, q, w) { // an opponent's turn in a world: expected dice, then build what it can afford
       const pr = H.prodX(s, q), P = s.players[q];
-      for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
+      if (Q.INC) avgRoll(s); else for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
       s.turn = q; s.phase = 'main'; s.offer = null; s.devUsed = false;
       for (let guard = 0; guard < 4 && s.phase === 'main'; guard++) {
         let a = null;
-        if (canPay(P.res, COST.city) && E.citiesLeft(s, q)) { let bv = -1, bs = -1; s.vOwner.forEach((o, v) => { if (o === q && s.vLevel[v] === 1) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; bv = v; } } }); if (bv >= 0) a = { t: 'city', v: bv }; }
+        if (canPay(P.res, COST.city) && E.citiesLeft(s, q)) { let bv = -1, bs = -1; for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] === q && s.vLevel[v] === 1) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; bv = v; } } if (bv >= 0) a = { t: 'city', v: bv }; }
         if (!a && canPay(P.res, COST.settle) && E.settlesLeft(s, q)) { let bv = -1, bs = -1; for (const v of E.legalSettles(s, q)) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; bv = v; } } if (bv >= 0) a = { t: 'settle', v: bv }; }
         if (!a && canPay(P.res, COST.dev) && s.deck.length) a = { t: 'buy' };
         if (!a || !tryApply(s, q, a)) break;
       }
     }
     // ---- value net (phase 2): my win chance from the net, as Hard-score-sized units (NETK per 100%)
-    let netW = null, wName = '', lastCh = null, qSink = null;
+    let netW = null, wName = '', lastCh = null, qSink = null, probe = null; // probe: experiments only (tools/v4)
     const netOther = {}; // Node only: other weights by name (knob w<name>, file nets/<name>-w.js), for arena and training leagues
     function netModel() {
       if (wName) {
@@ -291,33 +310,176 @@
     }
     const useNet = s => Q.NET > 0 && NET && NET.covers(s) && netModel();
     const oneHot = (n, k) => { const a = new Float64Array(n); a[k] = 1; return a; };
-    function netValue(s, me, turnSeat) { // s = a sampled world after my line: opponents' hands are the sampled ones (as card-count estimates)
+    let rec = null; // the last net input, overwritten by the next one
+    function chances(s, me, est, turnSeat, look) { rec = NET.encode(s, me, est, turnSeat, look, rec); return NET.forward(rec, netModel()); }
+    const allKnown = s => s.players.map(P => ({ k: P.res, u: 0 }));
+    function netValue(s, me, turnSeat, look) { // s = a sampled world after my line: opponents' hands are the sampled ones (as card-count estimates)
       const est = s.players.map(P => ({ k: Array.isArray(P.res) ? P.res : [0, 0, 0, 0, 0], u: Array.isArray(P.res) ? 0 : P.res }));
-      const ch = NET.forward(NET.encode(s, me, est, turnSeat == null ? me : turnSeat), netModel());
+      const ch = chances(s, me, est, turnSeat == null ? me : turnSeat, look);
       lastCh = ch;
       // 'log': NETK x log(chance) is on the same scale as v1's score (Hard's evalX softmax fits ~NETK evalX per log unit),
       // so it blends with it; 'lin': NETK x chance (win-only utility)
       return Q.NETF === 'log' ? Q.NETKL * Math.log(Math.max(1e-6, ch[0])) : Q.NETK * ch[0];
     }
     function playLineNet(world, me, w, pl) { // the same line, scored by the net (a bought card is really drawn from the sampled deck)
-      let s = cloneW(world);
+      let s = lineState = cloneW(world);
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
       if (pl.a.t !== 'end') { s = tryApply(s, me, pl.a); if (!s) return null; }
       const log = Q.NETF === 'log';
       const n = s.players.length;
       if (s.winner === me) { lastCh = oneHot(n, 0); return log ? Q.CLAMP * 2 : Q.NETK; }
       if (Q.NETNOW) { // the net judges the table as my turn ends (the next seat about to roll), as in its training positions
-        const v = netValue(s, me, (me + 1) % n);
-        return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
+        const look = H.look(s), v = netValue(s, me, (me + 1) % n, look);
+        return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w, look);
       }
       for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) { lastCh = oneHot(n, j); return log ? Q.NETKL * Math.log(1e-3) : 0; } }
-      const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
-      const v = netValue(s, me);
-      return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w);
+      if (!Q.INC) { const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36; }
+      const look = H.look(s), v = netValue(s, me, me, look);
+      return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w, look);
+    }
+    // ---- real look-ahead (v4 phase 1, switch roll): the round is played by the real rules with real dice (sevens,
+    // discards, robber, steals) and a fast rule for every seat, up to my next roll, where the net judges the table
+    const DICE = []; // DICE[k] = a dice seed whose next roll is the k-th of the 36 (d1, d2) pairs
+    function diceSeeds() {
+      for (let sd = 1, left = 36; left; sd++) { const o = { seed: sd }, a = Math.floor(E.rnd(o) * 6), b = Math.floor(E.rnd(o) * 6), k = a * 6 + b; if (DICE[k] === undefined) { DICE[k] = sd; left--; } }
+      return DICE;
+    }
+    // dice for W worlds x R rolls: per roll each block of 36 worlds sees every pair once (far less noise than free dice)
+    function dicePlan(W, R, rng) {
+      if (!DICE.length) diceSeeds();
+      const out = Array.from({ length: W }, () => new Array(R));
+      for (let j = 0; j < R; j++) for (let b = 0; b < W; b += 36) {
+        const o = Array.from({ length: 36 }, (_, i) => i);
+        for (let i = 35; i > 0; i--) { const x = Math.floor(rng() * (i + 1)); [o[i], o[x]] = [o[x], o[i]]; }
+        for (let i = 0; i < 36 && b + i < W; i++) out[b + i][j] = DICE[o[i]];
+      }
+      return out;
+    }
+    function hardBuild(s, q, w) { // Hard's builds (its evaluation of every affordable build + its bank trades), no offers
+      for (let guard = 0; guard < 5 && s.phase === 'main'; guard++) {
+        const dOpp = H.distFrom(s, o => o !== q);
+        let best = null, bs = H.evalX(s, q, w, { endTurn: true, dOpp }) + X.EPS;
+        for (const pl of H.hardCandidates(s, q, false)) { const v = H.scorePlan(s, q, w, pl, dOpp); if (v > bs) { bs = v; best = pl; } }
+        if (!best) return;
+        for (const t of best.tr) if (!tryApply(s, q, t)) return;
+        if (!tryApply(s, q, best.a)) return;
+      }
+    }
+    function fastBuild(s, q, w) { // builds by a fast rule: city, town, a road to a corner two or less away, card; bank trades for points only
+      if (Q.POLICY === 'hard') return hardBuild(s, q, w);
+      const P = s.players[q];
+      for (let guard = 0; guard < 6 && s.phase === 'main'; guard++) {
+        let a = null, tr = null;
+        if (E.citiesLeft(s, q) && (tr = canPay(P.res, COST.city) ? [] : H.tradesFor(s, q, COST.city))) { let bs = -1; for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] === q && s.vLevel[v] === 1) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; a = { t: 'city', v }; } } }
+        let spots = null;
+        if (!a && E.settlesLeft(s, q)) {
+          spots = E.legalSettles(s, q);
+          if (spots.length && (tr = canPay(P.res, COST.settle) ? [] : H.tradesFor(s, q, COST.settle))) { let bs = -1; for (const v of spots) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; a = { t: 'settle', v }; } } }
+          if (!a && !spots.length && canPay(P.res, COST.road)) { const e = roadTo(s, q, w); if (e >= 0) { a = { t: 'road', e }; tr = []; } }
+        }
+        if (!a && canPay(P.res, COST.dev) && s.deck.length) { a = { t: 'buy' }; tr = []; }
+        if (!a) return;
+        for (const t of tr) if (!tryApply(s, q, t)) return;
+        if (!tryApply(s, q, a)) return;
+      }
+    }
+    function roadTo(s, q, w) { // the first road toward the best open corner at most 2 roads away
+      if (!E.roadsLeft(s, q)) return -1;
+      const g = E.geo(s), d = H.distFrom(s, o => o === q); let best = -1, bs = -1;
+      for (let v = 0; v < d.length; v++) { if (d[v] < 1 || d[v] > 2 || !E.farEnough(s, v)) continue; const x = H.spotProd(s, v, w) / d[v]; if (x > bs) { bs = x; best = v; } }
+      if (best < 0) return -1;
+      for (const e of g.V[best].edges) {
+        if (s.eOwner[e] >= 0) continue;
+        const u = g.E[e].v[0] === best ? g.E[e].v[1] : g.E[e].v[0];
+        if (d[best] === 1 ? E.roadOk(s, q, e) : d[u] === 1) {
+          if (d[best] === 1) return e;
+          for (const f of g.V[u].edges) if (f !== e && E.roadOk(s, q, f)) return f;
+        }
+      }
+      return -1;
+    }
+    function fastTurn(s, q, w, dice, noKnight) { // one whole turn by the real rules; true when the game goes on
+      if (!noKnight && !s.devUsed && E.playable(s, q, 'K') > 0) { if (!tryApply(s, q, { t: 'play', card: 'K' })) return false; if (s.phase === 'robber') tryApply(s, q, H.hardRobber(s, q)); }
+      if (s.phase === 'over') return false;
+      s.dseed = dice;
+      tryApply(s, q, { t: 'roll' });
+      return finishTurn(s, q, w);
+    }
+    function finishTurn(s, q, w) { // the rest of q's turn after its roll (discards, robber, builds, end)
+      for (let guard = 0; s.phase === 'discard' && guard < 8; guard++) { const p = E.actors(s)[0]; if (!tryApply(s, p, H.hardDiscard(s, p))) return false; }
+      if (s.phase === 'robber') tryApply(s, q, H.hardRobber(s, q));
+      if (s.phase === 'main') fastBuild(s, q, w);
+      if (s.phase === 'main') tryApply(s, q, { t: 'end' });
+      return s.phase === 'roll';
+    }
+    // one line: { p: my win chance at my next roll (ROUNDS 2: the one after), h: Hard's score there }.
+    // pl.a: a build, 'end', a card play, a robber move, or 'roll' (= roll without a knight first)
+    function playRound(world, me, w, pl, dice) {
+      let s = cloneW(world);
+      const n = s.players.length, a = pl.a, roll = a.t === 'roll', trade = a.t === 'swap' || a.t === 'keep';
+      if (trade) { // a.q gives a.give to a.p for a.get (or nobody does); then the turn goes on
+        s.phase = 'main'; s.offer = null;
+        if (a.t === 'swap') { const A = s.players[a.q].res, C = s.players[a.p].res; if (!canPay(A, a.give) || !canPay(C, a.get)) return null; for (let r = 0; r < 5; r++) { A[r] += a.get[r] - a.give[r]; C[r] += a.give[r] - a.get[r]; } }
+      }
+      for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
+      if (a.t !== 'end' && !roll && !trade) { s = tryApply(s, me, a); if (!s) return null; }
+      if (s.phase === 'discard' || s.turn !== me) finishTurn(s, s.turn, w); // I discarded: the player who rolled the 7 goes on
+      if (s.phase === 'robber') tryApply(s, me, H.hardRobber(s, me));
+      for (let guard = 0; s.phase === 'roads' && guard < 3; guard++) tryApply(s, me, H.hardRoads(s, me));
+      if (s.phase === 'main') { if (Q.ROLLGO && a.t !== 'end') fastBuild(s, me, w); if (s.phase === 'main') tryApply(s, me, { t: 'end' }); }
+      else if (s.phase === 'roll' && s.turn === me) fastTurn(s, me, w, dice[0], true); // a move before my own roll
+      const rounds = Q.ROUNDS == null ? 1 : Q.ROUNDS;
+      if (rounds) for (let j = 1, seen = 0; s.phase === 'roll'; j++) { if (s.turn === me && ++seen >= rounds) break; if (!fastTurn(s, s.turn, w, dice[j])) break; }
+      if (s.phase === 'over') return s.winner === me ? { p: 1, h: Q.CLAMP * 2, ch: oneHot(n, 0) } : { p: 0, h: -Q.CLAMP, ch: oneHot(n, (s.winner - me + n) % n) };
+      if (s.phase !== 'roll' || (rounds && s.turn !== me)) return null; // stuck line: should not happen
+      if (rounds && E.vp(s, me) >= s.rules.vp) return { p: 1, h: Q.CLAMP * 2, ch: oneHot(n, 0) }; // points gained on another's turn win at my roll
+      const look = H.look(s); netValue(s, me, s.turn, look);
+      return { p: lastCh[0], h: Q.NET < 1 ? lineScore(s, me, w, look) : 0, ch: lastCh };
+    }
+    function searchRound(vw, me, rng, K, B, cands, w, deadline, raw) { // raw: experiments only, gets every line
+      if (Q.SH && !raw && cands.length > 3) return searchHalving(vw, me, rng, K, B, cands, w, deadline);
+      const W = Math.max(1, Math.round(K.budget / cands.length)), n = vw.players.length, dice = dicePlan(W, n * (Q.ROUNDS || 1) + 1, rng);
+      const p = cands.map(() => 0), h = cands.map(() => 0); let k = 0;
+      for (; k < W; k++) {
+        if (k > 0 && deadline && now() > deadline) break;
+        const world = sampleWorld(vw, me, B, rng);
+        cands.forEach((c, i) => { const x = playRound(world, me, w, c, dice[k]); if (raw) raw(k, i, x); if (!x) p[i] = -1e9; else { p[i] += x.p; h[i] += x.h; } });
+      }
+      // the chance is averaged first and only then put on Hard's scale: averaging logs would overrate a few bad rolls
+      return cands.map((c, i) => ({ c, v: p[i] < 0 ? -1e9 : Q.NET * Q.NETKL * Math.log(Math.max(1e-6, p[i] / k)) + (1 - Q.NET) * h[i] / k, q: null }));
+    }
+    function searchHalving(vw, me, rng, K, B, cands, w, deadline) { // the same lines in all, but more of them on the plans that look good
+      const n = vw.players.length, st = cands.map(c => ({ c, p: 0, h: 0, k: 0, v: 0 })), stages = Math.max(1, Math.ceil(Math.log2(cands.length / 2)));
+      const score = x => (x.p < 0 ? -1e9 : Q.NET * Q.NETKL * Math.log(Math.max(1e-6, x.p / x.k)) + (1 - Q.NET) * x.h / x.k);
+      let alive = st.slice(), late = false;
+      for (let g = 0; g < stages && !late; g++) {
+        const W = Math.max(1, Math.round(K.budget / stages / alive.length)), dice = dicePlan(W, n * (Q.ROUNDS || 1) + 1, rng);
+        for (let k = 0; k < W; k++) {
+          if ((g || k) && deadline && now() > deadline) { late = true; break; }
+          const world = sampleWorld(vw, me, B, rng);
+          for (const x of alive) { const y = playRound(world, me, w, x.c, dice[k]); x.k++; if (!y) x.p = -1e9; else { x.p += y.p; x.h += y.h; } }
+        }
+        for (const x of alive) x.v = score(x);
+        if (g < stages - 1 && !late) { alive.sort((a, b) => b.v - a.v); for (const x of alive.splice(Math.ceil(alive.length / 2))) x.v = Math.max(-1e9, x.v - 1e4); }
+      }
+      return st.map(x => ({ c: x.c, v: x.v, q: null }));
+    }
+    // a swap against no swap by the look-ahead, same worlds and dice: change in every seat's chance (relative to me)
+    function swapDelta(vw, me, B, rng, q, p, give, get, W) {
+      const n = vw.players.length, w = AI.weights(vw, 'hard'), dice = dicePlan(W, n + 1, rng), d = new Float64Array(n), keep = { a: { t: 'keep' }, tr: [] }, swap = { a: { t: 'swap', q, p, give, get }, tr: [] };
+      let k = 0;
+      for (let i = 0; i < W; i++) {
+        if (cutoff && now() > cutoff) { if (k < W / 2) return null; break; } // out of time (slow phone): too few lines = no trade
+        const world = sampleWorld(vw, me, B, rng), b = playRound(world, me, w, swap, dice[i]); if (!b) continue;
+        const a = playRound(world, me, w, keep, dice[i]); if (!a) continue;
+        for (let j = 0; j < n; j++) d[j] += b.ch[j] - a.ch[j];
+        k++;
+      }
+      return k ? d.map(x => x / k) : null;
     }
     function playLine(world, me, w, pl, inBuild) {
       if (!inBuild && useNet(world)) return playLineNet(world, me, w, pl);
-      let s = cloneW(world), bonus = 0;
+      let s = lineState = cloneW(world), bonus = 0;
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
       if (pl.a.t === 'buy') { const P = s.players[me]; for (let r = 0; r < 5; r++) { P.res[r] -= COST.dev[r]; s.bank[r] += COST.dev[r]; } bonus = H.devEV(s); }
       else if (pl.a.t !== 'end') { s = tryApply(s, me, pl.a); if (!s) return null; }
@@ -326,6 +488,27 @@
       if (!inBuild) for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) return lineScore(s, me, w) + bonus; }
       const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
       return lineScore(s, me, w) + bonus;
+    }
+    // Sampled worlds often repeat (few unknown cards, few ways to deal them). A turn line reads nothing of a world but
+    // the hands, the dev cards and the deck cards it draws (no dice, no steals), so in a world that matches an earlier one
+    // in all of those it would do and score exactly the same: remember instead of replaying. One of these per decision.
+    let lineState = null; // the copy the last line was played on
+    function lineMemo(me, w, inBuild) {
+      const done = new Map(); // line -> [{ world, drew, v, ch }]
+      const same = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+      const alike = (a, b, drew) => {
+        if (a.deck.length !== b.deck.length) return false;
+        for (let q = 0; q < a.players.length; q++) if (!same(a.players[q].res, b.players[q].res) || !same(a.players[q].dev, b.players[q].dev)) return false;
+        for (let i = a.deck.length - drew; i < a.deck.length; i++) if (a.deck[i] !== b.deck[i]) return false; // drawn from the end
+        return true;
+      };
+      return (world, pl) => {
+        let list = done.get(pl); if (!list) done.set(pl, list = []);
+        for (const x of list) if (alike(x.world, world, x.drew)) { lastCh = x.ch; return x.v; }
+        const v = playLine(world, me, w, pl, inBuild);
+        if (v !== null) list.push({ world, drew: world.deck.length - lineState.deck.length, v, ch: lastCh });
+        return v;
+      };
     }
     // average score of each candidate over W sampled worlds (common worlds for all candidates)
     function search(vw, me, rng, K, B, cands, playFn, deadline) {
@@ -393,6 +576,46 @@
       }
       return best;
     }
+    function cardPlays(vw, me, w) { // the card plays worth a look: knight, roads, the best 2 monopolies and 3 Year of Plenty picks by Hard's one-ply value
+      const P = vw.players[me], out = [], has = k => E.playable(vw, me, k) > 0;
+      if (has('K')) out.push({ t: 'play', card: 'K' });
+      if (has('R') && E.roadsLeft(vw, me) > 0 && E.legalRoads(vw, me).length) out.push({ t: 'play', card: 'R' });
+      const best = (list, k) => list.sort((a, b) => b.v - a.v).slice(0, k).forEach(x => out.push(x.a));
+      if (has('M')) {
+        const l = [];
+        for (let r = 0; r < 5; r++) { const got = TOTAL(vw) - vw.bank[r] - P.res[r]; if (got <= 0) continue; const s = H.cloneLite(vw); s.players[me].res[r] += got; l.push({ a: { t: 'play', card: 'M', r1: r }, v: onePlyBest(s, me, w) }); }
+        best(l, 2);
+      }
+      if (has('P')) {
+        const l = [];
+        for (let r1 = 0; r1 < 5; r1++) for (let r2 = r1; r2 < 5; r2++) {
+          if (vw.bank[r1] < 1 + (r1 === r2 ? 1 : 0) || vw.bank[r2] < 1) continue;
+          const s = H.cloneLite(vw); s.players[me].res[r1]++; s.players[me].res[r2]++; s.bank[r1]--; s.bank[r2]--; l.push({ a: { t: 'play', card: 'P', r1, r2 }, v: onePlyBest(s, me, w) });
+        }
+        best(l, 3);
+      }
+      return out;
+    }
+    function discardMove(vw, me, rng, K, B, deadline) { // Hard's discard, or the best of the 6 hands Hard likes most by the look-ahead
+      const hard = H.hardDiscard(vw, me);
+      if (!(Q.ROLL && Q.ROLLDISC && useNet(vw))) return hard;
+      const w = AI.weights(vw, 'hard'), R = vw.players[me].res, k = vw.discard[me], list = [], out = zeros();
+      (function deal(r, left) {
+        if (r === 5) { if (!left) list.push({ cards: out.slice(), v: H.handValue(vw, me, R.map((c, i) => c - out[i]), w, false) }); return; }
+        for (let c = 0; c <= Math.min(left, R[r]); c++) { out[r] = c; deal(r + 1, left - c); }
+        out[r] = 0;
+      })(0, k);
+      const key = hard.cards.join(), top = list.filter(x => x.cards.join() !== key).sort((a, b) => b.v - a.v).slice(0, 5);
+      const cands = [hard].concat(top.map(x => ({ t: 'discard', cards: x.cards }))).map(a => ({ a, tr: [] }));
+      return cands.length === 1 ? hard : pickSlip(searchRound(vw, me, rng, K, B(), cands, w, deadline), K, rng).a;
+    }
+    function rollMove(vw, me, rng, K, B, deadline) { // knight before the roll, or keep it
+      if (vw.devUsed || E.playable(vw, me, 'K') < 1) return { t: 'roll' };
+      const kn = { t: 'play', card: 'K' };
+      if (!(Q.ROLL && Q.ROLLKN && useNet(vw))) return kn;
+      const sc = searchRound(vw, me, rng, K, B, [{ a: kn, tr: [] }, { a: { t: 'roll' }, tr: [] }], AI.weights(vw, 'hard'), deadline);
+      return pickSlip(sc, K, rng).a;
+    }
     function noBuildMove(vw, me, w) { // Hard's move when nothing is worth building: ask for a missing card, or a better swap
       const P = vw.players[me];
       const wish = [{ c: COST.city, ok: E.citiesLeft(vw, me) && vw.vOwner.some((o, v) => o === me && vw.vLevel[v] === 1) }, { c: COST.settle, ok: E.settlesLeft(vw, me) && E.legalSettles(vw, me).length }];
@@ -411,7 +634,8 @@
     }
     function mainMove(vw, me, rng, K, B, inBuild, deadline) {
       const w = AI.weights(vw, 'hard'), P = vw.players[me];
-      if (!inBuild) { const d = devStep(vw, me, w); if (d) return d; }
+      const look = Q.ROLL && !inBuild && useNet(vw), cards = look && Q.ROLLDEV && !vw.devUsed;
+      if (!inBuild && !cards) { const d = devStep(vw, me, w); if (d) return d; }
       const dOpp = H.distFrom(vw, o => o !== me);
       const all = H.hardCandidates(vw, me, inBuild).map(pl => ({ pl, v: H.scorePlan(vw, me, w, pl, dOpp) }));
       all.push({ pl: { a: { t: 'end' }, tr: [] }, v: H.evalX(vw, me, w, { endTurn: true, dOpp }) + X.EPS, end: true });
@@ -421,10 +645,13 @@
       }
       all.sort((a, b) => b.v - a.v);
       const top = all.slice(0, Q.TOP); if (!top.some(x => x.end)) top.push(all.find(x => x.end));
+      if (cards) for (const a of cardPlays(vw, me, w)) top.push({ pl: { a, tr: [] } });
       let pl;
       if (top.length === 1) pl = top[0].pl;
       else {
-        const sc = search(vw, me, rng, K, B, top.map(x => x.pl), (world, c) => playLine(world, me, w, c, inBuild), deadline);
+        const sc = look ? searchRound(vw, me, rng, K, B, top.map(x => x.pl), w, deadline)
+          : search(vw, me, rng, K, B, top.map(x => x.pl), lineMemo(me, w, inBuild), deadline);
+        if (probe) probe({ vw, me, B, w, top: top.map(x => x.pl), sc: sc.slice() });
         pl = pickSlip(sc, K, rng);
         if (qSink) { const x = sc.find(y => y.c === pl); if (x && x.q) qSink(x.q, me, vw); }
       }
@@ -443,7 +670,7 @@
     function setupChance(s, me) { // play the rest of the setup by Hard's rule, then the net's chance for me at the first roll
       for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
       if (!s || s.phase !== 'roll') return -1;
-      return NET.forward(NET.encode(s, me, s.players.map(P => ({ k: P.res, u: 0 })), s.turn), netModel())[0];
+      return chances(s, me, allKnown(s), s.turn)[0];
     }
     function netSetupRoad(vw, me, rng, B, deadline) { // switch netroad: the setup road by the same look
       const hard = H.hardSetup(vw, me), opts = E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0);
@@ -466,8 +693,7 @@
         let s = tryApply(cloneW(world), me, { t: 'settle', v });
         for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
         if (!s || s.phase !== 'roll') continue;
-        const est = s.players.map(P => ({ k: P.res, u: 0 }));
-        const ch = NET.forward(NET.encode(s, me, est, s.turn), netModel());
+        const ch = chances(s, me, allKnown(s), s.turn);
         if (ch[0] > bv + (v === hard.v ? -0.005 : 0)) { bv = ch[0]; best = v; } // a small tie edge to Hard's own pick
       }
       return { t: 'settle', v: best };
@@ -493,6 +719,7 @@
       if (Q.ROB === 'hard') return cands[0].a; // Hard's robber (+ the grudge style's bonus)
       const top = cands.slice(0, Q.TOPR);
       if (top.length === 1) return top[0].a;
+      if (Q.ROLL && Q.ROLLROB && useNet(vw)) return pickSlip(searchRound(vw, me, rng, K, B, top.map(c => ({ a: c.a, tr: [] })), w, deadline), K, rng).a;
       // a one-turn look can't see what a lost card costs a big hand later (its 7-risk makes cards look worthless):
       // STEALW adds Hard's steal value back into the search's score
       const bonus = c => (c.a.from === grudge && grudge >= 0 ? Q.GRUDGE : 0) + (Q.STEALW && c.a.from >= 0 ? Q.STEALW * (c.st - (c.a.from === grudge ? Q.GRUDGE : 0)) : 0);
@@ -523,15 +750,16 @@
     // ---- trading brain (phase 4, switch nettrade): win chances from the net, before and after a swap
     // q gives `give` and gets `get` from p: change in each seat's chance (relative to me), mean over a few sampled worlds
     function tradeDelta(vw, me, B, rng, q, p, give, get, nw) {
+      if (Q.ROLL && Q.TRROLL) return swapDelta(vw, me, B, rng, q, p, give, get, 36);
       const n = vw.players.length, d = new Float64Array(n);
       let k = 0;
       for (let i = 0; i < (nw || 3); i++) {
         const s = sampleWorld(vw, me, B, rng), Rq = s.players[q].res, Rp = s.players[p].res;
         if (!canPay(Rq, give) || !canPay(Rp, get)) continue;
-        const est = () => s.players.map(P => ({ k: P.res, u: 0 }));
-        const a = NET.forward(NET.encode(s, me, est(), vw.turn), netModel());
+        const look = H.look(s); // a swap moves cards only, so the board is read once
+        const a = chances(s, me, allKnown(s), vw.turn, look);
         for (let r = 0; r < 5; r++) { Rq[r] += get[r] - give[r]; Rp[r] += give[r] - get[r]; }
-        const b = NET.forward(NET.encode(s, me, est(), vw.turn), netModel());
+        const b = chances(s, me, allKnown(s), vw.turn, look);
         for (let j = 0; j < n; j++) d[j] += b[j] - a[j];
         k++;
       }
@@ -542,10 +770,10 @@
     function myNetDelta(vw, me, B, rng, give, get) { // my chance after the swap minus before (my cards only), mean of 2 worlds
       let t = 0;
       for (let i = 0; i < 2; i++) {
-        const s = sampleWorld(vw, me, B, rng), R = s.players[me].res, est = () => s.players.map(P => ({ k: P.res, u: 0 }));
-        const a = NET.forward(NET.encode(s, me, est(), vw.turn), netModel())[0];
+        const s = sampleWorld(vw, me, B, rng), R = s.players[me].res, look = H.look(s);
+        const a = chances(s, me, allKnown(s), vw.turn, look)[0];
         for (let r = 0; r < 5; r++) R[r] += get[r] - give[r];
-        t += NET.forward(NET.encode(s, me, est(), vw.turn), netModel())[0] - a;
+        t += chances(s, me, allKnown(s), vw.turn, look)[0] - a;
       }
       return t / 2;
     }
@@ -629,11 +857,16 @@
     // decide from a seat view (or, for the peeking test computer only, a full state)
     function decide(vw, me, rng, ctx) {
       rng = rng || Math.random; ctx = ctx || {};
-      const K = knobs(ctx.knobs);
+      let K = knobs(ctx.knobs);
       const T = K.count ? trackerFor(ctx, me, vw.players.length) : null;
       if (T) observeLog(T, vw.log || [], vw.players.map(cntOf), me);
-      const deadline = ctx.deadline || 0;
+      const deadline = cutoff = ctx.deadline || 0;
       wName = K.w || ''; qSink = typeof ctx.qOut === 'function' ? ctx.qOut : null;
+      // no net for this table (5-6 players, other point goals, ...) or net switched off: v3's search and budget, as before v4
+      if (!(K.exp || []).includes('v3') && ((K.exp || []).includes('nonet') || !(NET && NET.covers(vw) && netModel()))) {
+        const k = typeof ctx.knobs === 'string' ? parseKnobs(ctx.knobs) : ctx.knobs || {};
+        K = knobs(Object.assign({}, k, { exp: ['v3'].concat(k.exp || []) }));
+      }
       return withStyle(K.style, () => {
         const B = () => beliefs(vw, me, T);
         switch (vw.phase) {
@@ -643,9 +876,9 @@
             return H.hardSetup(vw, me);
           case 'main': return mainMove(vw, me, rng, K, B(), false, deadline);
           case 'build': return mainMove(vw, me, rng, K, B(), true, deadline);
-          case 'discard': return H.hardDiscard(vw, me);
+          case 'discard': return discardMove(vw, me, rng, K, B, deadline);
           case 'robber': return robberMove(vw, me, rng, K, B(), T, deadline);
-          case 'roll': return !vw.devUsed && E.playable(vw, me, 'K') > 0 ? { t: 'play', card: 'K' } : { t: 'roll' };
+          case 'roll': return rollMove(vw, me, rng, K, Q.ROLLKN ? B() : null, deadline);
           case 'roads': return H.hardRoads(vw, me);
           case 'trade': return vw.offer.stage === 'ask' ? answerMove(vw, me, rng, B()) : pickMove(vw, me, rng, B());
         }
@@ -656,7 +889,7 @@
     // seats that aren't 'expert' play Hard (so one module can run a whole test table).
     function choose(st, p, rng, ctx) {
       if (st.players[p].level !== 'expert' && !(ctx && ctx.force)) return AI.choose(st, p, rng);
-      const vw = Array.isArray(st.deck) ? AD.seatView(st, p) : st;
+      const vw = Array.isArray(st.deck) ? AD.seatView({ ...st, hist: undefined, histVp: undefined }, p) : st; // the chart history is never read here: don't copy it
       return decide(vw, p, rng, ctx);
     }
     // a computer with fixed knobs (arena table entries "js/expert.js:expert:b48/s0/neutral")
@@ -666,7 +899,7 @@
     }
 
     return { VERSION, DEFAULT, STYLES, choose, decide, observe, withKnobs, knobs, parseKnobs, tag: k => tag(k), seatView: AD.seatView,
-      _t: { newTracker, observeLog, beliefs, sampleWorld, track } };
+      _t: { newTracker, observeLog, beliefs, sampleWorld, track, searchRound, search, playLine, knobs, withStyle, setProbe: f => { probe = f; } } };
   }
 
   // v3.0 = v2's search with a net retrained on self-play league games (winner + the search's own values) and the
@@ -685,7 +918,9 @@
   // v3.13 = v3.12's code with the net retrained after another league round (net run i15, 32 epochs, variant q2)
   // v3.14 = v3.13's code with the net retrained after another league round (net run i16, 32 epochs, variant q2)
   // v3.15 = v3.14's code with the net retrained after another league round (net run i17, 32 epochs, variant q2)
-  const VERSION = 'v3.15';
+  // v4.0 = v3.15's net with a real look-ahead: the next round played out with real dice, for builds, cards, robber, discards and
+  // trades (switch v3 = v3.15's search)
+  const VERSION = 'v4.0';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
