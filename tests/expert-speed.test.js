@@ -32,7 +32,8 @@ function sameNet(st, me, w) {
   for (const [s, es, ts] of [[st, est, undefined], [AD.seatView(st, me), null, (me + 1) % st.players.length]]) {
     const a = NET.encode(s, me, es, ts), b = OLDNET.encode(s, me, es, ts);
     assert.deepStrictEqual(Object.keys(a), Object.keys(b));
-    for (const k of ['tRes', 'tNum', 'port', 'vRel', 'vLvl', 'eRel', 'F', 'G']) same(a[k], b[k], k);
+    for (const k of ['tRes', 'tNum', 'port', 'vRel', 'vLvl', 'eRel', 'F']) same(a[k], b[k], k);
+    same(a.G.subarray(0, 10), b.G, 'G'); assert.strictEqual(a.G.length, 11); assert.strictEqual(a.G[10], 0, 'points to win (v4 phase 3): 0 in a 10-point game');
     assert.strictEqual(a.robber, b.robber); assert.strictEqual(a.n, b.n);
     const c = OLDNET.forward(b, w);
     same(NET.forward(a, w), c, 'chance'); same(NET.forward(a, w), c, 'chance, asked again');

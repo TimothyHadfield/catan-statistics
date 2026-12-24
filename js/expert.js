@@ -312,7 +312,7 @@
       try { const f = NETW(); netW = f ? NET.loadW(f) : false; } catch (e) { netW = false; }
       return netW;
     }
-    const useNet = s => Q.NET > 0 && NET && NET.covers(s) && netModel();
+    const useNet = s => { const M = Q.NET > 0 && NET && netModel(); return M && NET.covers(s, M) && M; };
     const oneHot = (n, k) => { const a = new Float64Array(n); a[k] = 1; return a; };
     let rec = null; // the last net input, overwritten by the next one
     function chances(s, me, est, turnSeat, look) { rec = NET.encode(s, me, est, turnSeat, look, rec); return NET.forward(rec, netModel()); }
@@ -921,7 +921,7 @@
       const deadline = cutoff = ctx.deadline || 0;
       wName = K.w || ''; qSink = typeof ctx.qOut === 'function' ? ctx.qOut : null;
       // no net for this table (5-6 players, other point goals, ...) or net switched off: v3's search and budget, as before v4
-      if (!(K.exp || []).includes('v3') && ((K.exp || []).includes('nonet') || !(NET && NET.covers(vw) && netModel()))) {
+      if (!(K.exp || []).includes('v3') && ((K.exp || []).includes('nonet') || !(NET && netModel() && NET.covers(vw, netModel())))) {
         const k = typeof ctx.knobs === 'string' ? parseKnobs(ctx.knobs) : ctx.knobs || {};
         K = knobs(Object.assign({}, k, { exp: ['v3'].concat(k.exp || []) }));
       }

@@ -25,7 +25,7 @@
   const DER = ['p0', 'p1', 'p2', 'p3', 'p4', 'ptot', 'w0', 'w1', 'w2', 'w3', 'w4', 'wtot', 'm0', 'm1', 'm2', 'm3', 'm4', 'mtot',
     'q0', 'q1', 'q2', 'q3', 'q4', 'reach0', 'reach1', 'reach2', 'reach3', 'reachN', 'settleN', 'roadGap', 'armyGap',
     'evalX', 'xprod', 'xgrow', 'xhand', 'k0', 'k1', 'k2', 'k3', 'k4', 'unk'];
-  const GLOB = ['n3', 'n4', 'b0', 'b1', 'b2', 'b3', 'b4', 'deck', 'turns', 'friendly'];
+  const GLOB = ['n3', 'n4', 'b0', 'b1', 'b2', 'b3', 'b4', 'deck', 'turns', 'friendly', 'goal'];
   const NR = RAW.length, NF = RAW.length + DER.length, NG = GLOB.length;
   const PORTCODE = { any: 1, wood: 2, brick: 3, sheep: 4, wheat: 5, ore: 6 };
 
@@ -35,8 +35,9 @@
     const handN = r => (typeof r === 'number' ? r : r[0] + r[1] + r[2] + r[3] + r[4]);
     const Wt = () => W || root.TrackerWeights;
 
-    // which tables the net knows: 3-4 players, base board, 10 points (other tables keep Expert v1's score)
-    function covers(st) { const n = st.players.length; return (n === 3 || n === 4) && !(st.rules && st.rules.big) && E.geo(st).V.length === NV && (!st.rules || !st.rules.vp || st.rules.vp === 10); }
+    // which tables the net knows: 3-4 players, base board, 10 points or the range M was trained on (M.vp, v4 phase 3); other tables play without it
+    const inGoals = (x, r) => x >= r[0] && x <= r[1];
+    function covers(st, M) { const n = st.players.length; return (n === 3 || n === 4) && !(st.rules && st.rules.big) && E.geo(st).V.length === NV && inGoals((st.rules && st.rules.vp) || 10, (M && M.vp) || [10, 10]); }
 
     // the inputs that depend on the board alone (tiles, numbers, harbours), kept for the last board (AI's boardOf compares contents)
     let kept = null;
@@ -68,6 +69,7 @@
       G[0] = n === 3 ? 1 : 0; G[1] = n === 4 ? 1 : 0;
       for (let r = 0; r < 5; r++) G[2 + r] = st.bank[r] / 19;
       G[7] = (Array.isArray(st.deck) ? st.deck.length : st.deck) / 25; G[8] = (st.turns || 0) / 100; G[9] = st.rules && st.rules.friendly ? 1 : 0;
+      G[10] = (((st.rules && st.rules.vp) || 10) - 10) / 5; // points to win: 0 for a normal game, and nets from before v4 phase 3 have no weights for it
 
       const wHard = L.B.w, { spot, wb } = BP, { T, res, pip } = L.B;
       // open corners (nobody can build next to them yet) for "Mine"

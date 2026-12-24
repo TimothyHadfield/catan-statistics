@@ -61,6 +61,23 @@ test('the net answers only for 3-4 players, base board, 10 points', () => {
   const c = (n, rules) => NET.covers(E.newGame(seats(n), rules || {}, 5));
   assert.ok(c(4)); assert.ok(c(3)); assert.ok(c(4, { friendly: true }));
   assert.ok(!c(5)); assert.ok(!c(6)); assert.ok(!c(4, { vp: 8 })); assert.ok(!c(4, { vp: 13 }));
+  const wide = { vp: [8, 12] }, d = (n, rules) => NET.covers(E.newGame(seats(n), rules || {}, 5), wide);
+  assert.ok(d(4, { vp: 8 })); assert.ok(d(3, { vp: 12 })); assert.ok(d(4)); assert.ok(!d(4, { vp: 13 })); assert.ok(!d(5, { vp: 8 }));
+});
+
+test('points to win reach the net and the training records, and a net without that input ignores them', () => {
+  const st = playTo(E.newGame(seats(4), { vp: 12 }, 43), s => s.turns >= 20 && s.phase === 'roll', mulberry(43)), vw = AD.seatView(st, 0);
+  const est = vw.players.map(() => ({ k: [0, 0, 0, 0, 0], u: 0 })), rec = NET.encode(vw, 0, est);
+  assert.ok(Math.abs(rec.G[10] - 0.4) < 1e-6);
+  const buf = Buffer.alloc(D.REC); D.write(buf, 0, 1, { rec, winRel: 0, stage: 1, me: 0, turns: st.turns, wo: [0.25, 0.25, 0.25, 0.25], q: null }, 2, 12);
+  assert.ok(Math.abs(D.read(buf, 0, D.REC).G[10] - 0.4) < 1e-6);
+  const plain = { ...rec, G: Float32Array.from(rec.G) }; plain.G[10] = 0;
+  const a = NET.forward(rec, W), b = NET.forward(plain, W);
+  if (W.t.wg.length === 10 * W.h1) for (let k = 0; k < 4; k++) assert.strictEqual(a[k], b[k]);
+  // give the input weights that differ per unit: the chances must move
+  const wg = new Float32Array(NET.NG * W.h1); wg.set(W.t.wg); for (let j = 0; j < W.h1; j++) wg[10 * W.h1 + j] = j % 2 ? 0.8 : -0.8;
+  const M = Object.assign({}, W, { t: Object.assign({}, W.t, { wg }) }), x = NET.forward(rec, M), y = NET.forward(plain, M);
+  assert.ok(x.some((c, k) => Math.abs(c - y[k]) > 1e-4), 'the input must change the chances once it has weights');
 });
 
 test('Expert with the net plays legal moves through a whole game', () => {
