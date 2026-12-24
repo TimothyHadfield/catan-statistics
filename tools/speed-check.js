@@ -4,11 +4,13 @@
 //   node tools/speed-check.js speed [--js dir] [--games 4]                    speed on all-Expert games, one process
 // --js = the js folder to run (default: this repo's js/). To compare with an older version, copy its js/ somewhere:
 //   git archive <commit> js | tar -x -C <dir>
-// What record / check compare, per game: the move list; a hash over the exact bits of EVERY net record (NET.encode)
-// and net output (NET.forward) made while thinking, search positions included; and a hash over evalX + its parts and the
-// engine's helpers on every 40th of those positions. No tolerance anywhere: one different bit fails.
-// check --ref also runs the older code on every 40th position and compares element by element (Object.is), so a
-// failure says which input differs.
+// What record / check compare, per game, down to the last bit (no tolerance): the move list, the final state, and the
+// search's own values for every turn it chose (the net's chances averaged over the sampled worlds, ctx.qOut). If both
+// versions asked the net equally often, also a hash over EVERY net record and net output made while thinking and over
+// evalX + its parts and the engine's helpers on every 40th of those positions (newer code skips repeated positions, so
+// against older code the number differs and this part is left out).
+// check --ref also runs the older code on every 40th position (--every n to change) and compares record, chances, evalX
+// and helpers element by element (Object.is), so a failure says which input differs. Use it.
 'use strict';
 const fs = require('fs'), path = require('path');
 const { mulberry } = require('../tests/arena.js');
@@ -47,13 +49,13 @@ function load(dir, hooks) { // the computers in `dir`, with every net call passe
   return { E, AI, AD, NET, XP: XP.make(E, AI, AD, XP.VERSION, N, () => r('expert-net-w.js')), W: NET.loadW(r('expert-net-w.js')) };
 }
 
-function play(M, g, onMove) {
+function play(M, g, qOut) {
   const { E, XP } = M, n = g.lv.length;
   let st = E.newGame(g.lv.map((level, i) => ({ name: 'P' + i, kind: 'cpu', level })), Object.assign({ first: g.first || 0 }, g.rules), g.seed);
   const memory = new Map(), rngs = g.lv.map((_, i) => mulberry(g.seed * 31 + i * 7919 + 5)), moves = [];
   while (st.phase !== 'over') {
-    const p = E.actors(st)[0], a = XP.choose(st, p, rngs[p], { memory });
-    moves.push([p, a]); if (onMove) onMove(st, p, a);
+    const p = E.actors(st)[0], a = XP.choose(st, p, rngs[p], { memory, qOut });
+    moves.push([p, a]);
     st = E.apply(st, p, a);
     for (let i = 0; i < n; i++) if (g.lv[i] === X) XP.observe(st, i, { memory });
   }
@@ -77,15 +79,15 @@ function probe(M, st, out) {
   for (const v of E.setupSpots(st)) { out(v); out(AI.spotValue(st, v, w, have, 'hard')); out(AI.spotValue(st, v, w, null, 'medium')); out(h.spotProd(st, v, w)); }
 }
 
-function runGames(dir, set, refDir) {
-  let recs = 0, H1 = null, H2 = null, refN = 0; const diffs = [];
+function runGames(dir, set, refDir, every) {
+  let recs = 0, H1 = null, H2 = null, H3 = null, refN = 0; const diffs = [];
   const ref = refDir ? load(refDir) : null;
   const M = load(dir, NET => ({
     encode(...a) {
       const rec = NET.encode(...a);
       for (const k of REC) H1.bytes(rec[k]);
       H1.word(rec.n); H1.word(rec.robber);
-      if (recs++ % 40 === 0) {
+      if (recs++ % (every || 40) === 0) {
         probe(M, a[0], x => H2.num(x));
         if (ref) {
           refN++;
@@ -102,11 +104,11 @@ function runGames(dir, set, refDir) {
     forward(...a) { const ch = NET.forward(...a); H1.bytes(ch); return ch; },
   }));
   const games = set.map(g => {
-    H1 = hasher(); H2 = hasher(); const r0 = recs;
-    const { moves, st } = play(M, g);
+    H1 = hasher(); H2 = hasher(); H3 = hasher(); const r0 = recs;
+    const { moves, st } = play(M, g, q => { for (const x of q) H3.num(x); });
     if (process.env.VERBOSE) console.error(JSON.stringify(g), moves.length, recs - r0);
     probe(M, st, x => H2.num(x)); // also covers tables without the net
-    const S = Object.assign({}, st); return { g, moves: JSON.stringify(moves), end: JSON.stringify(S), net: H1.end(), evals: H2.end(), recs: recs - r0 };
+    const S = Object.assign({}, st); return { g, moves: JSON.stringify(moves), end: JSON.stringify(S), search: H3.end(), net: H1.end(), evals: H2.end(), recs: recs - r0 };
   });
   return { games, recs, refN, diffs };
 }
@@ -140,11 +142,11 @@ function main(argv) {
     return console.log(`recorded ${r.games.length} games, ${r.recs} net positions, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
   if (argv[0] !== 'check') { console.error('record | check | speed: see the top of this file'); process.exit(1); }
-  const old = JSON.parse(fs.readFileSync(argv[1], 'utf8')), r = runGames(dir, old.map(x => x.g), ref && path.resolve(ref));
-  let bad = 0;
-  r.games.forEach((x, i) => { const d = ['moves', 'end', 'net', 'evals', 'recs'].filter(k => x[k] !== old[i][k]); if (d.length) { bad++; console.log(`game ${i} ${JSON.stringify(x.g)}: DIFFERENT ${d.join(', ')}`); } });
+  const old = JSON.parse(fs.readFileSync(argv[1], 'utf8')), r = runGames(dir, old.map(x => x.g), ref && path.resolve(ref), +opt('--every', 40));
+  let bad = 0, full = 0;
+  r.games.forEach((x, i) => { const all = x.recs === old[i].recs; if (all) full++; const d = ['moves', 'end', 'search'].concat(all ? ['net', 'evals'] : []).filter(k => x[k] !== old[i][k]); if (d.length) { bad++; console.log(`game ${i} ${JSON.stringify(x.g)}: DIFFERENT ${d.join(', ')}`); } });
   r.diffs.forEach(d => console.log('  ' + d));
-  console.log(`${bad || r.diffs.length ? 'NOT THE SAME' : 'IDENTICAL'}: ${r.games.length - bad} of ${r.games.length} games, ${r.recs} net positions${ref ? ', ' + r.refN + ' compared element by element' : ''}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  console.log(`${bad || r.diffs.length ? 'NOT THE SAME' : 'IDENTICAL'}: ${r.games.length - bad} of ${r.games.length} games (${full} with every net call hashed), ${r.recs} net positions${ref ? ', ' + r.refN + ' compared element by element' : ''}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   if (bad || r.diffs.length) process.exitCode = 1;
 }
 module.exports = { SETS, runGames, load, play, probe, speed, REC };
