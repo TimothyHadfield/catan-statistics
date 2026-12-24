@@ -5,7 +5,8 @@ Last updated 2026-12-04. Read: (1) this file, (2) `CLAUDE.md` (file map, tests, 
 - Full pre-2026-12-04 notes (every old decision with details, old status rows, version history): `docs/archive/progress-2026-12-04.md`. Look there before touching In-person play, weights/Mine/Advisor maths, the finale, or the fit pass.
 - Hard computer: `docs/ai-strength.md`. Win odds: `docs/win-odds-plan.md`.
 - **Expert computer plan (2026-12-15, NOTHING BUILT, waiting for Tim's go on phases 0–1):** `docs/expert-computer-plan.md` (card counting + sampled-world search, then value net + self-play league on GitHub Actions, trading last).
-- Current versions (index.html): style v37, stats.css v1, profile.css/js v1, gamelog v1, engine v10, ai v5, board-art v6, stats.js v1, app v47; tracker iframe `tracker.html?v=15`. Bump the `?v=` of any file you change.
+- **Expert v4.0 (2026-12-24):** real look-ahead; 40.3% vs 3 v3.15, 70.0% vs 3 Hard (`docs/ai-strength.md` v4.0, `docs/expert-v4-plan.md` for what's next: phases 2-4, authorized by Tim 12-23). Kept v3.x versions play through the `v3` switch in `KEPT`. **Keep `ai.js?v=5.x`** (5.2 now): Hard's benchmark tag is the whole number (`hard@5`). After any search edit: `tools/speed-check.js` + full suite (`tests/*.test.*`, 169).
+- Older version list (stale, read index.html instead): style v37, stats.css v1, profile.css/js v1, gamelog v1, engine v10, ai v5, board-art v6, stats.js v1, app v47; tracker iframe `tracker.html?v=15`. Bump the `?v=` of any file you change.
 - Live at c71be44 (live-check confirmed 2026-12-03). Tree clean.
 
 ## Phase 3 handoff (for a fresh builder)

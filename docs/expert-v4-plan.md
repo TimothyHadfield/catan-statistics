@@ -4,7 +4,7 @@
 > **Also (same chat):** "if we required it to think for a second or something like that, do you think it's results would increase dramatically?" · "What can prevent it from happening in the future so we actually make the optimal route to producing the best AI?"
 > **Instruction:** think and plan. Nothing to be built until he says go.
 
-**Status:** PHASE 1 IN PROGRESS (nothing live yet) · reviewed once by plan-reviewer 12-23 ("build after fixes"; its fixes are folded in) · Builds on `docs/expert-computer-plan.md` (its ship rule, compute rules and "Not doing" list still apply unless changed here).
+**Status:** PHASE 1 DONE (v4.0, 2026-12-24); phases 2-4 next, authorized · reviewed once by plan-reviewer 12-23 ("build after fixes"; its fixes are folded in) · Builds on `docs/expert-computer-plan.md` (its ship rule, compute rules and "Not doing" list still apply unless changed here).
 
 ## PROGRESS (branch `expert-v4`, started 2026-12-23 on Tim's "alright you're free to go. continue working until the catan is at 100%")
 Also Tim, same night: "alright try to speed it up as much as you can without compromising anything." → up to 20 Actions jobs at once (the "6 jobs" cap below is ~~superseded~~), at most 2 agents.
@@ -66,7 +66,12 @@ All pass the go-on rule (27%). `disc`, `t12` and 240 lines are within noise of `
 | vs 3 v3.15 | **40.3% (39.3-41.4)** | 8,000 |
 | vs 3 Hard | **70.0% (68.6-71.4)** | 4,000 |
 | real table: 1 Hard vs 3 candidates (Hard's share, lower is better) | **10.9% (9.7-12.4)** | 2,000 |
-| spammer, robber-hater, hoarder, 3 players, friendly robber, vs 3 v3.10 | running | |
+| vs 3 v3.10 | 41.7% (40.2-43.2) | 4,000 |
+| 3 players, vs 2 Hard | 71.0% (69.4-72.6) | 3,000 |
+| friendly robber, vs 3 Hard | 68.0% (65.9-70.0) | 2,000 |
+| exploiters' own share vs 3 candidates: spammer / robber-hater (its target) / hoarder | 7.8% / 9.3% (19.4%) / 2.8% | 2,000 each |
+
+**All nine pass → v4.0 ships. PHASE 1 DONE.** Next: phase 2 (loss map), then phase 3 (retrain with v4.0 as the teacher, rules as inputs).
 
 Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms in two games, slowest 865 ms. Release prepared on branch `expert-v4-ship` as **v4.0**.
 
