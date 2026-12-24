@@ -53,10 +53,12 @@
       // look-ahead; dev = card plays compared with builds by the look-ahead (not Hard's rules); kn = knight before the roll or not, the same way
       rg: { ROLL: 1, NET: 1, ROLLGO: 1 }, t8: { TOP: 8 }, t12: { TOP: 12 }, r2: { ROUNDS: 2 }, rob: { ROLLROB: 1 }, dev: { ROLLDEV: 1 }, kn: { ROLLKN: 1 },
       // v3 = the search every v3.x played with (KEPT in js/bench.js uses it, with V3_BUDGET lines): must restore each default v4 changes
-      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, NET: 0.5, TOP: 5 },
+      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, NET: 0.5, TOP: 5 },
       // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
       // (slower, truer); tr = trades judged by the look-ahead
       sh: { SH: 1 }, ph: { POLICY: 'hard' }, tr: { TRROLL: 1 },
+      // su<R> = opening towns and roads judged by playing R rounds on with real dice (SETR rounds, SETB lines in all), then the net
+      su3: { SETR: 3, SETB: 480 }, su6: { SETR: 6, SETB: 240 }, su12: { SETR: 12, SETB: 240 }, su25: { SETR: 25, SETB: 240 },
       // r0 = no dice at all: the net judges the table as my turn ends; disc = discards by the look-ahead; all = the winners of round 2 together
       r0: { ROUNDS: 0 }, disc: { ROLLDISC: 1 }, all: { ROLL: 1, NET: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, TOP: 8 },
       now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, nettrade: { NETTRADE: 1 }, notrade: { NETTRADE: 0 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
@@ -672,9 +674,40 @@
       if (!s || s.phase !== 'roll') return -1;
       return chances(s, me, allKnown(s), s.turn)[0];
     }
+    // opening moves by the look-ahead: place it, finish the setup by Hard's rule, play SETR rounds with real dice, ask the net.
+    // Same dice and cards for every option; the better half goes on to the next stage.
+    function setupRounds(vw, me, rng, B, acts, deadline) {
+      const n = vw.players.length, w = AI.weights(vw, 'hard'), first = sampleWorld(vw, me, B, rng), R = n * Q.SETR;
+      let alive = [];
+      for (const a of acts) {
+        let s = tryApply(cloneW(first), me, a);
+        for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
+        if (s && s.phase === 'roll') alive.push({ a, s, p: 0, k: 0 });
+      }
+      const stages = Math.max(1, Math.ceil(Math.log2(alive.length / 2)) + 1);
+      let late = false;
+      for (let g = 0; g < stages && alive.length > 1 && !late; g++) {
+        const W = Math.max(1, Math.round(Q.SETB / stages / alive.length)), dice = dicePlan(W, R, rng);
+        for (let k = 0; k < W; k++) {
+          if ((g || k) && deadline && now() > deadline) { late = true; break; }
+          const deck = sampleWorld(vw, me, B, rng).deck;
+          for (const x of alive) {
+            const s = cloneW(x.s); s.deck = deck.slice();
+            for (let j = 0; j < R && s.phase === 'roll'; j++) if (!fastTurn(s, s.turn, w, dice[k][j])) break;
+            x.k++;
+            if (s.phase === 'over') x.p += s.winner === me ? 1 : 0;
+            else if (s.phase === 'roll') x.p += chances(s, me, allKnown(s), s.turn, H.look(s))[0];
+          }
+        }
+        alive.sort((a, b) => b.p / b.k - a.p / a.k);
+        if (g < stages - 1) alive.length = Math.ceil(alive.length / 2);
+      }
+      return alive.length ? alive[0].a : null;
+    }
     function netSetupRoad(vw, me, rng, B, deadline) { // switch netroad: the setup road by the same look
       const hard = H.hardSetup(vw, me), opts = E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0);
       if (opts.length < 2) return hard;
+      if (Q.SETR) return setupRounds(vw, me, rng, B, opts.map(e => ({ t: 'road', e })), deadline) || hard;
       const world = sampleWorld(vw, me, B, rng);
       let best = hard.e, bv = -1;
       for (const e of opts) { if (deadline && bv >= 0 && now() > deadline) break; const v = setupChance(tryApply(cloneW(world), me, { t: 'road', e }), me); if (v > bv + (e === hard.e ? -0.005 : 0)) { bv = v; best = e; } }
@@ -683,9 +716,10 @@
     function netSetup(vw, me, rng, B, deadline) { // deadline: the page's safety net (best so far)
       const hard = H.hardSetup(vw, me), w = AI.weights(vw, 'hard');
       const have = AI.prodOf(vw, me), first = have.every(x => x === 0);
-      const K = Q.NETSETUP >= 2 ? 10 : 6;
+      const K = Q.NETSETUP >= 2 || Q.SETR ? 10 : 6;
       const cands = E.setupSpots(vw).map(v => ({ v, s: AI.spotValue(vw, v, w, first ? null : have, 'hard') })).sort((a, b) => b.s - a.s).slice(0, K).map(x => x.v);
       if (!cands.includes(hard.v)) cands.push(hard.v);
+      if (Q.SETR) return setupRounds(vw, me, rng, B, cands.map(v => ({ t: 'settle', v })), deadline) || hard;
       const world = sampleWorld(vw, me, B, rng);
       let best = hard.v, bv = -1;
       for (const v of cands) {
