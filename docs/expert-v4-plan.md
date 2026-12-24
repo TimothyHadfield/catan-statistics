@@ -54,6 +54,13 @@ All pass the go-on rule (27%). `disc`, `t12` and 240 lines are within noise of `
 | **`tr`** | **40.0% (38.4-41.5)** | keep |
 
 **Phase 1, round 5 (seed 405, 4,000 games each, runs `v4e-*`):** base + `tr`; base + `sh/tr`; the same with 360 lines.
+| Version | Win rate vs 3 v3.15 (95%) |
+|---|---|
+| `tr` | 40.7% (39.2-42.2) |
+| **`sh/tr`** | **41.3% (39.7-42.8)** |
+| `sh/tr`, 360 lines | 40.8% (39.3-42.3) |
+
+**Candidate = `b180/all/disc/t12/sh/tr`.** More lines don't help; `sh` is within noise but never behind. **Full gates (seed 500, runs `v4-g1-*`, `tools/v4/gates.ps1 -Knobs b180/all/disc/t12/sh/tr -Tag g1`):** running 12-24.
 
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
