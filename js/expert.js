@@ -259,8 +259,8 @@
     function tryApply(s, p, a) { try { return E.apply(s, p, a); } catch (e) { return null; } }
     const clampV = v => Math.max(-Q.CLAMP * 10, Math.min(Q.CLAMP, v));
     // the score of a line: my evaluation minus the best opponent's (each capped so a sampled win can't swamp the average)
-    function lineScore(s, me, w, look) { // look = readBoard(s), if known
-      if (!look) look = readBoard(s);
+    function lineScore(s, me, w, look) { // look = H.look(s), if known
+      if (!look) look = H.look(s);
       let opp = -1e9;
       let tot = 0;
       for (let q = 0; q < s.players.length; q++) if (q !== me) { const v = clampV(H.evalX(s, q, w, { endTurn: true, look })); tot += v; opp = Math.max(opp, v); }
@@ -279,9 +279,6 @@
         if (!a || !tryApply(s, q, a)) break;
       }
     }
-    // everything the scores read off the board (H.look). One at a time: the next readBoard overwrites it
-    let boardRead = null;
-    const readBoard = s => (boardRead = H.look(s, boardRead));
     // ---- value net (phase 2): my win chance from the net, as Hard-score-sized units (NETK per 100%)
     let netW = null, wName = '', lastCh = null, qSink = null;
     const netOther = {}; // Node only: other weights by name (knob w<name>, file nets/<name>-w.js), for arena and training leagues
@@ -308,24 +305,24 @@
       return Q.NETF === 'log' ? Q.NETKL * Math.log(Math.max(1e-6, ch[0])) : Q.NETK * ch[0];
     }
     function playLineNet(world, me, w, pl) { // the same line, scored by the net (a bought card is really drawn from the sampled deck)
-      let s = cloneW(world);
+      let s = lineState = cloneW(world);
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
       if (pl.a.t !== 'end') { s = tryApply(s, me, pl.a); if (!s) return null; }
       const log = Q.NETF === 'log';
       const n = s.players.length;
       if (s.winner === me) { lastCh = oneHot(n, 0); return log ? Q.CLAMP * 2 : Q.NETK; }
       if (Q.NETNOW) { // the net judges the table as my turn ends (the next seat about to roll), as in its training positions
-        const look = readBoard(s), v = netValue(s, me, (me + 1) % n, look);
+        const look = H.look(s), v = netValue(s, me, (me + 1) % n, look);
         return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w, look);
       }
       for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) { lastCh = oneHot(n, j); return log ? Q.NETKL * Math.log(1e-3) : 0; } }
       const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
-      const look = readBoard(s), v = netValue(s, me, me, look);
+      const look = H.look(s), v = netValue(s, me, me, look);
       return Q.NET >= 1 ? v : Q.NET * v + (1 - Q.NET) * lineScore(s, me, w, look);
     }
     function playLine(world, me, w, pl, inBuild) {
       if (!inBuild && useNet(world)) return playLineNet(world, me, w, pl);
-      let s = cloneW(world), bonus = 0;
+      let s = lineState = cloneW(world), bonus = 0;
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
       if (pl.a.t === 'buy') { const P = s.players[me]; for (let r = 0; r < 5; r++) { P.res[r] -= COST.dev[r]; s.bank[r] += COST.dev[r]; } bonus = H.devEV(s); }
       else if (pl.a.t !== 'end') { s = tryApply(s, me, pl.a); if (!s) return null; }
@@ -334,6 +331,27 @@
       if (!inBuild) for (let j = 1; j < n; j++) { const q = (me + j) % n; cheapTurn(s, q, w); if (s.winner === q) return lineScore(s, me, w) + bonus; }
       const P = s.players[me], pr = H.prodX(s, me); for (let r = 0; r < 5; r++) P.res[r] += pr[r] / 36;
       return lineScore(s, me, w) + bonus;
+    }
+    // Sampled worlds often repeat (few unknown cards, few ways to deal them). A turn line reads nothing of a world but
+    // the hands, the dev cards and the deck cards it draws (no dice, no steals), so in a world that matches an earlier one
+    // in all of those it would do and score exactly the same: remember instead of replaying. One of these per decision.
+    let lineState = null; // the copy the last line was played on
+    function lineMemo(me, w, inBuild) {
+      const done = new Map(); // line -> [{ world, drew, v, ch }]
+      const same = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+      const alike = (a, b, drew) => {
+        if (a.deck.length !== b.deck.length) return false;
+        for (let q = 0; q < a.players.length; q++) if (!same(a.players[q].res, b.players[q].res) || !same(a.players[q].dev, b.players[q].dev)) return false;
+        for (let i = a.deck.length - drew; i < a.deck.length; i++) if (a.deck[i] !== b.deck[i]) return false; // drawn from the end
+        return true;
+      };
+      return (world, pl) => {
+        let list = done.get(pl); if (!list) done.set(pl, list = []);
+        for (const x of list) if (alike(x.world, world, x.drew)) { lastCh = x.ch; return x.v; }
+        const v = playLine(world, me, w, pl, inBuild);
+        if (v !== null) list.push({ world, drew: world.deck.length - lineState.deck.length, v, ch: lastCh });
+        return v;
+      };
     }
     // average score of each candidate over W sampled worlds (common worlds for all candidates)
     function search(vw, me, rng, K, B, cands, playFn, deadline) {
@@ -432,7 +450,7 @@
       let pl;
       if (top.length === 1) pl = top[0].pl;
       else {
-        const sc = search(vw, me, rng, K, B, top.map(x => x.pl), (world, c) => playLine(world, me, w, c, inBuild), deadline);
+        const sc = search(vw, me, rng, K, B, top.map(x => x.pl), lineMemo(me, w, inBuild), deadline);
         pl = pickSlip(sc, K, rng);
         if (qSink) { const x = sc.find(y => y.c === pl); if (x && x.q) qSink(x.q, me, vw); }
       }
@@ -535,7 +553,7 @@
       for (let i = 0; i < (nw || 3); i++) {
         const s = sampleWorld(vw, me, B, rng), Rq = s.players[q].res, Rp = s.players[p].res;
         if (!canPay(Rq, give) || !canPay(Rp, get)) continue;
-        const look = readBoard(s); // a swap moves cards only, so the board is read once
+        const look = H.look(s); // a swap moves cards only, so the board is read once
         const a = chances(s, me, allKnown(s), vw.turn, look);
         for (let r = 0; r < 5; r++) { Rq[r] += get[r] - give[r]; Rp[r] += give[r] - get[r]; }
         const b = chances(s, me, allKnown(s), vw.turn, look);
@@ -549,7 +567,7 @@
     function myNetDelta(vw, me, B, rng, give, get) { // my chance after the swap minus before (my cards only), mean of 2 worlds
       let t = 0;
       for (let i = 0; i < 2; i++) {
-        const s = sampleWorld(vw, me, B, rng), R = s.players[me].res, look = readBoard(s);
+        const s = sampleWorld(vw, me, B, rng), R = s.players[me].res, look = H.look(s);
         const a = chances(s, me, allKnown(s), vw.turn, look)[0];
         for (let r = 0; r < 5; r++) R[r] += get[r] - give[r];
         t += chances(s, me, allKnown(s), vw.turn, look)[0] - a;

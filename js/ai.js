@@ -367,7 +367,8 @@
   function newLook(n, nV) {
     return { B: null, n: 0, towns: new Uint8Array(n), cities: new Uint8Array(n), roads: new Uint8Array(n), vp: new Array(n).fill(0), ports: new Uint8Array(n),
       px: new Float64Array(n * 5), prod: new Float64Array(n * 5), own: new Float64Array(n * 5), // cards per 36 rolls: robber tile at X.ROB, at 0, in full
-      open: new Uint8Array(nV), nOpen: 0, near: new Uint8Array(n * nV), dOpp: null, spots: new Uint8Array(n) };
+      open: new Uint8Array(nV), nOpen: 0, near: new Uint8Array(n * nV), dOpp: null, spots: new Uint8Array(n),
+      robber: -1, lp: -1, ap: -1, ROB: 0, vOwner: null, vLevel: null, eOwner: null };
   }
   function scan(L, st, only) { // only = -1: every seat
     const B = boardOf(st), T = B.T, { W, hexes, adj } = T, O = st.vOwner, Lv = st.vLevel, R = st.eOwner, { res, pip } = B, rob = st.robber;
@@ -390,9 +391,23 @@
     const a = only < 0 ? 0 : only, z = only < 0 ? st.players.length - 1 : only;
     for (let q = a; q <= z; q++) L.vp[q] = L.towns[q] + 2 * L.cities[q] + (st.longest.p === q ? 2 : 0) + (st.army.p === q ? 2 : 0);
   }
-  function look(st, into) { // into = an old look to overwrite (speed only)
-    const n = st.players.length, T = E.tables(E.geo(st)), again = into && into.n === n && into.open.length === T.nV, L = again ? into : newLook(n, T.nV); L.n = n;
-    if (again) { L.towns.fill(0); L.cities.fill(0); L.roads.fill(0); L.ports.fill(0); L.spots.fill(0); L.px.fill(0); L.prod.fill(0); L.own.fill(0); }
+  // The same table comes back many times while thinking about one move (only hands differ), so the last looks are kept,
+  // each with a copy of everything it was made from; a kept look is used only if all of that is equal. Never write to one.
+  const LOOKS = []; let nextLook = 0;
+  const sameList = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  function look(st) {
+    const B = boardOf(st), n = st.players.length, lp = st.longest.p, ap = st.army.p;
+    for (let i = 0; i < LOOKS.length; i++) {
+      const L = LOOKS[i];
+      if (L.B === B && L.n === n && L.robber === st.robber && L.lp === lp && L.ap === ap && L.ROB === X.ROB && sameList(L.vOwner, st.vOwner) && sameList(L.vLevel, st.vLevel) && sameList(L.eOwner, st.eOwner)) return L;
+    }
+    const L = readTable(st); L.robber = st.robber; L.lp = lp; L.ap = ap; L.ROB = X.ROB;
+    L.vOwner = st.vOwner.slice(); L.vLevel = st.vLevel.slice(); L.eOwner = st.eOwner.slice();
+    LOOKS[nextLook] = L; nextLook = (nextLook + 1) % 12;
+    return L;
+  }
+  function readTable(st) {
+    const n = st.players.length, T = E.tables(E.geo(st)), L = newLook(n, T.nV); L.n = n;
     scan(L, st, -1);
     for (let q = 0; q < n; q++) reach(T, st.vOwner, st.eOwner, 1 << q, L.near, q * T.nV);
     for (let i = 0; i < L.nOpen; i++) { // open corners each seat could settle right now

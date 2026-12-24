@@ -222,7 +222,7 @@
       winner: -1, log: [], rolls: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     });
     if (DS != null) st.dseed = (DS >>> 0) || 1;
-    return st;
+    return { ...st }; // a fresh copy: JavaScript keeps an object built field by field in a form that is ~10x slower to copy
   }
 
   // ------------------------------------------------------------ helpers
@@ -666,8 +666,9 @@
   // what everyone at the table can see: hands and dev cards as counts, no deck order, no seed,
   // no hidden victory-point cards, and a steal shows who robbed whom but not the card
   function view(st) {
-    const g = {};
+    let g = {};
     for (const k of Object.keys(st)) if (k !== 'seed' && k !== 'dseed' && !(k === 'histVp' && st.phase !== 'over') && st[k] !== undefined) g[k] = copy(st[k]);
+    g = { ...g }; // see newGame: this is what the Expert computer copies for every line it tries
     g.deck = st.deck.length;
     g.players.forEach((P, i) => { P.res = sum(st.players[i].res); P.dev = st.players[i].dev.length; P.fresh = st.players[i].fresh.length; P.vpCards = 0; });
     g.log.forEach(e => { if (e.k === 'robber') e.r = e.from >= 0 ? -2 : -1; });
