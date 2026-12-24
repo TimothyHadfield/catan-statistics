@@ -1,0 +1,23 @@
+{
+    "games":  16000,
+    "jobs":  20,
+    "seed":  9001,
+    "p3":  0.3,
+    "ps":  0.15,
+    "pme":  0.5,
+    "vps":  0.25,
+    "open":  0.2,
+    "epochs":  32,
+    "league":  "js/expert.js:expert:b180@60,js/expert.js:expert:b180/aggressive@3,js/expert.js:expert:b180/trader@3,js/expert.js:expert:b180/notrade@4,js/expert.js:expert:b32/v3@8,tests/expert-v3.js:expert@3,tests/expert-v1.js:expert@2,tests/hard-2026-12.js:hard@12,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1",
+    "dataRun":  "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818,50300640297,50365890997,50454839297,50554409144,50614643026,50764341510,50828386909",
+    "variants":  [
+                     {
+                         "args":  "--rep 2 --qmix 0.2 --lr 1e-3",
+                         "name":  "v4aq2"
+                     },
+                     {
+                         "args":  "--rep 2 --qmix 0.5 --lr 1e-3",
+                         "name":  "v4aq5"
+                     }
+                 ]
+}
