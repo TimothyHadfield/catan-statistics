@@ -15,6 +15,6 @@ if ($Nets) {
   foreach ($n in $Nets.Split(',')) { Copy-Item "$W/nets/$n-w.js" "$wt/nets/$n-w.js"; git add "nets/$n-w.js" }
 }
 git commit -q -m "arena run $Name"
-git push -q -f origin "arena-run/$Name" 2>&1 | Out-Null
+git push -q origin "arena-run/$Name"   # no force: use a new name for every run
 git checkout -q --detach expert-v4
 "pushed arena-run/$Name : $cfg"

@@ -60,7 +60,15 @@ All pass the go-on rule (27%). `disc`, `t12` and 240 lines are within noise of `
 | **`sh/tr`** | **41.3% (39.7-42.8)** |
 | `sh/tr`, 360 lines | 40.8% (39.3-42.3) |
 
-**Candidate = `b180/all/disc/t12/sh/tr`.** More lines don't help; `sh` is within noise but never behind. **Full gates (seed 500, runs `v4-g1-*`, `tools/v4/gates.ps1 -Knobs b180/all/disc/t12/sh/tr -Tag g1`):** running 12-24.
+**Candidate = `b180/all/disc/t12/sh/tr`.** More lines don't help; `sh` is within noise but never behind. **Full gates (seed 500, runs `v4-g1-*`, `tools/v4/gates.ps1 -Knobs b180/all/disc/t12/sh/tr -Tag g1`), 12-24:**
+| Gate | Result (95%) | Games |
+|---|---|---|
+| vs 3 v3.15 | **40.3% (39.3-41.4)** | 8,000 |
+| vs 3 Hard | **70.0% (68.6-71.4)** | 4,000 |
+| real table: 1 Hard vs 3 candidates (Hard's share, lower is better) | **10.9% (9.7-12.4)** | 2,000 |
+| spammer, robber-hater, hoarder, 3 players, friendly robber, vs 3 v3.10 | running | |
+
+Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms in two games, slowest 865 ms. Release prepared on branch `expert-v4-ship` as **v4.0**.
 
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
