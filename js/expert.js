@@ -68,7 +68,7 @@
       cautious: { X: { RSTEAL: 4, SYN: 0.5 }, Q: { OPPW: 0.75 } },                        // spends early, less conflict
       grudge: { Q: { GRUDGE: 6 } },                                                       // robs back whoever robbed it last
     };
-    let Q = Q0;
+    let Q = Q0, cutoff = 0; // cutoff = this decision's deadline, for the trade look-ahead
 
     // ---------------------------------------------------------------- knobs + build tag
     function knobs(k) {
@@ -469,6 +469,7 @@
       const n = vw.players.length, w = AI.weights(vw, 'hard'), dice = dicePlan(W, n + 1, rng), d = new Float64Array(n), keep = { a: { t: 'keep' }, tr: [] }, swap = { a: { t: 'swap', q, p, give, get }, tr: [] };
       let k = 0;
       for (let i = 0; i < W; i++) {
+        if (cutoff && now() > cutoff) { if (k < W / 2) return null; break; } // out of time (slow phone): too few lines = no trade
         const world = sampleWorld(vw, me, B, rng), b = playRound(world, me, w, swap, dice[i]); if (!b) continue;
         const a = playRound(world, me, w, keep, dice[i]); if (!a) continue;
         for (let j = 0; j < n; j++) d[j] += b.ch[j] - a.ch[j];
@@ -859,7 +860,7 @@
       let K = knobs(ctx.knobs);
       const T = K.count ? trackerFor(ctx, me, vw.players.length) : null;
       if (T) observeLog(T, vw.log || [], vw.players.map(cntOf), me);
-      const deadline = ctx.deadline || 0;
+      const deadline = cutoff = ctx.deadline || 0;
       wName = K.w || ''; qSink = typeof ctx.qOut === 'function' ? ctx.qOut : null;
       // no net for this table (5-6 players, other point goals, ...) or net switched off: v3's search and budget, as before v4
       if (!(K.exp || []).includes('v3') && ((K.exp || []).includes('nonet') || !(NET && NET.covers(vw) && netModel()))) {
