@@ -29,18 +29,25 @@
   // open_r = dots of r on corners nobody can still build on removed; none open at all -> whole board.
   const NEED = { wood: 3, brick: 3, sheep: 2, wheat: 4, ore: 4 };
   function personal(own, open, board) {
-    const avail = RES.some(r => (open[r] || 0) > 0) ? open : board;
-    const T = RES.reduce((a, r) => a + (own[r] || 0), 0), nTot = RES.reduce((a, r) => a + NEED[r], 0);
-    const there = RES.filter(r => (avail[r] || 0) > 0), meanA = there.reduce((a, r) => a + avail[r], 0) / (there.length || 1);
-    const raw = {};
-    RES.forEach(r => {
-      const need = NEED[r] / nTot, have = ((own[r] || 0) + 2) / (T + 10);
-      const nudge = avail[r] > 0 ? Math.min(1.4, Math.max(0.7, Math.sqrt(meanA / avail[r]))) : 1;
-      raw[r] = need / have * nudge;
-    });
-    const mean = RES.reduce((a, r) => a + raw[r], 0) / 5, w = {};
-    RES.forEach(r => { w[r] = Math.min(2, Math.max(0.5, raw[r] / mean)); });
+    const five = t => RES.map(r => t[r] || 0), v = personal5(five(own), five(open), five(board)), w = {};
+    RES.forEach((r, i) => { w[r] = v[i]; });
     return w;
+  }
+  // the same on plain arrays in RES order (the Expert computer works these out thousands of times a move)
+  const NEED5 = RES.map(r => NEED[r]), NEEDSUM = NEED5.reduce((a, x) => a + x, 0);
+  function personal5(own, open, board) {
+    let avail = board, T = 0, there = 0, dots = 0, rawSum = 0;
+    for (let r = 0; r < 5; r++) { if (open[r] > 0) avail = open; T += own[r]; }
+    for (let r = 0; r < 5; r++) if (avail[r] > 0) { there++; dots += avail[r]; }
+    const meanA = dots / (there || 1), raw = [0, 0, 0, 0, 0];
+    for (let r = 0; r < 5; r++) {
+      const need = NEED5[r] / NEEDSUM, have = (own[r] + 2) / (T + 10);
+      const nudge = avail[r] > 0 ? Math.min(1.4, Math.max(0.7, Math.sqrt(meanA / avail[r]))) : 1;
+      raw[r] = need / have * nudge; rawSum += raw[r];
+    }
+    const mean = rawSum / 5;
+    for (let r = 0; r < 5; r++) raw[r] = Math.min(2, Math.max(0.5, raw[r] / mean));
+    return raw;
   }
   // dots per resource over corners [{open, hexes: [{resource, pips}]}], open ones only
   function openDots(corners) {
@@ -55,6 +62,6 @@
   // sum of pips x weight over a list of {resource, pips}
   function weightedSum(list, w) { return (list || []).reduce((a, h) => a + h.pips * (w ? w[h.resource] || 1 : 1), 0); }
 
-  const api = { RES, PIPS, NEED, totals, weights, personal, openDots, fmt, weightedSum };
+  const api = { RES, PIPS, NEED, totals, weights, personal, personal5, openDots, fmt, weightedSum };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TrackerWeights = api;
 })(typeof window !== 'undefined' ? window : globalThis);
