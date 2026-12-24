@@ -77,6 +77,8 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
 
 **Phase 2, loss map (12-24):** `tools/v4/lossmap.js`, run `lossmap-run/m1` (80 v4.0 self-play games, seed 900, ~1,000 decisions, every option played on to the end of the game 120 times with the same cards and dice; best option picked on half the playouts, scored on the other half). *Changed from the plan:* the judge is whole games, not Expert at 5 s, because more lines of the same search share its blind spots (180 → 360 lines was flat). All decisions are sampled, not only lost games, so luck doesn't pick the sample. *Limits:* the playouts are played by the old fast search (`b8/v3`), so it can miss moves that only pay off with v4 play; summing per decision over a game overstates the total. *Suspect before looking (reasoned):* the opening, which still uses one quick look with no dice.
 
+**Loss map result (19 of 20 parts, 76 games, 1,032 decisions):** opening towns 6.15 win points per decision (4.47-7.83); trade offers 0.82 (0.20-1.43); no clear loss in robber, knight, setup roads, discards, builds or answers. **Fix being tested:** `su3/su6/su12/su25` = opening towns and roads judged by playing that many rounds on with real dice (runs `v5a-*`, seed 406, vs 3 v3.15, with v4.0 itself as the base).
+
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
 - 2026-12-15 · Experts never gang up on the human. $0. Free Actions.
