@@ -156,7 +156,7 @@
       const most = Math.max(NV + NE + nf, H1) + 8;
       p = { first, second: turn(t.w2, H2, H1), third: turn(t.w3, H3, 2 * H2), at: new Int32Array(most), by: new Float64Array(most),
         a: new Float64Array(H1), S: new Float64Array(H1), z: new Float64Array(H3), c: new Float64Array(H2), hs: [0, 1, 2, 3].map(() => new Float64Array(H2)),
-        tRes: new Uint8Array(NT), tNum: new Uint8Array(NT), port: new Uint8Array(NV), base: null };
+        tRes: new Uint8Array(NT), tNum: new Uint8Array(NT), port: new Uint8Array(NV), base: null, baseId: null, memo: newMemo(H2) };
       PREP.set(M, p);
     }
     lastM = M; lastP = p; return p;
@@ -174,7 +174,7 @@
   const same = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
   // the first layer's sum over tiles, robber and harbours: the same all game, so kept per robber tile for the last board
   function boardSum(rec, M, P) {
-    if (!P.base || !same(rec.tRes, P.tRes) || !same(rec.tNum, P.tNum) || !same(rec.port, P.port)) { P.tRes.set(rec.tRes); P.tNum.set(rec.tNum); P.port.set(rec.port); P.base = new Array(NT).fill(null); }
+    if (!P.base || !same(rec.tRes, P.tRes) || !same(rec.tNum, P.tNum) || !same(rec.port, P.port)) { P.tRes.set(rec.tRes); P.tNum.set(rec.tNum); P.port.set(rec.port); P.base = new Array(NT).fill(null); P.baseId = new Array(NT).fill(0); }
     if (P.base[rec.robber]) return P.base[rec.robber];
     const H1 = M.h1, t = M.t, S = new Float64Array(H1);
     for (let j = 0; j < H1; j++) S[j] = t.b1[j];
@@ -182,17 +182,49 @@
     for (let h = 0; h < NT; h++) { addCol(C_TRES + h * 6 + rec.tRes[h]); addCol(C_TNUM + h * 13 + rec.tNum[h]); }
     addCol(C_ROB + rec.robber);
     for (let v = 0; v < NV; v++) if (rec.port[v]) addCol(C_PORT + v * 6 + rec.port[v] - 1);
-    P.base[rec.robber] = S; return S;
+    P.base[rec.robber] = S; P.baseId[rec.robber] = ++P.memo.serial; return S;
+  }
+
+  // While thinking about one move the same player rows come back again and again (4 of 5: the same table, only one hand
+  // changed). So the last results are remembered: a position (who owns what, table numbers, board) gets a number, a
+  // row = position number + that player's inputs, a table = its rows. Nothing is trusted to a hash: every remembered
+  // input is compared bit for bit before its result is used again.
+  const POSN = 32, ROWN = 512, OWNW = (NV + NV + NE) / 4, POSW = OWNW + NG + 1; // positions, rows kept; words per position
+  function newMemo(H2) {
+    const pos = new Uint32Array(POSW);
+    return { serial: 0, pos, own: new Uint8Array(pos.buffer, 0, OWNW * 4), num: new Float32Array(pos.buffer, OWNW * 4, NG),
+      posKeys: new Uint32Array(POSN * POSW), posHash: new Int32Array(POSN), posId: new Float64Array(POSN), posNext: 0,
+      rowKeys: new Uint32Array(ROWN * NF), rowPos: new Float64Array(ROWN), rowId: new Float64Array(ROWN), rowH: new Float64Array(ROWN * H2),
+      ids: new Float64Array(4), outKeys: new Float64Array(ROWN * 4), outs: new Float64Array(ROWN * 4) };
+  }
+  const mix = (h, x) => { h = Math.imul(h ^ x, 0x9e3779b1); return h ^ (h >>> 15); };
+  function sameWords(a, i, b, j, n) { for (let k = 0; k < n; k++) if (a[i + k] !== b[j + k]) return false; return true; }
+  function positionId(rec, baseId, Y) {
+    const w = Y.pos; Y.own.set(rec.vRel, 0); Y.own.set(rec.vLvl, NV); Y.own.set(rec.eRel, 2 * NV); Y.num.set(rec.G); w[POSW - 1] = baseId;
+    let h = 0; for (let i = 0; i < POSW; i++) h = mix(h, w[i]);
+    for (let i = 0; i < POSN; i++) if (Y.posId[i] && Y.posHash[i] === h && sameWords(Y.posKeys, i * POSW, w, 0, POSW)) return Y.posId[i];
+    const i = Y.posNext; Y.posNext = (i + 1) % POSN;
+    Y.posKeys.set(w, i * POSW); Y.posHash[i] = h; return Y.posId[i] = ++Y.serial;
   }
   // rec -> chances (Float64Array, entry k = relative seat k)
   function forward(rec, M) {
     const { h1: H1, h2: H2, h3: H3 } = M, nf = M.nf, t = M.t, n = rec.n, P = prep(M);
     const { first, second, third, at, by, a, S, z, c, hs } = P, { vRel, vLvl, eRel, F, G } = rec;
-    S.set(boardSum(rec, M, P));
-    let m = 0;
-    for (let i = 0; i < NG; i++) if (G[i]) { at[m] = (NOWN + nf + i) * H1; by[m++] = G[i]; }
-    addColumns(S, H1, first, at, by, m);
+    const base = boardSum(rec, M, P), Y = P.memo, id = positionId(rec, P.baseId[rec.robber], Y), ids = Y.ids, bits = new Uint32Array(F.buffer, F.byteOffset, n * NF);
+    let m = 0, summed = false, hash = 0;
+    ids[3] = 0;
     for (let k = 0; k < n; k++) {
+      let x = mix(k, id); for (let i = k * NF; i < k * NF + NF; i++) x = mix(x, bits[i]);
+      const slot = x & (ROWN - 1), h = hs[k], from = slot * H2;
+      if (Y.rowPos[slot] === id * 4 + k && sameWords(Y.rowKeys, slot * NF, bits, k * NF, NF)) {
+        for (let i = 0; i < H2; i++) h[i] = Y.rowH[from + i];
+        ids[k] = Y.rowId[slot]; hash = mix(hash, ids[k]); continue;
+      }
+      if (!summed) { // the part all players share
+        summed = true; S.set(base); m = 0;
+        for (let i = 0; i < NG; i++) if (G[i]) { at[m] = (NOWN + nf + i) * H1; by[m++] = G[i]; }
+        addColumns(S, H1, first, at, by, m);
+      }
       m = 0;
       for (let v = 0; v < NV; v++) if (vRel[v] !== 255) { at[m] = (O_V + v * 4 + (vRel[v] === k ? 0 : 2) + vLvl[v] - 1) * H1; by[m++] = 1; }
       for (let e = 0; e < NE; e++) if (eRel[e] !== 255) { at[m] = (O_E + e * 2 + (eRel[e] === k ? 0 : 1)) * H1; by[m++] = 1; }
@@ -200,11 +232,14 @@
       a.set(S); addColumns(a, H1, first, at, by, m);
       m = 0;
       for (let j = 0; j < H1; j++) if (a[j] > 0) { at[m] = j * H2; by[m++] = a[j]; }
-      const h = hs[k];
       for (let i = 0; i < H2; i++) h[i] = t.b2[i];
       addColumns(h, H2, second, at, by, m);
-      for (let i = 0; i < H2; i++) if (!(h[i] > 0)) h[i] = 0;
+      for (let i = 0; i < H2; i++) { if (!(h[i] > 0)) h[i] = 0; Y.rowH[from + i] = h[i]; }
+      for (let i = 0; i < NF; i++) Y.rowKeys[slot * NF + i] = bits[k * NF + i];
+      Y.rowPos[slot] = id * 4 + k; ids[k] = Y.rowId[slot] = ++Y.serial; hash = mix(hash, ids[k]);
     }
+    const out = new Float64Array(n), kept = (hash & (ROWN - 1)) * 4;
+    if (Y.outKeys[kept] === ids[0] && Y.outKeys[kept + 1] === ids[1] && Y.outKeys[kept + 2] === ids[2] && Y.outKeys[kept + 3] === ids[3]) { for (let k = 0; k < n; k++) out[k] = Y.outs[kept + k]; return out; }
     const sc = new Float64Array(n);
     for (let k = 0; k < n; k++) {
       const hk = hs[k];
@@ -224,8 +259,10 @@
       sc[k] = s;
     }
     let mx = -Infinity; for (let k = 0; k < n; k++) mx = Math.max(mx, sc[k]);
-    let tot = 0; const out = new Float64Array(n); for (let k = 0; k < n; k++) { out[k] = Math.exp(sc[k] - mx); tot += out[k]; }
+    let tot = 0; for (let k = 0; k < n; k++) { out[k] = Math.exp(sc[k] - mx); tot += out[k]; }
     for (let k = 0; k < n; k++) out[k] /= tot;
+    for (let k = 0; k < n; k++) Y.outs[kept + k] = out[k];
+    for (let k = 0; k < 4; k++) Y.outKeys[kept + k] = ids[k];
     return out;
   }
 
