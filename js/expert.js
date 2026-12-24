@@ -49,6 +49,9 @@
       // rg = rollpure + rollgo, the best of phase 0; on top of it: t8 / t12 = more plans looked at; r2 = two rounds; rob = robber and steal by the
       // look-ahead; dev = card plays compared with builds by the look-ahead (not Hard's rules); kn = knight before the roll or not, the same way
       rg: { ROLL: 1, NET: 1, ROLLGO: 1 }, t8: { TOP: 8 }, t12: { TOP: 12 }, r2: { ROUNDS: 2 }, rob: { ROLLROB: 1 }, dev: { ROLLDEV: 1 }, kn: { ROLLKN: 1 },
+      // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
+      // (slower, truer); tr = trades judged by the look-ahead
+      sh: { SH: 1 }, ph: { POLICY: 'hard' }, tr: { TRROLL: 1 },
       // r0 = no dice at all: the net judges the table as my turn ends; disc = discards by the look-ahead; all = the winners of round 2 together
       r0: { ROUNDS: 0 }, disc: { ROLLDISC: 1 }, all: { ROLL: 1, NET: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, TOP: 8 },
       now: { NETNOW: 1 }, netrob: { ROBNET: 1 }, netsetup: { NETSETUP: 1 }, netsetup2: { NETSETUP: 2 }, netroad: { NETROAD: 1 }, nettrade: { NETTRADE: 1 }, notrade: { NETTRADE: 0 }, hardsetup: { NETSETUP: 0, NETROAD: 0 } }; // hardsetup = v2's setup (Hard's rule)
@@ -347,7 +350,18 @@
       }
       return out;
     }
+    function hardBuild(s, q, w) { // Hard's builds (its evaluation of every affordable build + its bank trades), no offers
+      for (let guard = 0; guard < 5 && s.phase === 'main'; guard++) {
+        const dOpp = H.distFrom(s, o => o !== q);
+        let best = null, bs = H.evalX(s, q, w, { endTurn: true, dOpp }) + X.EPS;
+        for (const pl of H.hardCandidates(s, q, false)) { const v = H.scorePlan(s, q, w, pl, dOpp); if (v > bs) { bs = v; best = pl; } }
+        if (!best) return;
+        for (const t of best.tr) if (!tryApply(s, q, t)) return;
+        if (!tryApply(s, q, best.a)) return;
+      }
+    }
     function fastBuild(s, q, w) { // builds by a fast rule: city, town, a road to a corner two or less away, card; bank trades for points only
+      if (Q.POLICY === 'hard') return hardBuild(s, q, w);
       const P = s.players[q];
       for (let guard = 0; guard < 6 && s.phase === 'main'; guard++) {
         let a = null, tr = null;
@@ -397,9 +411,13 @@
     // pl.a: a build, 'end', a card play, a robber move, or 'roll' (= roll without a knight first)
     function playRound(world, me, w, pl, dice) {
       let s = cloneW(world);
-      const n = s.players.length, a = pl.a, roll = a.t === 'roll';
+      const n = s.players.length, a = pl.a, roll = a.t === 'roll', trade = a.t === 'swap' || a.t === 'keep';
+      if (trade) { // a.q gives a.give to a.p for a.get (or nobody does); then the turn goes on
+        s.phase = 'main'; s.offer = null;
+        if (a.t === 'swap') { const A = s.players[a.q].res, C = s.players[a.p].res; if (!canPay(A, a.give) || !canPay(C, a.get)) return null; for (let r = 0; r < 5; r++) { A[r] += a.get[r] - a.give[r]; C[r] += a.give[r] - a.get[r]; } }
+      }
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
-      if (a.t !== 'end' && !roll) { s = tryApply(s, me, a); if (!s) return null; }
+      if (a.t !== 'end' && !roll && !trade) { s = tryApply(s, me, a); if (!s) return null; }
       if (s.phase === 'discard' || s.turn !== me) finishTurn(s, s.turn, w); // I discarded: the player who rolled the 7 goes on
       if (s.phase === 'robber') tryApply(s, me, H.hardRobber(s, me));
       for (let guard = 0; s.phase === 'roads' && guard < 3; guard++) tryApply(s, me, H.hardRoads(s, me));
@@ -407,13 +425,14 @@
       else if (s.phase === 'roll' && s.turn === me) fastTurn(s, me, w, dice[0], true); // a move before my own roll
       const rounds = Q.ROUNDS == null ? 1 : Q.ROUNDS;
       if (rounds) for (let j = 1, seen = 0; s.phase === 'roll'; j++) { if (s.turn === me && ++seen >= rounds) break; if (!fastTurn(s, s.turn, w, dice[j])) break; }
-      if (s.phase === 'over') return s.winner === me ? { p: 1, h: Q.CLAMP * 2 } : { p: 0, h: -Q.CLAMP };
+      if (s.phase === 'over') return s.winner === me ? { p: 1, h: Q.CLAMP * 2, ch: oneHot(n, 0) } : { p: 0, h: -Q.CLAMP, ch: oneHot(n, (s.winner - me + n) % n) };
       if (s.phase !== 'roll' || (rounds && s.turn !== me)) return null; // stuck line: should not happen
-      if (rounds && E.vp(s, me) >= s.rules.vp) return { p: 1, h: Q.CLAMP * 2 }; // points gained on another's turn win at my roll
+      if (rounds && E.vp(s, me) >= s.rules.vp) return { p: 1, h: Q.CLAMP * 2, ch: oneHot(n, 0) }; // points gained on another's turn win at my roll
       const look = H.look(s); netValue(s, me, s.turn, look);
-      return { p: lastCh[0], h: Q.NET < 1 ? lineScore(s, me, w, look) : 0 };
+      return { p: lastCh[0], h: Q.NET < 1 ? lineScore(s, me, w, look) : 0, ch: lastCh };
     }
     function searchRound(vw, me, rng, K, B, cands, w, deadline, raw) { // raw: experiments only, gets every line
+      if (Q.SH && !raw && cands.length > 3) return searchHalving(vw, me, rng, K, B, cands, w, deadline);
       const W = Math.max(1, Math.round(K.budget / cands.length)), n = vw.players.length, dice = dicePlan(W, n * (Q.ROUNDS || 1) + 1, rng);
       const p = cands.map(() => 0), h = cands.map(() => 0); let k = 0;
       for (; k < W; k++) {
@@ -423,6 +442,34 @@
       }
       // the chance is averaged first and only then put on Hard's scale: averaging logs would overrate a few bad rolls
       return cands.map((c, i) => ({ c, v: p[i] < 0 ? -1e9 : Q.NET * Q.NETKL * Math.log(Math.max(1e-6, p[i] / k)) + (1 - Q.NET) * h[i] / k, q: null }));
+    }
+    function searchHalving(vw, me, rng, K, B, cands, w, deadline) { // the same lines in all, but more of them on the plans that look good
+      const n = vw.players.length, st = cands.map(c => ({ c, p: 0, h: 0, k: 0, v: 0 })), stages = Math.max(1, Math.ceil(Math.log2(cands.length / 2)));
+      const score = x => (x.p < 0 ? -1e9 : Q.NET * Q.NETKL * Math.log(Math.max(1e-6, x.p / x.k)) + (1 - Q.NET) * x.h / x.k);
+      let alive = st.slice(), late = false;
+      for (let g = 0; g < stages && !late; g++) {
+        const W = Math.max(1, Math.round(K.budget / stages / alive.length)), dice = dicePlan(W, n * (Q.ROUNDS || 1) + 1, rng);
+        for (let k = 0; k < W; k++) {
+          if ((g || k) && deadline && now() > deadline) { late = true; break; }
+          const world = sampleWorld(vw, me, B, rng);
+          for (const x of alive) { const y = playRound(world, me, w, x.c, dice[k]); x.k++; if (!y) x.p = -1e9; else { x.p += y.p; x.h += y.h; } }
+        }
+        for (const x of alive) x.v = score(x);
+        if (g < stages - 1 && !late) { alive.sort((a, b) => b.v - a.v); for (const x of alive.splice(Math.ceil(alive.length / 2))) x.v = Math.max(-1e9, x.v - 1e4); }
+      }
+      return st.map(x => ({ c: x.c, v: x.v, q: null }));
+    }
+    // a swap against no swap by the look-ahead, same worlds and dice: change in every seat's chance (relative to me)
+    function swapDelta(vw, me, B, rng, q, p, give, get, W) {
+      const n = vw.players.length, w = AI.weights(vw, 'hard'), dice = dicePlan(W, n + 1, rng), d = new Float64Array(n), keep = { a: { t: 'keep' }, tr: [] }, swap = { a: { t: 'swap', q, p, give, get }, tr: [] };
+      let k = 0;
+      for (let i = 0; i < W; i++) {
+        const world = sampleWorld(vw, me, B, rng), b = playRound(world, me, w, swap, dice[i]); if (!b) continue;
+        const a = playRound(world, me, w, keep, dice[i]); if (!a) continue;
+        for (let j = 0; j < n; j++) d[j] += b.ch[j] - a.ch[j];
+        k++;
+      }
+      return k ? d.map(x => x / k) : null;
     }
     function playLine(world, me, w, pl, inBuild) {
       if (!inBuild && useNet(world)) return playLineNet(world, me, w, pl);
@@ -697,6 +744,7 @@
     // ---- trading brain (phase 4, switch nettrade): win chances from the net, before and after a swap
     // q gives `give` and gets `get` from p: change in each seat's chance (relative to me), mean over a few sampled worlds
     function tradeDelta(vw, me, B, rng, q, p, give, get, nw) {
+      if (Q.ROLL && Q.TRROLL) return swapDelta(vw, me, B, rng, q, p, give, get, 36);
       const n = vw.players.length, d = new Float64Array(n);
       let k = 0;
       for (let i = 0; i < (nw || 3); i++) {

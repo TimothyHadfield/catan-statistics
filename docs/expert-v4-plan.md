@@ -24,6 +24,28 @@ Also Tim, same night: "alright try to speed it up as much as you can without com
 Paired spread per line: median 2.4 points (the plan guessed 5), 0.7 ms a line after the speedup (`tools/v4/probe.js`). So the feasibility check passed and phase 1 is on: Hard's formula was holding the search back once the dice were real. Dropped: `income`, `nb75`.
 
 **Phase 1, round 2 (seed 402, 4,000 games each, runs `arena-run/v4b-*`):** `rg` again, 288 lines, 8 plans (`t8`), two rounds (`r2`), robber (`rob`), cards (`dev`), knight before the roll (`kn`). Tools: `tools/v4/arun.ps1`, `wait.ps1`, `ares.ps1`.
+| Switch (on top of `rg`) | Win rate vs 3 v3.15 (95%) | Verdict |
+|---|---|---|
+| none | 29.3% (27.9-30.7) | confirms phase 0 |
+| 288 lines | 29.5% (28.1-30.9) | flat |
+| `t8` | 30.2% (28.8-31.6) | keep |
+| `rob` | 30.2% (28.8-31.6) | keep |
+| **`dev`** | **31.3% (29.8-32.7)** | keep |
+| `kn` | 28.1% (26.8-29.6) | dropped |
+| `r2` (two rounds) | 26.3% (24.9-27.7) | dropped, worse |
+
+**Phase 1, round 3 (seed 403, 4,000 games each, runs `v4c-*`):** `all` = `rg` + `t8` + `rob` + `dev`.
+| Version | Win rate vs 3 v3.15 (95%) |
+|---|---|
+| `b120/all` | 35.1% (33.6-36.6) |
+| `b240/all` | 35.3% (33.8-36.8) |
+| `b120/all/disc` (discards searched) | 35.7% (34.2-37.2) |
+| `b120/all/r0` (no dice) | 33.1% (31.7-34.6) |
+| `b180/all/t12` | 36.1% (34.6-37.6) |
+
+All pass the go-on rule (27%). `disc`, `t12` and 240 lines are within noise of `all`.
+
+**Phase 1, round 4 (seed 404, 4,000 games each, runs `v4d-*`):** base = `b180/all/disc/t12`; plus `sh` (plans halved in stages, more lines on the good ones), `ph` (every seat builds by Hard's evaluation in the lines, b120 with `sh`), `tr` (trades judged by the look-ahead). Picking the best of several is biased upwards, so the winner is confirmed on a new seed in the gates.
 
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
