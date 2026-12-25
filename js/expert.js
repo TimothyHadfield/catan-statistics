@@ -53,7 +53,7 @@
       // look-ahead; dev = card plays compared with builds by the look-ahead (not Hard's rules); kn = knight before the roll or not, the same way
       rg: { ROLL: 1, NET: 1, ROLLGO: 1 }, t8: { TOP: 8 }, t12: { TOP: 12 }, r2: { ROUNDS: 2 }, rob: { ROLLROB: 1 }, dev: { ROLLDEV: 1 }, kn: { ROLLKN: 1 },
       // v3 = the search every v3.x played with (KEPT in js/bench.js uses it, with V3_BUDGET lines): must restore each default v4 changes
-      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, OPENNET: 0, NET: 0.5, TOP: 5 }, noopen: { OPENNET: 0 }, opentown: { OPENPART: 1 }, openroad: { OPENPART: 2 }, // the opening net for towns only / roads only
+      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, OPENNET: 0, NET: 0.5, TOP: 5 }, noopen: { OPENNET: 0 }, opentown: { OPENPART: 1 }, openroad: { OPENPART: 2 }, openfirst: { OPENPART: 3 }, // the opening net for towns only / roads only / the first town only
       // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
       // (slower, truer); tr = trades judged by the look-ahead
       sh: { SH: 1 }, ph: { POLICY: 'hard' }, tr: { TRROLL: 1 },
@@ -312,6 +312,10 @@
     function openModel(st) { const M = NET && (oName ? namedNet(oName) : Q.OPENNET && Q.NET > 0 && ownNet() && openW); return M && NET.covers(st, M) ? M : null; }
     function netModel() {
       return wName ? namedNet(wName) : ownNet();
+    }
+    function openPart(st, me) { // which setup picks the opening net makes (OPENPART: 0 all, 1 towns, 2 roads, 3 the first town)
+      const town = st.sub === 'settle';
+      return !Q.OPENPART || (Q.OPENPART === 2 ? !town : town && (Q.OPENPART === 1 || !st.vOwner.includes(me)));
     }
     function ownNet() {
       if (netW !== null) return netW;
@@ -957,7 +961,7 @@
         const B = () => beliefs(vw, me, T);
         switch (vw.phase) {
           case 'setup':
-            { const M = !(Q.OPENPART && (Q.OPENPART === 1) !== (vw.sub === 'settle')) && openModel(vw); if (M) return openMove(vw, me, rng, B(), M); }
+            { const M = openPart(vw, me) && openModel(vw); if (M) return openMove(vw, me, rng, B(), M); }
             if (Q.NETSETUP && vw.sub === 'settle' && useNet(vw)) return netSetup(vw, me, rng, B(), deadline);
             if (Q.NETROAD && vw.sub !== 'settle' && useNet(vw)) return netSetupRoad(vw, me, rng, B(), deadline);
             return H.hardSetup(vw, me);
