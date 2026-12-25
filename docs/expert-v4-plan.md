@@ -91,6 +91,12 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
 - **v5b RESULT: the opening loss is real.** Towns by whole games 50.7% (47.9-53.6) vs v4.0 43.2% (40.4-46.0), 1,200 games each, seed 407, vs 3 v3.15.
 - **Fix being trained: an opening net** (`net-run/op1`): 800,000 fast games (`b8/v3/nocount` in every seat, half of the towns and a quarter of the roads random), setup towns and roads kept with chance 0.35 right after they are placed, labelled by who won. Nets `op1` (128 wide) and `op1h` (256). Knob `o<name>` = it judges every legal setup town and road directly, about 0.1 s at most on the laptop; nothing else changes. Test `b180/o<net>` vs 3 v3.15 next to v4.0; the bar to reach is suj's 50.7%.
 - `net-run/v4b` done 12-24: `v4aq2`, `v4aq5` (held-out log-loss on league positions 1.0183 / 1.0180). The new v4 games are only a few percent of the 7.0M records. Tests running: `arena-run/v6a-*` (base, q2, q5 at seed 408; q5 vs 3 v4.0 at 8 and 13 points, seed 409).
+- **Process review 12-24 (Tim asked); do these next:**
+  1. `v5b-suj` is biased in its own favour: its playouts use the fast v3 search and its opponents were v3.15, the same family. `op1` learns from the same games. So also test `op1` vs 3 v4.0 and vs 3 Hard before believing the size of the gain.
+  2. `v4aq2/q5` trained on ~7.0M records of which only a few percent are new v4 games, so expect little. If flat: more v4.0 games and a far bigger share of them, not another round of the same mix.
+  3. Steps waited ~10 h for the chat. Make Actions chain them: training done → head-to-heads start by themselves.
+  4. Check the contents of training data before launching (share of search values, goals, new games); the missing search values were found by luck.
+  5. Prove a loss is real before building fixes (su3-su25 came before v5b; wrong order).
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
 ## Decided by Tim
