@@ -197,6 +197,7 @@ Today `covers()` allows only 3-4 players, base board, 10 points. Everything else
 4. **One ranked idea list**, in this file, reread after every version. An old "no gain" is retried when what it depended on has changed.
 5. **Write what a test did and did not show.** "More search doesn't help" was really "more of this search doesn't help".
 6. **Loss map after every big step.**
+7. **Independent audit** (Tim's idea, 12-24): run the `process-auditor` agent after each round of results and before the next big training run, after two flat gains, and before a ship. Write its verdict and what was done about it under PROGRESS. The lead decides, but has to give a reason for skipping a change.
 
 ## How this could be wrong
 - The dice noise can't be beaten at 1 s → phase 0 shows it for a few job-hours.
