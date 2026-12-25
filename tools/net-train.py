@@ -270,6 +270,8 @@ def main():
     g_te = D.goal[te]
     if (g_te != 10).any():
         for g in sorted(set(g_te.tolist())): res['goal%d' % g] = split('goal', g_te == g)
+    if (st >= 2).any():
+        res['setupTown'], res['setupRoad'] = split('town', st == 2), split('road', st == 3)
     if D.hasq[te].any():  # how well the search value alone predicts the winner (same positions)
         sel = D.hasq[te]; q = np.clip(np.nan_to_num(D.q[te][sel].astype(np.float64)), 1e-6, 1); q = q / q.sum(1, keepdims=True)
         res['searchValue'] = {'positions': int(sel.sum()), 'q': ll(np.log(q), y[sel]), 'net': ll(lp[sel], y[sel])}

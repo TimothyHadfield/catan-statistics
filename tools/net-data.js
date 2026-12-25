@@ -15,6 +15,9 @@
 //       the robber-hater's target is a random other seat. No --xfrac Expert seat then.
 //   --vps 0.25  share of games played to 8-13 points instead of 10 (v4 phase 3)
 //   --open 0.15  chance that a seat's opening town is one of the 10 best-looking spots at random, so the net also sees openings the players avoid
+//   --setup 0.3  training data for an OPENING net instead: every setup town and road is kept with this chance, right after
+//                it was placed, seen by the player who placed it (stage 2 = town, 3 = road); no other positions. --open
+//                then also picks random roads, half as often.
 //   --pme 0.5  chance that a position is seen by the seat about to roll (as the search uses the net) instead of a random seat
 //   Search value target (q): when the viewer is about to roll and plays js/expert.js with the net, the chances the
 //   net gave at the end of the line its first search of that turn chose (mean over worlds), relative seats; NaN if none.
@@ -40,14 +43,14 @@ const REC = PADB + NFL * 2;  // floats stored as float16
 const REC1 = PADB + NFL1 * 2;
 
 function parse(argv) {
-  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16, league: '', pme: 0.5, vps: 0, open: 0 };
+  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16, league: '', pme: 0.5, vps: 0, open: 0, setup: 0 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], v = () => argv[++i];
     if (a === '--from') o.from = +v(); else if (a === '--to') o.to = +v(); else if (a === '--seed') o.seed = +v();
     else if (a === '--out') o.out = v(); else if (a === '--xfrac') o.xfrac = +v(); else if (a === '--p3') o.p3 = +v();
     else if (a === '--ps') o.ps = +v(); else if (a === '--rules') o.rulesFrac = +v(); else if (a === '--budget') o.budget = +v();
     else if (a === '--league') o.league = v(); else if (a === '--pme') o.pme = +v();
-    else if (a === '--vps') o.vps = +v(); else if (a === '--open') o.open = +v();
+    else if (a === '--vps') o.vps = +v(); else if (a === '--open') o.open = +v(); else if (a === '--setup') o.setup = +v();
   }
   return o;
 }
@@ -89,6 +92,7 @@ function oddOpening(st, p, r) {
   const L = E.setupSpots(st).map(v => ({ v, s: AI.spotValue(st, v, w, first ? null : have, 'hard') })).sort((a, b) => b.s - a.s).slice(0, 10);
   return { t: 'settle', v: L[Math.floor(r() * L.length)].v };
 }
+function oddRoad(st, p, r) { const L = E.geo(st).V[st.lastV].edges.filter(e => st.eOwner[e] < 0); return { t: 'road', e: L[Math.floor(r() * L.length)] }; }
 
 function playGame(o, g) {
   const c = gameCfg(o, g), n = c.n;
@@ -108,7 +112,7 @@ function playGame(o, g) {
   const samples = [];
   let lastTurn = -1, wo = null, moves = 0;
   while (st.phase !== 'over') {
-    if (st.phase === 'roll' && st.turns !== lastTurn) {
+    if (!o.setup && st.phase === 'roll' && st.turns !== lastTurn) {
       lastTurn = st.turns; pending = null;
       const first = !wo;
       if (first) wo = winOdds(st);
@@ -122,14 +126,16 @@ function playGame(o, g) {
       }
     }
     const p = E.actors(st)[0];
-    const a = o.open && st.phase === 'setup' && st.sub === 'settle' && c.rng() < o.open ? oddOpening(st, p, c.rng) : ent ? ent[p].ai.choose(st, p, rngs[p], lctx[p]) : p === c.expert ? xp.choose(st, p, rngs[p], ctxs[p]) : AI.choose(st, p, rngs[p]);
+    const setup = st.phase === 'setup', town = setup && st.sub === 'settle';
+    const a = o.open && setup && (town || o.setup) && c.rng() < (town ? o.open : o.open / 2) ? (town ? oddOpening : oddRoad)(st, p, c.rng) : ent ? ent[p].ai.choose(st, p, rngs[p], lctx[p]) : p === c.expert ? xp.choose(st, p, rngs[p], ctxs[p]) : AI.choose(st, p, rngs[p]);
     st = E.apply(st, p, a);
+    if (setup && o.setup && c.rng() < o.setup) samples.push({ me: p, stage: town ? 2 : 3, rec: NET.encode(st, p, st.players.map(P => ({ k: P.res, u: 0 })), p), turns: 0, q: null });
     for (let i = 0; i < n; i++) { XP.observe(st, i, ctxs[i]); if (ent && ent[i].ai.observe) ent[i].ai.observe(st, i, lctx[i]); }
     if (++moves > 60000) throw new Error('stuck in game ' + g);
   }
   const timeout = st.log.some(e => e.k === 'win' && e.timeout);
   if (st.winner < 0 || timeout) return { n, recs: [], win: -1 };
-  return { n, win: st.winner, expert: c.expert, seats: c.seats, goal: st.rules.vp, recs: samples.map(s => ({ ...s, winRel: (st.winner - s.me + n) % n, wo: Array.from({ length: n }, (_, k) => wo[(s.me + k) % n]) })) };
+  return { n, win: st.winner, expert: c.expert, seats: c.seats, goal: st.rules.vp, recs: samples.map(s => ({ ...s, winRel: (st.winner - s.me + n) % n, wo: Array.from({ length: n }, (_, k) => (wo ? wo[(s.me + k) % n] : 1 / n)) })) };
 }
 
 function write(buf, off, g, s, kind, goal) {

@@ -88,6 +88,7 @@
         if (/^b\d+$/.test(x)) o.budget = +x.slice(1); else if (/^s[\d.]+$/.test(x)) o.slip = +x.slice(1);
         else if (x === 'nocount') o.count = false; else if (STYLES[x]) o.style = x;
         else if (EXP[x]) o.exp = (o.exp || []).concat(x);
+        else if (/^o[\w-]+$/.test(x)) o.o = x.slice(1); // Node only: an opening net (towns and roads of the setup), nets/<name>-w.js
         else if (/^w[\w-]+$/.test(x)) o.w = x.slice(1); // Node only (arena / training league): other net weights, nets/<name>-w.js
       }
       return o;
@@ -301,13 +302,15 @@
       }
     }
     // ---- value net (phase 2): my win chance from the net, as Hard-score-sized units (NETK per 100%)
-    let netW = null, wName = '', lastCh = null, qSink = null, probe = null; // probe: experiments only (tools/v4)
+    let netW = null, wName = '', oName = '', lastCh = null, qSink = null, probe = null; // probe: experiments only (tools/v4)
     const netOther = {}; // Node only: other weights by name (knob w<name>, file nets/<name>-w.js), for arena and training leagues
+    function namedNet(name) {
+      if (!(name in netOther)) { try { netOther[name] = NET.loadW(require(require('path').join(__dirname, '..', 'nets', name + '-w.js'))); } catch (e) { netOther[name] = false; } }
+      return netOther[name];
+    }
+    function openModel(st) { const M = oName && NET && namedNet(oName); return M && NET.covers(st, M) ? M : null; } // the opening net, if there is one for this table
     function netModel() {
-      if (wName) {
-        if (!(wName in netOther)) { try { netOther[wName] = NET.loadW(require(require('path').join(__dirname, '..', 'nets', wName + '-w.js'))); } catch (e) { netOther[wName] = false; } }
-        return netOther[wName];
-      }
+      if (wName) return namedNet(wName);
       if (netW !== null) return netW;
       try { const f = NETW(); netW = f ? NET.loadW(f) : false; } catch (e) { netW = false; }
       return netW;
@@ -671,6 +674,19 @@
     // ---------------------------------------------------------------- setup by the net (switch netsetup, phase 3)
     // Each candidate town (Hard's pick + the best few by Hard's spot value) is placed, the rest of the setup is played
     // out by Hard's setup rule for every seat, and the net judges the table at the first roll; the best chance wins.
+    // the setup by the opening net: it was trained on tables right after a setup town or road (tools/net-data.js --setup),
+    // so every legal pick is simply made and judged, with nobody's later picks guessed
+    function openMove(vw, me, rng, B, M) {
+      const world = sampleWorld(vw, me, B, rng), town = vw.sub === 'settle';
+      const acts = town ? E.setupSpots(vw).map(v => ({ t: 'settle', v })) : E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0).map(e => ({ t: 'road', e }));
+      let best = H.hardSetup(vw, me), bv = -1;
+      for (const a of acts) {
+        const s = tryApply(cloneW(world), me, a); if (!s) continue;
+        const p = NET.forward(NET.encode(s, me, allKnown(s), me), M)[0];
+        if (p > bv) { bv = p; best = a; }
+      }
+      return best;
+    }
     function setupChance(s, me) { // play the rest of the setup by Hard's rule, then the net's chance for me at the first roll
       for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
       if (!s || s.phase !== 'roll') return -1;
@@ -919,7 +935,7 @@
       const T = K.count ? trackerFor(ctx, me, vw.players.length) : null;
       if (T) observeLog(T, vw.log || [], vw.players.map(cntOf), me);
       const deadline = cutoff = ctx.deadline || 0;
-      wName = K.w || ''; qSink = typeof ctx.qOut === 'function' ? ctx.qOut : null;
+      wName = K.w || ''; oName = K.o || ''; qSink = typeof ctx.qOut === 'function' ? ctx.qOut : null;
       // no net for this table (5-6 players, other point goals, ...) or net switched off: v3's search and budget, as before v4
       if (!(K.exp || []).includes('v3') && ((K.exp || []).includes('nonet') || !(NET && netModel() && NET.covers(vw, netModel())))) {
         const k = typeof ctx.knobs === 'string' ? parseKnobs(ctx.knobs) : ctx.knobs || {};
@@ -929,6 +945,7 @@
         const B = () => beliefs(vw, me, T);
         switch (vw.phase) {
           case 'setup':
+            { const M = openModel(vw); if (M) return openMove(vw, me, rng, B(), M); }
             if (Q.NETSETUP && vw.sub === 'settle' && useNet(vw)) return netSetup(vw, me, rng, B(), deadline);
             if (Q.NETROAD && vw.sub !== 'settle' && useNet(vw)) return netSetupRoad(vw, me, rng, B(), deadline);
             return H.hardSetup(vw, me);
