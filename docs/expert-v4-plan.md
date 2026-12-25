@@ -127,6 +127,15 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
 - **Chained runs work:** `net-run/chaintest` started its arena run itself (40 games, only a wiring test).
 - **Step 2 PASSED** (`opencheck.js` on lossmap-m1, win points against v4.0's town): `op1` all towns +3.3 +-1.6, first town +5.5 +-2.6, second +1.1 +-1.6; `op1h` +3.0 / +5.1 / +0.7. The bigger net is no better, so `op1` (436 KB) goes on.
 - **Step 3 running:** `arena-run/v8-op1-v40` (seed 411), `v8-op1-v315` (seed 408, compare `v6a-base` 40.4%), `v8-op1-hard` (seed 500, compare the v4.0 gate 70.0%), 4,000 games each. Gates for v4.1 need a new seed (600), not 500.
+- **Step 3 RESULT (12-25): FAILED, `op1` does not ship.** 4,000 games each:
+  | `b180/oop1` | Result (95%) | v4.0, same seed |
+  |---|---|---|
+  | vs 3 v3.15 | 45.0% (43.4-46.5) | 40.4% (38.9-42.0) |
+  | vs 3 v4.0 | 25.8% (24.4-27.1), no proven gain | 25% by definition |
+  | vs 3 Hard | **65.3% (63.8-66.7), worse** | 70.0% (68.6-71.4) |
+
+  *Reasoned, not proven:* every seat of op1's 800,000 games was `b8/v3/nocount`, so it learned which openings beat that player. The loss map's playouts use the same player, so `opencheck.js` shares the bias and passed it. The check also never scored roads.
+- **Running:** `arena-run/v9-opentown-*` and `v9-openroad-*` (op1 for towns only / roads only; vs 3 Hard seed 500, vs 3 v3.15 seed 408), to see which half causes the gain and the loss.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
 ## Decided by Tim
