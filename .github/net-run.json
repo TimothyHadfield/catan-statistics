@@ -1,0 +1,22 @@
+{
+    "games":  800000,
+    "jobs":  20,
+    "seed":  9201,
+    "p3":  0.3,
+    "setup":  0.35,
+    "open":  0.5,
+    "vps":  0.1,
+    "epochs":  12,
+    "league":  "js/expert.js:expert:b8/v3/nocount",
+    "dataRun":  "",
+    "variants":  [
+                     {
+                         "args":  "--lr 1e-3",
+                         "name":  "op1"
+                     },
+                     {
+                         "args":  "--lr 1e-3 --h1 256",
+                         "name":  "op1h"
+                     }
+                 ]
+}
