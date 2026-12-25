@@ -5,7 +5,7 @@ param([string[]]$Names)
 $W = if ($env:P3WORK) { $env:P3WORK } else { 'C:/Users/timha/AppData/Local/Temp/claude/p3work' }
 foreach ($n in $Names) {
   $r = gh run list -R TimothyHadfield/catan-statistics -b "arena-run/$n" -L 1 --json databaseId,status | ConvertFrom-Json
-  if (-not $r) { $r = @(gh run list -R TimothyHadfield/catan-statistics -w arena -L 60 --json databaseId,status,displayTitle | ConvertFrom-Json | ? { $_.displayTitle -eq "arena-run/$n" }) } # started by a training run
+  if (-not $r) { $r = @((gh run list -R TimothyHadfield/catan-statistics -w arena -L 60 --json databaseId,status,displayTitle | ConvertFrom-Json) | ? { $_.displayTitle -eq "arena-run/$n" }) } # started by a training run
   if (-not $r) { "$n : no run"; continue }
   if ($r[0].status -ne 'completed') { "$n : $($r[0].status)"; continue }
   if (-not (Test-Path "$W/ar/$n/arena-report.json")) { gh run download $r[0].databaseId -R TimothyHadfield/catan-statistics -n arena-report -D "$W/ar/$n" | Out-Null }
