@@ -135,7 +135,16 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
   | vs 3 Hard | **65.3% (63.8-66.7), worse** | 70.0% (68.6-71.4) |
 
   *Reasoned, not proven:* every seat of op1's 800,000 games was `b8/v3/nocount`, so it learned which openings beat that player. The loss map's playouts use the same player, so `opencheck.js` shares the bias and passed it. The check also never scored roads.
-- **Running:** `arena-run/v9-opentown-*` and `v9-openroad-*` (op1 for towns only / roads only; vs 3 Hard seed 500, vs 3 v3.15 seed 408), to see which half causes the gain and the loss.
+- **Towns or roads? (`v9-*`, 4,000 each):** towns only 65.3% vs 3 Hard, 45.2% vs 3 v3.15 = all of op1's gain and loss. Roads only 69.6% / 40.3% = v4.0. Opening roads are not worth more work.
+- **SECOND AUDIT (12-25): `adjust`.** It overrules the order of steps 5-7 above.
+  - *Main point:* the opening loss was only ever proven under v3-type play (loss map, `suj` and op1's games all use it). "The opening loss is real" was overclaimed. Its numbers: opening roads offline 0.0 +-0.9; op1 takes less wood and brick; half of its training towns were random, so first towns were judged beside random ones.
+  - *Accepted, launched 12-25 ~2:20 am:*
+    1. **Re-judge first towns with v4 play:** `rejudge-run/r1` (`tools/v4/rejudge.js`, 83 stored first towns, 120 playouts each at `b60`; v4.0's town, the v3 playouts' two best, op1's pick). **If the best town's upper bound is under +3 win points, drop the opening.**
+    2. **Value-net pilot on mostly new games:** `net-run/v5p` (50,000 games, seed 9301; with v4b's 16,000 more than half of the data, `--minfresh 0.5`). Nets `v5f2`, `v5f5` = v4aq2 trained on (`--init`), search value share 0.2 / 0.5; `v5s2` = from scratch. 60% of the games have exactly one odd setup pick with normal play after it, and that position is kept (`--one`). It starts `v10-<net>-v40` (seed 413) and `v10-<net>-hard` (seed 500) itself. **Pass: lower bound above 25% vs 3 v4.0 and no proven loss vs Hard; confirm the best of three on a new seed.** Then more games.
+    3. **Lone challengers vs 3 v4.0:** `arena-run/x1-*` (aggressive, trader, builder, cautious, grudge, notrade, hardsetup, b360; 2,000 each, seed 412). Confirm the best on a new seed. The trained attacker comes after this.
+  - *Also done:* reports name the opening net in the tag and keep the winner of every game (`raw.who`), so runs on one seed can be compared game by game. Finished training runs chain to their arenas.
+  - *How to weigh opponents:* vs 3 v4.0 is the headline, Hard is a veto (a different style), v3.15 is only a quick screen for play changes, never for openings. `opencheck.js` is a smoke test, not a pass.
+  - *Next audit:* when 1 and 2 have results, before any larger training run.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
 ## Decided by Tim
