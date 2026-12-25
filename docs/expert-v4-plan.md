@@ -88,6 +88,9 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
 - Checked 12-24: 2 whole games move for move as v4.0 with 1,550 net positions equal element by element; JS = PyTorch (3.6e-8) on a small net with the new input; Expert tests 29/29, the other `.test.*` files 142/142.
 - Running: `net-run/v4b` (run 51559672509): 16,000 games, seed 9001, mostly v4.0 seats at 180 lines, 25% to 8-13 points, 20% varied opening towns, plus all i1-i17 data; two nets, `v4aq2` (search value share 0.2) and `v4aq5` (0.5). `net-run/v4a` was cancelled (no search values).
 - **Then:** nets into `p3work/nets`, each as `b180/w<net>` vs 3 v3.15 on a fresh seed next to v4.0 (~4,000 games), and at 8 and 13 points vs v4.0's fallback. Winner → full gates → v4.1, with v4.0 kept replayable in KEPT.
+- **v5b RESULT: the opening loss is real.** Towns by whole games 50.7% (47.9-53.6) vs v4.0 43.2% (40.4-46.0), 1,200 games each, seed 407, vs 3 v3.15.
+- **Fix being trained: an opening net** (`net-run/op1`): 800,000 fast games (`b8/v3/nocount` in every seat, half of the towns and a quarter of the roads random), setup towns and roads kept with chance 0.35 right after they are placed, labelled by who won. Nets `op1` (128 wide) and `op1h` (256). Knob `o<name>` = it judges every legal setup town and road directly, about 0.1 s at most on the laptop; nothing else changes. Test `b180/o<net>` vs 3 v3.15 next to v4.0; the bar to reach is suj's 50.7%.
+- `net-run/v4b` done 12-24: `v4aq2`, `v4aq5` (held-out log-loss on league positions 1.0183 / 1.0180). The new v4 games are only a few percent of the 7.0M records. Tests running: `arena-run/v6a-*` (base, q2, q5 at seed 408; q5 vs 3 v4.0 at 8 and 13 points, seed 409).
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
 ## Decided by Tim
