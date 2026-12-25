@@ -49,12 +49,12 @@ function options(kind, st, vw, p, a, pr, rng) {
   return out;
 }
 /** Win (1/0) for seat p after the option, played to the end; null if the option isn't legal in this world. */
-function playOn(world, p, acts, ds, rs) {
+function playOn(world, p, acts, ds, rs, play) { // play: the knobs every seat plays on with
   let s = JSON.parse(JSON.stringify(world)); s.dseed = ds;
   const rng = mulberry(rs), mem = new Map();
   try { for (const a of acts) if (s.phase !== 'over') s = E.apply(s, p, a); } catch (e) { return null; }
   if (!s) return null;
-  for (let g = 0; s.phase !== 'over' && g < 5000; g++) { const q = E.actors(s)[0]; s = E.apply(s, q, X.choose(s, q, rng, { memory: mem, knobs: PLAY })); }
+  for (let g = 0; s.phase !== 'over' && g < 5000; g++) { const q = E.actors(s)[0]; s = E.apply(s, q, X.choose(s, q, rng, { memory: mem, knobs: play || PLAY })); }
   return s.winner === p ? 1 : 0;
 }
 function mapGame(g, N, seed) {
@@ -107,7 +107,8 @@ function report(games) {
   for (const r of rows) console.log(`| ${r.kind} | ${r.n} | ${(100 * r.m).toFixed(2)} (${(100 * (r.m - 1.96 * r.se)).toFixed(2)} to ${(100 * (r.m + 1.96 * r.se)).toFixed(2)}) | ${r.per.toFixed(1)} | ${(100 * r.m * r.per).toFixed(1)} |`);
 }
 
-if (process.send && process.argv[2] === 'child') process.on('message', m => process.send(mapGame(m.g, m.n, m.seed)));
+if (require.main !== module) { /* used by opencheck.js and rejudge.js */ }
+else if (process.send && process.argv[2] === 'child') process.on('message', m => process.send(mapGame(m.g, m.n, m.seed)));
 else if (arg('merge')) report(fs.readdirSync(arg('merge')).filter(f => f.endsWith('.json')).flatMap(f => JSON.parse(fs.readFileSync(path.join(arg('merge'), f), 'utf8'))));
 else if (require.main === module) {
   const [a, b] = arg('games', '0-0').split('-').map(Number), n = +arg('n', 120), seed = +arg('seed', 900), out = [], q = []; for (let g = a; g <= b; g++) q.push(g);
@@ -117,4 +118,4 @@ else if (require.main === module) {
     c.on('message', r => { out.push(r); next(); }); c.on('exit', code => { if (code) { console.error('child failed', code); process.exit(1); } }); next();
   }
 }
-module.exports = { mapGame, loss, options, kindOf };
+module.exports = { mapGame, loss, options, kindOf, playOn };

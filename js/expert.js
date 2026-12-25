@@ -93,7 +93,7 @@
       }
       return o;
     }
-    const tag = k => { k = knobs(k); return `expert@${VERSION}/b${k.budget}/s${k.slip}/${k.style}` + (k.count ? '' : '/nocount') + (k.exp ? '/' + k.exp.join('/') : '') + (k.w ? '/w' + k.w : ''); };
+    const tag = k => { k = knobs(k); return `expert@${VERSION}/b${k.budget}/s${k.slip}/${k.style}` + (k.count ? '' : '/nocount') + (k.exp ? '/' + k.exp.join('/') : '') + (k.w ? '/w' + k.w : '') + (k.o ? '/o' + k.o : ''); };
     function withStyle(style, fn, exp) {
       const S = STYLES[style] || {}, saved = {};
       for (const key in S.X || {}) { saved[key] = X[key]; X[key] = S.X[key]; }

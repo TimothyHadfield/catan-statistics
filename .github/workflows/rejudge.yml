@@ -1,0 +1,74 @@
+# First towns of a loss map judged again with a v4 search (tools/v4/rejudge.js) on GitHub Actions. Start: push a new branch
+# rejudge-run/<name> holding the loss map in lossmap/, the opening net in nets/ and .github/rejudge-run.json
+# {"jobs":20,"n":120,"play":"b60","net":"op1","seed":900}. The report is in the run's summary and the artifact "rejudge".
+name: rejudge
+
+on:
+  push:
+    branches: ['rejudge-run/**']
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      cfg: ${{ steps.plan.outputs.cfg }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: |
+          node -e '
+            const fs = require("fs"), c = JSON.parse(fs.readFileSync(".github/rejudge-run.json", "utf8")), jobs = Math.max(1, Math.min(20, parseInt(c.jobs, 10) || 1));
+            const cfg = { jobs, n: parseInt(c.n, 10) || 120, play: String(c.play || "b60"), net: String(c.net || ""), seed: parseInt(c.seed, 10) || 900 };
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify(Array.from({ length: jobs }, (_, i) => i)) + "\ncfg=" + JSON.stringify(cfg) + "\n");
+          '
+
+  judge:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - env:
+          N: ${{ fromJSON(needs.plan.outputs.cfg).n }}
+          PLAY: ${{ fromJSON(needs.plan.outputs.cfg).play }}
+          NET: ${{ fromJSON(needs.plan.outputs.cfg).net }}
+          SEED: ${{ fromJSON(needs.plan.outputs.cfg).seed }}
+        run: node tools/v4/rejudge.js lossmap --part ${{ matrix.part }}/${{ fromJSON(needs.plan.outputs.cfg).jobs }} --n "$N" --play "$PLAY" ${NET:+--net "$NET"} --seed "$SEED" --procs "$(nproc)" --json out/part-${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rejudge-part-${{ matrix.part }}
+          path: out/
+          retention-days: 30
+
+  merge:
+    needs: [plan, judge]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rejudge-part-*
+          path: parts
+          merge-multiple: true
+      - run: node tools/v4/rejudge.js --merge parts | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rejudge
+          path: parts/
+          retention-days: 90
