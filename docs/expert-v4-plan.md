@@ -120,6 +120,8 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
   3. Steps waited ~10 h for the chat. Make Actions chain them: training done → head-to-heads start by themselves.
   4. Check the contents of training data before launching (share of search values, goals, new games); the missing search values were found by luck.
   5. Prove a loss is real before building fixes (su3-su25 came before v5b; wrong order).
+- **12-24, 18:00:** `v6a-base` (v4.0 vs 3 v3.15, seed 408): 40.4% (38.9-42.0), 4,000 games, same as the gates.
+- **Page support for the opening net is built (not live, changes nothing until a net is added):** *changed from step 5's "second weights file"*: the opening net goes inside `js/expert-net-w.js` as `W.open`, put there by `node tools/v4/add-open.js <net -w.js>`. So page and worker load nothing new, `tools/expert-versions.js` keeps each version's opening net with it, and v4.0's kept file has none, so `KEPT` v4.0 stays `[]`. Switches `v3` and `noopen` turn it off. `op1h` (256 wide) would go over the 1 MB limit in `tests/expert-net.test.js`; decide then. Checked 12-24: `tests/expert-open.test.js` 2/2 (fails on the code before), Expert tests 29/29, others 142/142.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
 ## Decided by Tim

@@ -40,7 +40,7 @@
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
     // v4.0's look-ahead: ROLL (real dice), ROLLGO, ROLLROB, ROLLDEV, ROLLDISC, SH, TRROLL: see EXP. Tables the net doesn't cover play by EXP.v3.
     const Q0 = { ROLL: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, ROLLDISC: 1, SH: 1, TRROLL: 1, TOP: 12, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
-      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1,
+      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1, OPENNET: 1, // OPENNET: setup by the opening net, if the weights file carries one (W.open)
       NETTRADE: 1, TMIN: 0.002, TLEAD: 1.5, TOFFER: 0.004, TOPT: 6 }; // phase 4 trading brain (switch nettrade): min gain, leader factor, min offer score, offers judged // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
@@ -53,7 +53,7 @@
       // look-ahead; dev = card plays compared with builds by the look-ahead (not Hard's rules); kn = knight before the roll or not, the same way
       rg: { ROLL: 1, NET: 1, ROLLGO: 1 }, t8: { TOP: 8 }, t12: { TOP: 12 }, r2: { ROUNDS: 2 }, rob: { ROLLROB: 1 }, dev: { ROLLDEV: 1 }, kn: { ROLLKN: 1 },
       // v3 = the search every v3.x played with (KEPT in js/bench.js uses it, with V3_BUDGET lines): must restore each default v4 changes
-      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, NET: 0.5, TOP: 5 },
+      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, OPENNET: 0, NET: 0.5, TOP: 5 }, noopen: { OPENNET: 0 },
       // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
       // (slower, truer); tr = trades judged by the look-ahead
       sh: { SH: 1 }, ph: { POLICY: 'hard' }, tr: { TRROLL: 1 },
@@ -302,17 +302,20 @@
       }
     }
     // ---- value net (phase 2): my win chance from the net, as Hard-score-sized units (NETK per 100%)
-    let netW = null, wName = '', oName = '', lastCh = null, qSink = null, probe = null; // probe: experiments only (tools/v4)
+    let netW = null, openW = false, wName = '', oName = '', lastCh = null, qSink = null, probe = null; // probe: experiments only (tools/v4)
     const netOther = {}; // Node only: other weights by name (knob w<name>, file nets/<name>-w.js), for arena and training leagues
     function namedNet(name) {
       if (!(name in netOther)) { try { netOther[name] = NET.loadW(require(require('path').join(__dirname, '..', 'nets', name + '-w.js'))); } catch (e) { netOther[name] = false; } }
       return netOther[name];
     }
-    function openModel(st) { const M = oName && NET && namedNet(oName); return M && NET.covers(st, M) ? M : null; } // the opening net, if there is one for this table
+    // the opening net, if there is one for this table: the knob's (Node only), else the one inside the shipped weights file
+    function openModel(st) { const M = NET && (oName ? namedNet(oName) : Q.OPENNET && Q.NET > 0 && ownNet() && openW); return M && NET.covers(st, M) ? M : null; }
     function netModel() {
-      if (wName) return namedNet(wName);
+      return wName ? namedNet(wName) : ownNet();
+    }
+    function ownNet() {
       if (netW !== null) return netW;
-      try { const f = NETW(); netW = f ? NET.loadW(f) : false; } catch (e) { netW = false; }
+      try { const f = NETW(); netW = f ? NET.loadW(f) : false; openW = f && f.open ? NET.loadW(f.open) : false; } catch (e) { netW = openW = false; }
       return netW;
     }
     const useNet = s => { const M = Q.NET > 0 && NET && netModel(); return M && NET.covers(s, M) && M; };
