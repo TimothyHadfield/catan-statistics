@@ -143,6 +143,16 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
     2. **Value-net pilot on mostly new games:** `net-run/v5p` (50,000 games, seed 9301; with v4b's 16,000 more than half of the data, `--minfresh 0.5`). Nets `v5f2`, `v5f5` = v4aq2 trained on (`--init`), search value share 0.2 / 0.5; `v5s2` = from scratch. 60% of the games have exactly one odd setup pick with normal play after it, and that position is kept (`--one`). It starts `v10-<net>-v40` (seed 413) and `v10-<net>-hard` (seed 500) itself. **Pass: lower bound above 25% vs 3 v4.0 and no proven loss vs Hard; confirm the best of three on a new seed.** Then more games.
     3. **Lone challengers vs 3 v4.0:** `arena-run/x1-*` (aggressive, trader, builder, cautious, grudge, notrade, hardsetup, b360; 2,000 each, seed 412). Confirm the best on a new seed. The trained attacker comes after this.
        **Result (12-25, 2,000 games each, 95% about +-1.9):** grudge 26.9 (25.0-28.9), cautious 26.2, notrade 25.8, aggressive 24.3, b360 24.1, trader 24.0, hardsetup 23.5, builder 23.2. None is clearly above 25%; the top of eight tries is expected near 26.4 by luck alone. Confirming grudge: `arena-run/x2-grudge` (8,000 games, seed 414). All eight are variants of Expert itself, so this says little about a truly different player.
+  - **RE-JUDGE RESULT (12-25, `rejudge-run/r1`, 83 first towns, 120 playouts at `b60`): the opening loss is real under v4 play.** Win points against v4.0's town:
+    | Town | v4 play (95%) | v3 play (loss map) |
+    |---|---|---|
+    | The v3 playouts' best | **+4.9 (2.0-7.9)** | +9.2 (biased: picked on these numbers) |
+    | Their second best | -0.3 (-3.0-2.4) | +2.0 |
+    | op1's pick | **+3.7 (1.5-6.0)** | +5.5 |
+    | Best of these, split halves | **+7.7 (5.4-9.9)** | |
+
+    Above the +3 bar, so the opening stays on the list. *Limits:* self-play tables only, all seats at 60 lines, first towns only.
+  - **Mismatch to explain:** op1's first town is worth +3.7 when v4.0 picks the second one, yet all of op1 gained only +0.8 vs 3 v4.0. *Guess:* its second town costs that back. Test: `openfirst` (op1 picks the first town only), `arena-run/x3-openfirst-v40` (8,000 games, seed 415) and `-hard` (4,000, seed 500). Pass: lower bound above 25% vs 3 v4.0 and no proven loss against 70.0% vs Hard.
   - *Also done:* reports name the opening net in the tag and keep the winner of every game (`raw.who`), so runs on one seed can be compared game by game. Finished training runs chain to their arenas.
   - *How to weigh opponents:* vs 3 v4.0 is the headline, Hard is a veto (a different style), v3.15 is only a quick screen for play changes, never for openings. `opencheck.js` is a smoke test, not a pass.
   - *Next audit:* when 1 and 2 have results, before any larger training run.
