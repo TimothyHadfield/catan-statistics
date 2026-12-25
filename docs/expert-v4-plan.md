@@ -6,6 +6,29 @@
 
 **Status:** PHASE 1 DONE (v4.0, 2026-12-24); phases 2-4 next, authorized · reviewed once by plan-reviewer 12-23 ("build after fixes"; its fixes are folded in) · Builds on `docs/expert-computer-plan.md` (its ship rule, compute rules and "Not doing" list still apply unless changed here).
 
+## UPDATED PLAN (2026-12-24, after the first independent audit; overrules the order in "Phases" below)
+Tim: "alright well let's maybe make an updated plan with the things you'd recommend and then when there's a good pausing point do a full chat reset really quick". Work stays authorized by his 12-23 go.
+
+**Audit verdict: `adjust`.** v4.0's gain is real and the opening is the right target, but nothing measured the goal itself: one strong player alone against three v4.0s. Accepted in full.
+
+**Headline number from now on: the best lone challenger's share against 3 v4.0** (fair 25%). So far only Hard (10.9%) and three Hard-based trick bots have been tried. "vs 3 v3.15" stays only as a quick comparison between candidates.
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | **Lone v3.15 vs 3 v4.0**, 4,000 games (`arena-run/v7-lone315`) | v3.15's upper bound is under 25% |
+| 2 | **Opening net** (`net-run/op1`: nets `op1`, `op1h`). First offline: `node tools/v4/opencheck.js C:/Users/timha/AppData/Local/Temp/claude/p3work/v4/lossmap-m1 b180/oop1` (nets go in `nets/`, never committed on this branch) | Picks beat v4.0's by several win points (6.2 to recover). If not: skip the arena, retrain with `open` about 0.2 |
+| 3 | `b180/oop1` vs 3 v3.15 beside v4.0 (same seed), **vs 3 v4.0** and vs 3 Hard | Lower bound above 25% vs 3 v4.0, and ahead of v4.0 on the same seed vs v3.15 |
+| 4 | Read `v6a-*`. Expect little: new games are about 3% of that data | A flat result is not evidence against v4.0 as a teacher |
+| 5 | **Audit** (`process-auditor`), then ship the opening as **v4.1** if steps 2-3 and all gates pass (recipe in `Board and Card Games/progress.md`; v4.0 must stay replayable in `KEPT`; the page needs the opening net as a second weights file) | Live check |
+| 6 | **Value net on mostly new games:** 100-150k games with v4.0/v4.1 teachers, `--fresh 9001 --oldfrac` small, `--minfresh 0.5`, 8-13 points included; `then` starts its arena runs. About 45 job-hours (estimate) | Lower bound above 25% vs 3 of the version before |
+| 7 | **Exploiter** (Tim asked about job agents 12-24; recommended, he has not objected): one agent whose only job is beating Expert with written bots; then a trained attacker | No lone challenger's lower bound is above 25% |
+| 8 | **Wider loss map for builds:** add 5 random legal plans outside the shortlist | Loss near 0, else widen the move list |
+| 9 | **5-6 players:** net with shared weights per tile and corner; also 8 and 13 points vs 3 Hard | Beats today's fallback |
+
+**Trust less:** the size of `suj`'s gain (its playouts and opponents are both v3-type); wins at 8 and 13 points (the opponent there is v1's old formula); trade-offer loss (barely clear of zero, build nothing on it).
+**Only people can settle the goal:** a 10-game series by Tim against v4.0, whenever he feels like it. 6+ wins would be strong evidence that we're not there.
+**Stop doing:** tuning line counts; small league rounds added to the old data; fixes before the loss is proven.
+
 ## PROGRESS (branch `expert-v4`, started 2026-12-23 on Tim's "alright you're free to go. continue working until the catan is at 100%")
 Also Tim, same night: "alright try to speed it up as much as you can without compromising anything." → up to 20 Actions jobs at once (the "6 jobs" cap below is ~~superseded~~), at most 2 agents.
 

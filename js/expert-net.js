@@ -118,7 +118,29 @@
       }
       return rec;
     }
-    return { encode, covers };
+    // the 12 equal forms of the base board (6 turns x mirror) as index maps for tiles, corners and edges; form 0 = as it is
+    let forms = null;
+    function symmetries() {
+      if (forms) return forms;
+      const G = E.G, key = (x, y) => Math.round(x * 100) + ',' + Math.round(y * 100);
+      const hk = new Map(G.HEXES.map((h, i) => [key(h.x, h.y), i])), vk = new Map(G.V.map((v, i) => [key(v.x, v.y), i]));
+      const ek = new Map(G.E.map((e, i) => [e.v.slice().sort((a, b) => a - b).join(','), i])), out = { hex: [], v: [], e: [] };
+      for (let m = 0; m < 2; m++) for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 3 * k, c = Math.cos(a), s = Math.sin(a);
+        const T = (x, y) => { if (m) x = -x; return [x * c - y * s, x * s + y * c]; };
+        const look = (mp, x, y) => { const r = mp.get(key(...T(x, y))); if (r === undefined) throw new Error('board is not symmetric'); return r; };
+        const vv = G.V.map(v => look(vk, v.x, v.y));
+        out.hex.push(G.HEXES.map(h => look(hk, h.x, h.y))); out.v.push(vv);
+        out.e.push(G.E.map(e => { const r = ek.get(e.v.map(x => vv[x]).sort((p, q) => p - q).join(',')); if (r === undefined) throw new Error('edge'); return r; }));
+      }
+      return forms = out;
+    }
+    function turned(rec, s) { // the same table with the board turned / mirrored: the numbers (F, G) don't change
+      const S = symmetries(), move = (a, m) => { const o = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) o[m[i]] = a[i]; return o; };
+      return { n: rec.n, tRes: move(rec.tRes, S.hex[s]), tNum: move(rec.tNum, S.hex[s]), robber: S.hex[s][rec.robber], port: move(rec.port, S.v[s]),
+        vRel: move(rec.vRel, S.v[s]), vLvl: move(rec.vLvl, S.v[s]), eRel: move(rec.eRel, S.e[s]), F: rec.F, G: rec.G };
+    }
+    return { encode, covers, symmetries, turned };
   }
 
   // ---------------------------------------------------------------- the net (same maths as tools/net-train.py)

@@ -24,7 +24,7 @@ O_V, O_E = 0, NV * 4
 NOWN = O_E + NE * 2
 
 
-def load(paths):
+def load(paths, fresh=0, oldfrac=1.0):  # oldfrac: share kept of the data whose seed is below fresh
     files = []
     for p in paths:
         files += sorted(glob.glob(os.path.join(p, '**', '*.bin'), recursive=True)) if os.path.isdir(p) else [p]
@@ -39,6 +39,9 @@ def load(paths):
             pad = np.tile(np.array([0, 0x7e], dtype=np.uint8), (a.shape[0], 4))
             a = np.concatenate([a, pad], axis=1)
             m = dict(m, recBytes=m['recBytes'] + 8, version=2)
+        if oldfrac < 1 and m['seed'] < fresh:
+            a = a[np.random.rand(a.shape[0]) < oldfrac]
+        m = dict(m, kept_rows=int(a.shape[0]))
         arrs.append(a); metas.append(m)
     m0 = metas[0]
     for m in metas:
@@ -195,10 +198,19 @@ def main():
     ap.add_argument('--qmix', type=float, default=0.0)   # share of the search value q in the target (phase 3)
     ap.add_argument('--rep', type=int, default=1)        # league records (kind 2) appear this many times an epoch
     ap.add_argument('--maxold', type=int, default=0)     # keep at most this many non-league records (0 = all)
+    ap.add_argument('--fresh', type=int, default=0)      # data seeds from here on are the new teacher's games
+    ap.add_argument('--oldfrac', type=float, default=1.0) # share of the older data to keep
+    ap.add_argument('--minfresh', type=float, default=0.0) # stop if the new games are a smaller share than this
     a = ap.parse_args()
     torch.set_num_threads(a.threads); torch.manual_seed(a.seed); np.random.seed(a.seed)
     t0 = time.time()
-    R, meta, metas = load(a.data)
+    R, meta, metas = load(a.data, a.fresh, a.oldfrac)
+    by = {}
+    for m in metas: by[m['seed']] = by.get(m['seed'], 0) + m['kept_rows']
+    new = sum(v for k, v in by.items() if k >= a.fresh) / len(R)
+    goals, cnt = np.unique(R[:, 11], return_counts=True)
+    print('data by seed', by, '| new games %.1f%%' % (100 * new), '| points to win', {int(g) or 10: int(c) for g, c in zip(goals, cnt)}, flush=True)
+    if new < a.minfresh: sys.exit('STOP: new games are %.1f%% of the data, wanted %.0f%%' % (100 * new, 100 * a.minfresh))
     if a.limit: R = R[:a.limit]
     D = Data(R, meta)
     nfu = meta['nf'] if a.derived else meta['nr']
@@ -214,7 +226,7 @@ def main():
         tr = np.concatenate([tr] + [tr[lg[tr]]] * (a.rep - 1))
     # with league data, early stopping looks at the league games only (the positions the new Expert will meet)
     if lg[va].sum() > 1000: va = va[lg[va]]
-    print(f'records {D.N} train {len(tr)} (league {lg[tr].sum()}) val {len(va)} test {len(te)} (league {lg[te].sum()}, with q {D.hasq[te].sum()}) nf {nfu} load {time.time() - t0:.1f}s', flush=True)
+    print(f'records {D.N} train {len(tr)} (league {lg[tr].sum()}) val {len(va)} test {len(te)} (league {lg[te].sum()}, with q {D.hasq[te].sum()}) nf {nfu} with q in training {D.hasq[tr].mean() * 100:.1f}% load {time.time() - t0:.1f}s', flush=True)
     net = Net(nfu, meta['ng'] + 1, h1=a.h1, drop=a.drop)
     nparams = sum(p.numel() for p in net.parameters())
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, weight_decay=a.wd)

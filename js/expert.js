@@ -675,14 +675,23 @@
     // Each candidate town (Hard's pick + the best few by Hard's spot value) is placed, the rest of the setup is played
     // out by Hard's setup rule for every seat, and the net judges the table at the first roll; the best chance wins.
     // the setup by the opening net: it was trained on tables right after a setup town or road (tools/net-data.js --setup),
-    // so every legal pick is simply made and judged, with nobody's later picks guessed
+    // so each pick is simply made and judged, with nobody's later picks guessed. Towns: only the kind it was trained on (the
+    // OPENK best-looking spots and Hard's pick; a spot it never saw could get any score). Each is judged on all 12 forms of the board.
+    const OPENK = 10; // = oddOpening in tools/net-data.js
+    function openSpots(vw, me, hard) {
+      const w = AI.weights(vw, 'hard'), have = AI.prodOf(vw, me), first = have.every(x => x === 0);
+      const l = E.setupSpots(vw).map(v => ({ v, s: AI.spotValue(vw, v, w, first ? null : have, 'hard') })).sort((a, b) => b.s - a.s).slice(0, OPENK).map(x => x.v);
+      return l.includes(hard.v) ? l : l.concat(hard.v);
+    }
     function openMove(vw, me, rng, B, M) {
       const world = sampleWorld(vw, me, B, rng), town = vw.sub === 'settle';
-      const acts = town ? E.setupSpots(vw).map(v => ({ t: 'settle', v })) : E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0).map(e => ({ t: 'road', e }));
-      let best = H.hardSetup(vw, me), bv = -1;
+      const hard = H.hardSetup(vw, me);
+      const acts = town ? openSpots(vw, me, hard).map(v => ({ t: 'settle', v })) : E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0).map(e => ({ t: 'road', e }));
+      let best = hard, bv = -1;
       for (const a of acts) {
         const s = tryApply(cloneW(world), me, a); if (!s) continue;
-        const p = NET.forward(NET.encode(s, me, allKnown(s), me), M)[0];
+        const x = NET.encode(s, me, allKnown(s), me); let p = 0;
+        for (let f = 0; f < 12; f++) p += NET.forward(f ? NET.turned(x, f) : x, M)[0] / 12;
         if (p > bv) { bv = p; best = a; }
       }
       return best;

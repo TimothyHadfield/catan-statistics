@@ -34,7 +34,7 @@ jobs:
             const per = Math.ceil(games / jobs), parts = [];
             for (let a = 0, i = 0; a < games; a += per, i++) parts.push({ i, from: a, to: Math.min(games, a + per) });
             const cfg = { seed: String(parseInt(c.seed, 10) || 7001), xfrac: String(c.xfrac ?? 0.1), p3: String(c.p3 ?? 0.3), epochs: String(c.epochs || 8),
-              dataRun: String(c.dataRun || ""), extra: String(c.trainArgs || ""), league: String(c.league || ""), ps: String(c.ps ?? 0.045), pme: String(c.pme ?? 0.5), vps: String(c.vps ?? 0), open: String(c.open ?? 0), setup: String(c.setup ?? 0) };
+              dataRun: String(c.dataRun || ""), extra: String(c.trainArgs || ""), league: String(c.league || ""), ps: String(c.ps ?? 0.045), pme: String(c.pme ?? 0.5), vps: String(c.vps ?? 0), open: String(c.open ?? 0), setup: String(c.setup ?? 0), then: c.then || [] };
             // phase 3: "variants": [{"name": "a", "args": "--qmix 0.3"}] (derived inputs on); else one per "derived" value
             const train = c.variants ? c.variants.map(v => ({ derived: 1, name: String(v.name), args: String(v.args || "") }))
               : (c.derived || [1, 0]).map(d => ({ derived: d, name: "d" + d, args: "" }));
@@ -124,3 +124,23 @@ jobs:
           name: net-${{ matrix.t.name }}
           path: out/
           retention-days: 90
+
+  # "then": [{name, games, jobs, seed, table, rules, nets: "a,b"}] = arena runs started by themselves when training is done
+  # (they fetch the nets from this run). Read them with tools/v4/ares.ps1 like any other run.
+  chain:
+    needs: [plan, train]
+    if: always() && needs.train.result == 'success' && fromJSON(needs.plan.outputs.cfg).then[0] != null
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          THEN: ${{ toJSON(fromJSON(needs.plan.outputs.cfg).then) }}
+        run: |
+          echo "$THEN" | jq -c '.[]' | while read -r r; do
+            g() { echo "$r" | jq -r "$1"; }
+            gh workflow run arena.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f games="$(g .games)" -f jobs="$(g '.jobs // 2')" -f seed="$(g '.seed // 1')" \
+              -f table="$(g .table)" -f rules="$(g '.rules // {} | tostring')" -f name="$(g .name)" -f nets="$(g '.nets // ""')" -f netrun="$GITHUB_RUN_ID"
+          done

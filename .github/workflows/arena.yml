@@ -4,6 +4,7 @@
 # Start it from the Actions tab ("Run workflow") or: gh workflow run arena.yml -f games=4000 -f jobs=10
 # Free on this public repo; keep runs small unless a phase gate needs more.
 name: arena
+run-name: arena-run/${{ inputs.name || github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -32,6 +33,18 @@ on:
         description: 'House rules as JSON, e.g. {"friendly":true,"vp":8}'
         default: '{}'
         required: false
+      name:
+        description: 'Name of the run (chained runs)'
+        default: ''
+        required: false
+      nets:
+        description: 'Nets to fetch from the training run netrun, comma separated'
+        default: ''
+        required: false
+      netrun:
+        description: 'Id of the training run'
+        default: ''
+        required: false
   # Until this file is on the default branch, "Run workflow" can't see it: push a branch named arena-run/<name>
   # whose .github/arena-run.json holds {"games","table","jobs","seed","target","rules"} to run it from any branch.
   push:
@@ -39,6 +52,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   plan:
@@ -89,6 +103,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Nets from the training run
+        if: inputs.nets != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETS: ${{ inputs.nets }}
+          NETRUN: ${{ inputs.netrun }}
+        run: |
+          mkdir -p nets
+          for n in $(echo "$NETS" | tr ',' ' '); do gh run download "$NETRUN" -R "$GITHUB_REPOSITORY" -n "net-$n" -D "dl/$n"; cp "dl/$n/net-$n-w.js" "nets/$n-w.js"; done
+          ls -la nets
       - name: Play games ${{ matrix.part.from }} to ${{ matrix.part.to }}
         env:
           GAMES: ${{ fromJSON(needs.plan.outputs.cfg).games }}
