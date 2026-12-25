@@ -122,6 +122,11 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
   5. Prove a loss is real before building fixes (su3-su25 came before v5b; wrong order).
 - **12-24, 18:00:** `v6a-base` (v4.0 vs 3 v3.15, seed 408): 40.4% (38.9-42.0), 4,000 games, same as the gates.
 - **Page support for the opening net is built (not live, changes nothing until a net is added):** *changed from step 5's "second weights file"*: the opening net goes inside `js/expert-net-w.js` as `W.open`, put there by `node tools/v4/add-open.js <net -w.js>`. So page and worker load nothing new, `tools/expert-versions.js` keeps each version's opening net with it, and v4.0's kept file has none, so `KEPT` v4.0 stays `[]`. Switches `v3` and `noopen` turn it off. `op1h` (256 wide) would go over the 1 MB limit in `tests/expert-net.test.js`; decide then. Checked 12-24: `tests/expert-open.test.js` 2/2 (fails on the code before), Expert tests 29/29, others 142/142.
+- **12-25, step 1 PASSED:** a lone v3.15 against 3 v4.0 wins 17.3% (16.2-18.5), 4,000 games, seed 410.
+- **Step 4 read:** retrained nets vs 3 v3.15, seed 408: `v4aq2` 41.2% (39.7-42.7), `v4aq5` 40.6% (39.1-42.2), v4.0 40.4%. Flat, as expected from ~3% new games. `v4aq5` vs 3 v4.0 (which plays v1's formula there): 55.0% at 8 points, 51.6% at 13 (2,000 each, seed 409). Low bar, but the points input works.
+- **Chained runs work:** `net-run/chaintest` started its arena run itself (40 games, only a wiring test).
+- **Step 2 PASSED** (`opencheck.js` on lossmap-m1, win points against v4.0's town): `op1` all towns +3.3 +-1.6, first town +5.5 +-2.6, second +1.1 +-1.6; `op1h` +3.0 / +5.1 / +0.7. The bigger net is no better, so `op1` (436 KB) goes on.
+- **Step 3 running:** `arena-run/v8-op1-v40` (seed 411), `v8-op1-v315` (seed 408, compare `v6a-base` 40.4%), `v8-op1-hard` (seed 500, compare the v4.0 gate 70.0%), 4,000 games each. Gates for v4.1 need a new seed (600), not 500.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
 ## Decided by Tim
