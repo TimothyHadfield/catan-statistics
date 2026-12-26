@@ -1,0 +1,57 @@
+{
+    "games":  800000,
+    "jobs":  20,
+    "seed":  9501,
+    "p3":  0.2,
+    "setup":  1,
+    "open":  0.5,
+    "vps":  0.1,
+    "epochs":  12,
+    "league":  "js/expert.js:expert:b8/v3/nocount",
+    "rival":  "tests/hard-2026-12.js:hard@8,tests/expert-v1.js:expert@1,tests/bots/trade-spammer.js:hard@1",
+    "dataRun":  "51695080717",
+    "variants":  [
+                     {
+                         "name":  "op2",
+                         "args":  "--lr 1e-3"
+                     },
+                     {
+                         "name":  "op2i",
+                         "args":  "--init nets/op1-w.js --lr 3e-4"
+                     }
+                 ],
+    "then":  [
+                 {
+                     "nets":  "op2",
+                     "name":  "y2-op2-v40",
+                     "games":  4000,
+                     "jobs":  5,
+                     "table":  "js/expert.js:expert:b180/oop2,js/expert.js:expert:b180*3",
+                     "seed":  418
+                 },
+                 {
+                     "nets":  "op2",
+                     "name":  "y2-op2-hard",
+                     "games":  4000,
+                     "jobs":  3,
+                     "table":  "js/expert.js:expert:b180/oop2,tests/hard-2026-12.js:hard*3",
+                     "seed":  500
+                 },
+                 {
+                     "nets":  "op2i",
+                     "name":  "y2-op2i-v40",
+                     "games":  4000,
+                     "jobs":  5,
+                     "table":  "js/expert.js:expert:b180/oop2i,js/expert.js:expert:b180*3",
+                     "seed":  418
+                 },
+                 {
+                     "nets":  "op2i",
+                     "name":  "y2-op2i-hard",
+                     "games":  4000,
+                     "jobs":  3,
+                     "table":  "js/expert.js:expert:b180/oop2i,tests/hard-2026-12.js:hard*3",
+                     "seed":  500
+                 }
+             ]
+}
