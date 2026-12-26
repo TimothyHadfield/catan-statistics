@@ -18,6 +18,8 @@
 //   --setup 0.3  training data for an OPENING net instead: every setup town and road is kept with this chance, right after
 //                it was placed, seen by the player who placed it (stage 2 = town, 3 = road); no other positions. --open
 //                then also picks random roads, half as often.
+//   --rival "spec@w,..."  every table has ONE seat (random) from --league and the rest from this list, and only that one seat's
+//                positions are kept: how a move does against another kind of player. With --setup 1 = all 4 of its setup picks.
 //   --one 0.6  share of games in which exactly ONE setup town (3 in 4) or road is a random good-looking one and everything else is
 //                played normally; the position right after it is kept too (stage 2 / 3). For teaching openings with real play after them.
 //   --pme 0.5  chance that a position is seen by the seat about to roll (as the search uses the net) instead of a random seat
@@ -45,14 +47,14 @@ const REC = PADB + NFL * 2;  // floats stored as float16
 const REC1 = PADB + NFL1 * 2;
 
 function parse(argv) {
-  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16, league: '', pme: 0.5, vps: 0, open: 0, setup: 0, one: 0 };
+  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16, league: '', pme: 0.5, vps: 0, open: 0, setup: 0, one: 0, rival: '' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], v = () => argv[++i];
     if (a === '--from') o.from = +v(); else if (a === '--to') o.to = +v(); else if (a === '--seed') o.seed = +v();
     else if (a === '--out') o.out = v(); else if (a === '--xfrac') o.xfrac = +v(); else if (a === '--p3') o.p3 = +v();
     else if (a === '--ps') o.ps = +v(); else if (a === '--rules') o.rulesFrac = +v(); else if (a === '--budget') o.budget = +v();
     else if (a === '--league') o.league = v(); else if (a === '--pme') o.pme = +v();
-    else if (a === '--vps') o.vps = +v(); else if (a === '--open') o.open = +v(); else if (a === '--setup') o.setup = +v(); else if (a === '--one') o.one = +v();
+    else if (a === '--vps') o.vps = +v(); else if (a === '--open') o.open = +v(); else if (a === '--setup') o.setup = +v(); else if (a === '--one') o.one = +v(); else if (a === '--rival') o.rival = v();
   }
   return o;
 }
@@ -70,12 +72,13 @@ function gameCfg(o, g) {
   const rules = { first: Math.floor(r() * n) };
   if (r() < o.rulesFrac) { const k = Math.floor(r() * 4); if (k === 0) rules.friendly = true; else if (k === 1) rules.balanced = true; else if (k === 2) rules.spread = true; else rules.board = 'beginner'; }
   if (o.vps && r() < o.vps) rules.vp = [8, 9, 11, 12, 13][Math.floor(r() * 5)];
-  let seats = null;
+  let seats = null, hero = -1;
   if (o.league) {
-    const L = leagueOf(o.league), tot = L.reduce((a, x) => a + x.w, 0);
-    seats = Array.from({ length: n }, () => { let x = r() * tot; for (const e of L) { if (x < e.w) return e.spec; x -= e.w; } return L[L.length - 1].spec; });
+    const draw = s => { const L = leagueOf(s); let x = r() * L.reduce((a, e) => a + e.w, 0); for (const e of L) { if (x < e.w) return e.spec; x -= e.w; } return L[L.length - 1].spec; };
+    if (o.rival) hero = Math.floor(r() * n);
+    seats = Array.from({ length: n }, (_, i) => draw(hero < 0 || i === hero ? o.league : o.rival));
   }
-  return { n, expert: seats ? -1 : expert, rules, seats, seed: ((o.seed * 100003 + g) >>> 0) || 1, rng: r };
+  return { n, expert: seats ? -1 : expert, rules, seats, hero, seed: ((o.seed * 100003 + g) >>> 0) || 1, rng: r };
 }
 
 // start-position chances from js/winodds.js (the site's "chance of winning"), absolute seats
@@ -125,7 +128,7 @@ function playGame(o, g) {
         const T = memory.get('game:' + me), B = XP._t.beliefs(vw, me, T);
         const est = vw.players.map((_, q) => ({ k: B.known[q], u: B.unk[q] }));
         const sm = { me, stage: first ? 0 : 1, rec: NET.encode(vw, me, est), turns: st.turns, q: null };
-        samples.push(sm);
+        if (c.hero < 0 || me === c.hero) samples.push(sm);
         if (ent && me === st.turn) pending = sm;
       }
     }
@@ -133,7 +136,7 @@ function playGame(o, g) {
     const setup = st.phase === 'setup', town = setup && st.sub === 'settle', here = setup && setupN++ === odd;
     const a = here || (o.open && setup && (town || o.setup) && c.rng() < (town ? o.open : o.open / 2)) ? (town ? oddOpening : oddRoad)(st, p, c.rng) : ent ? ent[p].ai.choose(st, p, rngs[p], lctx[p]) : p === c.expert ? xp.choose(st, p, rngs[p], ctxs[p]) : AI.choose(st, p, rngs[p]);
     st = E.apply(st, p, a);
-    if (here || (setup && o.setup && c.rng() < o.setup)) samples.push({ me: p, stage: town ? 2 : 3, rec: NET.encode(st, p, st.players.map(P => ({ k: P.res, u: 0 })), p), turns: 0, q: null });
+    if ((here || (setup && o.setup && c.rng() < o.setup)) && (c.hero < 0 || p === c.hero)) samples.push({ me: p, stage: town ? 2 : 3, rec: NET.encode(st, p, st.players.map(P => ({ k: P.res, u: 0 })), p), turns: 0, q: null });
     for (let i = 0; i < n; i++) { XP.observe(st, i, ctxs[i]); if (ent && ent[i].ai.observe) ent[i].ai.observe(st, i, lctx[i]); }
     if (++moves > 60000) throw new Error('stuck in game ' + g);
   }

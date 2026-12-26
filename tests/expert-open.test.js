@@ -33,3 +33,13 @@ test('a 5-player table, which the opening net does not cover, ignores it', () =>
   const st = E.newGame([0, 1, 2, 3, 4].map(i => ({ name: 'P' + i, kind: 'cpu', level: 'expert' })), {}, 7200), p = E.actors(st)[0];
   assert.deepStrictEqual(ask(withOpen, st, p), ask(without, st, p));
 });
+
+test('opening data against other players: one Expert seat per table, only its picks are kept', () => {
+  const D = require('../tools/net-data.js'), me = 'js/expert.js:expert:b8/v3/nocount', hard = 'tests/hard-2026-12.js:hard';
+  const o = D.parse(['--seed', '9501', '--setup', '1', '--league', me, '--rival', hard]);
+  for (let g = 0; g < 3; g++) {
+    const c = D.gameCfg(o, g), r = D.playGame(o, g);
+    c.seats.forEach((s, i) => assert.strictEqual(s, i === c.hero ? me : hard));
+    assert.ok(r.recs.length === 4 && r.recs.every(x => x.me === c.hero));
+  }
+});
