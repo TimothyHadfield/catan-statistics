@@ -174,6 +174,14 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
   - *Bars for a new net:* lower bound above 25% vs 3 of its parent on a fresh seed, 8,000 games; no proven loss vs 3 Hard; no proven rise in lone Hard's share vs 3 of it (v4.0: 10.95%). *Flat rule:* under 1.5 points over the parent, or under 28% vs 3 v4.0, ends the value-net rounds.
   - *`v5f5` ships as v4.1* if `x4` (seed 416) clears 25% and the full gates pass on seed 600, plus 8 and 13 points vs v4.0. If it misses, no extra games: it stays a teacher only.
   - **RESULT `x4` (12-26): `v5f5` 26.1% (25.1-27.0)** vs 3 v4.0, 8,000 games, seed 416: passes, narrowly. Full gates launched: `v4-v41-*`, seed 600. A gain of about 1.1 points is under the flat rule's 1.5: if `v6` gains as little over `v5f5`, value-net rounds stop.
+  - **RESULT `rejudge-run/r2-hard` (12-26): the best town depends on who you play.** Same 83 first towns, 120 playouts, Hard in the other seats, win points against v4.0's town: v3best -5.0 (-8.7 to -1.4), v3second -9.0 (-12.8 to -5.2), op1's town -2.1 (-5.0 to 0.8); against Experts the first and last were +4.9 and +3.7. `rejudge-mix.js` (pick on one half, score on the other):
+    | Town picked by | gain vs Expert | gain vs Hard |
+    |---|---|---|
+    | games vs Expert | 7.7 (5.4-9.9) | -1.2 (-4.3 to 1.9) |
+    | games vs Hard | 4.0 (2.0-6.0) | 4.9 (2.8-6.9) |
+    | both, equally | **6.4 (4.1-8.6)** | **3.8 (1.6-6.0)** |
+
+    So a town that is better against both usually exists, and self-play alone can't find it. **LAUNCHED: `net-run/op2`** (800,000 games, seed 9501): one fast Expert against Hard (80%), Expert v1 and the trade spammer, keeping only the Expert's four setup picks (`--rival`), together with op1's 4.1M self-play positions. `op2` from scratch, `op2i` from op1. Chains to `y2-<net>-v40` (seed 418) and `y2-<net>-hard` (seed 500), 4,000 each. Pass: lower bound above 25% and no proven loss vs Hard (70.0%, 68.6-71.4).
   - *Next audit:* after `v6`'s fresh-seed result or the attacker's first result.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
