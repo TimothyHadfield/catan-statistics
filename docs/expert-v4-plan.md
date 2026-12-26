@@ -153,6 +153,16 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
 
     Above the +3 bar, so the opening stays on the list. *Limits:* self-play tables only, all seats at 60 lines, first towns only.
   - **Mismatch to explain:** op1's first town is worth +3.7 when v4.0 picks the second one, yet all of op1 gained only +0.8 vs 3 v4.0. *Guess:* its second town costs that back. Test: `openfirst` (op1 picks the first town only), `arena-run/x3-openfirst-v40` (8,000 games, seed 415) and `-hard` (4,000, seed 500). Pass: lower bound above 25% vs 3 v4.0 and no proven loss against 70.0% vs Hard.
+  - **RESULTS read 12-26 (all runs had finished by 12-25 ~6 am; the laptop side only woke at noon on 12-26):**
+    | Candidate | vs 3 v4.0 (fair 25%) | vs 3 Hard, seed 500 (v4.0: 70.0%, 68.6-71.4) | Verdict |
+    |---|---|---|---|
+    | `v5f5` (v4aq2 trained on, search share 0.5) | **26.5% (25.2-27.9)** | **71.1% (69.7-72.5)** | passes; confirming on seed 416 (`x4-v5f5-v40`, 8,000) |
+    | `v5f2` (the same, 0.2) | 26.6% (25.3-28.0) | 69.5% (68.0-70.9) | passes |
+    | `v5s2` (from scratch) | 22.4% (21.1-23.7) | 63.9% (62.4-65.4) | much worse: 1.5M records are too few to start from nothing |
+    | `op1/openfirst` (first town only) | 26.6% (25.6-27.5), 8,000 games | **66.1% (64.6-67.6), worse** | fails the Hard veto |
+
+    The v5 nets: 4,000 games each vs v4.0, seed 413. `openfirst` beats v4.0 but a little less than its +3.7 re-judge score suggested, and the loss vs Hard comes from the first town too.
+  - **Grudge did not hold up:** 25.5% (24.5-26.4), 8,000 games, seed 414. No lone variant of Expert beats three v4.0s.
   - *Also done:* reports name the opening net in the tag and keep the winner of every game (`raw.who`), so runs on one seed can be compared game by game. Finished training runs chain to their arenas.
   - *How to weigh opponents:* vs 3 v4.0 is the headline, Hard is a veto (a different style), v3.15 is only a quick screen for play changes, never for openings. `opencheck.js` is a smoke test, not a pass.
   - *Next audit:* when 1 and 2 have results, before any larger training run.
