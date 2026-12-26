@@ -182,6 +182,22 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
     | both, equally | **6.4 (4.1-8.6)** | **3.8 (1.6-6.0)** |
 
     So a town that is better against both usually exists, and self-play alone can't find it. **LAUNCHED: `net-run/op2`** (800,000 games, seed 9501): one fast Expert against Hard (80%), Expert v1 and the trade spammer, keeping only the Expert's four setup picks (`--rival`), together with op1's 4.1M self-play positions. `op2` from scratch, `op2i` from op1. Chains to `y2-<net>-v40` (seed 418) and `y2-<net>-hard` (seed 500), 4,000 each. Pass: lower bound above 25% and no proven loss vs Hard (70.0%, 68.6-71.4).
+  - **FULL GATES for v4.1 (`v4-v41-*`, seed 600, 12-26): all pass.** v4.0's gate numbers are from seed 500.
+    | Gate | v4.1 (95%) | v4.0 |
+    |---|---|---|
+    | vs 3 v4.0, 10 points (seed 416, 8,000) | **26.1% (25.1-27.0)** | 25 |
+    | vs 3 v4.0, **8 points** (4,000) | **57.3% (55.8-58.9)** | 25 |
+    | vs 3 v4.0, **13 points** (4,000) | **60.9% (59.4-62.4)** | 25 |
+    | vs 3 v3.15 (8,000) | 40.3% (39.2-41.4) | 40.3% |
+    | vs 3 v3.10 (4,000) | 42.4% (40.9-43.9) | 41.7% |
+    | vs 3 Hard (4,000) | 70.0% (68.6-71.4) | 70.0% |
+    | 3 players, vs 2 Hard (3,000) | 70.9% (69.2-72.5) | 71.0% |
+    | friendly robber, vs 3 Hard (2,000) | 69.5% (67.4-71.4) | 68.0% |
+    | 1 Hard vs 3 (Hard's share, 2,000) | 10.8% (9.5-12.2) | 10.9% |
+    | spammer / robber-hater / hoarder vs 3 (their share) | 6.8 / 8.9 / 2.8% | 7.8 / 9.3 / 2.8% |
+
+    The big gain is at other points to win: v4.0's net didn't cover those tables, so it fell back to an old search there. At 10 points v4.1 is about 1 point better than v4.0 and the same against everyone else. Speed, WebKit 393 px on the laptop: p95 147 ms in a game, 186 ms on the speed page.
+  - **From now on `b180` in the arena is v4.1; v4.0 = `b180/wv40`** (net saved as `p3work/nets/v40-w.js`). Runs launched before the ship (`v6`, `op2`) use their own branch, where `b180` is still v4.0.
   - *Next audit:* after `v6`'s fresh-seed result or the attacker's first result.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 

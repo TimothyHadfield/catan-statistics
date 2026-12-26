@@ -1011,7 +1011,9 @@
   // v3.15 = v3.14's code with the net retrained after another league round (net run i17, 32 epochs, variant q2)
   // v4.0 = v3.15's net with a real look-ahead: the next round played out with real dice, for builds, cards, robber, discards and
   // trades (switch v3 = v3.15's search)
-  const VERSION = 'v4.0';
+  // v4.1 = v4.0's search with the net trained on (net run v5p, v5f5): 50,000 games by v4.0-level players, search values from the
+  // look-ahead, points to win as an input (8-13 points play by the full search now)
+  const VERSION = 'v4.1';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)

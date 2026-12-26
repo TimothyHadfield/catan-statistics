@@ -497,6 +497,18 @@ How each part was measured: `docs/expert-v4-plan.md` PROGRESS. All gates on seed
 Speed: WebKit 393 px in the Worker (laptop, 2026-12-24): p95 232 and 373 ms in two games, max 865 ms; laptop width p95 287 ms;
 speed page p95 352 ms. Real iPhone NOT measured. Strength against people NOT measured.
 
+### v4.1 (2026-12-26): the net trained on, 8 to 13 points covered (`expert@v4.1/b180/s0/neutral`)
+Same search as v4.0. The net was trained on from the earlier one with 50,000 games by v4.0-level players, and points to win is now
+an input. All gates on seed 600 (the 10-point row on seed 416). Full table: `docs/expert-v4-plan.md`.
+| Table | Games | v4.1 |
+|---|---|---|
+| vs 3 v4.0, 10 points | 8,000 | 26.1% (25.1-27.0) |
+| **vs 3 v4.0, 8 points** | 4,000 | **57.3% (55.8-58.9)** |
+| **vs 3 v4.0, 13 points** | 4,000 | **60.9% (59.4-62.4)** |
+| vs 3 frozen Hard | 4,000 | 70.0% (68.6-71.4) |
+
+Speed: WebKit 393 px (laptop): p95 147 ms, max 455 ms. Real iPhone NOT measured. Strength against people NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
