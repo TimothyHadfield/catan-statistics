@@ -173,6 +173,7 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
   4. Then a **trained attacker**, before any third value round: from `v5f5`, train only the attacker's seat against three frozen Experts (25,000 games, then 4,000 arena games).
   - *Bars for a new net:* lower bound above 25% vs 3 of its parent on a fresh seed, 8,000 games; no proven loss vs 3 Hard; no proven rise in lone Hard's share vs 3 of it (v4.0: 10.95%). *Flat rule:* under 1.5 points over the parent, or under 28% vs 3 v4.0, ends the value-net rounds.
   - *`v5f5` ships as v4.1* if `x4` (seed 416) clears 25% and the full gates pass on seed 600, plus 8 and 13 points vs v4.0. If it misses, no extra games: it stays a teacher only.
+  - **RESULT `x4` (12-26): `v5f5` 26.1% (25.1-27.0)** vs 3 v4.0, 8,000 games, seed 416: passes, narrowly. Full gates launched: `v4-v41-*`, seed 600. A gain of about 1.1 points is under the flat rule's 1.5: if `v6` gains as little over `v5f5`, value-net rounds stop.
   - *Next audit:* after `v6`'s fresh-seed result or the attacker's first result.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
