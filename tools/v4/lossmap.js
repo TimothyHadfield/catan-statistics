@@ -49,12 +49,13 @@ function options(kind, st, vw, p, a, pr, rng) {
   return out;
 }
 /** Win (1/0) for seat p after the option, played to the end; null if the option isn't legal in this world. */
-function playOn(world, p, acts, ds, rs, play) { // play: the knobs every seat plays on with
+function playOn(world, p, acts, ds, rs, play, hard) { // play: the knobs every seat plays on with; hard: the other seats are frozen Hard instead
   let s = JSON.parse(JSON.stringify(world)); s.dseed = ds;
+  if (hard) s.players.forEach((P, i) => { if (i !== p) P.level = 'hard'; });
   const rng = mulberry(rs), mem = new Map();
   try { for (const a of acts) if (s.phase !== 'over') s = E.apply(s, p, a); } catch (e) { return null; }
   if (!s) return null;
-  for (let g = 0; s.phase !== 'over' && g < 5000; g++) { const q = E.actors(s)[0]; s = E.apply(s, q, X.choose(s, q, rng, { memory: mem, knobs: play || PLAY })); }
+  for (let g = 0; s.phase !== 'over' && g < 5000; g++) { const q = E.actors(s)[0]; s = E.apply(s, q, hard && q !== p ? hard.choose(s, q, rng) : X.choose(s, q, rng, { memory: mem, knobs: play || PLAY })); }
   return s.winner === p ? 1 : 0;
 }
 function mapGame(g, N, seed) {

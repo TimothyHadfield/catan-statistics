@@ -243,9 +243,14 @@ def main():
     # with league data, early stopping looks at the league games only (the positions the new Expert will meet)
     if lg[va].sum() > 1000: va = va[lg[va]]
     if isnew[va].sum() > 1000: va = va[isnew[va]]  # and at the new teacher's games if there are any
+    # and at normal 4-player, 10-point positions in the middle of the game, what the arena plays (third audit: the blended
+    # loss moves mostly with setup positions the net is never asked about)
+    core = (D.stage == 1) & (D.n == 4) & (D.goal == 10)
+    if core[va].sum() > 1000: va = va[core[va]]
     print(f'records {D.N} train {len(tr)} (league {lg[tr].sum()}) val {len(va)} test {len(te)} (league {lg[te].sum()}, with q {D.hasq[te].sum()}) nf {nfu} with q in training {D.hasq[tr].mean() * 100:.1f}% load {time.time() - t0:.1f}s', flush=True)
     net = Net(nfu, meta['ng'] + 1, h1=a.h1, drop=a.drop)
     if a.init: load_init(net, a.init); print('starts from', a.init, 'log-loss on val %.4f' % ll(evaluate(net, D, va, nfu), D.win[va]), flush=True)
+    lp0 = evaluate(net, D, te, nfu) if a.init else None  # the starting net on the same held-out positions
     nparams = sum(p.numel() for p in net.parameters())
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, weight_decay=a.wd)
     steps = a.epochs * math.ceil(len(tr) / a.bs)
@@ -299,6 +304,14 @@ def main():
     }
     if isnew[te].any(): res['newGames'] = split('new', isnew[te]); res['oldGames'] = split('old', ~isnew[te])
     res['init'] = os.path.basename(a.init)
+    cu = core[te] & (isnew[te] if isnew[te].any() else True)
+    parts = {'core': cu, 'stage0': st == 0, 'stage1': st == 1, 'stage2': st == 2, 'stage3': st == 3}
+    res['byStage'] = {k: {'positions': int(m.sum()), 'net': ll(lp[m], y[m]), 'start': ll(lp0[m], y[m]) if lp0 is not None else None} for k, m in parts.items() if m.any()}
+    if lp0 is not None and cu.sum() > 1:  # gain on the core positions, with its error over whole games (positions of a game go together)
+        g = -lp0[np.arange(len(y)), y][cu] + lp[np.arange(len(y)), y][cu]; ids = D.gid[te][cu]
+        u, inv = np.unique(ids, return_inverse=True); s = np.bincount(inv, g - g.mean())
+        res['coreGain'] = {'mean': float(g.mean()), 'ci95': float(1.96 * np.sqrt((s ** 2).sum()) / len(g)), 'games': int(len(u))}
+    print('by stage', json.dumps(res['byStage']), 'gain over the start', json.dumps(res.get('coreGain')), flush=True)
     g_te = D.goal[te]
     if (g_te != 10).any():
         for g in sorted(set(g_te.tolist())): res['goal%d' % g] = split('goal', g_te == g)
