@@ -1,0 +1,58 @@
+{
+    "games":  100000,
+    "jobs":  20,
+    "seed":  9401,
+    "p3":  0.2,
+    "ps":  0.15,
+    "pme":  0.9,
+    "vps":  0.12,
+    "open":  0,
+    "one":  0.2,
+    "epochs":  12,
+    "league":  "js/expert.js:expert:b180/wv5f5@50,js/expert.js:expert:b180@10,js/expert.js:expert:b180/wv5f5/aggressive@3,js/expert.js:expert:b180/wv5f5/trader@3,js/expert.js:expert:b180/wv5f5/notrade@2,js/expert.js:expert:b180/wv5f5/grudge@2,tests/hard-2026-12.js:hard@15,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2,tests/bots/seven-hoarder.js:hard@1,js/expert.js:expert:b32/v3@6,tests/expert-v3.js:expert@2,tests/expert-v1.js:expert@2",
+    "dataRun":  "49527959774,49532517410,49556514510,49655778539,49686548518,49776503578,49904330308,49994114084,50022762097,50070201465,50258759818,50300640297,50365890997,50454839297,50554409144,50614643026,50764341510,50828386909,51559672509,51761875349",
+    "variants":  [
+                     {
+                         "name":  "v6n",
+                         "args":  "--init nets/v5f5-w.js --fresh 9001 --oldfrac 0 --minfresh 0.5 --qmix 0.5 --lr 3e-4"
+                     },
+                     {
+                         "name":  "v6o",
+                         "args":  "--init nets/v5f5-w.js --fresh 9001 --oldfrac 0.08 --minfresh 0.5 --qmix 0.5 --lr 3e-4"
+                     }
+                 ],
+    "then":  [
+                 {
+                     "nets":  "v6n",
+                     "name":  "y1-v6n-v5f5",
+                     "games":  4000,
+                     "jobs":  6,
+                     "table":  "js/expert.js:expert:b180/wv6n,js/expert.js:expert:b180/wv5f5*3",
+                     "seed":  417
+                 },
+                 {
+                     "nets":  "v6n",
+                     "name":  "y1-v6n-hard",
+                     "games":  4000,
+                     "jobs":  3,
+                     "table":  "js/expert.js:expert:b180/wv6n,tests/hard-2026-12.js:hard*3",
+                     "seed":  500
+                 },
+                 {
+                     "nets":  "v6o",
+                     "name":  "y1-v6o-v5f5",
+                     "games":  4000,
+                     "jobs":  6,
+                     "table":  "js/expert.js:expert:b180/wv6o,js/expert.js:expert:b180/wv5f5*3",
+                     "seed":  417
+                 },
+                 {
+                     "nets":  "v6o",
+                     "name":  "y1-v6o-hard",
+                     "games":  4000,
+                     "jobs":  3,
+                     "table":  "js/expert.js:expert:b180/wv6o,tests/hard-2026-12.js:hard*3",
+                     "seed":  500
+                 }
+             ]
+}
