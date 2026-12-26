@@ -101,22 +101,23 @@ function playOne(o, C, B, g) {
   };
 }
 
-function blank(n) { return { games: 0, wins: 0, turns: 0, timeouts: 0, vp: 0, other: 0, ms: 0, dec: 0, slow: 0, bySeat: Array.from({ length: n }, () => [0, 0]), entryWins: Array(n).fill(0), entryVp: Array(n).fill(0), seatWins: Array(n).fill(0), entryDeals: Array(n).fill(0), entryOffers: Array(n).fill(0), noWinner: 0 }; }
+function blank(n) { return { games: 0, wins: 0, turns: 0, timeouts: 0, vp: 0, other: 0, ms: 0, dec: 0, slow: 0, bySeat: Array.from({ length: n }, () => [0, 0]), entryWins: Array(n).fill(0), entryVp: Array(n).fill(0), seatWins: Array(n).fill(0), entryDeals: Array(n).fill(0), entryOffers: Array(n).fill(0), noWinner: 0, who: {} }; } // who: first game of a slice -> the winning table entry of each game, one character ('-' = none), to compare runs on the same seed game by game
 function add(r, x) { // sum one raw result into another
   for (const k of ['games', 'wins', 'turns', 'timeouts', 'vp', 'other', 'ms', 'dec', 'noWinner']) r[k] += x[k] || 0;
-  r.slow = Math.max(r.slow, x.slow || 0);
+  r.slow = Math.max(r.slow, x.slow || 0); Object.assign(r.who, x.who || {});
   x.bySeat.forEach((s, i) => { r.bySeat[i][0] += s[0]; r.bySeat[i][1] += s[1]; });
   for (const k of ['entryWins', 'entryVp', 'seatWins', 'entryDeals', 'entryOffers']) (x[k] || []).forEach((v, i) => { r[k][i] += v; });
   return r;
 }
 
 function runRange(o, from, to) {
-  const T = loadTable(o), r = blank(o.n);
+  const T = loadTable(o), r = blank(o.n); r.who[from] = '';
   for (let g = from; g < to; g++) {
     const x = playOne(o, T, null, g);
     r.games++; r.wins += x.win; r.turns += x.turns; r.timeouts += x.timeout; r.vp += x.vp; r.other += x.other; r.ms += x.ms; r.dec += x.dec; r.slow = Math.max(r.slow, x.slow);
     r.bySeat[x.seat][0] += x.win; r.bySeat[x.seat][1]++;
     if (x.winEntry >= 0) { r.entryWins[x.winEntry]++; r.seatWins[x.winner]++; } else r.noWinner++;
+    r.who[from] += x.winEntry >= 0 ? x.winEntry : '-';
     x.vpEntry.forEach((v, j) => { r.entryVp[j] += v; });
     x.dealEntry.forEach((v, j) => { r.entryDeals[j] += v; }); x.offerEntry.forEach((v, j) => { r.entryOffers[j] += v; });
   }

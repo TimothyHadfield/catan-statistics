@@ -6,6 +6,29 @@
 
 **Status:** PHASE 1 DONE (v4.0, 2026-12-24); phases 2-4 next, authorized · reviewed once by plan-reviewer 12-23 ("build after fixes"; its fixes are folded in) · Builds on `docs/expert-computer-plan.md` (its ship rule, compute rules and "Not doing" list still apply unless changed here).
 
+## UPDATED PLAN (2026-12-24, after the first independent audit; overrules the order in "Phases" below)
+Tim: "alright well let's maybe make an updated plan with the things you'd recommend and then when there's a good pausing point do a full chat reset really quick". Work stays authorized by his 12-23 go.
+
+**Audit verdict: `adjust`.** v4.0's gain is real and the opening is the right target, but nothing measured the goal itself: one strong player alone against three v4.0s. Accepted in full.
+
+**Headline number from now on: the best lone challenger's share against 3 v4.0** (fair 25%). So far only Hard (10.9%) and three Hard-based trick bots have been tried. "vs 3 v3.15" stays only as a quick comparison between candidates.
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | **Lone v3.15 vs 3 v4.0**, 4,000 games (`arena-run/v7-lone315`) | v3.15's upper bound is under 25% |
+| 2 | **Opening net** (`net-run/op1`: nets `op1`, `op1h`). First offline: `node tools/v4/opencheck.js C:/Users/timha/AppData/Local/Temp/claude/p3work/v4/lossmap-m1 b180/oop1` (nets go in `nets/`, never committed on this branch) | Picks beat v4.0's by several win points (6.2 to recover). If not: skip the arena, retrain with `open` about 0.2 |
+| 3 | `b180/oop1` vs 3 v3.15 beside v4.0 (same seed), **vs 3 v4.0** and vs 3 Hard | Lower bound above 25% vs 3 v4.0, and ahead of v4.0 on the same seed vs v3.15 |
+| 4 | Read `v6a-*`. Expect little: new games are about 3% of that data | A flat result is not evidence against v4.0 as a teacher |
+| 5 | **Audit** (`process-auditor`), then ship the opening as **v4.1** if steps 2-3 and all gates pass (recipe in `Board and Card Games/progress.md`; v4.0 must stay replayable in `KEPT`; the page needs the opening net as a second weights file) | Live check |
+| 6 | **Value net on mostly new games:** 100-150k games with v4.0/v4.1 teachers, `--fresh 9001 --oldfrac` small, `--minfresh 0.5`, 8-13 points included; `then` starts its arena runs. About 45 job-hours (estimate) | Lower bound above 25% vs 3 of the version before |
+| 7 | **Exploiter** (Tim asked about job agents 12-24; recommended, he has not objected): one agent whose only job is beating Expert with written bots; then a trained attacker | No lone challenger's lower bound is above 25% |
+| 8 | **Wider loss map for builds:** add 5 random legal plans outside the shortlist | Loss near 0, else widen the move list |
+| 9 | **5-6 players:** net with shared weights per tile and corner; also 8 and 13 points vs 3 Hard | Beats today's fallback |
+
+**Trust less:** the size of `suj`'s gain (its playouts and opponents are both v3-type); wins at 8 and 13 points (the opponent there is v1's old formula); trade-offer loss (barely clear of zero, build nothing on it).
+**Only people can settle the goal:** a 10-game series by Tim against v4.0, whenever he feels like it. 6+ wins would be strong evidence that we're not there.
+**Stop doing:** tuning line counts; small league rounds added to the old data; fixes before the loss is proven.
+
 ## PROGRESS (branch `expert-v4`, started 2026-12-23 on Tim's "alright you're free to go. continue working until the catan is at 100%")
 Also Tim, same night: "alright try to speed it up as much as you can without compromising anything." → up to 20 Actions jobs at once (the "6 jobs" cap below is ~~superseded~~), at most 2 agents.
 
@@ -74,6 +97,109 @@ All pass the go-on rule (27%). `disc`, `t12` and 240 lines are within noise of `
 **All nine pass → v4.0 ships. PHASE 1 DONE.** Next: phase 2 (loss map), then phase 3 (retrain with v4.0 as the teacher, rules as inputs).
 
 Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms in two games, slowest 865 ms. Release prepared on branch `expert-v4-ship` as **v4.0**.
+
+**Phase 2, loss map (12-24):** `tools/v4/lossmap.js`, run `lossmap-run/m1` (80 v4.0 self-play games, seed 900, ~1,000 decisions, every option played on to the end of the game 120 times with the same cards and dice; best option picked on half the playouts, scored on the other half). *Changed from the plan:* the judge is whole games, not Expert at 5 s, because more lines of the same search share its blind spots (180 → 360 lines was flat). All decisions are sampled, not only lost games, so luck doesn't pick the sample. *Limits:* the playouts are played by the old fast search (`b8/v3`), so it can miss moves that only pay off with v4 play; summing per decision over a game overstates the total. *Suspect before looking (reasoned):* the opening, which still uses one quick look with no dice.
+
+**Loss map result (19 of 20 parts, 76 games, 1,032 decisions):** opening towns 6.15 win points per decision (4.47-7.83); trade offers 0.82 (0.20-1.43); no clear loss in robber, knight, setup roads, discards, builds or answers. **Fix being tested:** `su3/su6/su12/su25` = opening towns and roads judged by playing that many rounds on with real dice (runs `v5a-*`, seed 406, vs 3 v3.15, with v4.0 itself as the base).
+
+**Result (4,000 games each, vs 3 v3.15, seed 406): no gain.** v4.0 41.6% (40.1-43.1), `su3` 40.9%, `su6` 41.8%, `su12` 40.9%, `su25` 36.9% (35.4-38.4, worse). *Reasoned:* the fast rule in the lines is too crude to judge an opening; dropped.
+**Final loss map (80 games, 1,087 decisions):** towns 6.17 (4.54-7.80), split into **first town 8.9 +-2.6 (n=83)** and second town 3.3 +-1.7 (n=77); offers 0.69 (0.09-1.28); the rest no clear loss. On the first town v4.0's pick is no better on average than the simple ranking's top other spot (0.0 +-3.3).
+**Is the opening loss real in the arena?** `suj` = towns picked by 480 whole games of the old fast search (~3 min a move, never for the site), runs `v5b-suj` and `v5b-base` (1,200 games each, seed 407). If it wins by 4+ points: teach the net openings (training positions from many different openings, not only its own picks). If not: the loss map's opening number is an artefact of its playouts, go to phase 3 as planned.
+
+**Phase 3 started 12-24 (while v5b runs):**
+- Built: points to win as net input `goal` (`G[10]`, header byte 11 in the records, so old data still loads); `meta.vp` in a weights file = the range `covers()` allows; `net-data.js --vps` (8-13 point games) and `--open` (a random top-10 opening town); the look-ahead now reports its win chances (`qOut`), which v4.0 never did, so before f7c176c no v4 position had a search value.
+- Checked 12-24: 2 whole games move for move as v4.0 with 1,550 net positions equal element by element; JS = PyTorch (3.6e-8) on a small net with the new input; Expert tests 29/29, the other `.test.*` files 142/142.
+- Running: `net-run/v4b` (run 51559672509): 16,000 games, seed 9001, mostly v4.0 seats at 180 lines, 25% to 8-13 points, 20% varied opening towns, plus all i1-i17 data; two nets, `v4aq2` (search value share 0.2) and `v4aq5` (0.5). `net-run/v4a` was cancelled (no search values).
+- **Then:** nets into `p3work/nets`, each as `b180/w<net>` vs 3 v3.15 on a fresh seed next to v4.0 (~4,000 games), and at 8 and 13 points vs v4.0's fallback. Winner → full gates → v4.1, with v4.0 kept replayable in KEPT.
+- **v5b RESULT: the opening loss is real.** Towns by whole games 50.7% (47.9-53.6) vs v4.0 43.2% (40.4-46.0), 1,200 games each, seed 407, vs 3 v3.15.
+- **Fix being trained: an opening net** (`net-run/op1`): 800,000 fast games (`b8/v3/nocount` in every seat, half of the towns and a quarter of the roads random), setup towns and roads kept with chance 0.35 right after they are placed, labelled by who won. Nets `op1` (128 wide) and `op1h` (256). Knob `o<name>` = it judges every legal setup town and road directly, about 0.1 s at most on the laptop; nothing else changes. Test `b180/o<net>` vs 3 v3.15 next to v4.0; the bar to reach is suj's 50.7%.
+- `net-run/v4b` done 12-24: `v4aq2`, `v4aq5` (held-out log-loss on league positions 1.0183 / 1.0180). The new v4 games are only a few percent of the 7.0M records. Tests running: `arena-run/v6a-*` (base, q2, q5 at seed 408; q5 vs 3 v4.0 at 8 and 13 points, seed 409).
+- **Process review 12-24 (Tim asked); do these next:**
+  1. `v5b-suj` is biased in its own favour: its playouts use the fast v3 search and its opponents were v3.15, the same family. `op1` learns from the same games. So also test `op1` vs 3 v4.0 and vs 3 Hard before believing the size of the gain.
+  2. `v4aq2/q5` trained on ~7.0M records of which only a few percent are new v4 games, so expect little. If flat: more v4.0 games and a far bigger share of them, not another round of the same mix.
+  3. Steps waited ~10 h for the chat. Make Actions chain them: training done → head-to-heads start by themselves.
+  4. Check the contents of training data before launching (share of search values, goals, new games); the missing search values were found by luck.
+  5. Prove a loss is real before building fixes (su3-su25 came before v5b; wrong order).
+- **12-24, 18:00:** `v6a-base` (v4.0 vs 3 v3.15, seed 408): 40.4% (38.9-42.0), 4,000 games, same as the gates.
+- **Page support for the opening net is built (not live, changes nothing until a net is added):** *changed from step 5's "second weights file"*: the opening net goes inside `js/expert-net-w.js` as `W.open`, put there by `node tools/v4/add-open.js <net -w.js>`. So page and worker load nothing new, `tools/expert-versions.js` keeps each version's opening net with it, and v4.0's kept file has none, so `KEPT` v4.0 stays `[]`. Switches `v3` and `noopen` turn it off. `op1h` (256 wide) would go over the 1 MB limit in `tests/expert-net.test.js`; decide then. Checked 12-24: `tests/expert-open.test.js` 2/2 (fails on the code before), Expert tests 29/29, others 142/142.
+- **12-25, step 1 PASSED:** a lone v3.15 against 3 v4.0 wins 17.3% (16.2-18.5), 4,000 games, seed 410.
+- **Step 4 read:** retrained nets vs 3 v3.15, seed 408: `v4aq2` 41.2% (39.7-42.7), `v4aq5` 40.6% (39.1-42.2), v4.0 40.4%. Flat, as expected from ~3% new games. `v4aq5` vs 3 v4.0 (which plays v1's formula there): 55.0% at 8 points, 51.6% at 13 (2,000 each, seed 409). Low bar, but the points input works.
+- **Chained runs work:** `net-run/chaintest` started its arena run itself (40 games, only a wiring test).
+- **Step 2 PASSED** (`opencheck.js` on lossmap-m1, win points against v4.0's town): `op1` all towns +3.3 +-1.6, first town +5.5 +-2.6, second +1.1 +-1.6; `op1h` +3.0 / +5.1 / +0.7. The bigger net is no better, so `op1` (436 KB) goes on.
+- **Step 3 running:** `arena-run/v8-op1-v40` (seed 411), `v8-op1-v315` (seed 408, compare `v6a-base` 40.4%), `v8-op1-hard` (seed 500, compare the v4.0 gate 70.0%), 4,000 games each. Gates for v4.1 need a new seed (600), not 500.
+- **Step 3 RESULT (12-25): FAILED, `op1` does not ship.** 4,000 games each:
+  | `b180/oop1` | Result (95%) | v4.0, same seed |
+  |---|---|---|
+  | vs 3 v3.15 | 45.0% (43.4-46.5) | 40.4% (38.9-42.0) |
+  | vs 3 v4.0 | 25.8% (24.4-27.1), no proven gain | 25% by definition |
+  | vs 3 Hard | **65.3% (63.8-66.7), worse** | 70.0% (68.6-71.4) |
+
+  *Reasoned, not proven:* every seat of op1's 800,000 games was `b8/v3/nocount`, so it learned which openings beat that player. The loss map's playouts use the same player, so `opencheck.js` shares the bias and passed it. The check also never scored roads.
+- **Towns or roads? (`v9-*`, 4,000 each):** towns only 65.3% vs 3 Hard, 45.2% vs 3 v3.15 = all of op1's gain and loss. Roads only 69.6% / 40.3% = v4.0. Opening roads are not worth more work.
+- **SECOND AUDIT (12-25): `adjust`.** It overrules the order of steps 5-7 above.
+  - *Main point:* the opening loss was only ever proven under v3-type play (loss map, `suj` and op1's games all use it). "The opening loss is real" was overclaimed. Its numbers: opening roads offline 0.0 +-0.9; op1 takes less wood and brick; half of its training towns were random, so first towns were judged beside random ones.
+  - *Accepted, launched 12-25 ~2:20 am:*
+    1. **Re-judge first towns with v4 play:** `rejudge-run/r1` (`tools/v4/rejudge.js`, 83 stored first towns, 120 playouts each at `b60`; v4.0's town, the v3 playouts' two best, op1's pick). **If the best town's upper bound is under +3 win points, drop the opening.**
+    2. **Value-net pilot on mostly new games:** `net-run/v5p` (50,000 games, seed 9301; with v4b's 16,000 more than half of the data, `--minfresh 0.5`). Nets `v5f2`, `v5f5` = v4aq2 trained on (`--init`), search value share 0.2 / 0.5; `v5s2` = from scratch. 60% of the games have exactly one odd setup pick with normal play after it, and that position is kept (`--one`). It starts `v10-<net>-v40` (seed 413) and `v10-<net>-hard` (seed 500) itself. **Pass: lower bound above 25% vs 3 v4.0 and no proven loss vs Hard; confirm the best of three on a new seed.** Then more games.
+    3. **Lone challengers vs 3 v4.0:** `arena-run/x1-*` (aggressive, trader, builder, cautious, grudge, notrade, hardsetup, b360; 2,000 each, seed 412). Confirm the best on a new seed. The trained attacker comes after this.
+       **Result (12-25, 2,000 games each, 95% about +-1.9):** grudge 26.9 (25.0-28.9), cautious 26.2, notrade 25.8, aggressive 24.3, b360 24.1, trader 24.0, hardsetup 23.5, builder 23.2. None is clearly above 25%; the top of eight tries is expected near 26.4 by luck alone. Confirming grudge: `arena-run/x2-grudge` (8,000 games, seed 414). All eight are variants of Expert itself, so this says little about a truly different player.
+  - **RE-JUDGE RESULT (12-25, `rejudge-run/r1`, 83 first towns, 120 playouts at `b60`): the opening loss is real under v4 play.** Win points against v4.0's town:
+    | Town | v4 play (95%) | v3 play (loss map) |
+    |---|---|---|
+    | The v3 playouts' best | **+4.9 (2.0-7.9)** | +9.2 (biased: picked on these numbers) |
+    | Their second best | -0.3 (-3.0-2.4) | +2.0 |
+    | op1's pick | **+3.7 (1.5-6.0)** | +5.5 |
+    | Best of these, split halves | **+7.7 (5.4-9.9)** | |
+
+    Above the +3 bar, so the opening stays on the list. *Limits:* self-play tables only, all seats at 60 lines, first towns only.
+  - **Mismatch to explain:** op1's first town is worth +3.7 when v4.0 picks the second one, yet all of op1 gained only +0.8 vs 3 v4.0. *Guess:* its second town costs that back. Test: `openfirst` (op1 picks the first town only), `arena-run/x3-openfirst-v40` (8,000 games, seed 415) and `-hard` (4,000, seed 500). Pass: lower bound above 25% vs 3 v4.0 and no proven loss against 70.0% vs Hard.
+  - **RESULTS read 12-26 (all runs had finished by 12-25 ~6 am; the laptop side only woke at noon on 12-26):**
+    | Candidate | vs 3 v4.0 (fair 25%) | vs 3 Hard, seed 500 (v4.0: 70.0%, 68.6-71.4) | Verdict |
+    |---|---|---|---|
+    | `v5f5` (v4aq2 trained on, search share 0.5) | **26.5% (25.2-27.9)** | **71.1% (69.7-72.5)** | passes; confirming on seed 416 (`x4-v5f5-v40`, 8,000) |
+    | `v5f2` (the same, 0.2) | 26.6% (25.3-28.0) | 69.5% (68.0-70.9) | passes |
+    | `v5s2` (from scratch) | 22.4% (21.1-23.7) | 63.9% (62.4-65.4) | much worse: 1.5M records are too few to start from nothing |
+    | `op1/openfirst` (first town only) | 26.6% (25.6-27.5), 8,000 games | **66.1% (64.6-67.6), worse** | fails the Hard veto |
+
+    The v5 nets: 4,000 games each vs v4.0, seed 413. `openfirst` beats v4.0 but a little less than its +3.7 re-judge score suggested, and the loss vs Hard comes from the first town too.
+  - **Grudge did not hold up:** 25.5% (24.5-26.4), 8,000 games, seed 414. No lone variant of Expert beats three v4.0s.
+  - *Also done:* reports name the opening net in the tag and keep the winner of every game (`raw.who`), so runs on one seed can be compared game by game. Finished training runs chain to their arenas.
+  - *How to weigh opponents:* vs 3 v4.0 is the headline, Hard is a veto (a different style), v3.15 is only a quick screen for play changes, never for openings. `opencheck.js` is a smoke test, not a pass.
+  - *Next audit:* when 1 and 2 have results, before any larger training run.
+- **THIRD AUDIT (12-26): adjust. This is now the order of work.** The results reproduce. Only seed 416 counts as proof for `v5f5` (it was picked on 413). About 92% of its validation gain sits on setup positions the net is never asked about; the core mid-game gain is 0.001 +-0.006. `op1`'s towns have 45% fewer wood pips and 31% fewer brick than v4.0's: the *reasoned* cause of its loss vs Hard. Keep `op1` blocked and don't use `v5f5` as an opening net.
+  1. **LAUNCHED 12-26: `net-run/v6`**, 100,000 games, seed 9401, half the seats `v5f5`; trained on from `v5f5` as `v6n` (no old data) and `v6o` (8% of it). Chains by itself to `y1-<net>-v5f5` (4,000, seed 417) and `y1-<net>-hard` (4,000, seed 500).
+  2. Scoreboard fixed (commit 01419c1): early stopping on normal mid-game positions of new games; the report has `byStage` and `coreGain`.
+  3. **LAUNCHED 12-26: `rejudge-run/r2-hard`**: the same 83 first towns with Hard in the other three seats. If op1's town loses there, retrain it on mixed opponents; if not, the cause comes later in the game.
+  4. Then a **trained attacker**, before any third value round: from `v5f5`, train only the attacker's seat against three frozen Experts (25,000 games, then 4,000 arena games).
+  - *Bars for a new net:* lower bound above 25% vs 3 of its parent on a fresh seed, 8,000 games; no proven loss vs 3 Hard; no proven rise in lone Hard's share vs 3 of it (v4.0: 10.95%). *Flat rule:* under 1.5 points over the parent, or under 28% vs 3 v4.0, ends the value-net rounds.
+  - *`v5f5` ships as v4.1* if `x4` (seed 416) clears 25% and the full gates pass on seed 600, plus 8 and 13 points vs v4.0. If it misses, no extra games: it stays a teacher only.
+  - **RESULT `x4` (12-26): `v5f5` 26.1% (25.1-27.0)** vs 3 v4.0, 8,000 games, seed 416: passes, narrowly. Full gates launched: `v4-v41-*`, seed 600. A gain of about 1.1 points is under the flat rule's 1.5: if `v6` gains as little over `v5f5`, value-net rounds stop.
+  - **RESULT `rejudge-run/r2-hard` (12-26): the best town depends on who you play.** Same 83 first towns, 120 playouts, Hard in the other seats, win points against v4.0's town: v3best -5.0 (-8.7 to -1.4), v3second -9.0 (-12.8 to -5.2), op1's town -2.1 (-5.0 to 0.8); against Experts the first and last were +4.9 and +3.7. `rejudge-mix.js` (pick on one half, score on the other):
+    | Town picked by | gain vs Expert | gain vs Hard |
+    |---|---|---|
+    | games vs Expert | 7.7 (5.4-9.9) | -1.2 (-4.3 to 1.9) |
+    | games vs Hard | 4.0 (2.0-6.0) | 4.9 (2.8-6.9) |
+    | both, equally | **6.4 (4.1-8.6)** | **3.8 (1.6-6.0)** |
+
+    So a town that is better against both usually exists, and self-play alone can't find it. **LAUNCHED: `net-run/op2`** (800,000 games, seed 9501): one fast Expert against Hard (80%), Expert v1 and the trade spammer, keeping only the Expert's four setup picks (`--rival`), together with op1's 4.1M self-play positions. `op2` from scratch, `op2i` from op1. Chains to `y2-<net>-v40` (seed 418) and `y2-<net>-hard` (seed 500), 4,000 each. Pass: lower bound above 25% and no proven loss vs Hard (70.0%, 68.6-71.4).
+  - **FULL GATES for v4.1 (`v4-v41-*`, seed 600, 12-26): all pass.** v4.0's gate numbers are from seed 500.
+    | Gate | v4.1 (95%) | v4.0 |
+    |---|---|---|
+    | vs 3 v4.0, 10 points (seed 416, 8,000) | **26.1% (25.1-27.0)** | 25 |
+    | vs 3 v4.0, **8 points** (4,000) | **57.3% (55.8-58.9)** | 25 |
+    | vs 3 v4.0, **13 points** (4,000) | **60.9% (59.4-62.4)** | 25 |
+    | vs 3 v3.15 (8,000) | 40.3% (39.2-41.4) | 40.3% |
+    | vs 3 v3.10 (4,000) | 42.4% (40.9-43.9) | 41.7% |
+    | vs 3 Hard (4,000) | 70.0% (68.6-71.4) | 70.0% |
+    | 3 players, vs 2 Hard (3,000) | 70.9% (69.2-72.5) | 71.0% |
+    | friendly robber, vs 3 Hard (2,000) | 69.5% (67.4-71.4) | 68.0% |
+    | 1 Hard vs 3 (Hard's share, 2,000) | 10.8% (9.5-12.2) | 10.9% |
+    | spammer / robber-hater / hoarder vs 3 (their share) | 6.8 / 8.9 / 2.8% | 7.8 / 9.3 / 2.8% |
+
+    The big gain is at other points to win: v4.0's net didn't cover those tables, so it fell back to an old search there. At 10 points v4.1 is about 1 point better than v4.0 and the same against everyone else. Speed, WebKit 393 px on the laptop: p95 147 ms in a game, 186 ms on the speed page.
+  - **From now on `b180` in the arena is v4.1; v4.0 = `b180/wv40`** (net saved as `p3work/nets/v40-w.js`). Runs launched before the ship (`v6`, `op2`) use their own branch, where `b180` is still v4.0.
+  - *Next audit:* after `v6`'s fresh-seed result or the attacker's first result.
+- Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
 ## Decided by Tim
 - 2026-12-14 · Goal: "virtually as good as you can reasonably get them, and being nearly impossible to have a winning record against in the long run, no matter the human." In 4 players that means a human stays under a 25% share.
@@ -173,6 +299,7 @@ Today `covers()` allows only 3-4 players, base board, 10 points. Everything else
 4. **One ranked idea list**, in this file, reread after every version. An old "no gain" is retried when what it depended on has changed.
 5. **Write what a test did and did not show.** "More search doesn't help" was really "more of this search doesn't help".
 6. **Loss map after every big step.**
+7. **Independent audit** (Tim's idea, 12-24): run the `process-auditor` agent after each round of results and before the next big training run, after two flat gains, and before a ship. Write its verdict and what was done about it under PROGRESS. The lead decides, but has to give a reason for skipping a change.
 
 ## How this could be wrong
 - The dice noise can't be beaten at 1 s → phase 0 shows it for a few job-hours.

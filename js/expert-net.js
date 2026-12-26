@@ -25,7 +25,7 @@
   const DER = ['p0', 'p1', 'p2', 'p3', 'p4', 'ptot', 'w0', 'w1', 'w2', 'w3', 'w4', 'wtot', 'm0', 'm1', 'm2', 'm3', 'm4', 'mtot',
     'q0', 'q1', 'q2', 'q3', 'q4', 'reach0', 'reach1', 'reach2', 'reach3', 'reachN', 'settleN', 'roadGap', 'armyGap',
     'evalX', 'xprod', 'xgrow', 'xhand', 'k0', 'k1', 'k2', 'k3', 'k4', 'unk'];
-  const GLOB = ['n3', 'n4', 'b0', 'b1', 'b2', 'b3', 'b4', 'deck', 'turns', 'friendly'];
+  const GLOB = ['n3', 'n4', 'b0', 'b1', 'b2', 'b3', 'b4', 'deck', 'turns', 'friendly', 'goal'];
   const NR = RAW.length, NF = RAW.length + DER.length, NG = GLOB.length;
   const PORTCODE = { any: 1, wood: 2, brick: 3, sheep: 4, wheat: 5, ore: 6 };
 
@@ -35,8 +35,9 @@
     const handN = r => (typeof r === 'number' ? r : r[0] + r[1] + r[2] + r[3] + r[4]);
     const Wt = () => W || root.TrackerWeights;
 
-    // which tables the net knows: 3-4 players, base board, 10 points (other tables keep Expert v1's score)
-    function covers(st) { const n = st.players.length; return (n === 3 || n === 4) && !(st.rules && st.rules.big) && E.geo(st).V.length === NV && (!st.rules || !st.rules.vp || st.rules.vp === 10); }
+    // which tables the net knows: 3-4 players, base board, 10 points or the range M was trained on (M.vp, v4 phase 3); other tables play without it
+    const inGoals = (x, r) => x >= r[0] && x <= r[1];
+    function covers(st, M) { const n = st.players.length; return (n === 3 || n === 4) && !(st.rules && st.rules.big) && E.geo(st).V.length === NV && inGoals((st.rules && st.rules.vp) || 10, (M && M.vp) || [10, 10]); }
 
     // the inputs that depend on the board alone (tiles, numbers, harbours), kept for the last board (AI's boardOf compares contents)
     let kept = null;
@@ -68,6 +69,7 @@
       G[0] = n === 3 ? 1 : 0; G[1] = n === 4 ? 1 : 0;
       for (let r = 0; r < 5; r++) G[2 + r] = st.bank[r] / 19;
       G[7] = (Array.isArray(st.deck) ? st.deck.length : st.deck) / 25; G[8] = (st.turns || 0) / 100; G[9] = st.rules && st.rules.friendly ? 1 : 0;
+      G[10] = (((st.rules && st.rules.vp) || 10) - 10) / 5; // points to win: 0 for a normal game, and nets from before v4 phase 3 have no weights for it
 
       const wHard = L.B.w, { spot, wb } = BP, { T, res, pip } = L.B;
       // open corners (nobody can build next to them yet) for "Mine"
@@ -116,7 +118,29 @@
       }
       return rec;
     }
-    return { encode, covers };
+    // the 12 equal forms of the base board (6 turns x mirror) as index maps for tiles, corners and edges; form 0 = as it is
+    let forms = null;
+    function symmetries() {
+      if (forms) return forms;
+      const G = E.G, key = (x, y) => Math.round(x * 100) + ',' + Math.round(y * 100);
+      const hk = new Map(G.HEXES.map((h, i) => [key(h.x, h.y), i])), vk = new Map(G.V.map((v, i) => [key(v.x, v.y), i]));
+      const ek = new Map(G.E.map((e, i) => [e.v.slice().sort((a, b) => a - b).join(','), i])), out = { hex: [], v: [], e: [] };
+      for (let m = 0; m < 2; m++) for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 3 * k, c = Math.cos(a), s = Math.sin(a);
+        const T = (x, y) => { if (m) x = -x; return [x * c - y * s, x * s + y * c]; };
+        const look = (mp, x, y) => { const r = mp.get(key(...T(x, y))); if (r === undefined) throw new Error('board is not symmetric'); return r; };
+        const vv = G.V.map(v => look(vk, v.x, v.y));
+        out.hex.push(G.HEXES.map(h => look(hk, h.x, h.y))); out.v.push(vv);
+        out.e.push(G.E.map(e => { const r = ek.get(e.v.map(x => vv[x]).sort((p, q) => p - q).join(',')); if (r === undefined) throw new Error('edge'); return r; }));
+      }
+      return forms = out;
+    }
+    function turned(rec, s) { // the same table with the board turned / mirrored: the numbers (F, G) don't change
+      const S = symmetries(), move = (a, m) => { const o = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) o[m[i]] = a[i]; return o; };
+      return { n: rec.n, tRes: move(rec.tRes, S.hex[s]), tNum: move(rec.tNum, S.hex[s]), robber: S.hex[s][rec.robber], port: move(rec.port, S.v[s]),
+        vRel: move(rec.vRel, S.v[s]), vLvl: move(rec.vLvl, S.v[s]), eRel: move(rec.eRel, S.e[s]), F: rec.F, G: rec.G };
+    }
+    return { encode, covers, symmetries, turned };
   }
 
   // ---------------------------------------------------------------- the net (same maths as tools/net-train.py)

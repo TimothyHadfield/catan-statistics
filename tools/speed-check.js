@@ -85,14 +85,14 @@ function runGames(dir, set, refDir, every) {
   const M = load(dir, NET => ({
     encode(...a) {
       const rec = NET.encode(...a);
-      for (const k of REC) H1.bytes(rec[k]);
+      for (const k of REC) H1.bytes(k === 'G' ? rec.G.subarray(0, 10) : rec[k]); // G[10] (points to win) came with v4 phase 3
       H1.word(rec.n); H1.word(rec.robber);
       if (recs++ % (every || 40) === 0) {
         probe(M, a[0], x => H2.num(x));
         if (ref) {
           refN++;
           const b = ref.NET.encode(a[0], a[1], a[2], a[3]), say = (what, i, x, y) => { if (diffs.length < 10) diffs.push(`${what}[${i}]: ${x} is now ${y}`); };
-          for (const k of REC) { if (b[k].length !== rec[k].length) say(k, 'length', b[k].length, rec[k].length); for (let i = 0; i < b[k].length; i++) if (!Object.is(b[k][i], rec[k][i])) say(k === 'F' ? 'F.' + NET.RAW.concat(NET.DER)[i % NET.NF] : k, i, b[k][i], rec[k][i]); }
+          for (const k of REC) { if (b[k].length !== rec[k].length && !(k === 'G' && b.G.length === 10)) say(k, 'length', b[k].length, rec[k].length); for (let i = 0; i < b[k].length; i++) if (!Object.is(b[k][i], rec[k][i])) say(k === 'F' ? 'F.' + NET.RAW.concat(NET.DER)[i % NET.NF] : k, i, b[k][i], rec[k][i]); }
           const x = ref.NET.forward(b, ref.W), y = NET.forward(rec, M.W);
           for (let i = 0; i < x.length; i++) if (!Object.is(x[i], y[i])) say('chance', i, x[i], y[i]);
           const p = [], q = []; probe(ref, a[0], v => p.push(v)); probe(M, a[0], v => q.push(v));

@@ -4,6 +4,7 @@
 # Start it from the Actions tab ("Run workflow") or: gh workflow run arena.yml -f games=4000 -f jobs=10
 # Free on this public repo; keep runs small unless a phase gate needs more.
 name: arena
+run-name: arena-run/${{ inputs.name || github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -17,7 +18,7 @@ on:
         default: 'tests/hard-2026-12.js:hard*4'
         required: true
       jobs:
-        description: 'Parallel jobs, 1 to 10'
+        description: 'Parallel jobs, 1 to 20'
         default: '2'
         required: true
       seed:
@@ -32,6 +33,18 @@ on:
         description: 'House rules as JSON, e.g. {"friendly":true,"vp":8}'
         default: '{}'
         required: false
+      name:
+        description: 'Name of the run (chained runs)'
+        default: ''
+        required: false
+      nets:
+        description: 'Nets to fetch from the training run netrun, comma separated'
+        default: ''
+        required: false
+      netrun:
+        description: 'Id of the training run'
+        default: ''
+        required: false
   # Until this file is on the default branch, "Run workflow" can't see it: push a branch named arena-run/<name>
   # whose .github/arena-run.json holds {"games","table","jobs","seed","target","rules"} to run it from any branch.
   push:
@@ -39,6 +52,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   plan:
@@ -64,7 +78,7 @@ jobs:
             if (e.GITHUB_EVENT_NAME === "push") c = JSON.parse(fs.readFileSync(".github/arena-run.json", "utf8"));
             const table = String(c.table || "tests/hard-2026-12.js:hard*4");
             const n = table.split(",").reduce((a, s) => { const m = s.trim().match(/\*(\d+)$/); return a + (m ? +m[1] : 1); }, 0);
-            const jobs = Math.max(1, Math.min(10, parseInt(c.jobs, 10) || 1));
+            const jobs = Math.max(1, Math.min(20, parseInt(c.jobs, 10) || 1));
             const games = Math.ceil((parseInt(c.games, 10) || 0) / n) * n;
             if (n < 3 || n > 6 || !games) { console.error("bad table or games"); process.exit(1); }
             const rules = typeof c.rules === "object" ? JSON.stringify(c.rules) : String(c.rules || "{}"); JSON.parse(rules);
@@ -78,10 +92,10 @@ jobs:
   play:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 240
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 20
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
@@ -89,6 +103,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Nets from the training run
+        if: inputs.nets != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETS: ${{ inputs.nets }}
+          NETRUN: ${{ inputs.netrun }}
+        run: |
+          mkdir -p nets
+          for n in $(echo "$NETS" | tr ',' ' '); do gh run download "$NETRUN" -R "$GITHUB_REPOSITORY" -n "net-$n" -D "dl/$n"; cp "dl/$n/net-$n-w.js" "nets/$n-w.js"; done
+          ls -la nets
       - name: Play games ${{ matrix.part.from }} to ${{ matrix.part.to }}
         env:
           GAMES: ${{ fromJSON(needs.plan.outputs.cfg).games }}

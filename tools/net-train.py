@@ -24,7 +24,7 @@ O_V, O_E = 0, NV * 4
 NOWN = O_E + NE * 2
 
 
-def load(paths):
+def load(paths, fresh=0, oldfrac=1.0):  # oldfrac: share kept of the data whose seed is below fresh
     files = []
     for p in paths:
         files += sorted(glob.glob(os.path.join(p, '**', '*.bin'), recursive=True)) if os.path.isdir(p) else [p]
@@ -39,6 +39,9 @@ def load(paths):
             pad = np.tile(np.array([0, 0x7e], dtype=np.uint8), (a.shape[0], 4))
             a = np.concatenate([a, pad], axis=1)
             m = dict(m, recBytes=m['recBytes'] + 8, version=2)
+        if oldfrac < 1 and m['seed'] < fresh:
+            a = a[np.random.rand(a.shape[0]) < oldfrac]
+        m = dict(m, kept_rows=int(a.shape[0]))
         arrs.append(a); metas.append(m)
     m0 = metas[0]
     for m in metas:
@@ -64,7 +67,9 @@ class Data:
         self.vLvl = R[:, p:p + NV]; p += NV
         self.eRel = R[:, p:p + NE]; p += NE
         fl = R[:, meta['floatOffset']:].copy().view('<f2')
-        self.G = fl[:, :ng]
+        goal = R[:, 11].astype(np.float32); goal[goal == 0] = 10  # points to win (header byte 11, 0 = 10)
+        self.goal = goal.astype(np.int64)
+        self.G = np.concatenate([fl[:, :ng].astype(np.float32), ((goal - 10) / 5)[:, None]], axis=1)
         self.F = fl[:, ng:ng + 4 * nf].reshape(-1, 4, nf)
         self.wo = fl[:, ng + 4 * nf:ng + 4 * nf + 4].astype(np.float64)
         self.q = fl[:, ng + 4 * nf + 4:ng + 4 * nf + 8].astype(np.float32)  # search value (NaN = none)
@@ -162,6 +167,20 @@ class Net(nn.Module):
         return s.masked_fill(~mask, -1e9)                              # logits; softmax over the table
 
 
+def load_init(net, f):  # weights from a page file; a table input the file doesn't know yet starts at 0
+    s = open(f, encoding='utf8').read(); i = s.index('const W = ') + 10
+    t = json.JSONDecoder().raw_decode(s[i:])[0]['t']
+    P = {'ws': net.ws, 'wo': net.wo, 'wf': net.wf, 'wg': net.wg, 'b1': net.b1, 'w2': net.l2.weight, 'b2': net.l2.bias,
+         'w3': net.l3.weight, 'b3': net.l3.bias, 'w4': net.l4.weight, 'b4': net.l4.bias}
+    with torch.no_grad():
+        for k, p in P.items():
+            x = torch.from_numpy(np.frombuffer(base64.b64decode(t[k][1]), dtype='<f2').astype(np.float32).reshape(t[k][0]))
+            if k == 'wg' and x.shape[0] < p.shape[0]: x = torch.cat([x, torch.zeros(p.shape[0] - x.shape[0], x.shape[1])])
+            if k == 'w4': x = x.view(1, -1)
+            assert x.shape == p.shape, (k, x.shape, p.shape)
+            p.copy_(x)
+
+
 def evaluate(net, D, idx, nfu, bs=4096):
     net.eval(); out = []
     with torch.no_grad():
@@ -193,11 +212,22 @@ def main():
     ap.add_argument('--qmix', type=float, default=0.0)   # share of the search value q in the target (phase 3)
     ap.add_argument('--rep', type=int, default=1)        # league records (kind 2) appear this many times an epoch
     ap.add_argument('--maxold', type=int, default=0)     # keep at most this many non-league records (0 = all)
+    ap.add_argument('--fresh', type=int, default=0)      # data seeds from here on are the new teacher's games
+    ap.add_argument('--oldfrac', type=float, default=1.0) # share of the older data to keep
+    ap.add_argument('--minfresh', type=float, default=0.0) # stop if the new games are a smaller share than this
+    ap.add_argument('--init', default='')                # start from these weights (<name>-w.js, same sizes) instead of random ones
     a = ap.parse_args()
     torch.set_num_threads(a.threads); torch.manual_seed(a.seed); np.random.seed(a.seed)
     t0 = time.time()
-    R, meta, metas = load(a.data)
-    if a.limit: R = R[:a.limit]
+    R, meta, metas = load(a.data, a.fresh, a.oldfrac)
+    by = {}
+    for m in metas: by[m['seed']] = by.get(m['seed'], 0) + m['kept_rows']
+    new = sum(v for k, v in by.items() if k >= a.fresh) / len(R)
+    goals, cnt = np.unique(R[:, 11], return_counts=True)
+    print('data by seed', by, '| new games %.1f%%' % (100 * new), '| points to win', {int(g) or 10: int(c) for g, c in zip(goals, cnt)}, flush=True)
+    if new < a.minfresh: sys.exit('STOP: new games are %.1f%% of the data, wanted %.0f%%' % (100 * new, 100 * a.minfresh))
+    isnew = np.concatenate([np.full(m['kept_rows'], bool(a.fresh) and m['seed'] >= a.fresh) for m in metas])
+    if a.limit: R = R[:a.limit]; isnew = isnew[:a.limit]
     D = Data(R, meta)
     nfu = meta['nf'] if a.derived else meta['nr']
     hold = (D.gid % 10) == 0
@@ -212,8 +242,15 @@ def main():
         tr = np.concatenate([tr] + [tr[lg[tr]]] * (a.rep - 1))
     # with league data, early stopping looks at the league games only (the positions the new Expert will meet)
     if lg[va].sum() > 1000: va = va[lg[va]]
-    print(f'records {D.N} train {len(tr)} (league {lg[tr].sum()}) val {len(va)} test {len(te)} (league {lg[te].sum()}, with q {D.hasq[te].sum()}) nf {nfu} load {time.time() - t0:.1f}s', flush=True)
-    net = Net(nfu, meta['ng'], h1=a.h1, drop=a.drop)
+    if isnew[va].sum() > 1000: va = va[isnew[va]]  # and at the new teacher's games if there are any
+    # and at normal 4-player, 10-point positions in the middle of the game, what the arena plays (third audit: the blended
+    # loss moves mostly with setup positions the net is never asked about)
+    core = (D.stage == 1) & (D.n == 4) & (D.goal == 10)
+    if core[va].sum() > 1000: va = va[core[va]]
+    print(f'records {D.N} train {len(tr)} (league {lg[tr].sum()}) val {len(va)} test {len(te)} (league {lg[te].sum()}, with q {D.hasq[te].sum()}) nf {nfu} with q in training {D.hasq[tr].mean() * 100:.1f}% load {time.time() - t0:.1f}s', flush=True)
+    net = Net(nfu, meta['ng'] + 1, h1=a.h1, drop=a.drop)
+    if a.init: load_init(net, a.init); print('starts from', a.init, 'log-loss on val %.4f' % ll(evaluate(net, D, va, nfu), D.win[va]), flush=True)
+    lp0 = evaluate(net, D, te, nfu) if a.init else None  # the starting net on the same held-out positions
     nparams = sum(p.numel() for p in net.parameters())
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, weight_decay=a.wd)
     steps = a.epochs * math.ceil(len(tr) / a.bs)
@@ -265,6 +302,21 @@ def main():
         'p3': split('3p', n_te == 3), 'p4': split('4p', n_te == 4), 'expertTables': split('x', D.kind[te] == 1),
         'league': split('league', D.kind[te] == 2), 'leagueMid': split('league mid', (D.kind[te] == 2) & (st == 1)), 'qmix': a.qmix, 'rep': a.rep, 'maxold': a.maxold,
     }
+    if isnew[te].any(): res['newGames'] = split('new', isnew[te]); res['oldGames'] = split('old', ~isnew[te])
+    res['init'] = os.path.basename(a.init)
+    cu = core[te] & (isnew[te] if isnew[te].any() else True)
+    parts = {'core': cu, 'stage0': st == 0, 'stage1': st == 1, 'stage2': st == 2, 'stage3': st == 3}
+    res['byStage'] = {k: {'positions': int(m.sum()), 'net': ll(lp[m], y[m]), 'start': ll(lp0[m], y[m]) if lp0 is not None else None} for k, m in parts.items() if m.any()}
+    if lp0 is not None and cu.sum() > 1:  # gain on the core positions, with its error over whole games (positions of a game go together)
+        g = -lp0[np.arange(len(y)), y][cu] + lp[np.arange(len(y)), y][cu]; ids = D.gid[te][cu]
+        u, inv = np.unique(ids, return_inverse=True); s = np.bincount(inv, g - g.mean())
+        res['coreGain'] = {'mean': float(g.mean()), 'ci95': float(1.96 * np.sqrt((s ** 2).sum()) / len(g)), 'games': int(len(u))}
+    print('by stage', json.dumps(res['byStage']), 'gain over the start', json.dumps(res.get('coreGain')), flush=True)
+    g_te = D.goal[te]
+    if (g_te != 10).any():
+        for g in sorted(set(g_te.tolist())): res['goal%d' % g] = split('goal', g_te == g)
+    if (st >= 2).any():
+        res['setupTown'], res['setupRoad'] = split('town', st == 2), split('road', st == 3)
     if D.hasq[te].any():  # how well the search value alone predicts the winner (same positions)
         sel = D.hasq[te]; q = np.clip(np.nan_to_num(D.q[te][sel].astype(np.float64)), 1e-6, 1); q = q / q.sum(1, keepdims=True)
         res['searchValue'] = {'positions': int(sel.sum()), 'q': ll(np.log(q), y[sel]), 'net': ll(lp[sel], y[sel])}
@@ -275,7 +327,7 @@ def main():
     T = {'ws': net.ws, 'wo': net.wo, 'wf': net.wf, 'wg': net.wg, 'b1': net.b1, 'w2': net.l2.weight, 'b2': net.l2.bias,
          'w3': net.l3.weight, 'b3': net.l3.bias, 'w4': net.l4.weight.view(-1), 'b4': net.l4.bias}
     t = {k: [list(v.shape), base64.b64encode(v.detach().half().numpy().astype('<f2').tobytes()).decode()] for k, v in T.items()}
-    W = {'meta': {'nf': nfu, 'h1': net.h1, 'h2': net.h2, 'h3': net.h3, 'derived': bool(a.derived), 'dtype': 'f16', 'heldOutLogLoss': res['all']['net'],
+    W = {'meta': {'nf': nfu, 'h1': net.h1, 'h2': net.h2, 'h3': net.h3, 'derived': bool(a.derived), 'dtype': 'f16', 'vp': [int(D.goal.min()), int(D.goal.max())], 'heldOutLogLoss': res['all']['net'],
                   'records': int(D.N), 'dataSeed': meta['seed']}, 't': t}
     with open(a.out + '-w.js', 'w') as f:
         f.write('// GENERATED by tools/net-train.py: Expert value net weights (float16, base64). Never hand-edit.\n')

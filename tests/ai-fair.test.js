@@ -62,7 +62,7 @@ test('the check catches a computer that peeks at the deck', () => {
 });
 
 test('Expert decides only from its seat view (steals it was in keep their card)', () => {
-  const r = check(XP, 'expert', 2, 4, 90);
+  const r = check(XP, 'expert', 3, 4, 90);
   assert.ok(r.checked > 200, 'enough decisions checked: ' + r.checked);
   assert.strictEqual(r.diff, 0, 'Expert move changed when hidden facts changed: ' + JSON.stringify(r.first));
 });
