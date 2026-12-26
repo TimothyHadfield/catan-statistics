@@ -166,6 +166,14 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
   - *Also done:* reports name the opening net in the tag and keep the winner of every game (`raw.who`), so runs on one seed can be compared game by game. Finished training runs chain to their arenas.
   - *How to weigh opponents:* vs 3 v4.0 is the headline, Hard is a veto (a different style), v3.15 is only a quick screen for play changes, never for openings. `opencheck.js` is a smoke test, not a pass.
   - *Next audit:* when 1 and 2 have results, before any larger training run.
+- **THIRD AUDIT (12-26): adjust. This is now the order of work.** The results reproduce. Only seed 416 counts as proof for `v5f5` (it was picked on 413). About 92% of its validation gain sits on setup positions the net is never asked about; the core mid-game gain is 0.001 +-0.006. `op1`'s towns have 45% fewer wood pips and 31% fewer brick than v4.0's: the *reasoned* cause of its loss vs Hard. Keep `op1` blocked and don't use `v5f5` as an opening net.
+  1. **LAUNCHED 12-26: `net-run/v6`**, 100,000 games, seed 9401, half the seats `v5f5`; trained on from `v5f5` as `v6n` (no old data) and `v6o` (8% of it). Chains by itself to `y1-<net>-v5f5` (4,000, seed 417) and `y1-<net>-hard` (4,000, seed 500).
+  2. Scoreboard fixed (commit 01419c1): early stopping on normal mid-game positions of new games; the report has `byStage` and `coreGain`.
+  3. **LAUNCHED 12-26: `rejudge-run/r2-hard`**: the same 83 first towns with Hard in the other three seats. If op1's town loses there, retrain it on mixed opponents; if not, the cause comes later in the game.
+  4. Then a **trained attacker**, before any third value round: from `v5f5`, train only the attacker's seat against three frozen Experts (25,000 games, then 4,000 arena games).
+  - *Bars for a new net:* lower bound above 25% vs 3 of its parent on a fresh seed, 8,000 games; no proven loss vs 3 Hard; no proven rise in lone Hard's share vs 3 of it (v4.0: 10.95%). *Flat rule:* under 1.5 points over the parent, or under 28% vs 3 v4.0, ends the value-net rounds.
+  - *`v5f5` ships as v4.1* if `x4` (seed 416) clears 25% and the full gates pass on seed 600, plus 8 and 13 points vs v4.0. If it misses, no extra games: it stays a teacher only.
+  - *Next audit:* after `v6`'s fresh-seed result or the attacker's first result.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
 ## Decided by Tim
