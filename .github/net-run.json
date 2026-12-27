@@ -1,0 +1,41 @@
+{
+    "games":  100000,
+    "jobs":  20,
+    "seed":  9601,
+    "p3":  0.2,
+    "vps":  0.1,
+    "setup":  1,
+    "one":  1,
+    "open":  0,
+    "epochs":  8,
+    "league":  "js/expert.js:expert:b60@9,tests/hard-2026-12.js:hard@1",
+    "dataArgs":  "--oddtown 1 --xonly 1 --qturn 6",
+    "variants":  [
+                     {
+                         "args":  "--init nets/op2-w.js --lr 3e-4 --fresh 9601",
+                         "name":  "op3"
+                     },
+                     {
+                         "args":  "--init nets/op2-w.js --lr 3e-4 --fresh 9601 --qmix 0.5",
+                         "name":  "op3q"
+                     }
+                 ],
+    "then":  [
+                 {
+                     "name":  "y3-op3-v42",
+                     "jobs":  8,
+                     "games":  8000,
+                     "nets":  "op3",
+                     "table":  "js/expert.js:expert:b180/oop3,js/expert.js:expert:b180*3",
+                     "seed":  1101
+                 },
+                 {
+                     "name":  "y3-op3q-v42",
+                     "jobs":  8,
+                     "games":  8000,
+                     "nets":  "op3q",
+                     "table":  "js/expert.js:expert:b180/oop3q,js/expert.js:expert:b180*3",
+                     "seed":  1101
+                 }
+             ]
+}
