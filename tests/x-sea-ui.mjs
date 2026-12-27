@@ -56,6 +56,7 @@ async function tapAt(o, at, id, dx = 0, dy = 0) {
   await press(o, xy[0] + dx, xy[1] + dy); await o.p.waitForTimeout(60);
 }
 const button = async (o, text) => { const h = await o.p.evaluateHandle(t => [...document.querySelectorAll('#panel button, #mine button')].find(q => !q.disabled && q.innerText.trim().startsWith(t)), text), el = h.asElement(); if (!el) { check(false, `${o.size}: there is a button "${text}"`); return; } if (o.size === 'phone') await el.tap(); else await el.click(); await o.p.waitForTimeout(60); };
+const press1 = async (o, sel) => { if (o.size === 'phone') await o.p.tap(sel); else await o.p.click(sel); await o.p.waitForTimeout(60); };
 const text = p => p.innerText('#panel');
 
 const CASES = {
@@ -109,6 +110,52 @@ const CASES = {
     await good(o, 'free roads'); await shot(o, 'roads'); await tapAt(o, 'e', m.e); if (await o.p.$('[data-xdo^="seaShip"]')) await button(o, 'Ship'); check((await state(o.p)).x.sea.ship[m.e] === 0, `${size}: a free ship`); return o;
   },
   async six(size) { const st = find('desert', 6, s => main(s) && s.turns > 45 && s.x.sea.got.some(q => q.length)), o = await open(size, 'desert', 6, st); await good(o, 'six players'); await shot(o, 'six'); return o; },
+  // ---- lost tribe
+  async token(size) {
+    const go = s => legal(s, 'sea.ship').find(m => after(s, m, 'sea.token')); const st = find('tribe', 4, s => main(s) && go(s)), m = go(st), o = await open(size, 'tribe', 4, st);
+    await button(o, 'Ship'); await good(o, 'tribe'); await shot(o, 'tribe'); await tapAt(o, 'e', m.e); check((await state(o.p)).x.sea.tribe.vp[0] === st.x.sea.tribe.vp[0] + 1, `${size}: a ship takes the point`); return o;
+  },
+  async port(size) {
+    const st = find('tribe', 4, s => s.phase === 'sea.port' && mine(s)); st.x.sea.tribe.held[0] = ['wheat', 'any']; const o = await open(size, 'tribe', 4, st), e = K.portSpots(st, 0)[0]; await good(o, 'placing a harbour'); await shot(o, 'tribe-port');
+    await button(o, '3:1'); await tapAt(o, 'e', e); check((await state(o.p)).ports.some(q => q.e === e && q.type === 'any'), `${size}: the harbour picked goes to the coast tapped`); return o;
+  },
+  async odds(size) { // no odds number on a corner where the map never allows a town
+    for (const sc of ['tribe', 'cloth', 'pirates']) {
+      const st = find(sc, 4, s => s.phase === 'setup' && s.sub === 'settle' && mine(s)), o = await open(size, sc, 4, st), G = E.geo(st), no = G.V.map((_, v) => v).filter(v => E.landCorner(st, v) && !SC[sc].town(st, 0, v, false) && ![1, 2, 3].some(p => SC[sc].town(st, p, v, false)));
+      const got = await o.p.evaluate(() => [...document.querySelectorAll('#board svg text, #live text, svg text')].filter(t => /^\d+$/.test(t.textContent.trim())).map(t => { const m = t.getScreenCTM(), b = t.getBBox(), L = document.querySelector('#live').getScreenCTM().inverse(), q = new DOMPoint(b.x + b.width / 2, b.y + b.height / 2).matrixTransform(m).matrixTransform(L); return [q.x / 40, q.y / 40]; }));
+      const wrong = no.filter(v => got.some(q => Math.hypot(q[0] - G.V[v].x, q[1] - G.V[v].y) < 0.12)), right = G.V.filter((_, v) => E.landCorner(st, v) && !no.includes(v)).filter(k => got.some(q => Math.hypot(q[0] - k.x, q[1] - k.y) < 0.12)).length;
+      check(no.length > 0 && !wrong.length && right > 10, `${size}: ${sc}, ${no.length} corners without a town, odds on ${wrong.length} of them and on ${right} others`); await shot(o, 'odds-' + sc); if (sc !== 'pirates') await o.ctx.close(); else return o;
+    }
+  },
+  // ---- cloth trade
+  async cloth(size) {
+    const go = s => legal(s, 'sea.ship').find(m => after(s, m, 'sea.link')); const st = find('cloth', 4, s => main(s) && s.turns > 20 && go(s)), m = go(st), o = await open(size, 'cloth', 4, st);
+    await button(o, 'Ship'); await good(o, 'cloth'); await shot(o, 'cloth'); await tapAt(o, 'e', m.e); check((await state(o.p)).x.sea.cloth.link[0].length > st.x.sea.cloth.link[0].length, `${size}: a village reached`); return o;
+  },
+  async robcloth(size) {
+    const go = s => legal(s, 'sea.pirate').find(m => m.cloth); const st = find('cloth', 4, s => mine(s) && s.phase === 'robber' && go(s)), m = go(st), o = await open(size, 'cloth', 4, st); await tapAt(o, 'h', m.h); await good(o, 'cards or cloth'); await shot(o, 'cloth-rob');
+    await press1(o, `[data-xdo="seaRob:${m.h}:${m.from}:1"]`); check((await state(o.p)).x.sea.cloth.have[0] === st.x.sea.cloth.have[0] + 1, `${size}: the pirate takes cloth`); return o;
+  },
+  // ---- great works
+  async works(size) {
+    const st = give(find('wonders', 4, s => main(s) && K.claims(s, 0).length > 0), [3, 3, 3, 3, 3]), w = K.claims(st, 0)[0], o = await open(size, 'wonders', 4, st); await good(o, 'great works'); await shot(o, 'works');
+    await button(o, 'Great works'); await o.p.waitForTimeout(500); await shot(o, 'works-list'); const low = await o.p.$$eval('#sheet [data-xdo]', L => L.filter(q => q.getBoundingClientRect().height < 40).length); check(!low, `${size}: Claim buttons are big enough`);
+    await press1(o, `[data-xdo="seaClaim:${w}"]`); await o.p.waitForTimeout(700); check((await state(o.p)).x.sea.wonder.of[0] === w, `${size}: ${w} claimed`); await good(o, 'a claimed work'); await shot(o, 'works-mine'); await press1(o, '[data-xdo^="seaBuild"]'); check((await state(o.p)).x.sea.wonder.lvl[0] === 1, `${size}: level 1 built`); return o;
+  },
+  // ---- pirate islands
+  async take(size) {
+    const st = find('pirates', 4, s => s.phase === 'sea.take' && mine(s) && s.players.slice(1).every(q => q.res.some(k => k))), o = await open(size, 'pirates', 4, st); await good(o, 'taking a card'); await shot(o, 'pirates-take');
+    await press1(o, '[data-xdo="seaTake:2"]'); check(E.sum((await state(o.p)).players[2].res) === E.sum(st.players[2].res) - 1, `${size}: a card taken from the player picked`); return o;
+  },
+  async war(size) {
+    const ok = s => legal(s, 'play').some(m => m.card === 'sea.war'); const st = find('pirates', 4, s => mine(s) && ['roll', 'main'].includes(s.phase) && s.x.sea.fleet.line[0].length > 3 && ok(s)), o = await open(size, 'pirates', 4, st); await good(o, 'pirate islands'); await shot(o, 'pirates');
+    await button(o, 'Warship'); await o.p.waitForTimeout(200); await shot(o, 'pirates-war'); check((await state(o.p)).x.sea.fleet.war[0] === st.x.sea.fleet.war[0] + 1, `${size}: a warship`); return o;
+  },
+  async attack(size) {
+    const st = find('pirates', 4, s => main(s) && s.x.sea.fleet.lairs[0] > 0 && s.x.sea.fleet.war[0] > 1 && K.lineOf(s, 0).pop() === s.x.sea.fleet.fort[0]), o = await open(size, 'pirates', 4, st); await good(o, 'before the attack'); await shot(o, 'pirates-attack'); check(/End turn attacks your fortress/.test(await text(o.p)), `${size}: the attack is announced`);
+    await button(o, 'End'); check((await state(o.p)).log.some(q => q.k === 'sea.attack' && q.p === 0), `${size}: ending the turn attacks`); return o;
+  },
+  async fleetgold(size) { const st = find('pirates', 3, s => s.phase === 'sea.gold' && E.actors(s).includes(0)), o = await open(size, 'pirates', 3, st); await good(o, 'a card for beating the pirates'); await shot(o, 'pirates-won'); await button(o, 'Wheat'); check((await state(o.p)).players[0].res[3] === st.players[0].res[3] + 1, `${size}: the card picked`); return o; },
 };
 
 // ---------------------------------------------------------------- whole games: taps something the page offers
@@ -117,10 +164,11 @@ const step = p => p.evaluate(() => {
   const all = s => [...document.querySelectorAll(s)].filter(e => !e.disabled), any = a => a[Math.floor(Math.random() * a.length)], click = (e, name) => { e.click(); return name; };
   const tap = (e, name) => { const r = e.getBoundingClientRect(), o = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, view: window }; (document.elementFromPoint(o.clientX, o.clientY) || e).dispatchEvent(new MouseEvent('click', o)); return name; };
   if (document.querySelector('#sheet') && !document.querySelector('#sheet').hidden) {
+    const claim = all('#sheet [data-xdo]'); if (claim.length) { const e = any(claim); return click(e, e.dataset.xdo.split(':')[0]); }
     const done = all('#sheet #xPicked')[0]; if (done) return click(done, 'picked'); const plus = all('#sheet [data-st="pk"][data-d="1"]'); if (plus.length) return click(any(plus), 'pick+');
     const pk = all('#sheet [data-pick]'); if (pk.length) return click(any(pk), 'cardpick'); const x = all('#sheet [data-close]')[0]; if (x) return click(x, 'close');
   }
-  const xdo = all('#panel [data-xdo]'); if (xdo.length && Math.random() < 0.6) { const e = any(xdo); return click(e, e.dataset.xdo.split(':')[0]); }
+  const list = all('#panel [data-xdo^="seaWorks"]'), xdo = all('#panel [data-xdo]').filter(e => !list.includes(e)); if (list.length && Math.random() < 0.1) return click(list[0], 'seaWorks'); if (xdo.length && Math.random() < 0.6) { const e = any(xdo); return click(e, e.dataset.xdo.split(':')[0]); }
   const board = all('#live [data-x], #live [data-v], #live [data-e], #live .hl-hex'); if (board.length) { const e = any(board); return tap(e, 'tap:' + (e.dataset.x !== undefined ? 'x' : e.dataset.v ? 'v' : e.dataset.e ? 'e' : 'h')); }
   const g = c.g; if (g.phase === 'discard') { const d = all('#discardBtn')[0]; return d ? click(d, 'discard') : click(any(all('#mine [data-pick]')), 'give'); }
   for (const s of ['[data-rob]', '#rollBtn', '[data-ans="0"]', '[data-deal]']) { const a = all(s); if (a.length) return click(any(a), s); }
