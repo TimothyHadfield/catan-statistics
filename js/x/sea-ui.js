@@ -298,6 +298,10 @@
     if (S[2] === 'always' || (S[2] === 'mine' && !other)) T.toast(line(c.g, e, c.seat, who)); return true;
   }
 
+  function robbingOf(c, T) { // the pirate's tile is tapped and there is somebody to choose from
+    const rob = kept(c, T, 'rob'), who = rob ? moves(c, 'sea.pirate').filter(m => m.h === rob.h) : [];
+    return who.length > 1 || who.some(m => m.cloth) ? ['Rob who?', 'Or tap another tile.'] : undefined;
+  }
   function waitingOf(c, T) {
     const g = c.g, who = list(c.toAct.map(T.name)), many = c.toAct.length > 1;
     if (g.phase === 'sea.gold') return `${who} pick${many ? '' : 's'} a card for ${E.phaseData(g).why === 'fleet' ? 'beating the pirates' : 'gold'}`;
@@ -328,7 +332,7 @@
       if (rob) h += `<polygon points="${T.hexPts(rob.h).map(q => q.join(',')).join(' ')}" fill="rgba(255,240,180,.35)"/>`;
       return h;
     },
-    taps: tapsOf, buttons: buttonsOf, panel: panelOf, extra: extraOf, waiting: waitingOf, seat: (c, T, p) => tag(wonOf(c.g, p), 'bottom:-11px'), mine: mineOf, noTown,
+    taps: tapsOf, buttons: buttonsOf, panel: panelOf, extra: extraOf, robbing: robbingOf, waiting: waitingOf, seat: (c, T, p) => tag(wonOf(c.g, p), 'bottom:-11px'), mine: mineOf, noTown,
     describe: line, fx: fxOf,
     pace: { 'sea.ship': 1000, 'sea.move': 1000, 'sea.found': 1500, 'sea.gold': 900, 'sea.island': 1500, 'sea.token': 1300, 'sea.card': 1300, 'sea.harbour': 1300, 'sea.port': 900, 'sea.link': 1300, 'sea.cloth': 350, 'sea.robcloth': 1300,
       'sea.claim': 1500, 'sea.wonder': 1500, 'sea.fleet': 900, 'sea.raid': 900, 'sea.attack': 1700, 'sea.fort': 1700, 'sea.war': 900 },

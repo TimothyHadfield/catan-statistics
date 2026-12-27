@@ -88,7 +88,7 @@ const CASES = {
   },
   async pirate(size) { // water = pirate, two players to rob
     const two = s => { const L = legal(s, 'sea.pirate'); return L.find(m => L.some(q => q.h === m.h && q.from !== m.from)); };
-    const st = find('shores', 4, s => mine(s) && s.phase === 'robber' && two(s)), m = two(st), o = await open(size, 'shores', 4, st); await tapAt(o, 'h', m.h); await good(o, 'who to rob'); await shot(o, 'pirate');
+    const st = find('shores', 4, s => mine(s) && s.phase === 'robber' && two(s)), m = two(st), o = await open(size, 'shores', 4, st); await tapAt(o, 'h', m.h); await good(o, 'who to rob'); await shot(o, 'pirate'); check(/Rob who/.test(await text(o.p)), `${size}: the title asks who to rob`);
     await button(o, st.players[m.from].name); const now = await state(o.p); check(now.x.sea.pirate === m.h && now.players[m.from].res.reduce((a, q) => a + q) === st.players[m.from].res.reduce((a, q) => a + q) - 1, `${size}: the pirate moved and robbed the player picked`); return o;
   },
   async gold(size) {

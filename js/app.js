@@ -1401,7 +1401,8 @@ function panelPlay0(c, mineTurn, head, status) {
         const vs = E.victims(g, seat, app.robHex);
         return `<div class="phase">${head('Rob who?', '<button class="btn sm ghost" id="robBack">Back</button>')}<div class="row wrap">${vs.map(v => `<button class="btn" data-rob="${v}" style="border-color:${colorOf(v)}"><i class="pc" style="background:${colorOf(v)}"></i>${esc(g.players[v].name)} · ${g.players[v].res}</button>`).join('')}</div></div>`;
       }
-      return `<div class="phase">${head('Move the robber')}<div class="small muted">Tap a tile. You steal a card from someone there.</div></div>`;
+      const q = (g.x && xAsk(c, u => (u.robbing ? u.robbing(c, u.T) : undefined))) || ['Move the robber', 'Tap a tile. You steal a card from someone there.'];
+      return `<div class="phase">${head(q[0])}<div class="small muted">${q[1]}</div></div>`;
     }
     case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
     case 'trade': {
