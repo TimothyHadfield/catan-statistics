@@ -1,6 +1,6 @@
 # Loss map (tools/v4/lossmap.js, docs/expert-v4-plan.md phase 2) on GitHub Actions: which kinds of decision cost Expert the
 # most win chance. Start: push a new branch lossmap-run/<name> whose .github/lossmap-run.json holds
-# {"games":80,"n":120,"seed":900,"jobs":20}; "tool":"widemap" runs tools/v4/widemap.js instead ("own":"end" = its control). The report is in the run's summary and the artifact "lossmap".
+# {"games":80,"n":120,"seed":900,"jobs":20}; "tool":"widemap" runs tools/v4/widemap.js instead ("own":"end" = its control), "towncheck" runs tools/v4/towncheck.js. The report is in the run's summary and the artifact "lossmap".
 name: lossmap
 
 on:
@@ -27,7 +27,7 @@ jobs:
             const fs = require("fs"), c = JSON.parse(fs.readFileSync(".github/lossmap-run.json", "utf8"));
             const games = Math.max(1, parseInt(c.games, 10) || 1), jobs = Math.max(1, Math.min(20, parseInt(c.jobs, 10) || 1)), per = Math.ceil(games / jobs), parts = [];
             for (let a = 0, i = 0; a < games; a += per, i++) parts.push({ i, from: a, to: Math.min(games, a + per) - 1 });
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify(parts) + "\nn=" + (parseInt(c.n, 10) || 120) + "\nseed=" + (parseInt(c.seed, 10) || 900) + "\ntool=" + (c.tool === "widemap" ? "widemap" : "lossmap") + "\nown=" + (c.own === "end" ? "end" : "") + "\n");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify(parts) + "\nn=" + (parseInt(c.n, 10) || 120) + "\nseed=" + (parseInt(c.seed, 10) || 900) + "\ntool=" + (["widemap", "towncheck"].includes(c.tool) ? c.tool : "lossmap") + "\nown=" + (c.own === "end" ? "end" : "") + "\n");
           '
 
   map:

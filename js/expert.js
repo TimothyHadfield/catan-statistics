@@ -694,13 +694,15 @@
       const world = sampleWorld(vw, me, B, rng), town = vw.sub === 'settle';
       const hard = H.hardSetup(vw, me);
       const acts = town ? openSpots(vw, me, hard).map(v => ({ t: 'settle', v })) : E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0).map(e => ({ t: 'road', e }));
-      let best = hard, bv = -1;
+      let best = hard, bv = -1; const sc = [];
       for (const a of acts) {
         const s = tryApply(cloneW(world), me, a); if (!s) continue;
         const x = NET.encode(s, me, allKnown(s), me); let p = 0;
         for (let f = 0; f < 12; f++) p += NET.forward(f ? NET.turned(x, f) : x, M)[0] / 12;
         if (p > bv) { bv = p; best = a; }
+        if (probe) sc.push({ v: p, c: { a } });
       }
+      if (probe) probe({ open: true, sc });
       return best;
     }
     function setupChance(s, me) { // play the rest of the setup by Hard's rule, then the net's chance for me at the first roll
