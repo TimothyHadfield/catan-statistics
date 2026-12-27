@@ -38,7 +38,7 @@ function find(o, n, want) {
   const per = 2, open = () => want.some(k => got[k].length < per);
   for (let seed = 1; seed < 160 && open(); seed++) {
     const R = rnd(seed), pick = a => a[Math.floor(R() * a.length)], used = {};
-    let st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: i ? ['', 'Blue', 'Orange', 'White', 'Green', 'Brown'][i] : 'You', kind: i ? 'cpu' : 'human', level: 'medium' })), { x: { tb: JSON.parse(JSON.stringify(o)) }, vp: 18, first: 0 }, seed);
+    let st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: i ? E.COLORS[i].name : 'You', kind: i ? 'cpu' : 'human', level: 'medium' })), { x: { tb: JSON.parse(JSON.stringify(o)) }, vp: 18, first: 0 }, seed);
     for (let i = 0; i < 2500 && st.phase !== 'over' && open(); i++) {
       const p = pick(E.actors(st)), L = E.legal(st, p), by = {}; L.forEach(m => { (by[sig(m, st)] = by[sig(m, st)] || []).push(m); });
       if (p === 0 && st.turns > 5) for (const k of Object.keys(by)) if (got[k] && got[k].length < per && !used[k]) { used[k] = 1; got[k].push(JSON.parse(JSON.stringify(st))); }
@@ -51,7 +51,7 @@ function find(o, n, want) {
 
 const inPage = `
   window.__sig = ${SIG}; window.__did = [];
-  addEventListener('DOMContentLoaded', () => { const e = window.CatanEngine; if (!e) return; const f = e.apply; e.apply = (st, p, a) => { const r = f(st, p, a); if (p === 0 && window.__watch) window.__did.push(window.__sig(a, st)); return r; }; });
+  addEventListener('DOMContentLoaded', () => { const e = window.CatanEngine; if (!e) return; const f = e.apply; e.apply = (st, p, a) => { const k = p === 0 && window.__watch ? window.__sig(a, st) : '', r = f(st, p, a); if (k) window.__did.push(k); return r; }; }); // named first: apply changes st itself
   window.__see = () => { // what is wrong with the page as it stands
     const w = [], P = document.querySelector('#panel'), box = P && P.firstElementChild, X = window.__catan, c = X.current(); if (!c || X.app.tab !== 'play') return w;
     if (document.documentElement.scrollWidth > innerWidth + 1) w.push('sideways overflow');
