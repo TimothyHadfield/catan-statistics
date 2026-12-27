@@ -1,0 +1,9 @@
+{"games": 40000, "jobs": 20, "seed": 30300, "big": 1, "p5": 0.5, "ps": 0.3, "pme": 0.5, "vps": 0.2, "open": 0.15, "epochs": 16,
+ "nets": "br1s", "netrun": "52111434999", "dataRun": "52111434999",
+ "league": "js/expert.js:expert:b60/wbr1s@70,js/expert.js:expert:b60/wbr1s/aggressive@4,js/expert.js:expert:b60/wbr1s/trader@4,js/expert.js:expert:b60/wbr1s/notrade@4,tests/hard-2026-12.js:hard@14,tests/bots/trade-spammer.js:hard@2,tests/bots/robber-hater.js:hard@2",
+ "variants": [
+  {"name": "br2a", "args": "--flat 0 --qmix 0.3 --rep 2 --fresh 30300"},
+  {"name": "br2b", "args": "--flat 0 --qmix 0.3 --rep 2 --fresh 30300 --oldfrac 0.3 --init nets/br1s-w.js --lr 5e-4"}],
+ "then": [
+  {"name": "big-a2a", "games": 2400, "jobs": 10, "seed": 32, "table": "js/expert.js:expert:b60/wbr2a,js/expert.js:expert:b60/wbr1s*5", "nets": "br2a,br1s@52111434999"},
+  {"name": "big-a2b", "games": 2400, "jobs": 10, "seed": 32, "table": "js/expert.js:expert:b60/wbr2b,js/expert.js:expert:b60/wbr1s*5", "nets": "br2b,br1s@52111434999"}]}
