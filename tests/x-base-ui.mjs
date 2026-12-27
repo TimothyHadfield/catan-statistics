@@ -165,6 +165,11 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     await p.click('#tradeBtn'); await p.waitForTimeout(500); check(/Coin/.test(await p.innerHTML('#sheet')) && /Shell/i.test(await p.innerHTML('#sheet')) && !(await overflow(p)), `${n}: coins and shells in the trade sheet`); await shot(p, `x-${n}-trade.png`);
     await p.evaluate(() => { const at = (s, r) => { const e = [...document.querySelectorAll('#sheet [data-d="1"]')].find(q => q.dataset.st === s && q.dataset.r === r); if (e) e.click(); }; at('gx', 'demo.coin'); at('get', '0'); });
     const offer = await p.evaluate(() => { const o = document.querySelector('#offerBtn'); return o ? { off: o.disabled, gx: window.__catan.app.gx, get: window.__catan.app.get } : null; }); check(!!offer && !offer.off, `${n}: a coin can be offered ${JSON.stringify(offer)}`);
+    await p.evaluate(() => { const X = window.__catan; document.querySelector('#sheet [data-close]').click(); X.app.st.x.demo.noCoins = true; X.render(); }); await p.waitForTimeout(500);
+    await p.click('#tradeBtn'); await p.waitForTimeout(400); check(!/Coin/.test(await p.innerHTML('#sheet')), `${n}: goods out of this game are not in the trade sheet`);
+    await p.click('#sheet [data-close]'); await p.waitForTimeout(500);
+    const easy = await p.evaluate(() => { const X = window.__catan, on = v => { document.querySelector('#gearBtn').click(); const s = document.querySelector('[data-sw="easyTrade"]'); if (s && s.checked !== v) s.click(); X.goTab('play'); return !!document.querySelector('#tradeBtn'); }; const off = on(true); X.app.st.x.demo.noCoins = false; X.render(); const back = !!document.querySelector('#tradeBtn'); return { off, back, after: on(false) }; });
+    check(!easy.off && easy.back && easy.after, `${n}: Easy trade: the Trade button only comes back for goods in the game ${JSON.stringify(easy)}`);
     check(!errs.length, `${n}: no errors ${errs.slice(0, 4)}`);
     // 3. the files don't load
     await p.keyboard.press('Escape'); down.on = true; await p.reload(); await p.waitForSelector('#xAgain'); check(/Couldn't load Demo/.test(await p.innerText('#panel')), `${n}: a saved game says its files are missing`); await shot(p, `x-${n}-missing.png`);
