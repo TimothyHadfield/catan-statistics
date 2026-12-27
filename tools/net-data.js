@@ -22,6 +22,8 @@
 //                positions are kept: how a move does against another kind of player. With --setup 1 = all 4 of its setup picks.
 //   --one 0.6  share of games in which exactly ONE setup town (3 in 4) or road is a random good-looking one and everything else is
 //                played normally; the position right after it is kept too (stage 2 / 3). For teaching openings with real play after them.
+//   --oddtown 1  that one random placement is always a town.   --xonly 1  keep only the positions of Expert seats (Hard may sit at the table).
+//   --qturn 6  setup picks also get a search value: the picker's own, from its first searched turn from its 6th turn on (NaN if there is none).
 //   --big 1  5-6 player tables on the big board instead (docs/big-net-plan.md); --p5 0.5 = share of them with 5 players. Their records
 //                are longer (the .json beside the data says nt, nv, ne, seats, nf) and never mix with base-board ones.
 //   --pme 0.5  chance that a position is seen by the seat about to roll (as the search uses the net) instead of a random seat
@@ -53,13 +55,14 @@ const { BOARD, PADB, NFL1, NFL, REC, REC1 } = recLayout(NET.BASE);
 const BIG = recLayout(NET.tableLayout({ rules: { big: true }, players: new Array(6), hexRes: [] })); // --big games
 
 function parse(argv) {
-  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16, league: '', pme: 0.5, vps: 0, open: 0, setup: 0, one: 0, rival: '', big: 0, p5: 0.5 };
+  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16, league: '', pme: 0.5, vps: 0, open: 0, setup: 0, one: 0, rival: '', big: 0, p5: 0.5, oddtown: 0, xonly: 0, qturn: 0 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], v = () => argv[++i];
     if (a === '--from') o.from = +v(); else if (a === '--to') o.to = +v(); else if (a === '--seed') o.seed = +v();
     else if (a === '--out') o.out = v(); else if (a === '--xfrac') o.xfrac = +v(); else if (a === '--p3') o.p3 = +v();
     else if (a === '--ps') o.ps = +v(); else if (a === '--rules') o.rulesFrac = +v(); else if (a === '--budget') o.budget = +v();
     else if (a === '--league') o.league = v(); else if (a === '--pme') o.pme = +v();
+    else if (a === '--oddtown') o.oddtown = +v(); else if (a === '--xonly') o.xonly = +v(); else if (a === '--qturn') o.qturn = +v();
     else if (a === '--big') o.big = +v(); else if (a === '--p5') o.p5 = +v();
     else if (a === '--vps') o.vps = +v(); else if (a === '--open') o.open = +v(); else if (a === '--setup') o.setup = +v(); else if (a === '--one') o.one = +v(); else if (a === '--rival') o.rival = v();
   }
@@ -119,12 +122,13 @@ function playGame(o, g) {
   const lctx = ent ? Array.from({ length: n }, (_, i) => {
     let t = Math.floor(c.rng() * (n - 1)); if (t >= i) t++;
     return { memory, key: 'lg', target: t, entry: i, seats: Array.from({ length: n }, (_, k) => k),
-      qOut: (q, me, vw) => { if (pending && !pending.q && pending.me === me && pending.turns === vw.turns && q.length === n) pending.q = q.slice(); } };
+      qOut: (q, me, vw) => { if (pending && !pending.q && pending.me === me && pending.turns === vw.turns && q.length === n) pending.q = q.slice();
+        if (o.qturn && q.length === n && vw.turns >= (o.qturn - 1) * n) for (const s of samples) if (s.stage >= 2 && s.me === me && !s.q) s.q = q.slice(); } };
   }) : null;
   const samples = [];
   let lastTurn = -1, wo = null, moves = 0, setupN = 0;
   // the one random setup placement of this game (-1 = none): towns are the even setup moves, roads the odd ones
-  const odd = o.one && c.rng() < o.one ? 2 * Math.floor(c.rng() * 2 * n) + (c.rng() < 0.75 ? 0 : 1) : -1;
+  const odd = o.one && c.rng() < o.one ? 2 * Math.floor(c.rng() * 2 * n) + (c.rng() < 0.75 || o.oddtown ? 0 : 1) : -1;
   while (st.phase !== 'over') {
     if (!o.setup && st.phase === 'roll' && st.turns !== lastTurn) {
       lastTurn = st.turns; pending = null;
@@ -143,7 +147,7 @@ function playGame(o, g) {
     const setup = st.phase === 'setup', town = setup && st.sub === 'settle', here = setup && setupN++ === odd;
     const a = here || (o.open && setup && (town || o.setup) && c.rng() < (town ? o.open : o.open / 2)) ? (town ? oddOpening : oddRoad)(st, p, c.rng) : ent ? ent[p].ai.choose(st, p, rngs[p], lctx[p]) : p === c.expert ? xp.choose(st, p, rngs[p], ctxs[p]) : AI.choose(st, p, rngs[p]);
     st = E.apply(st, p, a);
-    if ((here || (setup && o.setup && c.rng() < o.setup)) && (c.hero < 0 || p === c.hero)) samples.push({ me: p, stage: town ? 2 : 3, rec: NET.encode(st, p, st.players.map(P => ({ k: P.res, u: 0 })), p), turns: 0, q: null });
+    if ((here || (setup && o.setup && c.rng() < o.setup)) && (c.hero < 0 || p === c.hero) && (!o.xonly || level(p) === 'expert')) samples.push({ me: p, stage: town ? 2 : 3, rec: NET.encode(st, p, st.players.map(P => ({ k: P.res, u: 0 })), p), turns: 0, q: null });
     for (let i = 0; i < n; i++) { XP.observe(st, i, ctxs[i]); if (ent && ent[i].ai.observe) ent[i].ai.observe(st, i, lctx[i]); }
     if (++moves > 60000) throw new Error('stuck in game ' + g);
   }

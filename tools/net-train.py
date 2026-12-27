@@ -358,6 +358,12 @@ def main():
         g = -lp0[np.arange(len(y)), y][cu] + lp[np.arange(len(y)), y][cu]; ids = D.gid[te][cu]
         u, inv = np.unique(ids, return_inverse=True); s = np.bincount(inv, g - g.mean())
         res['coreGain'] = {'mean': float(g.mean()), 'ci95': float(1.96 * np.sqrt((s ** 2).sum()) / len(g)), 'games': int(len(u))}
+    for name, w in (('townGain', 2), ('roadGain', 3)):  # the same for an opening net's own positions
+        m = (st == w) & (n_te == 4)
+        if lp0 is None or m.sum() < 2: continue
+        g = lp[np.arange(len(y)), y][m] - lp0[np.arange(len(y)), y][m]; u, inv = np.unique(D.gid[te][m], return_inverse=True); s = np.bincount(inv, g - g.mean())
+        res[name] = {'mean': float(g.mean()), 'ci95': float(1.96 * np.sqrt((s ** 2).sum()) / len(g)), 'games': int(len(u))}
+        print(name, json.dumps(res[name]), flush=True)
     print('by stage', json.dumps(res['byStage']), 'gain over the start', json.dumps(res.get('coreGain')), flush=True)
     g_te = D.goal[te]
     if (g_te != 10).any():
