@@ -19,6 +19,9 @@ const X = 'expert', H = 'hard';
 const rep = (k, f) => Array.from({ length: k }, (_, i) => f(i));
 const SETS = {
   quick: [{ lv: [X, X, X, X], seed: 901 }, { lv: [X, X, X], seed: 902 }],
+  test: [ // tests/expert-same.test.js: whole games of every kind of 3-4 player table
+    { lv: [X, X, X, X], seed: 911 }, { lv: [X, X, X], seed: 912, first: 1 }, { lv: [H, X, H, H], rules: { vp: 8, friendly: true }, seed: 913 }, { lv: [X, H, H], rules: { board: 'beginner' }, seed: 914 },
+  ],
   full: [
     ...rep(14, i => ({ lv: [X, X, X, X], seed: 1000 + i, first: i % 4 })),
     ...rep(9, i => ({ lv: [X, X, X], seed: 1100 + i, first: i % 3 })),
@@ -43,10 +46,10 @@ function hasher() {
 }
 const REC = ['tRes', 'tNum', 'port', 'vRel', 'vLvl', 'eRel', 'F', 'G'];
 
-function load(dir, hooks) { // the computers in `dir`, with every net call passed through hooks
+function load(dir, hooks, weights) { // the computers in `dir`, with every net call passed through hooks (weights: another weights file than dir's)
   const r = f => require(path.join(dir, f)), E = r('engine.js'), AI = r('ai.js'), AD = r('adapter.js'), NET = r('expert-net.js'), XP = r('expert.js');
   const N = Object.assign({}, NET, hooks ? hooks(NET) : {});
-  return { E, AI, AD, NET, XP: XP.make(E, AI, AD, XP.VERSION, N, () => r('expert-net-w.js')), W: NET.loadW(r('expert-net-w.js')) };
+  return { E, AI, AD, NET, XP: XP.make(E, AI, AD, XP.VERSION, N, () => weights || r('expert-net-w.js')), W: NET.loadW(weights || r('expert-net-w.js')) };
 }
 
 function play(M, g, qOut) {
@@ -79,7 +82,7 @@ function probe(M, st, out) {
   for (const v of E.setupSpots(st)) { out(v); out(AI.spotValue(st, v, w, have, 'hard')); out(AI.spotValue(st, v, w, null, 'medium')); out(h.spotProd(st, v, w)); }
 }
 
-function runGames(dir, set, refDir, every) {
+function runGames(dir, set, refDir, every, weights) {
   let recs = 0, H1 = null, H2 = null, H3 = null, refN = 0; const diffs = [];
   const ref = refDir ? load(refDir) : null;
   const M = load(dir, NET => ({
@@ -102,7 +105,7 @@ function runGames(dir, set, refDir, every) {
       return rec;
     },
     forward(...a) { const ch = NET.forward(...a); H1.bytes(ch); return ch; },
-  }));
+  }), weights);
   const games = set.map(g => {
     H1 = hasher(); H2 = hasher(); H3 = hasher(); const r0 = recs;
     const { moves, st } = play(M, g, q => { for (const x of q) H3.num(x); });
