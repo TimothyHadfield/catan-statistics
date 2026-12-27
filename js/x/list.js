@@ -5,7 +5,7 @@
   const LIST = {
     sea: { name: 'Islands', sub: 'Ships, new islands and gold', v: 1, ready: false },
     ck: { name: 'Knights and Raiders', sub: 'Better cities, knights and a raider ship', v: 2, ready: false, clash: ['sea', 'tb', 'ep'] },
-    tb: { name: 'Variants', sub: 'Small extra rules to mix in', v: 1, ready: false },
+    tb: { name: 'Variants', sub: 'Small extra rules and 5 scenarios', v: 3, ready: true, clash: ['sea', 'ck', 'ep'] },
     ep: { name: 'Explorers', sub: 'Sail out and discover the map', v: 1, ready: false },
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LIST; else root.CatanXList = LIST;
