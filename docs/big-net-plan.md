@@ -24,7 +24,7 @@ A special building phase, not paired turns: after every `end`, each other seat i
 - `tools/net-data.js --big 1 --p5 0.5`, `tools/net-train.py` and `net.yml` (`big`, `p5` in net-run.json); `tools/v4/bigrun.ps1` starts a training run.
 
 ## 3-4 players unchanged (measured 12-27)
-- `tools/speed-check.js check --ref` after the net change: 41 of 41 games identical to frozen v4.2, 1,297,838 net calls hashed, 32,446 compared number by number.
+- `tools/speed-check.js check --ref` on the code of commit 3d8b6cf (net, look-ahead and worker changes all in; full test suite there: 186 pass, 0 fail, 1 skipped = the shipped big weights that don't exist yet): 41 of 41 games identical to frozen v4.2, 1,297,838 net calls hashed, 32,446 compared number by number.
 - `tests/expert-same.test.js`: 4 whole games against a recording made by the frozen code; seen to fail with one input divided by 10.001 instead of 10.
 - Base training data and trained weights are byte-identical between the old and new tools (40 games, 2 epochs).
 - `tests/expert-big.test.js`: forward = the plain formula at 5 and 6 seats, forms, hidden cards, records, look-ahead through the build phase (seen to fail with the phase left out and with "pass" not passing).
@@ -34,8 +34,8 @@ A special building phase, not paired turns: after every `end`, each other seat i
 ## Runs
 | Run | What | Result |
 |---|---|---|
-| net-run/big-m1, 52107771748 | 9,600 games, 4 jobs, 3 epochs: only to measure the cost and test the pipeline | queued 12-27 12:21 UTC behind lossmap-run/t1 and ck-run/s1 (they hold all 20 slots) |
-| laptop, seed 20100 | 24,000 games, 2 processes: cost and a first look at `--flat 1` against `--flat 0` | playing |
+| net-run/big-m1, 52107771748 | 9,600 games, 4 jobs, 3 epochs: only to measure the cost and test the pipeline | 7-10 games a second per process (400,000 games = about 15 min on 20 jobs). Held-out mid-game log-loss: `--flat 0` 1.314, `--flat 1` 1.344, Hard's formula 1.508, uniform 1.703 |
+| net-run/big-r1, 52111434999 | round 1: 400,000 games (seed 20200), 16 epochs, nets br1f / br1s, then arenas big-a1f / big-a1s | queued 12-27 12:53 UTC |
 
 Next (round 1): `tools/v4/bigrun.ps1 -Name big-r1 -Config <json>` with
 `{"games":400000,"jobs":20,"seed":20200,"big":1,"p5":0.5,"xfrac":0.3,"ps":0.06,"vps":0.15,"open":0.1,"epochs":10,"variants":[{"name":"br1f","args":"--flat 1"},{"name":"br1s","args":"--flat 0"}],"then":[two arenas big-a1f / big-a1s: js/expert.js:expert:b60/w<net> against tests/hard-2026-12.js:hard*5, 1,200 games, 5 jobs, seed 31]}`.
