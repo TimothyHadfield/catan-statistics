@@ -41,7 +41,7 @@
     // v4.0's look-ahead: ROLL (real dice), ROLLGO, ROLLROB, ROLLDEV, ROLLDISC, SH, TRROLL: see EXP. Tables the net doesn't cover play by EXP.v3.
     const Q0 = { ROLL: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, ROLLDISC: 1, SH: 1, TRROLL: 1, TOP: 12, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
       BIGNET: 1, ROLLBUILD: 1, // 5-6 players: their own net; the extra build phase judged by the look-ahead
-      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1, OPENNET: 1, OPENPART: 0, OPENFIN: 0, // OPENNET: setup by the opening net, if the weights file carries one (W.open)
+      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1, OPENNET: 1, OPENPART: 0, OPENFIN: 0, MINE: 0, // OPENNET: setup by the opening net, if the weights file carries one (W.open)
       NETTRADE: 1, TMIN: 0.002, TLEAD: 1.5, TOFFER: 0.004, TOPT: 6 }; // phase 4 trading brain (switch nettrade): min gain, leader factor, min offer score, offers judged // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
@@ -56,6 +56,7 @@
       // v3 = the search every v3.x played with (KEPT in js/bench.js uses it, with V3_BUDGET lines): must restore each default v4 changes
       v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, OPENNET: 0, NET: 0.5, TOP: 5, BIGNET: 0, ROLLBUILD: 0 },
       nobig: { BIGNET: 0 }, oldbuild: { ROLLBUILD: 0 }, // 5-6 players without their net = Expert up to v4.2 there; their build phase by the old formula
+      mine: { MINE: 1 }, // test opponent (docs/expert-v4-plan.md, seventh audit 2): offers picked by simulating how v4.2 would answer them, up to 3 a turn, repeats allowed
       fin: { OPENFIN: 1 }, // the first town: the opening net's best 4, each with everybody's setup finished by the opening net, judged by the value net
       noopen: { OPENNET: 0 }, opentown: { OPENPART: 1 }, openroad: { OPENPART: 2 }, openfirst: { OPENPART: 3 }, // the opening net for towns only / roads only / the first town only
       // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
@@ -503,7 +504,7 @@
       return st.map(x => ({ c: x.c, v: x.v, q: x.qs && x.p >= 0 ? Array.from(x.qs, y => y / x.k) : null }));
     }
     // a swap against no swap by the look-ahead, same worlds and dice: change in every seat's chance (relative to me)
-    function swapDelta(vw, me, B, rng, q, p, give, get, W) {
+    function swapDelta(vw, me, B, rng, q, p, give, get, W, rows) { // rows: every line's change is put in it too
       const n = vw.players.length, w = AI.weights(vw, 'hard'), dice = dicePlan(W, n + 1, rng), d = new Float64Array(n), keep = { a: { t: 'keep' }, tr: [] }, swap = { a: { t: 'swap', q, p, give, get }, tr: [] };
       let k = 0;
       for (let i = 0; i < W; i++) {
@@ -511,6 +512,7 @@
         const world = sampleWorld(vw, me, B, rng), b = playRound(world, me, w, swap, dice[i]); if (!b) continue;
         const a = playRound(world, me, w, keep, dice[i]); if (!a) continue;
         for (let j = 0; j < n; j++) d[j] += b.ch[j] - a.ch[j];
+        if (rows) rows.push(Array.from({ length: n }, (_, j) => b.ch[j] - a.ch[j]));
         k++;
       }
       return k ? d.map(x => x / k) : null;
@@ -930,12 +932,43 @@
         const g = d[(q - me + n) % n] * (leads(vw, q, me) ? Q.TLEAD : 1);
         if (g < bg) { bg = g; best = q; mine = d[0]; }
       }
-      if (best < 0 || mine <= Q.TMIN || mine < bg) return { t: 'cancel' };
+      if (best < 0 || mine <= Q.TMIN || (mine < bg && !Q.MINE)) return { t: 'cancel' };
       return { t: 'deal', with: best };
     }
     // an offer of my own: 1:1, 2:1 or 1:2, scored by my gain x the chance someone takes it (someone who, in the
     // sampled worlds, holds the cards and gains by Hard's evaluation); at most MAXOFF a turn, each offer once
+    const phi = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), y = Math.exp(-x * x / 2) * 0.3989423 * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - y : y; };
+    // MINE: every small offer, tried on every opponent: my gain x the chance that netAnswer (36 noisy lines) says yes
+    function mineOffer(vw, me, rng, B) {
+      if (vw.offers >= 3) return null;
+      const P = vw.players[me], n = vw.players.length, w = AI.weights(vw, 'hard'), worlds = []; for (let i = 0; i < 12; i++) worlds.push(sampleWorld(vw, me, B, rng));
+      const judge = (give, get, W) => {
+        let ev = 0, left = 1; const l = [];
+        for (let q = 0; q < n; q++) {
+          if (q === me) continue;
+          const has = worlds.filter(s => canPay(s.players[q].res, get)).length / worlds.length; if (!has) continue;
+          const rows = [], d = swapDelta(vw, me, B, rng, me, q, give, get, W, rows); if (!d || rows.length < 4) continue;
+          const j = (q - me + n) % n, f = E.publicVP(vw, me) > E.publicVP(vw, q) ? Q.TLEAD : 1, sd = g => { const x = rows.map(g), m = x.reduce((a, b) => a + b, 0) / x.length; return Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1) / 36) + 1e-6; };
+          const yes = Math.min(phi((d[j] - Q.TMIN) / sd(r => r[j])), phi((d[j] - f * d[0]) / sd(r => r[j] - f * r[0])));
+          if (d[0] > 0) l.push({ g: d[0], p: has * yes });
+        }
+        l.sort((a, b) => b.g - a.g); for (const x of l) { ev += left * x.p * x.g; left *= 1 - x.p; }
+        return ev;
+      };
+      const c = [];
+      for (let g = 0; g < 5; g++) for (let r = 0; r < 5; r++) if (g !== r) for (const [kg, kr] of [[1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [1, 3]]) {
+        if (P.res[g] < kg) continue;
+        const give = zeros(), get = zeros(); give[g] = kg; get[r] = kr;
+        const h = P.res.slice(); h[g] -= kg; h[r] += kr; c.push({ give, get, pre: H.handValue(vw, me, h, w, true) });
+      }
+      c.sort((a, b) => b.pre - a.pre);
+      const top = c.slice(0, 14); for (const x of top) x.v = judge(x.give, x.get, 12);
+      let best = null, bs = 0.002;
+      for (const x of top.sort((a, b) => b.v - a.v).slice(0, 4)) { const v = judge(x.give, x.get, 72); if (v > bs) { bs = v; best = { t: 'offer', give: x.give, get: x.get }; } }
+      return best;
+    }
     function netOffer(vw, me, rng, B) {
+      if (Q.MINE) return mineOffer(vw, me, rng, B);
       if (vw.offers >= X.MAXOFF) return null;
       const P = vw.players[me], n = vw.players.length, made = vw.offered || [], w = AI.weights(vw, 'hard');
       const opps = []; for (let q = 0; q < n; q++) if (q !== me && cntOf(vw.players[q]) > 0) opps.push(q);
