@@ -32,7 +32,7 @@ function save() { const w = []; L.forEach((q, l) => { for (let j = 0; j < q.b; j
 const td = +arg('td', 1), Y = new Float32Array(N); for (let i = 0; i < N; i++) Y[i] = D[i * W + 1];
 function targets() { const next = new Map(); for (let i = N - 1; i >= 0; i--) { const id = D[i * W], n = next.get(id), v = sig(forward(i)); if (n) Y[i] = td * n.y + (1 - td) * n.v; next.set(id, { y: Y[i], v }); } } // rows of one game and seat stand in order of time
 for (let ep = 0; ep < epochs; ep++) {
-  if (td < 1) targets();
+  if (td < 1 && (arg('from') || ep >= 2)) targets(); // a new net first learns who won, or it would teach itself noise
   for (let i = train.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = train[i]; train[i] = train[j]; train[j] = t; }
   let s = 0; for (let b = 0; b + B <= train.length; b += B) {
     for (let q = b; q < b + B; q++) { const i = train[q], p = sig(forward(i)), e = p - Y[i]; s += e * e; backward(e); }
