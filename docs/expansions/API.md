@@ -54,7 +54,7 @@ wrap: { rate(next, st, p, r) { return st.x.ck.merchantOf === p ? Math.min(2, nex
 | `costs: { ship: [1,0,1,0,0] }` | base answer of `cost` for your pieces, asked as `'<key>.ship'` |
 | `pieces: { ship: { limit: 15, used(st, p) } }` | your pieces: how many there are, and how many p has out. `E.left(st, p, 'sea.ship')` = `limit` question minus `used`. |
 | `tiles: { '-41': 'sea' }` | what your own tile codes count as: `'sea'`, `'hidden'` or land (default). Used by `isSea`, `landEdge`, the robber... |
-| `goods: { gold: { have(st, p), move(st, from, to, n) } }` | things that are not hand cards but may be part of an offer: `{ t: 'offer', give, get, gx: { 'ep.gold': 2 }, wx: { ... } }` (`gx` = given, `wx` = wanted). The core checks and swaps them, also in `st.offer` and the log. The trade sheet shows them. |
+| `goods: { gold: { have(st, p), move(st, from, to, n), on(st) } }` | things that are not hand cards but may be part of an offer: `{ t: 'offer', give, get, gx: { 'ep.gold': 2 }, wx: { ... } }` (`gx` = given, `wx` = wanted). The core checks and swaps them, also in `st.offer` and the log. The trade sheet shows them. Optional `on(st)`: `false` = not part of this game (say, your option is off): the page hides it and an offer with it is refused. No `on` = always there. It is also asked with a seat's view, so read only what everybody may see. |
 | `cards: { id: { play(st, p, a), ok(st, p) } }` | your cards in the base development deck. `{ t: 'play', card: id }` does the base checks (one a turn, not bought this turn), removes the card, calls `play`. `ok` (optional) = may it be played now. |
 | `points(st, p)` | `[['Islands', 2], ...]`: extra **shown** points. Added to the score and listed on the end screen. |
 | `hide(g, st)` | `g` = the public copy of the state: delete or replace what others may not see in `g.x.<key>`. When `st.phase === 'over'` leave it all in. |
@@ -171,7 +171,7 @@ Return a move, or `next()` to let the expansion before you, and at the bottom th
 ## 8. Page file: `E.X.ui(key, {...})`
 All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state this seat may see: other hands are numbers, the deck is a number). For the still picture on the menu `seat` is -1. `T` = tools:
 - drawing: `U` (svg units per tile radius) · `pt(v)` `hexAt(h)` = `[x, y]` · `edgeAt(e)` = `[[x, y], [x, y]]` · `hexPts(h)` · `colorOf(p)` · `resIcon(r)` · `costHTML(cost)` · `esc(text)` · `name(p)` ("You" or the player's name)
-- doing: `act(move)` · `render()` · `toast(text)` · `sheet(html, onMount)` · `closeSheet()` · `mode` / `setMode(id)` (the build button that is on; `null` = none) · `mark(what, id)` (a ring for a moment: `what` = `'v'`, `'e'`, `'h'`) · `FX`
+- doing: `act(move)` · `render()` · `toast(text)` · `sheet(html, onMount)` (starts with `<div class="sheet-h"><span class="h">Title</span><button class="btn sm ghost" data-close>Close</button></div>`; called again while one is open it replaces what is in it) · `closeSheet(then)` (`then()` runs once it is gone: open the next one there) · `mode` / `setMode(id)` (the build button that is on; `null` = none) · `mark(what, id)` (a ring for a moment: `what` = `'v'`, `'e'`, `'h'`) · `FX`
 - `pickCards({ title, count, from, onDone })` = a sheet to pick exactly `count` cards out of `from` (list per kind, default the seat's own hand); `onDone(cards)` gets a list per kind. `any: true` = any number up to `count`.
 - `S` = your own page memory for this game (an object, empty at first; not saved)
 
@@ -191,16 +191,18 @@ All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state thi
 | `seat(c, T, p)` / `mine(c, T)` | small extra html in a player's card / under your own hand |
 | `seatOff: ['dev', 'knights', 'road']` | numbers of the player cards that mean nothing in your rules |
 | `dice(g, d)` | `{ cls: ['', 'red'], html }`: a class per die (`red`, `black`) and html after the dice (a third die). Shown in the action box and in the roll; `d` = `[a, b]`. |
-| `describe(g, e, me, who)` | the log line. Asked first for **every** entry, also base ones (a `robber` entry of yours with `pirate: 1`): return nothing to leave it alone, `''` to show no line |
+| `describe(g, e, me, who)` | the log line. Asked first for **every** entry, also base ones (a `robber` entry of yours with `pirate: 1`): return nothing to leave it alone, `''` to show no line. `me` = the seat reading, `who` = "You" or the name of `e.p` |
 | `fx(c, T, e)`, `pace: { 'sea.ship': 1000 }` | sound or effect for a new log entry, also asked first for every entry: return `true` = handled; how long (ms) the table pauses after it |
 | `options: [{ id, label, sub, values, def, show }]` | rows under your switch in Settings. No `values` = a switch. `values` = `[[v, label]]` or `(n, opts) => [[v, label, ok]]` (`ok` `false` = greyed; `n` = players); `show(n, opts)` `false` = row hidden. If the choice doesn't fit any more, the first one that does is taken. It arrives as `st.rules.x.<key>[id]`. |
-| `off: ['board', 'balanced', 'spread']` | base rules that do nothing with you on: their switches are hidden (list or `opts => list`) |
+| `off: ['board', 'balanced', 'spread', 'friendly']` | base rules that do nothing with you on: their switches are hidden and they are off in the game (list or `opts => list`) |
 | `vp(opts)` | the points to win your options ask for, or null (then the player's own setting, whose row is hidden when you answer) |
 | `rules` | html for "How to play", in our own words (string or `opts => string`) |
 
 Any element in your html with `data-xdo="name:arg"` calls `actions[name](c, T, arg)` on tap: `actions: { swap(c, T, arg) { T.act({ t: 'ck.swap', to: +arg }); } }`. Several expansions can be on: start action names with your key.
 
-**The page does by itself:** sea, gold and hidden tiles, a frame that fits any board, extra hand cards everywhere (hand, trade, giving back), your `points` on the end screen, the robber drawn faint while `robberOn` is false, no Back after a move that turned a tile over, used randomness or opened a question, no Expert seat, no Advisor, no benchmark. All three files of a key must exist (an empty one is fine) or the expansion does not load. `clash: ['ep']` in your line of `list.js` = switching you on switches those off.
+**The page does by itself:** sea, gold and hidden tiles, a frame that fits any board, extra hand cards everywhere (in the hand only while you hold some; trade, giving back), your `points` on the end screen, the robber drawn faint while `robberOn` is false, no Back after a move that turned a tile over, used randomness or opened a question, no Expert seat, no Advisor, no benchmark. All three files of a key must exist (an empty one is fine) or the expansion does not load. `clash: ['ep']` in your line of `list.js` = switching you on switches those off.
 
 ## 9. Checks your expansion must pass
 `tests/x-base-kit.cjs` has `playRandom(opts)` (whole game by random legal moves, with JSON save and reload in the middle and view checks) and `playComputers(opts)`; options in its header. Your `tests/x-<key>.test.js` should run both, then check that every move type and phase of yours came up (as `tests/x-base-hooks.test.js` does). `tests/x-base.test.js` = the base game is unchanged.
+
+The page: `tests/x-base-ui.mjs <baseUrl> [outDir]` plays whole games by tapping what the demo's page offers (phone and laptop width, a reload in the middle, a room without network). To try yours by hand before it is `ready`, serve the folder and open it with `?x=all`; `window.__catan` has `app`, `current()` and `act(move)`.
