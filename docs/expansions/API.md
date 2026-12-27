@@ -187,6 +187,7 @@ All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state thi
 | `buttons(c, T, list)` | return the changed list of build buttons `{ id, label, cost, left, ok, sub, do }` (phases `main` and `build`). `id` = `road settle city buy trade end` or yours. `sub` = small text in place of the cost. `do` = move or function; without it the button switches the mode `T.mode === id` on and off (then answer in `taps`). More than 7 buttons go on two rows. |
 | `panel(c, T)` | the action box while one of **your** phases waits for this seat: `{ title, text, html, buttons: [{ label, do, primary, ok }] }` |
 | `extra(c, T)` | short html at the bottom of the action box in every phase where this seat must act (look at `c.g.phase`: before the roll too) |
+| `robbing(c, T)` | `[title, text]` in place of "Move the robber" while this seat moves the robber, or nothing |
 | `waiting(c, T)` | the line others read while your phase is on, e.g. `'Red picks a city'` (plain text) |
 | `seat(c, T, p)` / `mine(c, T)` | small extra html in a player's card / under your own hand |
 | `noTown(g, v)` | `true` = your rules never allow a town on land corner `v`: no odds number there, and it doesn't count as an open corner |

@@ -563,6 +563,6 @@ At 9 tiles across, a tile is about 43 px wide on a 393 px screen. Corners are ab
 ## Open list
 **NOT CONFIRMED:** six of the hideout numbers (only one 5 seen); several unexplored tiles touched at once; bank empty on a discovery reward; consolation gold when the bank is short; track past its last step; gold running out; taking crews back before a capture; which region has which `guard` number; cargo actions after a ship has finished moving.
 
-**Original, not official:** all maps, number positions, scenario 1 starts and the extra gold for seats 2 and 3, dock corners, names.
+**Original, not official:** all maps, number positions, scenario 1 starts and the extra starting gold for some seats, dock corners, names.
 
 **For Tim:** the names, and whether 5-6 players should later get the newer paired turns.

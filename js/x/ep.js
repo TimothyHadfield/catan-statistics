@@ -49,9 +49,9 @@
     { port: [4, 2, 3], town: [5, 6, 3], road: [6, 5, 2], ship: [4, 2, 4] },
     { port: [4, 5, 3], town: [5, 1, 3], road: [6, 0, 2], ship: [4, 5, 2] },
   ];
-  const START_GOLD = { 2: [5, 2], 3: [0, 6, 7], 4: [1, 2, 5, 8] }; // by players, in turn order: evens out who wins (measured over computer games: tests/x-ep-balance.cjs)
+  const START_GOLD = { 2: [5, 2], 3: [0, 6, 7], 4: [1, 2, 5, 7] }; // by players, in turn order: evens out who wins (measured over computer games: tests/x-ep-balance.cjs)
   const LATE_GOLD = { // by map and players, on top of the usual 2, in turn order: for the seats that won too rarely (measured the same way)
-    s2: { 2: [0, 2], 3: [0, 2, 1], 4: [0, 1, 3, 5] }, s3: { 2: [0, 2], 4: [2, 2, 0, 0], 5: [1, 4, 3, 0, 0], 6: [2, 3, 1, 0, 0, 0] },
+    s2: { 2: [0, 2], 3: [0, 2, 1], 4: [0, 1, 2, 4] }, s3: { 2: [0, 2], 4: [2, 2, 0, 0], 5: [1, 4, 3, 0, 0], 6: [2, 3, 1, 0, 0, 0] },
     s4: { 2: [0, 6], 3: [0, 4, 2], 4: [0, 2, 0, 1], 5: [1, 5, 4, 0, 0], 6: [0, 3, 0, 0, 0, 2] }, s5: { 2: [0, 2], 3: [0, 1, 1], 4: [0, 1, 1, 2], 5: [1, 4, 3, 0, 0], 6: [1, 3, 0, 0, 0, 0] },
   };
   const START_SEAT = { 2: [0, 1, 2, 3], 3: [1, 0, 2, 3], 4: [0, 1, 2, 3] }; // which start goes to the first, second... player of the round (the rest: the seat nobody plays)

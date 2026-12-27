@@ -93,7 +93,7 @@ test('First Crossing starts as written, unused seats leave neutral towns', () =>
     for (let p = 0; p < n; p++) { assert.strictEqual(E.vp(st, p), 3); assert.strictEqual(E.sum(st.players[p].res), 3); const s = D.ships.find(q => q.p === p); assert.deepStrictEqual(s.hold, ['settler']); assert.ok(g.E[s.e].v.some(v => st.vOwner[v] === p && st.vLevel[v] === 2)); }
     const turned = K.start({ rules: { x: { ep: { scenario: 's1' } }, first: 1 }, n, seed: 2 }); // the start and its gold go by turn order, not by seat
     D.ships.forEach((s, i) => { assert.strictEqual(X(turned).ships[i].e, s.e); assert.strictEqual(X(turned).ships[i].p, (s.p + 1) % n); assert.strictEqual(X(turned).gold[(s.p + 1) % n], D.gold[s.p]); });
-    assert.deepStrictEqual(D.gold.slice(0, n), { 2: [5, 2], 3: [0, 6, 7], 4: [1, 2, 5, 8] }[n]); assert.deepStrictEqual(D.ships.map(s => s.e), EDGES[n]);
+    assert.deepStrictEqual(D.gold.slice(0, n), { 2: [5, 2], 3: [0, 6, 7], 4: [1, 2, 5, 7] }[n]); assert.deepStrictEqual(D.ships.map(s => s.e), EDGES[n]);
     assert.strictEqual(st.vOwner.filter(o => o >= 0).length, 8); assert.strictEqual(st.eOwner.filter(o => o >= 0).length, 4); assert.ok(st.vOwner.every((o, v) => o < 0 || g.V[v].adj.every(u => st.vOwner[u] < 0)));
   }
 });

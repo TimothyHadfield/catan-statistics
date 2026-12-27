@@ -1401,7 +1401,8 @@ function panelPlay0(c, mineTurn, head, status) {
         const vs = E.victims(g, seat, app.robHex);
         return `<div class="phase">${head('Rob who?', '<button class="btn sm ghost" id="robBack">Back</button>')}<div class="row wrap">${vs.map(v => `<button class="btn" data-rob="${v}" style="border-color:${colorOf(v)}"><i class="pc" style="background:${colorOf(v)}"></i>${esc(g.players[v].name)} · ${g.players[v].res}</button>`).join('')}</div></div>`;
       }
-      return `<div class="phase">${head('Move the robber')}<div class="small muted">Tap a tile. You steal a card from someone there.</div></div>`;
+      const q = (g.x && xAsk(c, u => (u.robbing ? u.robbing(c, u.T) : undefined))) || ['Move the robber', 'Tap a tile. You steal a card from someone there.'];
+      return `<div class="phase">${head(q[0])}<div class="small muted">${q[1]}</div></div>`;
     }
     case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
     case 'trade': {
@@ -2057,8 +2058,8 @@ function dotsHTML(c, cards) {
   // what's left in the game (Tim 2026-12-03): resource cards in the bank (19 each, 24 at 5–6) and, in the
   // cards column, development cards left in the deck. Counts of cards, not dots, so the row is set apart.
   const bk = Array.isArray(g.bank) ? g.bank.slice(0, 5) : []; // an expansion's own kinds have no column here
-  const deckLeft = typeof g.deck === 'number' ? g.deck : (g.deck || []).length;
-  const bank = Array.isArray(g.bank) ? `<div class="dr db" title="Cards left in the bank${cards ? ' · development cards left' : ''}"><span class="dn">Bank</span>${bk.map(n => `<span class="dc${n ? '' : ' zero'}${n && n <= 3 ? ' low' : ''}">${n}</span>`).join('')}<span class="dc all">${bk.reduce((a, b) => a + b, 0)}</span>${cards ? `<span class="dc cards" title="Development cards left">${deckLeft}<i class="ic-dev"></i></span>` : ''}</div>` : '';
+  const deckLeft = typeof g.deck === 'number' ? g.deck : (g.deck || []).length, noDeck = g.x && xList(g, 'seatOff').includes('dev'); // an expansion without development cards: no count
+  const bank = Array.isArray(g.bank) ? `<div class="dr db" title="Cards left in the bank${cards && !noDeck ? ' · development cards left' : ''}"><span class="dn">Bank</span>${bk.map(n => `<span class="dc${n ? '' : ' zero'}${n && n <= 3 ? ' low' : ''}">${n}</span>`).join('')}<span class="dc all">${bk.reduce((a, b) => a + b, 0)}</span>${cards ? noDeck ? '<span></span>' : `<span class="dc cards" title="Development cards left">${deckLeft}<i class="ic-dev"></i></span>` : ''}</div>` : '';
   const order = [seat, ...g.players.map((_, i) => i).filter(i => i !== seat && g.players[i].kind !== 'none')];
   const rows = order.map(i => {
     const vs = pl[i].map(val);
