@@ -205,6 +205,15 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
   - **Rule change, made after a failure, so the bars are fixed here BEFORE the runs:** "one candidate vs 3 Hards" is not the goal. The goal is one challenger against three Experts. The veto becomes: no proven rise in any lone challenger's share. Still needed vs 3 Hard: a clear win. Known price: about 3-4 points fewer wins against three Hards; say so to Tim before any ship.
   1. **`op2` on v4.1 at the real table** (`z1-*`; seeds 701 and 702, never used). `z1-op2-v41`: `b180/oop2` vs 3 v4.1, 8,000 games. Then 4,000 each, all on seed 702: lone Hard, v3.15 and v4.1 vs 3 `op2` (`z1-hard-op2`, `z1-v315-op2`, `z1-v41-op2`), and lone Hard and v3.15 vs 3 v4.1 (`z1-hard-v41`, `z1-v315-v41`).
      *Pass:* lower bound above 26.5% vs v4.1, no proven rise in Hard's or v3.15's share, lone v4.1's upper bound under 25%. Then full gates and ship. *Stop:* any miss drops `op2`; at most one retrain (no op1 data, all-Hard and all-Expert tables half each, rivals' towns not random), screened on the 83 towns before any arena.
+     **RESULT `z1` (12-26): every bar passed.** `op2` on v4.1 vs 3 v4.1: **28.0% (27.0-29.0)**, 8,000 games. Lone challengers, 4,000 games each, seed 702:
+     | Challenger | vs 3 v4.1 | vs 3 with `op2` |
+     |---|---|---|
+     | Hard | 11.1% (10.2-12.1) | 10.2% (9.3-11.2) |
+     | v3.15 | 18.3% (17.1-19.5) | 16.9% (15.7-18.0) |
+     | v4.1 | 25 (equal) | 23.3% (22.0-24.6) |
+
+     Full gates launched: `gates.ps1 -Knobs b180/oop2 -Nets op2 -Parent b180 -Tag v42 -Seed 800`. If they pass: ships as v4.2 (`add-open.js`).
+     *Bars, fixed now:* vs 3 Hard, 3 players and friendly robber = lower bound above 50% (about 66% expected); vs 3 v3.15 lower bound above 38%; vs 3 v3.10 above 38%; lone Hard and the three trick bots each under 15%; 8 and 13 points: lower bound vs 3 v4.1 not under 23.5%.
   2. **Trained attacker** against whichever version wins step 1. Control first: the same recipe must beat 3 v4.0, where `op2` shows a hole exists; it learns setup picks too. Hole = lower bound above 25% on a fresh seed, 8,000 games: fix once, retest. Done = the control works and the attacker's upper bound is under 27%. Control fails twice = drop it and report "not tested".
   3. Tim's own games alongside, blocking nothing (10 can't settle it; about 4 wins or fewer in 40 would). After 1 and 2: done.
   - *Stopped:* value-net rounds, opening nets on blended data, arenas before the 83-town check, seed 500, trusting `opencheck.js`. *Idea parked:* removing dice luck from results (AIVAT); keep only if it at least halves the variance on replayed games.
