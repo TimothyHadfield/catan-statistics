@@ -48,7 +48,7 @@
     .seats.many .opp .ep-line:has(> :nth-child(4)) { line-height: 11px; padding: 0 2px; } .seats.many .opp .ep-line:has(> :nth-child(4)) .ep-chip { flex-direction: column; gap: 0; } .seats.many .opp .ep-line:has(> :nth-child(4)) .ep-i { height: 11px; }
     .mine .ep-line { margin-top: 3px; padding: 0 2px; gap: 0 12px; justify-content: space-between; line-height: 15px; }
     .ep-track { display: inline-flex; align-items: center; gap: 2px; } .ep-track i { width: 5px; height: 5px; border-radius: 50%; background: #4a5268; } .ep-track i.pt { width: 8px; height: 8px; } .ep-track i.got { background: #f0b354; }
-    .opp .ep-line { gap: 0 5px; justify-content: flex-start; } .opp .ep-i { width: 13px; } .opp:not(:only-child) .ep-chip { font-size: 12px; } .ep-line:has(> :nth-child(4)) { justify-content: space-between; }
+    .opp .ep-line { gap: 0 5px; justify-content: flex-start; } .opp .ep-i { width: 13px; } .opp:not(:only-child) .ep-chip { font-size: 12px; } .seats:not(.many) .opp .ep-line:has(> :nth-child(4)) { gap: 0 1px; } .seats:not(.many) .opp .ep-line:has(> :nth-child(4)) .ep-chip { gap: 1px; }.ep-line:has(> :nth-child(4)) { justify-content: space-between; }
     .ep-rows { display: grid; gap: 4px; } .ep-r { display: flex; gap: 5px; height: 40px; align-items: stretch; } .ep-r .btn { flex: 1 1 0; min-width: 40px; min-height: 40px; padding: 1px 3px; line-height: 1.1; }
     .ep-r .btn.act { flex-direction: column; gap: 1px; font-size: 12px; } .ep-r .btn.act .ic { display: inline-flex; align-items: center; gap: 2px; height: 17px; } .ep-r .btn.act .ri { width: 16px; height: 16px; } .ep-r .btn small { display: block; font-size: 10.500px; font-weight: 600; opacity: .85; } .ep-r .btn.two { flex-direction: column; gap: 0; }
     .ep-r .btn.wide { flex: 2 1 0; } .ep-hint { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); }
@@ -233,7 +233,7 @@
   function deeds(c, T, s) { // one button per thing the chosen ship can do here
     const out = [], of = (t, k) => all(c, t).filter(m => m.s === s.id && (k === undefined || m.c === k));
     const put = (t, k, icon, label) => { const L = of(t, k); if (L.length) out.push(actBtn(T, L.length === 1 ? mv(T, L[0]) : `data-xdo="epAim:${T.esc(JSON.stringify({ t, s: s.id, c: k }))}"`, icon, label)); };
-    put('land', undefined, ico('settler', 17), 'Settle'); put('raid', 1, ico('crew', 17), 'Attack'); put('raid', 2, ico('crew', 17) + ico('crew', 17), 'Attack');
+    put('land', undefined, ico('settler', 17), 'Settle'); put('raid', 1,ico('crew', 17), 'Attack'); put('raid', 2, ico('crew', 17) + ico('crew', 17), 'Attack');
     put('net', undefined, ico('fish', 17), 'Take fish'); put('trade', undefined, ico('crew', 15) + '→' + ico('spice', 15), 'Trade'); put('deliver', undefined, s.hold.filter(k => k === 'fish' || k === 'spice').map(k => ico(k, 17)).join(''), 'Deliver');
     put('pickup', 1, ico('crew', 17), 'Pick up'); put('pickup', 2, ico('crew', 17) + ico('crew', 17), 'Pick up'); put('chase', undefined, ico('pirate', 17), 'Chase');
     if (of('cargo').length || all(c, 'dump').some(m => m.s === s.id)) out.push(actBtn(T, `data-xdo="epCargo:${s.id}"`, ico(s.hold[0] || 'ship', 17), 'Cargo'));
@@ -253,9 +253,9 @@
     const acts = !s || walking ? [] : deeds(c, T, s), can = s && !walking && Object.keys(ways(c, s)).length;
     const hint = walking ? 'Sailing…' : !s ? 'You have no ship.' : can ? 'Tap where to sail.' : L.some(q => q !== s && busy(c, q)) ? 'This ship is done. Pick another.' : 'Your ships are done.';
     const mid_ = T.S.aim ? `<span class="ep-hint">Tap a ${T.S.aim.t === 'land' ? 'corner' : 'tile'}</span><button class="btn" data-xdo="epAim:">Cancel</button>` : acts.length ? acts.join('') : `<span class="ep-hint">${hint}</span>`;
-    const nets = 'fish' in D.track ? `<button class="btn act" ${one(c, 'nets') && !walking ? mv(T, one(c, 'nets')) : 'disabled'}>${ico('net', 17)}<span>${D.cur !== null && one(c, 'nets') ? 'Nets, ends trip' : 'Cast nets'}</span></button>` : '';
+    const nets = 'fish' in D.track ? `<button class="btn act" ${one(c, 'nets') && !walking ? mv(T, one(c, 'nets')) : 'disabled'}>${D.cur !== null && one(c, 'nets') ? '<span>Cast nets</span> <small>ends trip</small>' : ico('net', 17) + '<span>Cast nets</span>'}</button>` : '';
     const go = `<button class="btn wide two${w ? ' primary' : ''}" data-xdo="epSail" ${w ? '' : 'disabled'}><span>${w ? 'Sail ' + plural(w.path.length, 'step') : 'Sail'}</span>${w && w.toll ? '<small>1 gold toll</small>' : !w && can && acts.length && !T.S.aim ? '<small>tap where to</small>' : ''}</button>`;
-    return { title: 'Sail', html: `<div class="ep-rows ep-sail"><div class="ep-r">${ships || '<span class="ep-hint">No ships</span>'}</div><div class="ep-r">${mid_}</div><div class="ep-r">${nets}${go}<button class="btn${!can && !acts.length && !walking ? ' primary' : ''}" data-xdo="epEnd" ${one(c, 'done') && !walking ? '' : 'disabled'}>${T.S.sure && T.S.sure === g.logN ? 'End anyway' : 'End turn'}</button></div></div>` };
+    return { title: 'Sail', html: `<div class="ep-rows ep-sail"><div class="ep-r">${ships || '<span class="ep-hint">No ships</span>'}</div><div class="ep-r">${mid_}</div><div class="ep-r">${nets}${go}<button class="btn two${!can && !acts.length && !walking ? ' primary' : ''}" data-xdo="epEnd" ${one(c, 'done') && !walking ? '' : 'disabled'}>${T.S.sure && T.S.sure === g.logN ? '<span>End</span> <small>anyway</small>' : '<span>End turn</span>'}</button></div></div>` };
   }
   // the cargo sheet: tap a piece to send it to the other side
   function cargoSheet(c, T) {
