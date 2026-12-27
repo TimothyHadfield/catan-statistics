@@ -190,6 +190,12 @@ test('7-11 exploring: the ship stops, one tile only, sea pays gold and draws no 
   no(s, { t: 'done' }); s = act(copy(s), { t: 'ep.pick', h: two[1] }); assert.strictEqual(s.phase, 'ep.move'); assert.strictEqual(s.hexRes[two[0]], HIDDEN); assert.notStrictEqual(s.hexRes[two[1]], HIDDEN);
   s = act(s, { t: 'done' }); assert.strictEqual(s.turn, 1); assert.strictEqual(s.hexRes[two[0]], HIDDEN); s.turn = 0; s.phase = 'main'; s = E.apply(s, 0, { t: 'ep.sail' }); assert.strictEqual(s.hexRes[two[0]], HIDDEN, '9');
 });
+test('8 in a real game a ship never touches two unexplored tiles at once: a step from a clear edge adds one tile at most', () => {
+  for (const sc of ['s1', 's2', 's3', 's4', 's5']) for (const n of sc === 's1' ? [4] : [4, 6]) {
+    const st = K.start({ rules: { x: { ep: { scenario: sc } } }, n, seed: 3 }), t = R.tab(st);
+    t.touch.forEach((H, e) => t.next[e].forEach(f => assert.ok(t.touch[f].filter(h => !H.includes(h)).length <= 1, `${sc} ${n}: ${e} to ${f}`)));
+  }
+});
 test('12-15 landing a settler', () => {
   const st = sailing('s2'), g = E.geo(st), [e, f] = edgeBy(st, 1), h = R.unknown(st, f)[0], v = g.E[f].v.find(x => g.V[x].hexes.includes(h)); g.V[v].hexes.forEach(x => { if (x !== h && st.hexRes[x] === HIDDEN) tile(st, x, SEA); });
   const T = X(st).secret.tiles, k = Object.keys(T).find(x => T[x].c === 3); [T[h], T[k]] = [T[k], T[h]]; const id = ship(st, 0, e, ['settler']); no(st, { t: 'land', s: id, v }); let s = act(st, { t: 'step', s: id, e: f });

@@ -254,7 +254,7 @@
     const hint = walking ? 'Sailing…' : !s ? 'You have no ship.' : can ? 'Tap where to sail.' : L.some(q => q !== s && busy(c, q)) ? 'This ship is done. Pick another.' : 'Your ships are done.';
     const mid_ = T.S.aim ? `<span class="ep-hint">Tap a ${T.S.aim.t === 'land' ? 'corner' : 'tile'}</span><button class="btn" data-xdo="epAim:">Cancel</button>` : acts.length ? acts.join('') : `<span class="ep-hint">${hint}</span>`;
     const nets = 'fish' in D.track ? `<button class="btn act" ${one(c, 'nets') && !walking ? mv(T, one(c, 'nets')) : 'disabled'}>${ico('net', 17)}<span>${D.cur !== null && one(c, 'nets') ? 'Nets, ends trip' : 'Cast nets'}</span></button>` : '';
-    const go = `<button class="btn wide two${w ? ' primary' : ''}" data-xdo="epSail" ${w ? '' : 'disabled'}><span>${w ? 'Sail ' + plural(w.path.length, 'step') : 'Sail'}</span>${w && w.toll ? '<small>1 gold toll</small>' : ''}</button>`;
+    const go = `<button class="btn wide two${w ? ' primary' : ''}" data-xdo="epSail" ${w ? '' : 'disabled'}><span>${w ? 'Sail ' + plural(w.path.length, 'step') : 'Sail'}</span>${w && w.toll ? '<small>1 gold toll</small>' : !w && can && acts.length && !T.S.aim ? '<small>tap where to</small>' : ''}</button>`;
     return { title: 'Sail', html: `<div class="ep-rows ep-sail"><div class="ep-r">${ships || '<span class="ep-hint">No ships</span>'}</div><div class="ep-r">${mid_}</div><div class="ep-r">${nets}${go}<button class="btn${!can && !acts.length && !walking ? ' primary' : ''}" data-xdo="epEnd" ${one(c, 'done') && !walking ? '' : 'disabled'}>${T.S.sure && T.S.sure === g.logN ? 'End anyway' : 'End turn'}</button></div></div>` };
   }
   // the cargo sheet: tap a piece to send it to the other side

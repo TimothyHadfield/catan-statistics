@@ -45,9 +45,9 @@ function find(scenario, n, want) {
       if (p === 0) {
         const L = [...new Set(E.legal(st, 0).map(m => sig(m, st)))];
         for (const k of L) if (got[k] && got[k].length < per && !used[k]) { used[k] = 1; const s = JSON.parse(JSON.stringify(st)); s.players[0].kind = 'human'; got[k].push(s); }
-        if (got['ep.pick'] && got['ep.pick'].length < per && !used.pick && st.phase === 'ep.move') { // rare in play (two unexplored tiles at once): prepared by moving a ship next to such a spot
+        if (got['ep.pick'] && got['ep.pick'].length < per && !used.pick && st.phase === 'ep.move') { // two unexplored tiles at once: can't come up in a real game (tests/x-ep.test.js proves it), the page still knows it. Prepared by putting a ship among unexplored tiles
           const R = E.X.mods.ep.api, next = R.tab(st).next, s = st.x.ep.ships.find(q => q.p === 0);
-          for (let e = 0; e < next.length && !used.pick; e++) if (R.unknown(st, e).length > 1) for (const a of next[e]) if (!R.unknown(st, a).length && !R.shipsAt(st, a)) {
+          for (let e = 0; e < next.length && !used.pick && s; e++) if (R.unknown(st, e).length > 1) for (const a of next[e]) if (E.seaEdge(st, a) && !R.shipsAt(st, a)) {
             const c = JSON.parse(JSON.stringify(st)); Object.assign(c.x.ep.ships.find(q => q.id === s.id), { e: a, used: 0, done: false }); c.x.ep.cur = null;
             const m = E.legal(c, 0).find(q => q.t === 'ep.step' && q.s === s.id && q.e === e); if (!m) continue;
             const d = E.apply(c, 0, m); if (d.phase !== 'ep.pick') continue; d.players[0].kind = 'human'; got['ep.pick'].push(d); used.pick = 1; break;
@@ -63,7 +63,7 @@ function find(scenario, n, want) {
 
 const inPage = `
   window.__sig = ${SIG}; window.__did = [];
-  addEventListener('DOMContentLoaded', () => { const e = window.CatanEngine; if (!e) return; const f = e.apply; e.apply = (st, p, a) => { const k = p === 0 && window.__watch ? window.__sig(a, st) : '', r = f(st, p, a); if (k) window.__did.push(k); return r; }; }); // named first: apply changes st itself
+  addEventListener('DOMContentLoaded', () => { const e = window.CatanEngine; if (!e) return; const f = e.apply; e.apply = (st, p, a) => { const k = p === 0 && window.__watch ? window.__sig(a, st) : ''; let r; try { r = f(st, p, a); } catch (x) { if (p === 0) (window.__no = window.__no || []).push(a.t + ': ' + x.message); throw x; } if (k) window.__did.push(k); return r; }; }); // named first: apply changes st itself
   window.__see = () => { // what is wrong with the page as it stands
     const w = [], P = document.querySelector('#panel'), box = P && P.firstElementChild, X = window.__catan, c = X.current(); if (!c || X.app.tab !== 'play') return w;
     if (document.documentElement.scrollWidth > innerWidth + 1) w.push('sideways overflow');
@@ -181,6 +181,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
         check(await p.evaluate(w => { const s = window.__catan.app.st; return !!s && !!s.x.ep && s.logN >= w; }, was), `${n} ${sc}: goes on after a reload`);
         g = await run(0); note(g.wrong, 'game');
       }
+      const no = await p.evaluate(() => [...new Set(window.__no || [])]); check(!no.length, `${n} ${sc}: the page offered nothing the rules refuse ${JSON.stringify(no)}`); // since the reload
       check(g.end === 'over', `${n} ${sc}: a whole game by tapping: ${g.end}, ${g.turns} turns`); await p.waitForTimeout(100); await shot(p, `${sc}-${n}-end`);
     }
     check(!errs.length, `${n} ${sc}: no page errors ${JSON.stringify([...new Set(errs)].slice(0, 4))}`);
