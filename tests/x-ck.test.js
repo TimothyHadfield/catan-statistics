@@ -212,7 +212,7 @@ test('35, 36, 37, 38: knights: recruiting, waking, promoting, acting', () => {
   no(s, 0, { t: 'ck.move', v: V[0], to: V[2] }, /earlier turn/); let n = act(s, 0, { t: 'end' }); assert.strictEqual(n.x.ck.kn[0].rest, 0); n.turn = 0; n.phase = 'main'; n = act(n, 0, { t: 'ck.move', v: V[0], to: V[2] }); assert.deepStrictEqual(n.x.ck.kn[0], { p: 0, v: V[2], s: 1, on: 0, rest: 0, up: 0 });
   n = act(n, 0, { t: 'ck.activate', v: V[2] }); no(n, 0, { t: 'ck.move', v: V[2], to: V[0] }, /earlier turn/); assert.strictEqual(T.strength(n, 0), 1);
   const u = blank(); line(u, 0, V); kn(u, 0, V[0], 1, 1); has(u, 0, { [SHEEP]: 4, [ORE]: 4 }); card(u, 0, 'smithing'); n = act(u, 0, { t: 'ck.promote', v: V[0] }); no(n, 0, { t: 'ck.promote', v: V[0] }, /Already promoted/); no(n, 0, { t: 'ck.play', card: 'smithing', v: V[0], v2: -1 }, /No knight/); n = act(n, 0, { t: 'ck.move', v: V[0], to: V[1] }); assert.strictEqual(n.x.ck.kn[0].s, 2);
-  s = act(s, 0, { t: 'ck.recruit', v: V[1] }); no(s, 0, { t: 'ck.recruit', v: V[2] }, /No basic/); s = act(s, 0, { t: 'ck.promote', v: V[0] }); s = act(s, 0, { t: 'ck.recruit', v: V[2] }); assert.strictEqual(s.x.ck.kn.length, 3); s.x.ck.kn[0].up = 0; no(s, 0, { t: 'ck.promote', v: V[0] }, /politics level 3/); s.x.ck.lvl[0][2] = 3; s = act(s, 0, { t: 'ck.promote', v: V[0] }); assert.strictEqual(s.x.ck.kn[0].s, 3); no(s, 0, { t: 'ck.promote', v: V[0] }, /No stronger/);
+  no(s, 0, { t: 'ck.recruit', v: V[0] }, /empty corner/); s = act(s, 0, { t: 'ck.recruit', v: V[1] }); no(s, 0, { t: 'ck.recruit', v: V[2] }, /No basic/); s = act(s, 0, { t: 'ck.promote', v: V[0] }); s = act(s, 0, { t: 'ck.recruit', v: V[2] }); assert.strictEqual(s.x.ck.kn.length, 3); s.x.ck.kn[0].up = 0; no(s, 0, { t: 'ck.promote', v: V[0] }, /politics level 3/); s.x.ck.lvl[0][2] = 3; s = act(s, 0, { t: 'ck.promote', v: V[0] }); assert.strictEqual(s.x.ck.kn[0].s, 3); no(s, 0, { t: 'ck.promote', v: V[0] }, /No stronger/);
 });
 
 test('39: smithing: the order of the two knights matters', () => {
@@ -248,7 +248,7 @@ test('46: the build step of 5-6 players: knights may be woken there and act on t
 
 test('49: alchemy sets the dice, only before the roll', () => {
   const st = blank(); card(st, 0, 'alchemy'); no(st, 0, { t: 'ck.play', card: 'alchemy' }, /before you roll/); st.phase = 'roll'; st.x.ck.ship = 2; st.x.ck.lvl[1] = [5, 5, 5]; assert.strictEqual(list(st, 0, 'ck.alchemy').length, 36); no(st, 0, { t: 'ck.alchemy', y: 7, r: 1 }, /1 to 6/);
-  let s = act(st, 0, { t: 'ck.alchemy', y: 3, r: 4 }); assert.strictEqual(s.phase, 'roll'); s = act(s, 0, { t: 'roll' }); assert.deepStrictEqual(s.dice, [3, 4]); const D = s.x.ck; assert.strictEqual(D.ev.red, 4); assert.ok(D.ship === 3 || D.hand[1].length + D.pts[1].length === 1); assert.strictEqual(D.force, null); assert.strictEqual(D.decks[0].includes('alchemy'), true);
+  let s = act(st, 0, { t: 'ck.alchemy', y: 3, r: 4 }); assert.strictEqual(s.phase, 'roll'); const two = copy(s); card(two, 0, 'alchemy'); no(two, 0, { t: 'ck.alchemy', y: 1, r: 1 }, /already set/); town(two, 0, solo(4)); two.players[0].level = 'hard'; const was = CG.refused.n; assert.deepStrictEqual(CG.game.bot({ state: two }, 0, () => 0.5), { t: 'roll' }); assert.strictEqual(CG.refused.n, was, 'a computer with a second one just rolls'); s = act(s, 0, { t: 'roll' }); assert.deepStrictEqual(s.dice, [3, 4]); const D = s.x.ck; assert.strictEqual(D.ev.red, 4); assert.ok(D.ship === 3 || D.hand[1].length + D.pts[1].length === 1); assert.strictEqual(D.force, null); assert.strictEqual(D.decks[0].includes('alchemy'), true);
 });
 
 test('50, 51: irrigation, mining, monopolies', () => {
@@ -268,7 +268,7 @@ test('medicine, encouragement, road building', () => {
   const st = blank(); card(st, 0, 'medicine', 'encourage', 'roads'); town(st, 0, solo(2)); no(st, 0, { t: 'ck.play', card: 'medicine', v: solo(2) }, /2 ore/); has(st, 0, { [ORE]: 2, [WHEAT]: 1 }); let s = play(st, 0, 'medicine', { v: solo(2) }); assert.strictEqual(s.vLevel[solo(2)], 2); assert.strictEqual(E.sum(s.players[0].res), 0);
   no(st, 0, { t: 'ck.play', card: 'encourage' }, /active/); const V = line(st, 0, rim(9).slice(0, 4)); kn(st, 0, V[0]); kn(st, 0, V[1], 2, 1); s = play(st, 0, 'encourage'); assert.deepStrictEqual(s.x.ck.kn.map(k => [k.on, k.rest]), [[1, 1], [1, 0]]);
   s = play(st, 0, 'roads'); assert.strictEqual(s.phase, 'ck.roads'); const e = list(s, 0, 'ck.roads')[0]; s = act(s, 0, e); assert.strictEqual(s.phase, 'ck.roads'); assert.strictEqual(act(s, 0, { t: 'ck.roads', e: -1 }).phase, 'main'); s = act(s, 0, list(s, 0, 'ck.roads')[0]); assert.strictEqual(s.phase, 'main'); assert.strictEqual(s.eOwner.filter(o => o === 0).length, 5); assert.strictEqual(E.sum(s.players[0].res), 3);
-  const all = blank(); card(all, 0, 'roads'); let c = 0; for (let i = 0; i < 72 && c < 14; i++) { all.eOwner[i] = 0; c++; } E.updateLongest(all); s = play(all, 0, 'roads'); s = act(s, 0, list(s, 0, 'ck.roads')[0]); assert.strictEqual(s.phase, 'main', 'the 15th road ends it'); no(s, 0, { t: 'ck.play', card: 'roads' }, /don't have/);
+  const all = blank(); card(all, 0, 'roads'); let c = 0; for (let i = 0; i < 72 && c < 14; i++) { all.eOwner[i] = 0; c++; } E.updateLongest(all); s = play(all, 0, 'roads'); assert.strictEqual(E.phaseData(s).left, 1); s = act(s, 0, list(s, 0, 'ck.roads')[0]); assert.strictEqual(s.phase, 'main', 'the 15th road ends it'); no(s, 0, { t: 'ck.play', card: 'roads' }, /don't have/);
 });
 
 test('53, 54: diplomacy', () => {
@@ -308,8 +308,8 @@ test('59: taxation; a knight chases the robber', () => {
 
 test('60: merchant, merchant fleet and the bank rates', () => {
   const st = blank(); card(st, 0, 'merchant', 'fleet'); card(st, 1, 'merchant'); town(st, 0, G.hexVerts[9][0]); town(st, 1, G.hexVerts[9][3]); no(st, 0, { t: 'ck.play', card: 'merchant', h: 0 }, /next to/); const h = G.V[G.hexVerts[9][0]].hexes.find(x => x !== 9), r = st.hexRes[h];
-  let s = play(st, 0, 'merchant', { h }); assert.strictEqual(E.vp(s, 0), 2); assert.strictEqual(E.rate(s, 0, r), 2); assert.strictEqual(E.rate(s, 1, r), 4); s.turn = 1; s = play(s, 1, 'merchant', { h: 9 }); assert.strictEqual(E.vp(s, 0), 1); assert.strictEqual(E.vp(s, 1), 2, 'on the desert: the point'); assert.strictEqual(E.rate(s, 0, r), 4);
-  s = play(st, 0, 'fleet', { r: COIN }); assert.strictEqual(E.rate(s, 0, COIN), 2); assert.strictEqual(E.rate(s, 0, PAPER), 4); has(s, 0, { [COIN]: 2 }); assert.strictEqual(act(s, 0, { t: 'bank', give: COIN, get: WOOD }).players[0].res[WOOD], 1); s = act(s, 0, { t: 'end' }); assert.strictEqual(E.rate(s, 0, COIN), 4);
+  let s = play(st, 0, 'merchant', { h }); assert.strictEqual(E.vp(s, 0), 2); assert.strictEqual(E.rate(s, 0, r), 2); assert.strictEqual(E.rate(s, 0, (r + 1) % 5), 4); assert.strictEqual(E.rate(s, 1, r), 4); s.turn = 1; s = play(s, 1, 'merchant', { h: 9 }); assert.strictEqual(E.vp(s, 0), 1); assert.strictEqual(E.vp(s, 1), 2, 'on the desert: the point'); assert.strictEqual(E.rate(s, 0, r), 4);
+  s = play(st, 0, 'fleet', { r: COIN }); assert.strictEqual(E.rate(s, 0, COIN), 2); assert.strictEqual(E.rate(s, 0, PAPER), 4); has(s, 0, { [COIN]: 2 }); assert.strictEqual(act(s, 0, { t: 'bank', give: COIN, get: WOOD }).players[0].res[WOOD], 1); s = act(s, 0, { t: 'end' }); assert.strictEqual(E.rate(s, 0, COIN), 4); assert.deepStrictEqual(s.x.ck.fleet, [], 'for one turn only');
   st.x.ck.lvl[0][1] = 3; assert.deepStrictEqual([CLOTH, COIN, PAPER, WOOD].map(x => E.rate(st, 0, x)), [2, 2, 2, 4]); const pt = st.ports.find(q => q.type === 'any'); town(st, 2, G.E[pt.e].v[0]); assert.strictEqual(E.rate(st, 2, CLOTH), 3); const wd = st.ports.find(q => q.type === 'wood'); town(st, 3, G.E[wd.e].v[0]); assert.strictEqual(E.rate(st, 3, WOOD), 2); assert.strictEqual(E.rate(st, 3, PAPER), 4);
 });
 
@@ -334,4 +334,37 @@ test('random games to the end, saved and reloaded on the way, reach every move, 
   for (const k of ['alchemy', 'improve', 'wall', 'recruit', 'activate', 'promote', 'move', 'displace', 'chase', 'play', 'offer']) assert.ok(M['ck.' + k], k + ' never played');
   for (const k of ['pillage', 'reward', 'toss', 'aqua', 'flee', 'pay', 'guild', 'spy', 'desert', 'post', 'roads']) assert.ok(P['ck.' + k], k + ' never came up');
   for (const k of new Set(ALL)) if (!T.POINT.includes(k)) assert.ok(C[k], k + ' never played');
+});
+
+test('the computers finish games with 3 to 6 players: nothing refused, every phase answered, most cards played', () => {
+  const P = {}, C = {}, M = {};
+  for (const n of [3, 4, 5, 6]) {
+    const R = computers(n, 900, 2); assert.strictEqual(R.refused, 0, JSON.stringify(R.last)); assert.strictEqual(R.timeout, 0); assert.ok(R.ms / R.moves < 60, 'too slow');
+    for (const [a, b] of [[P, R.phases], [C, R.cards], [M, R.types]]) for (const k of Object.keys(b)) a[k] = (a[k] || 0) + b[k];
+  }
+  for (const k of ['improve', 'wall', 'recruit', 'activate', 'promote', 'chase', 'play']) assert.ok(M['ck.' + k], k + ' never used');
+  for (const k of ['reward', 'aqua', 'pay', 'spy', 'roads']) assert.ok(P['ck.' + k], k + ' never came up');
+  assert.ok(Object.keys(C).length >= 15, Object.keys(C).join());
+});
+
+// everything a seat can't see is dealt again (hands of others, their cards, the decks, the seeds): the move must stay the same
+function redeal(st, p, r) {
+  const s = copy(st), D = s.x.ck, mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const O = s.players.map((_, q) => q).filter(q => q !== p), size = O.map(q => E.sum(s.players[q].res)), pool = mix([].concat(...O.map(q => [].concat(...s.players[q].res.map((c, k) => Array(c).fill(k))))));
+  O.forEach((q, i) => { const h = s.players[q].res.map(() => 0); pool.splice(0, size[i]).forEach(k => h[k]++); s.players[q].res = h; });
+  for (let k = 0; k < 3; k++) { const seen = D.hand[p].concat(...D.pts), all = []; T.COUNT.forEach((set, j) => { if (j === k) Object.keys(set).forEach(id => { for (let c = seen.filter(x => x === id).length; c < set[id]; c++) all.push(id); }); }); mix(all); // points in a hand don't exist, so they stay in the deck
+    O.forEach(q => { D.hand[q] = D.hand[q].map(id => { if (T.DECK[id] !== k) return id; const i = all.findIndex(x => !T.POINT.includes(x)); return all.splice(i, 1)[0]; }); }); D.decks[k] = all; }
+  O.forEach(q => { D.notes[q] = []; }); s.seed = 1 + Math.floor(r() * 1e9); if ('dseed' in s) s.dseed = 1 + Math.floor(r() * 1e9); return s;
+}
+test('a computer decides without what it cannot see', () => {
+  for (const [n, seed] of [[4, 61], [5, 62]]) {
+    let st = K.start({ rules: copy(RULES), n, seed, levels: ['hard', 'medium', 'hard', 'easy', 'hard'] }), k = 0, tried = 0, r = K.mulberry(seed), changed = 0;
+    while (st.phase !== 'over' && k < 900) {
+      const p = E.actors(st)[0], a = CG.game.bot({ state: st }, p, K.mulberry(++k));
+      if (!['ck.guild', 'ck.spy'].includes(st.phase) && !(st.phase === 'trade' && st.offer.stage !== 'ask')) { // there it was shown a hand, or somebody said yes and so holds the cards
+         const s = redeal(st, p, r); if (JSON.stringify(s.players) !== JSON.stringify(st.players)) changed++; assert.deepStrictEqual(CG.game.bot({ state: s }, p, K.mulberry(k)), a, `${st.phase}, move ${k}`); tried++; }
+      st = E.apply(st, p, a);
+    }
+    assert.ok(tried > 200 && changed > 150);
+  }
 });

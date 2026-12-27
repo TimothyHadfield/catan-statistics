@@ -265,7 +265,7 @@
   const moves = {
     alchemy: move({
       in: ['roll'], list(st, p) { const out = []; if (!X(st).force && cardsOf(st, p).includes('alchemy')) for (let y = 1; y <= 6; y++) for (let r = 1; r <= 6; r++) out.push({ y, r }); return out; },
-      why: (st, p) => (cardsOf(st, p).includes('alchemy') ? 'Pick 1 to 6 for both dice' : 'You don\'t have that card'),
+      why: (st, p) => (X(st).force ? 'The dice are already set' : cardsOf(st, p).includes('alchemy') ? 'Pick 1 to 6 for both dice' : 'You don\'t have that card'),
       apply(st, p, a) { putBack(st, p, 'alchemy'); X(st).force = [a.y, a.r]; E.log(st, { k: 'ck.play', p, card: 'alchemy', y: a.y, r: a.r }); },
     }),
     improve: move({ in: BUILD, undo: true, list: (st, p) => improveList(st, p, 0), why: (st, p, a) => improveWhy(st, p, a.k, 0) || 'Pick a city for the metropolis', apply: (st, p, a) => improve(st, p, a.k, a.v, 0) }),
