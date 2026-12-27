@@ -19,7 +19,7 @@
       if (r >= 0) inc[r] += x; else if (r === GOLD) gold += x;
     }
     const vp = E.vp(st, p), goal = st.rules.vp, lead = Math.max(...st.players.map((_, i) => (i === p ? vp : E.publicVP(st, i))));
-    const A = { st, p, g, n, me, hand: me.res, inc, gold, vp, goal, need: goal - vp, turns: Math.max(1, 2.2 * (goal - lead)), rate: [0, 1, 2, 3, 4].map(r => E.rate(st, p, r)), lvl: me.level || 'medium' };
+    const A = { st, p, g, n, me, hand: me.res, inc, gold, vp, goal, need: Math.max(1, goal - vp), turns: Math.max(1, 2.2 * (goal - lead)), rate: [0, 1, 2, 3, 4].map(r => E.rate(st, p, r)), lvl: me.level || 'medium' };
     A.pip = n / 36 * A.turns * 0.11; // what one dot is worth in points for the rest of the game
     A.w = inc.map(x => 0.85 + 0.6 / (1 + 2.5 * x)); // what I make little of is worth more
     return A;
@@ -40,15 +40,16 @@
     s = (s + 1.5 * kinds) * A.pip;
     const pt = st.ports.find(q => g.E[q.e].v.includes(v));
     if (pt) { const r = E.RES.indexOf(pt.type); s += Math.min(1, A.turns / 15) * (r < 0 ? (A.rate[0] === 4 ? 0.35 : 0) : Math.min(0.9, 0.15 + 0.35 * A.inc[r])); }
+    const W = X(st).wonder; if (W && !W.of[A.p] && (W.wall.includes(v) || W.bridge.includes(v))) s += 0.8;
     return s;
   }
   function bonus(st, p, v) { const D = X(st), r = T().regionAt(st, v); return D.each && r > 0 && !D.home[p].includes(r) && !D.got[p].includes(r) ? D.each : 0; }
   // steps over empty edges from p's own pieces to every corner: by road or by ship (a line changes kind only at an own town)
   function walk(st, p, ship, lifted) {
-    const g = E.geo(st), D = X(st), O = st.vOwner, S = D.ship, d = new Int8Array(g.V.length).fill(-1), from = new Int16Array(g.V.length).fill(-1), q = [];
+    const g = E.geo(st), D = X(st), O = st.vOwner, S = D.ship, coast = T().SC[scen(st)].coast, d = new Int8Array(g.V.length).fill(-1), from = new Int16Array(g.V.length).fill(-1), q = [];
     const mine = ship ? e => S[e] === p && e !== lifted : e => st.eOwner[e] === p;
     for (let v = 0; v < O.length; v++) if (O[v] === p || (O[v] < 0 && g.V[v].edges.some(mine))) { d[v] = 0; q.push(v); }
-    const ok = e => st.eOwner[e] < 0 && (S[e] < 0 || e === lifted) && (ship ? E.seaEdge(st, e) && !(D.pirate >= 0 && g.E[e].hexes.includes(D.pirate)) : E.landEdge(st, e));
+    const ok = e => st.eOwner[e] < 0 && (S[e] < 0 || e === lifted) && (ship ? E.seaEdge(st, e) && (!coast || coast(st, e)) && !(D.pirate >= 0 && g.E[e].hexes.includes(D.pirate)) : E.landEdge(st, e));
     for (let i = 0; i < q.length; i++) {
       const v = q[i]; if (d[v] >= 8 || (O[v] >= 0 && O[v] !== p)) continue;
       for (const e of g.V[v].edges) { const u = g.E[e].v[0] === v ? g.E[e].v[1] : g.E[e].v[0]; if (d[u] < 0 && e !== lifted && ok(e)) { d[u] = d[v] + 1; from[u] = e; q.push(u); } }
@@ -72,7 +73,7 @@
     if (!o.only && E.left(st, p, 'city') > 0) st.vOwner.forEach((w, v) => {
       if (w !== p || !E.cityOk(st, p, v)) return; let s = 0;
       for (const h of g.V[v].hexes) { const r = st.hexRes[h], x = E.pips(st.hexNum[h]); s += r >= 0 ? x * A.w[r] : r === GOLD ? x * 1.35 : 0; }
-      put({ kind: 'city', v, gain: 1 + s * A.pip + (E.left(st, p, 'settle') < 2 ? 0.6 : 0), pts: 1, cost: E.costOf(st, p, 'city'), step: { t: 'city', v } });
+      put({ kind: 'city', v, gain: 1 + s * A.pip + (E.left(st, p, 'settle') < 2 ? 0.6 : 0) + (X(st).wonder && !X(st).wonder.of[p] ? 0.6 : 0), pts: 1, cost: E.costOf(st, p, 'city'), step: { t: 'city', v } });
     });
     const roads = E.left(st, p, 'road'), ships = E.left(st, p, 'sea.ship'), W = [walk(st, p, false, o.lifted), walk(st, p, true, o.lifted)], near = rivals(st, p), towns = E.left(st, p, 'settle') > 0;
     A.W = W; const coast = st.vOwner.some((w, v) => w === p && g.V[v].edges.some(e => E.seaEdge(st, e)));
@@ -86,9 +87,9 @@
     };
     for (let v = 0; v < g.V.length; v++) {
       if (W[0].d[v] < 0 && W[1].d[v] < 0) continue;
-      if (towns && canTown(st, p, v)) { const b = bonus(st, p, v); way(v, { kind: 'settle', v, gain: 1 + b + spot(A, v) + (!coast && g.V[v].edges.some(e => E.seaEdge(st, e)) ? 0.5 : 0), pts: 1 + b, cost: E.costOf(st, p, 'settle'), step: { t: 'settle', v } }); }
+      if (towns && canTown(st, p, v)) { const b = bonus(st, p, v); way(v, { kind: 'settle', v, gain: 1 + 1.4 * b + spot(A, v) + (!coast && g.V[v].edges.some(e => E.seaEdge(st, e)) ? 0.5 : 0), pts: 1 + b, cost: E.costOf(st, p, 'settle'), step: { t: 'settle', v } }); }
       const k = g.V[v].hexes.filter(h => st.hexRes[h] === HIDDEN).length;
-      if (k) way(v, { kind: 'find', v, gain: (0.35 + 0.45 * k) * Math.min(1, A.turns / 8), pts: 0, cost: [0, 0, 0, 0, 0] });
+      if (k) way(v, { kind: 'find', v, gain: (0.5 + 0.7 * k) * Math.min(1, A.turns / 8), pts: 0, cost: [0, 0, 0, 0, 0] });
     }
     const own = EXTRA[scen(st)]; if (own) own(A, put, way);
     if (!o.only) {
@@ -97,8 +98,34 @@
     }
     return out.sort((a, b) => b.score - a.score);
   }
-  // the scenarios' own plans (filled in below)
-  const EXTRA = {};
+  // the scenarios' own plans
+  const EXTRA = {
+    tribe(A, put) {
+      const Z = X(A.st).tribe; for (const [L, gain, pts] of [[Z.pts, 1.8, 1], [Z.cards, 1.1, 0], [Z.ports, 0.7, 0]]) for (const e of Object.keys(L)) toEdge(A, put, +e, { kind: 'token', gain, pts });
+    },
+    cloth(A, put, way) {
+      const C = X(A.st).cloth; C.v.forEach((V, i) => {
+        if (!V.left || C.link[A.p].includes(i)) return;
+        way(V.at, { kind: 'cloth', v: V.at, gain: 0.9 + 1.1 * Math.min(V.left, E.pips(V.n) * A.pip / 0.11), pts: C.have[A.p] % 2, cost: [0, 0, 0, 0, 0] });
+      });
+    },
+    wonders(A, put) {
+      const W = X(A.st).wonder, l = W.lvl[A.p]; if (!W.of[A.p] || l > 3) return; const top = Math.max(...W.lvl.filter((_, i) => i !== A.p)), wins = l === 3 || (A.vp >= A.goal && l + 1 > top);
+      put({ kind: 'wonder', gain: 1.4 + 0.5 * l + (A.vp >= A.goal ? 3 : 0), pts: wins ? A.need : 0, cost: E.costOf(A.st, A.p, 'sea.wonder'), step: { t: 'sea.wonder' } });
+    },
+    pirates(A, put) {
+      const { st, p } = A, F = X(st).fleet; if (!F.lairs[p]) return; const a = T().ahead(st, p), late = A.vp >= A.goal ? 2 : 1;
+      // more warships than the die may show, before the last ship makes contact
+      const arms = F.war[p] + st.players[p].dev.filter(c => c === 'sea.war').length;
+      if (a.edges.length && E.left(st, p, 'sea.ship') > 0) put({ kind: 'line', gain: (a.left === 1 && F.war[p] < 4 ? 0.1 : a.land ? 1.2 : 1.7) * late, pts: 0, cost: SHIP, path: [a.edges[0]], ship: true, step: { t: 'sea.ship', e: a.edges[0] } });
+      if (arms < 6 && E.left(st, p, 'dev') > 0) put({ kind: 'buy', gain: 1.3 * late, pts: 0, cost: E.costOf(st, p, 'dev'), step: { t: 'buy' } });
+    },
+  };
+  function toEdge(A, put, e, x) { // a ship laid on edge e brings something: the way there
+    const { st, p, g } = A, w = A.W[1], D = X(st); let best = null; if (D.ship[e] >= 0 || (D.pirate >= 0 && g.E[e].hexes.includes(D.pirate))) return;
+    for (const v of g.E[e].v) { if (w.d[v] < 0) continue; const P = w.path(v), path = P.includes(e) ? P : P.concat(e); if (!best || path.length < best.length) best = path; }
+    if (best && best.length <= E.left(st, p, 'sea.ship')) put(Object.assign(x, { path: best, ship: true, cost: SHIP.map(c => c * best.length), stepCost: SHIP, step: { t: 'sea.ship', e: best[0] } }));
+  }
   const without = (st, f) => { const D = X(st), c = Object.assign({}, st, { eOwner: st.eOwner.slice(), x: Object.assign({}, st.x, { sea: Object.assign({}, D, { ship: D.ship.slice() }) }) }); f(c, c.x.sea); return c; };
   function longer(A, e, ship) { // p's longest route with one more piece on edge e
     const c = A.copy || (A.copy = without(A.st, () => {})), L = ship ? c.x.sea.ship : c.eOwner; L[e] = A.p; const l = E.longestRoad(c, A.p); L[e] = -1; return l;
@@ -139,8 +166,9 @@
     const has = k => E.playable(st, p, k) > 0, P = st.players[p];
     if (has('K')) {
       const army = P.knights + 1 >= 3 && P.knights + 1 > st.army.size && st.army.p !== p, stuck = (E.geo(st).hexVerts[st.robber] || []).some(v => st.vOwner[v] === p);
-      if (T().SC[scen(st)].knight ? T().SC[scen(st)].knight(st, p) : A.lvl === 'hard' || army || stuck) return { t: 'play', card: 'K' };
+      if (A.lvl === 'hard' || army || stuck) return { t: 'play', card: 'K' };
     }
+    const F = X(st).fleet; if (F && F.lairs[p] && has('sea.war') && F.war[p] < F.line[p].length) return { t: 'play', card: 'sea.war' };
     if (st.phase !== 'main' || !best) return null;
     if (has('R') && best.path && best.path.length >= 1 && (best.path.length >= 2 || best.kind === 'route' || A.turns < 8) && E.left(st, p, best.ship ? 'sea.ship' : 'road') > 0) return { t: 'play', card: 'R' };
     const cost = best.stepCost || best.cost, miss = cost.map((c, r) => Math.max(0, c - A.hand[r]));
@@ -166,7 +194,9 @@
     return null;
   }
   function turn(A, rng) {
-    const { st, p, hand, lvl } = A, main = st.phase === 'main', L = plansOf(A).filter(x => x.turns < 60);
+    const { st, p, hand, lvl } = A, main = st.phase === 'main', free = main ? T().claims(st, p) : [];
+    if (free.length) return { t: 'sea.claim', w: free.map(w => [w, eta(A, T().WONDERS[w].cost.map(c => 2 * c), [0, 0, 0, 0, 0])]).sort((a, b) => a[1] - b[1])[0][0] };
+    const L = plansOf(A).filter(x => x.turns < 60);
     if (!L.length) return main ? cardMove(A, null) || { t: 'end' } : { t: 'end' };
     if (lvl === 'medium') { L.forEach(x => { x.score *= 0.9 + 0.2 * noise(st, x); }); L.sort((a, b) => b.score - a.score); }
     let best = L[0];
@@ -203,7 +233,7 @@
       const a = pips(V); let s = a[5] * 1.35, kinds = 0;
       for (let r = 0; r < 5; r++) { s += w[r] * (a[r] <= 7 ? a[r] : 7 + 0.7 * (a[r] - 7)); if (a[r]) kinds++; }
       s += 2 * kinds + (kinds === 5 ? 1 : 0); for (const v of V) { const q = port(v); if (q) s += q.type === 'any' ? 1.2 : Math.min(3.5, 0.25 * a[E.RES.indexOf(q.type)]); }
-      return s + (sail && V.some(sea) ? 4 : 0) + (S.start4 ? S.start4(st, V) : 0);
+      return s + (sail && V.some(sea) ? 4 : 0);
     };
     const one = L.map(v => ({ v, s: val(own.concat(v)) })).sort((x, y) => y.s - x.s); if (lvl === 'medium') return { t: 'settle', v: pick(one.slice(0, 2), rng).v };
     if (last || lvl !== 'hard') return { t: 'settle', v: one[0].v };
@@ -229,10 +259,14 @@
         const k = path.length, hid = g.V[v].hexes.filter(h => st.hexRes[h] === HIDDEN).length;
         const val = Math.max(canTown(c, p, v) ? 1 + bonus(st, p, v) * 1.3 + spot(A, v) : 0, hid ? 0.6 + 0.6 * hid : 0) * (near[v] <= k ? 0.6 : 1); s = Math.max(s, val / (k + 2));
       }
-      const own = T().SC[scen(st)].lead; if (own) s += own(st, p, m, far);
+      if (ship) s += lead(st, far);
       if (s > bs) { bs = s; best = m; }
     }
     return best;
+  }
+  function lead(st, from) { // how near a first ship brings the villages or the tribe's edges
+    const D = X(st), g = E.geo(st), goal = new Set(D.cloth ? D.cloth.v.map(V => V.at) : D.tribe ? [].concat(...[D.tribe.pts, D.tribe.cards].map(L => [].concat(...Object.keys(L).map(e => g.E[e].v)))) : []); if (!goal.size) return 0;
+    const d = { [from]: 0 }, q = [from]; for (const v of q) { if (goal.has(v)) return 2 / (d[v] + 2); for (const e of g.V[v].edges) { const u = g.E[e].v[0] === v ? g.E[e].v[1] : g.E[e].v[0]; if (!(u in d) && E.seaEdge(st, e)) { d[u] = d[v] + 1; q.push(u); } } } return 0;
   }
   function freePiece(st, p, rng) {
     const legal = E.legal(st, p), L = legal.filter(m => m.t === 'road' || m.t === 'sea.ship'); if (!L.length) return { t: 'stop' };
@@ -280,5 +314,8 @@
     },
     plansOf, look, // for tests
   });
-  const OWN = {}; // answers in the scenarios' own phases
+  const OWN = { // answers in the scenarios' own phases
+    'sea.port'(st, p, rng) { const L = E.legal(st, p), A = look(st, p), val = m => { const r = E.RES.indexOf(m.type); return r < 0 ? (A.rate[0] === 4 ? 1.2 : 0) : A.inc[r]; }; return A.lvl === 'easy' ? pick(L, rng) : L.sort((a, b) => val(b) - val(a) || a.e - b.e)[0]; },
+    'sea.take'(st, p, rng) { const L = E.legal(st, p).filter(m => m.from >= 0), val = m => sum(st.players[m.from].res) + 2 * E.publicVP(st, m.from); return st.players[p].level === 'easy' ? pick(L, rng) : L.sort((a, b) => val(b) - val(a))[0]; },
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

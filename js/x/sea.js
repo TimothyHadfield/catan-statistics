@@ -451,6 +451,157 @@
     return off.concat(ok.length ? ok : all);
   }
 
+  // ------------------------------------------------------------ scenarios with rules of their own (spec 3.8), 3-4 players
+  const cornerOf = (m, [r, c, k]) => m.g.hexVerts[m.at([r, c])][k], sideOf = (m, [r, c, s]) => E.edgeOf(m.g, m.at([r, c]), SIDE.indexOf(s));
+  const onMain = (st, v) => E.geo(st).V[v].hexes.some(h => D(st).region[h] === 1);
+
+  // Lost tribe: things lie on the edges of the small islands; a ship laid there takes them
+  const TRIBE = {
+    pts: [[0, 0, 'NE'], [0, 3, 'NE'], [0, 5, 'NE'], [2, 7, 'E'], [4, 7, 'E'], [6, 0, 'SE'], [6, 3, 'SW'], [6, 5, 'SE']],
+    cards: [[0, 0, 'W'], [0, 5, 'E'], [6, 0, 'W'], [6, 5, 'E']], calm: [[2, 5], [3, 6], [4, 5]],
+  };
+  /** Coast edges at p's own towns where a harbour may go: no corner shared with another harbour. */
+  function portSpots(st, p) {
+    const g = E.geo(st), used = new Set(); st.ports.forEach(q => g.E[q.e].v.forEach(v => used.add(v)));
+    return g.E.map((_, e) => e).filter(e => g.E[e].v.some(v => st.vOwner[v] === p) && !g.E[e].v.some(v => used.has(v)) && E.landEdge(st, e) && E.seaEdge(st, e));
+  }
+  const askPort = (st, p) => { if (D(st).tribe.held[p].length) E.ask(st, 'sea.port', { p }); }; // skipped by itself when there is no place
+  SC.tribe = {
+    name: 'Lost tribe', goal: 13, each: 0, sizes: [3, 4], start: 'main', sail: true,
+    mix(st, m, region) { const calm = TRIBE.calm.map(m.at); mix(st, m, m.res.map((_, h) => h).filter(h => region[h] === 1), true, (r, n, h) => calm.includes(h) && [5, 6, 8, 9].includes(n)); },
+    board(st, m, b, keep) { keep.tribe = { pts: TRIBE.pts.map(x => sideOf(m, x)), cards: TRIBE.cards.map(x => sideOf(m, x)), ports: b.ports }; b.ports = []; },
+    init(st, X, keep) {
+      const k = keep.tribe, all = (L, f) => { const o = {}; L.forEach(x => { const [e, y] = f(x); o[e] = y; }); return o; };
+      X.tribe = { pts: all(k.pts, e => [e, 1]), cards: all(k.cards, e => [e, st.deck.pop()]), ports: all(k.ports, q => [q.e, q.type]), held: st.players.map(() => []), vp: st.players.map(() => 0) };
+    },
+    hide(X) { X.tribe.cards = Object.keys(X.tribe.cards).map(Number); },
+    town: (st, p, v) => E.geo(st).V[v].hexes.some(h => st.hexNum[h] > 0),
+    robberAt: (st, h) => st.hexNum[h] > 0,
+    built(st, p, what, at) {
+      const T = D(st).tribe; if (what === 'settle') return askPort(st, p); if (what !== 'sea.ship') return;
+      if (T.pts[at]) { delete T.pts[at]; T.vp[p]++; E.log(st, { k: 'sea.token', p, e: at }); }
+      if (T.cards[at]) { const c = T.cards[at], P = st.players[p]; delete T.cards[at]; P.dev.push(c); P.fresh.push(c); if (c === 'V') P.vpCards++; E.log(st, { k: 'sea.card', p, e: at }); }
+      if (T.ports[at]) { T.held[p].push(T.ports[at]); E.log(st, { k: 'sea.harbour', p, e: at, type: T.ports[at] }); delete T.ports[at]; askPort(st, p); }
+    },
+    points: (st, p) => (D(st).tribe.vp[p] ? [['Tribe', D(st).tribe.vp[p]]] : []),
+  };
+
+  // Cloth trade: a line from a building of yours to a village brings cloth, 2 cloth = 1 point
+  const VILLAGES = [[2, 3, 0, 11], [2, 3, 3, 8], [3, 2, 0, 10], [3, 2, 3, 9], [3, 5, 0, 4], [3, 5, 3, 5], [4, 3, 0, 6], [4, 3, 3, 3]];
+  /** The villages (numbers in the list) p's lines reach now. */
+  function villagesOf(st, p) {
+    const g = E.geo(st), hit = new Set(), at = {}; D(st).cloth.v.forEach((x, i) => { at[x.at] = i; });
+    for (const L of [D(st).ship, st.eOwner]) {
+      const q = st.vOwner.map((o, v) => (o === p ? v : -1)).filter(v => v >= 0), seen = new Set(q);
+      for (const v of q) { if (v in at) hit.add(at[v]); if (!E.pass(st, p, v)) continue; for (const e of g.V[v].edges) { const u = other(st, e, v); if (L[e] === p && !seen.has(u)) { seen.add(u); q.push(u); } } }
+    }
+    return [...hit].sort((a, b) => a - b);
+  }
+  SC.cloth = {
+    name: 'Cloth trade', goal: 14, each: 0, sizes: [3, 4], start: 'main', noRoute: true, sail: true,
+    regions(m, region) { const small = [[2, 3], [3, 2], [3, 5], [4, 3]].map(m.at); m.res.forEach((r, h) => { region[h] = landTile(r) && !small.includes(h) ? 1 : 0; }); },
+    board(st, m, b, keep) { keep.cloth = VILLAGES.map(x => ({ at: cornerOf(m, x), n: x[3], left: 5 })); },
+    init(st, X, keep) { X.cloth = { v: keep.cloth, have: st.players.map(() => 0), link: st.players.map(() => []), pool: 10 }; },
+    order: (base, st, n, first) => base.concat(Array.from({ length: n }, (_, i) => (first + i) % n)), // three start towns
+    town: (st, p, v) => onMain(st, v),
+    robberAt: (st, h) => D(st).region[h] === 1,
+    built(st, p, what) {
+      if (what === 'city') return; const C = D(st).cloth;
+      for (const i of villagesOf(st, p)) if (!C.link[p].includes(i)) { const c = C.v[i].left > 0 ? 1 : 0; C.link[p].push(i); C.v[i].left -= c; C.have[p] += c; E.log(st, { k: 'sea.link', p, v: i, c }); }
+    },
+    produced(st, t) {
+      const C = D(st).cloth, n = st.players.length;
+      C.v.forEach((V, i) => {
+        if (V.n !== t || V.left < 1) return;
+        for (let k = 0; k < n; k++) { const p = (st.turn + k) % n; if (!C.link[p].includes(i)) continue; if (V.left > 0) V.left--; else if (C.pool > 0) C.pool--; else break; C.have[p]++; E.log(st, { k: 'sea.cloth', p, v: i }); }
+      });
+    },
+    turnEnd(st) { // five empty villages end the game: most points, then most cloth, then the nearest clockwise
+      const C = D(st).cloth, n = st.players.length; if (C.v.filter(V => V.left < 1).length < 5) return;
+      let w = st.turn; for (let k = 1; k < n; k++) { const p = (st.turn + k) % n, d = E.vp(st, p) - E.vp(st, w) || C.have[p] - C.have[w]; if (d > 0) w = p; } E.win(st, w);
+    },
+    points: (st, p) => { const c = Math.floor(D(st).cloth.have[p] / 2); return c ? [['Cloth', c]] : []; },
+  };
+
+  // Great works: claim one of five, build its four levels
+  const WONDERS = {
+    castle: { name: 'Castle', cost: [0, 1, 0, 1, 3], ok: (st, p) => cities(st, p).length > 0 && E.vp(st, p) >= 6 },
+    monument: { name: 'Monument', cost: [0, 0, 0, 3, 2], ok: (st, p) => (st.roadLen[p] || 0) >= 5 && cities(st, p).some(v => st.ports.some(q => E.geo(st).E[q.e].v.includes(v))) },
+    bridge: { name: 'Bridge', cost: [3, 0, 1, 1, 0], ok: (st, p) => D(st).wonder.bridge.some(v => st.vOwner[v] === p) },
+    theater: { name: 'Theater', cost: [1, 1, 3, 0, 0], ok: (st, p) => cities(st, p).length > 1 },
+    wall: { name: 'Wall', cost: [1, 3, 0, 1, 0], ok: (st, p) => D(st).wonder.wall.some(v => st.vOwner[v] === p) },
+  };
+  const cities = (st, p) => st.vOwner.map((o, v) => (o === p && st.vLevel[v] === 2 ? v : -1)).filter(v => v >= 0);
+  const claims = (st, p) => { const W = D(st).wonder; return W && !W.of[p] ? Object.keys(WONDERS).filter(w => !W.of.includes(w) && WONDERS[w].ok(st, p)) : []; };
+  SC.wonders = {
+    name: 'Great works', goal: 10, each: 1, sizes: [3, 4], start: 'main', noPirate: true,
+    mix(st, m, region) { const calm = [[2, 5], [3, 5]].map(m.at), all = m.res.map((_, h) => h); mix(st, m, all.filter(h => region[h] === 1 && m.res[h] !== DESERT), true, (r, n, h) => red(n) && calm.includes(h)); mix(st, m, all.filter(h => region[h] > 1), true); },
+    stay: true,
+    board(st, m, b, keep) {
+      const L = a => a.map(x => cornerOf(m, x)), wall = L([[1, 5, 4], [1, 5, 3], [2, 5, 2], [2, 5, 3], [3, 6, 4]]), bridge = L([[5, 1, 2], [6, 2, 5]]);
+      b.robber = m.at([2, 6]); keep.wonder = { wall, bridge, bad: wall.concat(bridge, L([[5, 1, 1], [5, 1, 3], [5, 3, 4], [6, 2, 4]])) };
+    },
+    init(st, X, keep) { X.wonder = Object.assign({ of: st.players.map(() => null), lvl: st.players.map(() => 0) }, keep.wonder); },
+    town: (st, p, v, isSetup) => !isSetup || !D(st).wonder.bad.includes(v),
+    wins(base, st, p) { const L = D(st).wonder.lvl; return L[p] >= 4 || (base && L.every((l, i) => i === p || l < L[p])); },
+  };
+
+  // Pirate islands: a line of ships from your fixed town over your landing spot to your fortress in the west
+  const RING = [[6, 3], [6, 2], [5, 2], [4, 2], [3, 3], [2, 2], [1, 2], [0, 2], [0, 3], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4]];
+  const PLACES = [
+    { fort: [0, 0, 0], land: [0, 1, 1], town: [1, 5, 5], ship: [0, 4, 'SW'] }, { fort: [1, 0, 3], land: [3, 2, 0], town: [3, 5, 0], ship: [3, 5, 'NW'] },
+    { fort: [5, 0, 0], land: [3, 2, 3], town: [3, 5, 3], ship: [3, 5, 'SW'] }, { fort: [6, 0, 3], land: [6, 1, 2], town: [5, 5, 4], ship: [6, 4, 'NW'] },
+  ];
+  // the corners of p's line west, from the start town to the tip
+  function lineOf(st, p) { const F = D(st).fleet, out = [F.town[p]]; for (const e of F.line[p]) out.push(other(st, e, out[out.length - 1])); return out; }
+  /** The edges that take p's line one step nearer (to the landing spot first, then to the fortress), always by a shortest way.
+   *  left = how many ships it still takes to the fortress. `just` = an edge to look at as if it were still empty.
+   *  A line that is cut off (somebody built a town at its tip) goes on from the last corner where it still can: keep = its ships up to there. */
+  function ahead(st, p, just) {
+    const L = lineOf(st, p); let a = null; for (let k = L.length; k > 0 && (!a || a.left === 99); k--) a = aheadOf(st, p, just, L.slice(0, k)); return a;
+  }
+  function aheadOf(st, p, just, L) {
+    const F = D(st).fleet, S = D(st).ship, g = E.geo(st), tip = L[L.length - 1];
+    const dist = to => { const d = new Int16Array(g.V.length).fill(-1), q = [to]; d[to] = 0; for (const v of q) { if (v !== to && !E.pass(st, p, v)) continue; for (const e of g.V[v].edges) { const u = other(st, e, v); if (d[u] < 0 && (e === just || (S[e] < 0 && st.eOwner[e] < 0)) && E.seaEdge(st, e)) { d[u] = d[v] + 1; q.push(u); } } } return d; };
+    if (tip === F.fort[p]) return { edges: [], left: 0, tip, land: true, keep: L.length - 1 };
+    const fort = dist(F.fort[p]), land = L.includes(F.land[p]), d = land ? fort : dist(F.land[p]), far = d[tip] < 0 || !E.pass(st, p, tip) || (!land && fort[F.land[p]] < 0);
+    return { edges: far ? [] : g.V[tip].edges.filter(e => (e === just || (S[e] < 0 && st.eOwner[e] < 0)) && E.seaEdge(st, e) && d[other(st, e, tip)] === d[tip] - 1), left: far ? 99 : land ? d[tip] : d[tip] + fort[F.land[p]], tip, land, keep: L.length - 1 };
+  }
+  function sink(st, p, k) { const F = D(st).fleet; let c = 0; while (c < k && F.line[p].length) { D(st).ship[F.line[p].pop()] = -1; c++; } F.war[p] = Math.min(F.war[p], F.line[p].length); return c; }
+  SC.pirates = {
+    name: 'Pirate islands', goal: 10, each: 0, sizes: [3, 4], start: 'main', noRobber: true, noRoute: true, noMix: true, noPirate: true,
+    board(st, m, b, keep, n) {
+      const P = n === 3 ? [PLACES[0], PLACES[2], PLACES[3]] : PLACES, L = k => P.map(x => cornerOf(m, x[k])); keep.pirate = -1;
+      keep.fleet = { ring: RING.map(m.at), at: 0, fort: L('fort'), land: L('land'), town: L('town'), line: P.map(x => [sideOf(m, x.ship)]), war: P.map(() => 0), lairs: P.map(() => 3) };
+    },
+    init(st, X, keep) { X.fleet = keep.fleet; X.fleet.town.forEach((v, p) => { st.vOwner[v] = p; st.vLevel[v] = 1; X.ship[X.fleet.line[p][0]] = p; }); },
+    deck: (base, st) => base.filter(c => c !== 'V' || st.players.length === 4).map(c => (c === 'V' || c === 'K' ? 'sea.war' : c)),
+    coast: (st, e) => E.geo(st).E[e].hexes.some(h => D(st).region[h] === 1),
+    ship: (st, p, e) => (SC.pirates.coast(st, e) || ahead(st, p).edges.includes(e) ? null : 'Out west only your line to the fortress goes on, by the shortest way'),
+    lift: (st, p, e) => (D(st).fleet.line[p].includes(e) ? 'The line to the fortress stays' : null),
+    town: (st, p, v, isSetup) => onMain(st, v) || (!isSetup && v === D(st).fleet.land[p] && lineOf(st, p).includes(v)),
+    limit(base, st, p, what) { const F = D(st).fleet; return base + (what === 'settle' && F && F.lairs[p] === 0 && st.vLevel[F.fort[p]] === 1 ? 1 : 0); }, // the fortress isn't one of the five towns
+    built(st, p, what, e) { if (what !== 'sea.ship') return; const F = D(st).fleet, a = ahead(st, p, e); if (!a.edges.includes(e)) return; F.line[p] = F.line[p].slice(0, a.keep).concat(e); F.war[p] = Math.min(F.war[p], a.keep + 1); },
+    rolled(st, t, d) {
+      const F = D(st).fleet; if (F.at < 0) return; const s = Math.min(d[0], d[1]); F.at = (F.at + s) % F.ring.length;
+      const h = F.ring[F.at], left = {}; E.log(st, { k: 'sea.fleet', p: st.turn, h, s });
+      for (const p of [...new Set(E.geo(st).hexVerts[h].map(v => st.vOwner[v]).filter(o => o >= 0))].sort((a, b) => a - b)) {
+        const w = F.war[p]; if (w === s) { E.log(st, { k: 'sea.raid', p, s, w, c: 0 }); continue; } if (w > s) { left[p] = 1; E.log(st, { k: 'sea.raid', p, s, w, c: 1 }); continue; }
+        let c = 0; for (let k = cities(st, p).length; k >= 0; k--) { const R = st.players[p].res, all = E.sum(R); if (!all) break; let x = Math.floor(E.rnd(st) * all), r = 0; while (x >= R[r]) x -= R[r++]; E.take(st, p, r, 1); c--; }
+        E.log(st, { k: 'sea.raid', p, s, w, c });
+      }
+      if (Object.keys(left).length) E.ask(st, 'sea.gold', { left, why: 'fleet' });
+    },
+    robber(st) { E.ask(st, 'sea.take', {}); }, // a 7: one card from any player
+    turnEnd(st, p) { // the attack, when the line has reached the fortress
+      const F = D(st).fleet; if (!F.lairs[p] || lineOf(st, p).pop() !== F.fort[p]) return;
+      const d = E.die(st), w = F.war[p]; let lost = 0; if (w > d) F.lairs[p]--; else lost = sink(st, p, w < d ? 2 : 1);
+      E.log(st, { k: 'sea.attack', p, d, w, lost, left: F.lairs[p] });
+      if (!F.lairs[p]) { const v = F.fort[p]; st.vOwner[v] = p; st.vLevel[v] = 1; E.log(st, { k: 'sea.fort', p, v }); if (F.lairs.every(k => k === 0)) F.at = -1; }
+    },
+    wins: (base, st, p) => base && D(st).fleet.lairs[p] === 0,
+  };
+
   // ------------------------------------------------------------ the expansion
   const setupShip = st => st.phase !== 'setup' || st.sub === 'road';
   const moves = {
@@ -502,6 +653,14 @@
         E.robberDone(st);
       },
     },
+    claim: { // Great works: this one is mine
+      list: (st, p) => claims(st, p).map(w => ({ w })), undo: true,
+      apply(st, p, a) { D(st).wonder.of[p] = a.w; E.log(st, { k: 'sea.claim', p, w: a.w }); },
+    },
+    wonder: { // Great works: one level more
+      list(st, p) { const W = D(st).wonder; return W && W.of[p] && W.lvl[p] < 4 && E.affords(st, p, 'sea.wonder') ? [{}] : []; }, undo: true,
+      apply(st, p) { const W = D(st).wonder; E.payFor(st, p, 'sea.wonder'); W.lvl[p]++; E.log(st, { k: 'sea.wonder', p, w: W.of[p], l: W.lvl[p] }); },
+    },
   };
   const phases = {
     gold: { // data: { left: { seat: how many picks }, why: 'roll' | 'found' | 'start' }
@@ -513,6 +672,20 @@
         if (!--d.left[p]) delete d.left[p];
         if (!Object.keys(d.left).length) E.done(st);
       },
+    },
+    port: { // Lost tribe: a harbour won at sea goes to the coast at a town of yours. data: { p }
+      who: (st, d) => (D(st).tribe.held[d.p].length && portSpots(st, d.p).length ? [d.p] : []),
+      list: (st, p) => [].concat(...[...new Set(D(st).tribe.held[p])].map(type => portSpots(st, p).map(e => ({ e, type })))),
+      apply(st, p, a) {
+        const H = D(st).tribe.held[p], h = E.geo(st).E[a.e].hexes.find(x => E.isSea(st, x)); H.splice(H.indexOf(a.type), 1);
+        st.ports.push(h === undefined ? { e: a.e, type: a.type } : { e: a.e, type: a.type, h }); E.log(st, { k: 'sea.port', p, e: a.e, type: a.type }); // asked again by itself while more can be placed
+        if (!H.length) E.done(st);
+      },
+    },
+    take: { // Pirate islands: a 7 lets the roller take a card from any player
+      who: st => (st.players.some((P, i) => i !== st.turn && E.sum(P.res)) ? [st.turn] : []),
+      list: (st, p) => st.players.map((P, i) => (i !== p && E.sum(P.res) ? { from: i } : null)).filter(Boolean).concat({ from: -1 }),
+      apply(st, p, a) { const r = a.from >= 0 ? E.steal(st, a.from, p) : -1; E.log(st, { k: 'robber', pirate: 1, p, h: -1, from: a.from, r }); E.done(st); },
     },
   };
   // a scenario's own part of a hook: S.<name>(st, ...) if it has one
@@ -551,7 +724,7 @@
     },
     setupPays: (next, st, p, step) => st.order.slice(step + 1).indexOf(p) < 0, // the last start town pays
     deck: (next, st, big) => (own(st, 'deck') ? own(st, 'deck')(next(), st) : next()),
-    cost: (next, st, p, what) => next(),
+    cost(next, st, p, what) { const W = what === 'sea.wonder' && D(st).wonder; return W && W.of[p] ? WONDERS[W.of[p]].cost.slice() : next(); },
     limit: (next, st, p, what) => (own(st, 'limit') ? own(st, 'limit')(next(), st, p, what) : next()),
     road: (next, st, p, e) => D(st).ship[e] < 0 && next() && (!own(st, 'road') || own(st, 'road')(st, p, e)),
     town(next, st, p, v) { return (next() || (E.farEnough(st, v) && mine(st, p, v).length > 0)) && (!own(st, 'town') || own(st, 'town')(st, p, v, false)); },
@@ -566,7 +739,11 @@
   };
 
   E.X.add('sea', {
-    costs: { ship: [1, 0, 1, 0, 0] },
+    costs: { ship: [1, 0, 1, 0, 0], wonder: [0, 0, 0, 0, 0] },
+    cards: { 'sea.war': { // Pirate islands: the ship nearest to the start of the line becomes a warship
+      ok: (st, p) => { const F = D(st).fleet; return !!F && F.war[p] < F.line[p].length; },
+      play(st, p) { const F = D(st).fleet; E.log(st, { k: 'sea.war', p, e: F.line[p][F.war[p]++] }); },
+    } },
     pieces: { ship: { limit: 15, used: (st, p) => { let c = 0; for (const o of D(st).ship) if (o === p) c++; return c; } } },
     init(st, opts, keep) {
       const S = SC[opts.scenario], X = { map: keep.map, ship: st.eOwner.map(() => -1), pirate: keep.pirate, built: [], moved: false, region: keep.region,
@@ -580,7 +757,7 @@
     players: opts => (optsOf(opts) ? seatsFor(optsOf(opts)) : [3, 4, 5, 6]),
     moves, phases, on, wrap,
     // for the computer player and the page
-    tools: { SC, MAPS, seatsFor, mapFor, shipWhy, shipEdges, liftWhy, isOpen, movable, shipsOf, regionAt, pirateHexes, pirateVictims, hasPirate },
+    tools: { SC, MAPS, seatsFor, mapFor, shipWhy, shipEdges, liftWhy, isOpen, movable, shipsOf, regionAt, pirateHexes, pirateVictims, hasPirate, portSpots, villagesOf, WONDERS, claims, ahead, lineOf },
   });
   if (node) module.exports = E.X.mods.sea;
 })(typeof window !== 'undefined' ? window : globalThis);

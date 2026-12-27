@@ -270,9 +270,9 @@ test('the maps: sizes, harbours, goals', () => {
 });
 test('54 mixed boards keep the printed counts and the wishes of each map', () => {
   const runs = +process.env.SEA_DEALS || 40;
-  for (const id of IDS) for (const n of T.seatsFor(id).filter(k => k !== 6)) { const plain = deal(id, n);
+  for (const id of IDS) for (const n of T.seatsFor(id).filter(k => k !== 6)) { if (T.SC[id].noMix) { assert.ok(!deal(id, n, 3, true).rules.x.sea.mixed); continue; } const plain = deal(id, n);
     for (let i = 1; i <= runs; i++) {
-      const st = deal(id, n, i, true), what = `${id}${n} seed ${i}`; st.hexNum.forEach((x, h) => { if (x) assert.ok(st.hexRes[h] >= 0 || st.hexRes[h] === GOLD, what + ': a number on no land'); }); assert.ok(!T.SC[id].noMix);
+      const st = deal(id, n, i, true), what = `${id}${n} seed ${i}`; st.hexNum.forEach((x, h) => { if (x) assert.ok(st.hexRes[h] >= 0 || st.hexRes[h] === GOLD, what + ': a number on no land'); });
       if (id !== 'fog') reds(st, what); if (st.robber >= 0) assert.ok(E.isLand(st, st.robber), what);
       if (id === 'world') { assert.strictEqual(st.hexRes.filter(r => r !== SEA).length, plain.hexRes.filter(r => r !== SEA).length, what); assert.strictEqual(st.ports.length, plain.ports.length, what); continue; }
       assert.strictEqual(tally(st.hexNum), tally(plain.hexNum), what); assert.strictEqual(tally(st.hexRes), tally(plain.hexRes), what); assert.deepStrictEqual(st.hexRes.map(r => r === SEA || r === HIDDEN), plain.hexRes.map(r => r === SEA || r === HIDDEN), what); assert.strictEqual(tally(st.ports.map(p => (p.type === 'any' ? 9 : E.RES.indexOf(p.type)))), tally(plain.ports.map(p => (p.type === 'any' ? 9 : E.RES.indexOf(p.type)))), what);
@@ -289,19 +289,27 @@ function check(st) {
   const id = st.rules.x.sea.scenario, S = X(st).ship;
   st.players.forEach((_, p) => {
     for (const k of ['road', 'settle', 'city', 'sea.ship']) assert.ok(E.left(st, p, k) >= 0, 'more pieces than there are: ' + k); assert.strictEqual(E.left(st, p, 'sea.ship') + S.filter(o => o === p).length, 15);
-    const l = v => st.vOwner.reduce((a, o, i) => a + (o === p && st.vLevel[i] === v ? 1 : 0), 0); if (!T.SC[id].points) assert.strictEqual(E.publicVP(st, p), l(1) + 2 * l(2) + (st.longest.p === p ? 2 : 0) + (st.army.p === p ? 2 : 0) + X(st).each * X(st).got[p].length);
+    const l = v => st.vOwner.reduce((a, o, i) => a + (o === p && st.vLevel[i] === v ? 1 : 0), 0); const Z = X(st), more = (Z.tribe ? Z.tribe.vp[p] : 0) + (Z.cloth ? Math.floor(Z.cloth.have[p] / 2) : 0);
+    assert.strictEqual(E.publicVP(st, p), l(1) + 2 * l(2) + (st.longest.p === p ? 2 : 0) + (st.army.p === p ? 2 : 0) + Z.each * Z.got[p].length + more);
     assert.strictEqual(new Set(X(st).got[p]).size, X(st).got[p].length); assert.ok(!X(st).got[p].some(r => X(st).home[p].includes(r)));
   });
   S.forEach((o, e) => { if (o >= 0) assert.ok(st.eOwner[e] < 0 && E.seaEdge(st, e), 'a ship on a road or on land'); }); st.eOwner.forEach((o, e) => { if (o >= 0) assert.ok(E.landEdge(st, e), 'a road at sea'); });
   st.vOwner.forEach((o, v) => { if (o >= 0) { assert.ok(E.landCorner(st, v)); assert.ok(g(st).V[v].adj.every(u => st.vOwner[u] < 0), 'two buildings next door'); } });
   if (X(st).pirate >= 0) assert.ok(E.isSea(st, X(st).pirate)); if (st.robber >= 0) assert.ok(E.isLand(st, st.robber));
   if (X(st).hid) { const H = Object.keys(X(st).hid).map(Number).sort((a, b) => a - b); assert.deepStrictEqual(st.hexRes.map((r, h) => (r === HIDDEN ? h : -1)).filter(h => h >= 0), H); if (st.phase !== 'over') { const v = E.view(st); assert.ok(X(v).hid.every(Number.isInteger)); H.forEach(h => { assert.strictEqual(v.hexRes[h], HIDDEN); assert.ok(!v.hexNum[h]); }); } }
-  if (T.SC[id].check) T.SC[id].check(st, assert);
+  const Z = X(st), n = st.players.length, sum = E.sum;
+  if (Z.tribe) { // nothing that lay on the board disappears, no card is shown
+    const Q = Z.tribe; assert.strictEqual(Object.keys(Q.pts).length + sum(Q.vp), 8); assert.strictEqual(Object.keys(Q.ports).length + sum(Q.held.map(h => h.length)) + st.ports.length, 6); const used = new Set(); st.ports.forEach(q => g(st).E[q.e].v.forEach(v => { assert.ok(!used.has(v)); used.add(v); }));
+    if (st.phase !== 'over') assert.ok(X(E.view(st)).tribe.cards.every(Number.isInteger)); st.vOwner.forEach((o, v) => { if (o >= 0) assert.strictEqual(T.regionAt(st, v), 1); }); assert.ok(st.hexNum[st.robber] > 0 || st.turns < 2 || st.hexRes[st.robber] === DESERT);
+  }
+  if (Z.cloth) { const C = Z.cloth; assert.strictEqual(sum(C.have) + sum(C.v.map(V => V.left)) + C.pool, 50); C.v.forEach(V => assert.ok(V.left >= 0)); assert.ok(C.pool >= 0); assert.strictEqual(st.longest.p, -1); st.vOwner.forEach((o, v) => { if (o >= 0) assert.ok(g(st).V[v].hexes.some(h => Z.region[h] === 1)); }); }
+  if (Z.wonder) { const W = Z.wonder, own = W.of.filter(Boolean); assert.strictEqual(new Set(own).size, own.length); W.lvl.forEach((l, p) => assert.ok(l >= 0 && l <= 4 && (l === 0 || W.of[p]))); assert.strictEqual(Z.pirate, -1); }
+  if (Z.fleet) { const F = Z.fleet; assert.strictEqual(st.robber, -1); assert.strictEqual(st.army.p, -1); assert.strictEqual(st.longest.p, -1); for (let p = 0; p < n; p++) { assert.ok(F.war[p] <= F.line[p].length && F.lairs[p] >= 0); F.line[p].forEach(e => assert.strictEqual(Z.ship[e], p)); assert.strictEqual(st.vOwner[F.fort[p]], F.lairs[p] ? -1 : p); T.lineOf(st, p).forEach((v, i, L) => assert.ok(v !== undefined && L.indexOf(v) === i)); } }
 }
 test('random whole games on every map, saved and reloaded in the middle', () => {
   const seen = {}, runs = +process.env.SEA_RANDOM || 1, BUILD = ['settle', 'city', 'sea.ship', 'road'];
   for (const id of IDS) for (const n of T.seatsFor(id)) for (let i = 0; i < runs; i++) {
-    const r = K.playRandom({ rules: Object.assign(rules(id, i % 2), { maxTurns: 90, friendly: n === 4 }), n, seed: 100 * i + n, check, pick: (L, st, p, rng) => { const B = L.filter(m => BUILD.includes(m.t)); return st.phase === 'main' && B.length && rng() < 0.6 ? B[Math.floor(rng() * B.length)] : null; } });
+    const r = K.playRandom({ rules: Object.assign(rules(id, i % 2), { maxTurns: id === 'wonders' ? 300 : 90, friendly: n === 4 }), n, seed: 100 * i + n, check, pick: (L, st, p, rng) => { const W = L.find(m => m.t === 'sea.wonder' || m.t === 'sea.claim'); if (W) return W; if (id === 'wonders' && st.phase === 'main' && st.x.sea.wonder.of[p] && rng() < 0.9) return L.find(m => m.t === 'end') || null; /* saves for the next level */ if (id === 'tribe' && st.phase === 'main') { const S = L.filter(m => m.t === 'sea.ship'), hit = S.find(m => st.x.sea.tribe.ports[m.e]); if (hit) return hit; if (S.length && rng() < 0.8) return S[Math.floor(rng() * S.length)]; } const B = L.filter(m => BUILD.includes(m.t)); return st.phase === 'main' && B.length && rng() < 0.6 ? B[Math.floor(rng() * B.length)] : null; } });
     for (const k in r.types) seen[k] = (seen[k] || 0) + r.types[k];
   }
   if (IDS.length > 1) for (const k of Object.keys(E.X.mods.sea.moves).concat(Object.keys(E.X.mods.sea.phases))) assert.ok(seen['sea.' + k] > 0 || seen[k] > 0, k + ' never played: ' + JSON.stringify(seen));
@@ -328,9 +336,66 @@ test('the computer reads nothing its seat could not know', () => {
     for (let k = 0; k < 260 && st.phase !== 'over'; k++) {
       const p = E.actors(st)[0], seed = Math.floor(r() * 1e9), o = copy(st);
       if (X(o).hid) { const H = Object.keys(X(o).hid), V = H.map(h => X(o).hid[h]).reverse(); H.forEach((h, i) => { X(o).hid[h] = V[i]; }); }
-      o.deck.reverse(); o.players.forEach((P, i) => { if (i === p) return; const c = E.sum(P.res); P.res = [0, 0, 0, 0, 0]; for (let j = 0; j < c; j++) P.res[(j + i) % 5]++; }); if (T.SC[id].scramble) T.SC[id].scramble(o, p);
+      o.deck.reverse(); o.players.forEach((P, i) => { if (i === p) return; const c = E.sum(P.res); P.res = [0, 0, 0, 0, 0]; for (let j = 0; j < c; j++) P.res[(j + i) % 5]++; }); if (X(o).tribe) { const C = X(o).tribe.cards, H = Object.keys(C); H.forEach(e => { C[e] = C[e] === 'K' ? 'V' : 'K'; }); }
       const m = CG.game.bot({ state: st }, p, K.mulberry(seed)); if (['setup', 'main', 'build', 'roads', 'robber', 'roll'].includes(st.phase) || st.phase.startsWith('sea.')) assert.deepStrictEqual(CG.game.bot({ state: o }, p, K.mulberry(seed)), m, `${id} ${level} in ${st.phase}`);
       st = E.apply(st, p, m);
     }
   }
+});
+
+// ------------------------------------------------------------ the later maps (spec 3.8)
+const FOUR = [4, 4, 4, 4, 4];
+const beside = (st, e, x) => g(st).E[e].v.flatMap(v => g(st).V[v].edges).find(f => f !== e && (!x || x(f)) && E.seaEdge(st, f)); // a ship edge next to e
+test('lost tribe: point tokens, cards and harbours', { skip: !IDS.includes('tribe') }, () => {
+  let st = table('tribe', 4, FOUR), Z = X(st).tribe; X(st).pirate = -1; assert.strictEqual(Object.keys(Z.pts).length, 8); assert.strictEqual(Object.keys(Z.cards).length, 4); assert.strictEqual(st.deck.length, 21); assert.strictEqual(st.ports.length, 0); assert.deepStrictEqual(Object.values(Z.ports).sort(), ['any', 'brick', 'ore', 'sheep', 'wheat', 'wood']);
+  for (const e of [...Object.keys(Z.pts), ...Object.keys(Z.cards), ...Object.keys(Z.ports)]) assert.ok(E.landEdge(st, +e) && E.seaEdge(st, +e), 'on a coast');
+  const pt = +Object.keys(Z.pts)[0]; let q = copy(st); ship(q, 0, beside(q, pt)); let s = go(q, 0, { t: 'sea.ship', e: pt }); assert.deepStrictEqual(E.pointRows(s, 0), [['Tribe', 1]]); assert.strictEqual(E.publicVP(s, 0), 1); assert.ok(!X(s).tribe.pts[pt]);
+  const cd = +Object.keys(Z.cards)[0]; q = copy(st); X(q).tribe.cards[cd] = 'V'; ship(q, 0, beside(q, cd)); s = go(q, 0, { t: 'sea.ship', e: cd }); assert.strictEqual(s.players[0].dev.length, 1); assert.strictEqual(s.players[0].vpCards, 1); assert.ok(!JSON.stringify(s.log.slice(-2)).includes('"V"')); assert.ok(X(E.view(q)).tribe.cards.every(Number.isInteger));
+  X(q).tribe.cards[cd] = 'K'; s = go(q, 0, { t: 'sea.ship', e: cd }); assert.ok(!can(s, 0, { t: 'play', card: 'K' }), 'as if bought this turn');
+  const hb = +Object.keys(Z.ports)[0], type = Z.ports[hb]; q = copy(st); ship(q, 0, beside(q, hb)); s = go(q, 0, { t: 'sea.ship', e: hb }); assert.strictEqual(s.phase, 'main', 'no town on the coast yet'); assert.deepStrictEqual(X(s).tribe.held[0], [type]);
+  const coast = v => landC(st)(v) && T.regionAt(st, v) === 1 && g(st).V[v].edges.filter(e => E.landEdge(st, e) && E.seaEdge(st, e)).length > 1, v = corners(st, coast)[0]; // placed as soon as there is a place
+  s.eOwner[g(s).V[v].edges.find(e => E.landEdge(s, e) && X(s).ship[e] < 0)] = 0; s = go(s, 0, { t: 'settle', v }); assert.strictEqual(s.phase, 'sea.port'); assert.ok(E.legal(s, 0).every(m => g(s).E[m.e].v.includes(v) && m.type === type)); s = go(s, 0, E.legal(s, 0)[0]); assert.strictEqual(s.phase, 'main'); assert.strictEqual(E.rate(s, 0, type === 'any' ? 0 : E.RES.indexOf(type)), type === 'any' ? 3 : 2);
+  assert.ok(!T.portSpots(s, 0).length, 'no second harbour at the same town'); const far0 = corners(st, x => T.regionAt(st, x) > 1)[0]; q = copy(st); ship(q, 0, g(q).V[far0].edges.find(e => E.seaEdge(q, e))); no(q, 0, { t: 'settle', v: far0 }); q.phase = 'robber'; assert.ok(E.legal(q, 0).filter(m => m.t === 'robber').every(m => q.hexNum[m.h] > 0)); assert.ok(can(q, 0, { t: 'robber' }));
+  const calm = [[2, 5], [3, 6], [4, 5]]; for (let i = 1; i <= 40; i++) { const m = deal('tribe', 4, i, true); calm.forEach(([r, c]) => assert.ok(![5, 6, 8, 9].includes(m.hexNum[{ 2: 13, 3: 21, 4: 30 }[r] + c]), 'calm tile')); }
+});
+test('cloth trade: villages, points, the pirate, the end', { skip: !IDS.includes('cloth') }, () => {
+  let st = table('cloth', 4, FOUR); const C = X(st).cloth; assert.deepStrictEqual(C.v.map(V => V.n), [11, 8, 10, 9, 4, 5, 6, 3]); assert.strictEqual(new Set(C.v.map(V => V.at)).size, 8);
+  assert.deepStrictEqual(deal('cloth', 3).order, [0, 1, 2, 2, 1, 0, 0, 1, 2]); C.v.forEach(V => assert.ok(!E.setupSpots(st).includes(V.at)));
+  // seat 0 links village 0 with a line of ships
+  const V0 = C.v[0].at, back = (s, v, home) => { const seen = { [v]: null }, q = [v]; for (const x of q) { if (home(x)) { const out = []; for (let y = x; seen[y] !== null; y = far(s, seen[y], y)) out.push(seen[y]); return { home: x, es: out }; } for (const e of g(s).V[x].edges) { const u = far(s, e, x); if (!(u in seen) && E.seaEdge(s, e) && X(s).ship[e] < 0) { seen[u] = e; q.push(u); } } } return null; };
+  const free = v => T.regionAt(st, v) === 1 && E.farEnough(st, v), L = back(st, V0, free); X(st).pirate = -1; town(st, 0, L.home); ship(st, 0, ...L.es.slice(0, -1)); assert.ok(!E.legal(Object.assign(copy(st), { phase: 'robber' }), 0).some(m => m.t === 'sea.pirate'), 'no village, no pirate');
+  let s = go(st, 0, { t: 'sea.ship', e: L.es[L.es.length - 1] }); assert.deepStrictEqual(X(s).cloth.link[0], [0]); assert.strictEqual(X(s).cloth.have[0], 1); assert.strictEqual(X(s).cloth.v[0].left, 4); X(s).built = []; C.v.forEach(V => { const y = table('cloth', 4, FOUR); ship(y, 0, g(y).V[V.at].edges.find(e => E.seaEdge(y, e))); no(y, 0, { t: 'settle', v: V.at }); }); assert.deepStrictEqual(T.movable(s, 0).filter(e => L.es.includes(e)), [], 'the line to a village is closed'); assert.strictEqual(E.longestRoad(s, 0), 0);
+  s = roll(Object.assign(copy(s), { robber: -1 }), 11); assert.strictEqual(X(s).cloth.have[0], 2); assert.strictEqual(X(s).cloth.v[0].left, 3); assert.deepStrictEqual(E.pointRows(s, 0), [['Cloth', 1]]);
+  const short = copy(s); X(short).cloth.link[2] = [0]; X(short).cloth.v[0].left = 1; const t = roll(short, 11); assert.deepStrictEqual(X(t).cloth.have, [3, 0, 1, 0]); assert.strictEqual(X(t).cloth.pool, 9, 'the supply fills in'); assert.strictEqual(X(roll(t, 11)).cloth.have[0], 3, 'an empty village gives nothing');
+  const rob = copy(s); rob.phase = 'robber'; X(rob).cloth.have[1] = 2; const h = T.pirateHexes(rob, 0).find(x => x >= 0 && side(rob, x).every(e => X(rob).ship[e] < 0)); ship(rob, 1, side(rob, h)[0]); assert.ok(can(rob, 0, { t: 'sea.pirate', h, from: 1, cloth: 1 }) && can(rob, 0, { t: 'sea.pirate', h, from: 1 })); const r = go(rob, 0, { t: 'sea.pirate', h, from: 1, cloth: 1 }); assert.deepStrictEqual(X(r).cloth.have, [3, 1, 0, 0]); assert.deepStrictEqual(r.players.map(P => E.sum(P.res)), rob.players.map(P => E.sum(P.res)));
+  const end = copy(s); X(end).cloth.v.slice(1, 6).forEach(V => { V.left = 0; }); X(end).cloth.have = [2, 2, 5, 4]; assert.strictEqual(go(end, 0, { t: 'end' }).winner, 2, 'one town and one point against two'); X(end).cloth.v[1].left = 1; assert.strictEqual(go(end, 0, { t: 'end' }).phase, 'roll', 'four empty villages are not enough');
+});
+test('great works: claims, levels, the two ways to win', { skip: !IDS.includes('wonders') }, () => {
+  const st = table('wonders', 4, FOUR), W = X(st).wonder, A = deal('wonders', 4); assert.strictEqual(W.bad.length, 11); assert.ok(W.bad.every(v => E.landCorner(st, v) && !E.setupSpots(A).includes(v))); assert.ok(!can(st, 0, { t: 'sea.claim' })); assert.ok(!E.legal(Object.assign(copy(st), { phase: 'robber' }), 0).some(m => m.t === 'sea.pirate'));
+  const q = copy(st), wall = W.wall[0], bridge = W.bridge[0]; town(q, 0, wall); assert.deepStrictEqual(T.claims(q, 0), ['wall']); no(q, 0, { t: 'sea.claim', w: 'castle' }); no(q, 0, { t: 'sea.wonder' }); let s = go(q, 0, { t: 'sea.claim', w: 'wall' }); town(s, 0, bridge); assert.deepStrictEqual(T.claims(s, 0), [], 'only one each'); s.turn = 1; town(s, 1, W.wall[1]); assert.ok(!T.claims(s, 1).includes('wall'), 'taken'); s.turn = 0;
+  cards(s, 0, [9, 12, 0, 9, 0]); for (let l = 1; l <= 4; l++) { assert.strictEqual(s.phase, 'main'); s = go(s, 0, { t: 'sea.wonder' }); assert.strictEqual(X(s).wonder.lvl[0], l); } assert.strictEqual(s.winner, 0, 'the fourth level wins'); assert.deepStrictEqual(s.players[0].res, [5, 0, 0, 5, 0]);
+  const land0 = corners(st, v => T.regionAt(st, v) === 1), c = copy(st); town(c, 0, land0[0], 2); town(c, 0, land0[8], 2); assert.deepStrictEqual(T.claims(c, 0), ['theater']); c.players[0].vpCards = 2; assert.deepStrictEqual(T.claims(c, 0), ['castle', 'theater']);
+  const m = copy(st), pt = st.ports[0]; town(m, 0, g(m).E[pt.e].v[0], 2); m.roadLen[0] = 4; assert.deepStrictEqual(T.claims(m, 0), []); m.roadLen[0] = 5; assert.deepStrictEqual(T.claims(m, 0), ['monument']);
+  const ten = copy(c); ten.players[0].vpCards = 6; X(ten).wonder.of = ['theater', 'wall', null, null]; X(ten).wonder.lvl = [1, 1, 0, 0]; cards(ten, 0, [4, 4, 9, 4, 4]); s = go(ten, 0, { t: 'buy' }); assert.notStrictEqual(s.phase, 'over', 'ten points, but not the highest work'); assert.strictEqual(go(ten, 0, { t: 'sea.wonder' }).winner, 0);
+});
+test('pirate islands: the start, the line west, the fleet, the attack', { skip: !IDS.includes('pirates') }, () => {
+  for (const n of [3, 4]) { const st = deal('pirates', n), F = X(st).fleet; assert.strictEqual(st.deck.filter(c => c === 'sea.war').length, n === 3 ? 14 : 19); assert.strictEqual(st.deck.length, n === 3 ? 20 : 25); assert.ok(!st.deck.includes('V') && !st.deck.includes('K')); F.town.forEach((v, p) => { assert.strictEqual(st.vOwner[v], p); assert.ok(g(st).E[F.line[p][0]].v.includes(v), 'the first ship lies at the first town'); assert.strictEqual(T.regionAt(st, v), 1); assert.ok(T.ahead(st, p).left < 99); }); assert.ok(F.ring.every(h => E.isSea(st, h))); F.ring.forEach((h, i) => assert.ok(g(st).hexAdj[h].includes(F.ring[(i + 1) % 14]), 'the ring is a ring')); assert.strictEqual(st.robber, -1); }
+  const st = table('pirates', 4, FOUR), F = X(st).fleet; st.players[0].res = [4, 4, 4, 4, 4]; const a = T.ahead(st, 0), out = edges(st, e => E.seaEdge(st, e) && !T.SC.pirates.coast(st, e));
+  // straight on by a shortest way: exactly `left` ships; the landing spot lies on the way and takes a town
+  let s = copy(st), k = 0, landed = false; while (T.ahead(s, 0).edges.length) { const A = T.ahead(s, 0); cards(s, 0, FOUR); for (const e of out) if (!A.edges.includes(e)) assert.ok(T.shipWhy(s, 0, e), 'only the line goes west'); if (T.lineOf(s, 0).includes(F.land[0]) && !landed) { landed = true; assert.ok(can(s, 0, { t: 'settle', v: F.land[0] })); s = go(s, 0, { t: 'settle', v: F.land[0] }); } else { assert.ok(!E.legal(s, 0).some(m => m.t === 'settle' && T.regionAt(s, m.v) !== 1)); s = go(s, 0, { t: 'sea.ship', e: A.edges[0] }); k++; } }
+  assert.ok(landed); assert.strictEqual(k, a.left); assert.strictEqual(T.ahead(s, 0).tip, F.fort[0]); X(s).built = []; no(s, 0, { t: 'sea.move', from: X(s).fleet.line[0][k], to: a.edges[0] }, /line to the fortress/);
+  const side0 = copy(st); ship(side0, 0, g(st).V[F.land[0]].edges.find(e => E.seaEdge(st, e))); no(side0, 0, { t: 'settle', v: F.land[0] });
+  // the attack at the end of the turn: more warships than the die, as many, fewer
+  const size = k + 1, seen = {}; for (let seed = 1; seed < 60; seed++) { const q = copy(s); X(q).fleet.war[0] = 3; q.dseed = seed; const z = go(q, 0, { t: 'end' }), l = z.log.filter(e => e.k === 'sea.attack')[0], G = X(z).fleet; seen[Math.sign(3 - l.d)] = 1; assert.deepStrictEqual([G.lairs[0], G.line[0].length], l.d < 3 ? [2, size] : [3, size - (l.d === 3 ? 1 : 2)]); assert.strictEqual(X(z).ship.filter(o => o === 0).length, G.line[0].length); } assert.strictEqual(Object.keys(seen).length, 3);
+  const q = copy(s); X(q).fleet.war[0] = 7; X(q).fleet.lairs[0] = 1; q.players[0].vpCards = 8; const z = go(q, 0, { t: 'end' }); assert.strictEqual(z.vOwner[F.fort[0]], 0); assert.strictEqual(z.winner, 0, 'fortress and ten points'); assert.strictEqual(E.left(z, 0, 'settle'), E.left(q, 0, 'settle'), 'the fortress is not one of the five towns'); X(q).fleet.lairs[0] = 3; q.players[0].vpCards = 12; assert.strictEqual(go(q, 0, { t: 'end' }).phase, 'roll', 'points alone do not win');
+  // the warship card
+  const c = copy(st); c.players[0].dev = ['sea.war', 'sea.war']; const c1 = go(c, 0, { t: 'play', card: 'sea.war' }); assert.strictEqual(X(c1).fleet.war[0], 1); assert.strictEqual(c1.players[0].knights, 0); c1.devUsed = false; assert.ok(!can(c1, 0, { t: 'play' }), 'no ship left to arm');
+  // the fleet: the lower die moves it, and it attacks whoever has a building there
+  const f = copy(st); f.phase = 'roll'; for (let d = 1; d < 40; d++) { const y = copy(f); y.dseed = d; const r = E.apply(y, 0, { t: 'roll' }), G = X(r).fleet, low = Math.min(...r.dice); assert.strictEqual(G.at, low % 14); const by = [...new Set(g(r).hexVerts[G.ring[G.at]].map(v => r.vOwner[v]).filter(o => o >= 0))]; assert.strictEqual(r.log.filter(e => e.k === 'sea.raid').length, by.length); }
+  const h = F.ring[1], raid = (war, city) => { const y = copy(f); y.vOwner = y.vOwner.map(() => -1); const v = g(y).hexVerts[h].find(landC(y)) || g(y).hexVerts[h][0]; town(y, 2, v, city ? 2 : 1); X(y).fleet.war[2] = war; for (let d = 1; ; d++) { const w = copy(y); w.dseed = d; const r = E.apply(w, 0, { t: 'roll' }); if (Math.min(...r.dice) === 1 && r.dice[0] + r.dice[1] !== 7) return r; } };
+  assert.strictEqual(E.sum(raid(0).players[2].res), 19); assert.strictEqual(E.sum(raid(0, true).players[2].res), 18); assert.strictEqual(E.sum(raid(1).players[2].res), 20); const won = raid(2); assert.strictEqual(won.phase, 'sea.gold'); assert.deepStrictEqual(E.actors(won), [2]);
+  // a 7: no robber, but a card from anyone
+  const t = table('pirates', 4, [1, 1, 0, 0, 0]); t.vOwner = t.vOwner.map(() => -1); s = roll(t, 7); assert.strictEqual(s.phase, 'sea.take'); no(s, 0, { t: 'sea.take', from: 0 }); s = go(s, 0, { t: 'sea.take', from: 3 }); assert.deepStrictEqual(s.players.map(P => E.sum(P.res)), [3, 2, 2, 1]); assert.strictEqual(s.phase, 'main');
+  // somebody builds a town at the tip of a line: it goes on from further back
+  const b = copy(st), tip = T.ahead(b, 0).tip; town(b, 1, tip); const B = T.ahead(b, 0); assert.ok(B.edges.length && B.keep === 0); s = go(b, 0, { t: 'sea.ship', e: B.edges[0] }); assert.deepStrictEqual(X(s).fleet.line[0], [B.edges[0]]);
 });
