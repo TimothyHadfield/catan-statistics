@@ -36,8 +36,10 @@ A special building phase, not paired turns: after every `end`, each other seat i
 |---|---|---|
 | net-run/big-m1, 52107771748 | 9,600 games, 4 jobs, 3 epochs: only to measure the cost and test the pipeline | 7-10 games a second per process (400,000 games = about 15 min on 20 jobs). Held-out mid-game log-loss: `--flat 0` 1.314, `--flat 1` 1.344, Hard's formula 1.508, uniform 1.703 |
 | net-run/big-r1, 52111434999 | round 1: 400,000 games (seed 20200), 16 epochs, nets br1f / br1s, then arenas big-a1f / big-a1s | queued 12-27 12:53 UTC |
+| laptop arena, seed 77, 300 games | pilot net bm1s (9,600 games of data), `b60/wbm1s` against 5 Hard | **50.3% (44.7-56.0)** |
+| laptop arena, seed 77, 300 games | control, same boards: `nobig` against 5 Hard | 17.0% (13.2-21.7), as before this work |
 
-Next (round 1): `tools/v4/bigrun.ps1 -Name big-r1 -Config <json>` with
+Round 1 as launched (epochs 16): `tools/v4/bigrun.ps1 -Name big-r1 -Config <json>` with
 `{"games":400000,"jobs":20,"seed":20200,"big":1,"p5":0.5,"xfrac":0.3,"ps":0.06,"vps":0.15,"open":0.1,"epochs":10,"variants":[{"name":"br1f","args":"--flat 1"},{"name":"br1s","args":"--flat 0"}],"then":[two arenas big-a1f / big-a1s: js/expert.js:expert:b60/w<net> against tests/hard-2026-12.js:hard*5, 1,200 games, 5 jobs, seed 31]}`.
 Shrink the games if the measured time per game puts a play job over 200 minutes. Round 2: the better net plays (`b60/w<net>`), search values in the target (`--qmix`), then all bars.
 
