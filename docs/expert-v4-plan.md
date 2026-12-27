@@ -199,6 +199,7 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
     The big gain is at other points to win: v4.0's net didn't cover those tables, so it fell back to an old search there. At 10 points v4.1 is about 1 point better than v4.0 and the same against everyone else. Speed, WebKit 393 px on the laptop: p95 147 ms in a game, 186 ms on the speed page.
   - **From now on `b180` in the arena is v4.1; v4.0 = `b180/wv40`** (net saved as `p3work/nets/v40-w.js`). Runs launched before the ship (`v6`, `op2`) use their own branch, where `b180` is still v4.0.
   - **`v6` trained (12-26):** `v6n` and `v6o` gain 0.0036 +-0.0013 and 0.0035 +-0.0011 log loss over v4.1's net on normal mid-game positions (7,935 held-out games), the first proven gain there. Arenas `y1-*` queued.
+  - **RESULT `y1` (12-26, 4,000 games each): flat. Value-net rounds stop here** (flat rule: neither reaches +1.5 over v4.1). vs 3 v4.1 (seed 417): `v6n` 24.2% (22.9-25.6), `v6o` 24.4% (23.1-25.8). vs 3 Hard: 70.1% and 71.2% (v4.1: 70.0%). A proven but tiny gain in judging mid-game positions gave no wins. No fresh-seed run for either. Next: read `y2-*`, audit both results together, then the trained attacker.
   - *Next audit:* after `v6`'s fresh-seed result or the attacker's first result.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
