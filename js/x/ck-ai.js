@@ -287,7 +287,7 @@
   // feats() describes the table as seat p may see it (own hand and cards, for the others only counts). The net was trained on
   // the results of the computer's own games (tools/x/ck-data.cjs, ck-train.cjs): its answer rises with the chance that p wins.
   // turnH() tries whole turns, move after move on copies, and plays the first move of the best one.
-  const H = { W: 4, D: 6, MAX: 40, EPS: 0.004, OFF: 0.03, ACC: 0.02, LEAD: 0.06, MAXOFF: 2, SETUP: 1, S1: 7, S2: 5, ALCH: 0.05 };
+  const H = { W: 4, D: 6, MAX: 40, EPS: 0.004, OFF: 0.03, ACC: 0.02, LEAD: 0.06, MAXOFF: 2, SETUP: 1, S1: 7, S2: 5, ALCH: 0.05, LOOK: 0 };
   const PIP = [0, 0, 1, 2, 3, 4, 5, 0, 5, 4, 3, 2, 1], KIND2 = [7, -1, 5, -1, 6], TK = [7, 5, 6], IDS = Object.keys(WORTH), CARDAT = {}; IDS.forEach((id, i) => { CARDAT[id] = i; });
   const SHIPS = []; for (let n = 0; n <= 7; n++) { const row = []; for (let k = 0; k <= 7; k++) { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c; c = c * (n - i) / (i + 1); } row.push(s / Math.pow(2, n)); } SHIPS.push(row); } // chance of k ships in n rolls
   const Z = { town: new Int8Array(8), city: new Int8Array(8), road: new Int8Array(8), prod: new Float64Array(64), blk: new Float64Array(8), cover: new Int32Array(8), metro: new Int8Array(8), act: new Int8Array(8), ina: new Int8Array(8), ns: new Int8Array(8), n2: new Int8Array(8), n3: new Int8Array(8), vp: new Int16Array(8), port: new Uint8Array(8), wall: new Int8Array(8),
@@ -462,10 +462,13 @@
     return out;
   }
   function planH(g, p, A, inBuild) {
-    const v0 = judgeH(g, p), seen = new Set([keyOf(g)]); let best = { v: v0 }, beam = [{ s: g, v: v0, x: null }], left = H.MAX;
+    const v0 = judgeH(g, p), seen = new Set([keyOf(g)]), all = []; let best = { v: v0 }, beam = [{ s: g, v: v0, x: null }], left = H.MAX;
     for (let d = 0; d < H.D && beam.length && left > 0 && best.v < 40; d++) {
-      const kids = []; for (const b of beam) { if (left-- <= 0) break; for (const x of optionsH(b.s, p, A, inBuild)) { if (x.v > best.v) best = { v: x.v, x: b.x || x, n: d + 1 }; const k = keyOf(x.s); if (seen.has(k)) continue; seen.add(k); kids.push({ s: x.s, v: x.v, x: b.x || x }); } }
+      const kids = []; for (const b of beam) { if (left-- <= 0) break; for (const x of optionsH(b.s, p, A, inBuild)) { if (x.v > best.v) best = { v: x.v, x: b.x || x, n: d + 1 }; const k = keyOf(x.s); if (seen.has(k)) continue; seen.add(k); kids.push({ s: x.s, v: x.v, x: b.x || x }); } } if (H.LOOK) for (const k of kids) if (k.v > best.v - 0.3) all.push(k);
       kids.sort((a, b) => b.v - a.v); beam = kids.slice(0, H.W);
+    }
+    if (H.LOOK && best.v < 40 && all.length) { // the best few once more, over the next roll of the dice
+      all.sort((a, b) => b.v - a.v); let top1 = { w: expect(g, p) + H.EPS, x: null, v: v0 }; for (const k of all.slice(0, H.LOOK)) { const w = expect(k.s, p); if (w > top1.w) top1 = { w, x: k.x, v: Math.max(k.v, v0 + 2 * H.EPS) }; } return { v0, v: top1.v, x: top1.x };
     }
     return { v0, v: best.v, x: best.x || null };
   }
@@ -509,10 +512,17 @@
     const first = !g.vOwner.includes(p), L = E.setupSpots(g).map(v => { const c = put1(g, { t: 'settle', v }); return { m: { t: 'settle', v }, c, s: first ? AI.spotValue(g, v, w, null, 'hard') : Math.max(...roads(c).map(m => { const q = clone(c); q.eOwner[m.e] = p; return at(q); })) }; }).sort((a, b) => b.s - a.s).slice(0, first ? H.S1 : H.S2);
     return top(L, x => finish(put1(x.c, AI._x.hardSetup(x.c, p)))).m;
   }
+  function rolled(g, p, t) { // the position after a roll of t: what everybody gets, or what p gives back on a 7
+    const c = clone(g), P = c.players[p]; if (Array.isArray(P.res)) c.players.forEach(Q => { if (Array.isArray(Q.res) && Q !== P) Q.res = sum(Q.res); });
+    if (t === 7) { if (sum(P.res) > E.handLimit(c, p)) giveH(c, p, sum(P.res) >> 1).forEach((x, r) => { P.res[r] -= x; }); return c; }
+    for (let h = 0; h < c.hexNum.length; h++) if (E.hits(c, h, t) && !E.blocked(c, h)) for (const v of E.geo(c).hexVerts[h]) { const o = c.vOwner[v]; if (o < 0) continue; const y = E.yields(c, h, v); if (o === p) for (let r = 0; r < y.length; r++) P.res[r] += y[r]; else c.players[o].res += sum(y); }
+    return c;
+  }
+  function expect(g, p) { let s = 0; for (let t = 2; t <= 12; t++) s += judgeH(rolled(g, p, t), p) * (t === 7 ? 6 : PIP[t]) / 36; return s; }
   // Alchemy: the roll that helps me most, if it beats an ordinary one by more than the card is worth
   function diceH(g, p) {
     const V = [], c0 = clone(g), D = X(c0); D.hand[p].splice(D.hand[p].indexOf('alchemy'), 1); const draw = (() => { const c = clone(c0); X(c).hand[p].push('mining'); return judgeH(c, p) - judgeH(c0, p); })();
-    let mean = 0; for (let t = 2; t <= 12; t++) { const c = clone(c0); if (t === 7) { const R = c.players[p].res; if (sum(R) > E.handLimit(c, p)) { const out = giveH(c, p, sum(R) >> 1); out.forEach((x, r) => { c.players[p].res[r] -= x; }); } } else for (let h = 0; h < c.hexNum.length; h++) if (E.hits(c, h, t) && !E.blocked(c, h)) for (const v of E.geo(c).hexVerts[h]) { const o = c.vOwner[v]; if (o < 0) continue; const y = E.yields(c, h, v); if (o === p) y.forEach((x, r) => { c.players[p].res[r] += x; }); else c.players[o].res = sum(c.players[o].res) + sum(y); } V[t] = judgeH(c, p); mean += V[t] * (t === 7 ? 6 : PIP[t]) / 36; }
+    let mean = 0; for (let t = 2; t <= 12; t++) { V[t] = judgeH(rolled(c0, p, t), p); mean += V[t] * (t === 7 ? 6 : PIP[t]) / 36; }
     let b = null, bv = -1e9; for (let y = 1; y <= 6; y++) for (let r = 1; r <= 6; r++) { let v = V[y + r]; for (let k = 0; k < 3; k++) { const l = D.lvl[p][k]; if (l > 0 && r <= l + 1) v += draw / 6; } if (v > bv) { bv = v; b = { t: 'ck.alchemy', y, r }; } }
     const loss = judgeH(g, p) - judgeH(c0, p); return bv - mean > loss + H.ALCH ? b : null;
   }
