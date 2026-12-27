@@ -200,9 +200,9 @@ async function game(p, stop, n = 40000) {
   return 'too long';
 }
 
-const b = await pw.webkit.launch({ headless: true });
 for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }], ['laptop', { viewport: { width: 1280, height: 800 } }]]) {
   if (only && only !== n) continue;
+  const b = await pw.webkit.launch({ headless: true }); // a new browser for each size: less memory in use
   const ran = { m: {}, p: {}, c: {} }, add = async p => { const r = await p.evaluate(() => window.__ran); for (const k of ['m', 'p', 'c']) for (const q of Object.keys((r || {})[k] || {})) ran[k][q] = (ran[k][q] || 0) + r[k][q]; };
   const { ctx, p, errs } = await openPage(b, n, opts);
   await p.goto(url); await p.waitForFunction(() => window.__catan);
@@ -240,6 +240,6 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     const M = Object.keys(E.X.mods.ck.moves).map(k => 'ck.' + k), P = Object.keys(E.X.mods.ck.phases).map(k => 'ck.' + k), C = Object.keys(T.DECK).filter(k => !T.POINT.includes(k));
     const miss = M.filter(k => !ran.m[k]).concat(P.filter(k => !ran.p[k]), C.filter(k => !ran.c[k])); check(!miss.length, `${n}: all ${M.length} moves, ${P.length} phases and ${C.length} cards were tapped ${miss}`);
   }
+  await b.close();
 }
-await b.close();
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);
