@@ -287,8 +287,9 @@ test('a computer never uses what it cannot see', () => {
   }
 });
 const ALL = [['s1', [2, 3, 4]], ['s2', [2, 3, 4, 5, 6]], ['s3', [2, 3, 4, 5, 6]], ['s4', [2, 3, 4, 5, 6]], ['s5', [2, 3, 4, 5, 6]]];
-test('whole games of random moves: every move and phase comes up, everything stays in order', () => {
-  const T = {}, P = {}, FEW = [['s1', [3]], ['s2', [2]], ['s3', [4]], ['s4', [3]], ['s5', [2]]]; let k = 0; // EP_ALL=1: every number of players (minutes)
+const T = {}, P = {}, seen = g => { for (const [a, b] of [[T, g.types], [P, g.phases]]) for (const q of Object.keys(b)) a[q] = (a[q] || 0) + b[q]; };
+test('whole games of random moves: everything stays in order', () => {
+  const FEW = [['s1', [3]], ['s2', [2]], ['s3', [4]], ['s4', [3]], ['s5', [2]]]; let k = 0; // EP_ALL=1: every number of players (minutes)
   for (const [sc, N] of process.env.EP_ALL ? ALL : FEW) for (const n of N) {
     const t0 = Date.now();
     const g = K.playRandom({ rules: { x: { ep: { scenario: sc, vp: 1 } } }, n, seed: 50 + k++, maxMoves: 60000, check: st => { check(st); if (st.logN % 37 === 0) blind(st); },
@@ -296,14 +297,16 @@ test('whole games of random moves: every move and phase comes up, everything sta
         const good = L.filter(m => ['ep.land', 'ep.raid', 'ep.trade', 'ep.deliver', 'ep.net', 'ep.nets', 'ep.settler', 'ep.crew', 'ep.chase', 'ep.port', 'ep.sale', 'settle'].includes(m.t)); if (good.length && r() < 0.6) return good[Math.floor(r() * good.length)];
         const s = L.filter(m => m.t === 'ep.step'); if (s.length && r() < 0.8) return s[Math.floor(r() * s.length)]; return null; } });
     if (process.env.EP_LOG) console.log(sc, n, g.moves, 'moves', Date.now() - t0, 'ms');
-    for (const [a, b] of [[T, g.types], [P, g.phases]]) for (const q of Object.keys(b)) a[q] = (a[q] || 0) + b[q];
+    seen(g);
   }
-  for (const m of Object.keys(E.X.mods.ep.moves)) if (!['sale', 'pickup'].includes(m) || process.env.EP_ALL) assert.ok(T['ep.' + m] > 0, 'ep.' + m + ' never played'); for (const f of ['ep.setup', 'ep.move', 'ep.pirate', 'main', 'build', 'trade', 'discard', 'roll']) assert.ok(P[f] > 0, 'phase ' + f);
 });
 test('whole games of the computers, every scenario and number of players, no refused move', () => {
   const times = +process.env.EP_GAMES || 1; let seed = 700;
   for (let i = 0; i < times; i++) for (const [sc, N] of ALL) for (const n of N) {
     const g = K.playComputers({ rules: { x: { ep: { scenario: sc } }, first: i % n }, n, seed: seed++, levels: ['hard', 'medium', 'easy', 'hard', 'medium', 'easy'], check });
-    assert.strictEqual(g.refused, 0, sc + n + ' ' + JSON.stringify(g.lastRefused)); assert.ok(g.st.turns < 400, sc + n + ' took ' + g.st.turns + ' turns'); assert.ok(E.vp(g.st, g.st.winner) >= g.st.rules.vp);
+    seen(g); assert.strictEqual(g.refused, 0, sc + n + ' ' + JSON.stringify(g.lastRefused)); assert.ok(g.st.turns < 400, sc + n + ' took ' + g.st.turns + ' turns'); assert.ok(E.vp(g.st, g.st.winner) >= g.st.rules.vp);
   }
+});
+test('every move and phase came up in those games', () => {
+  for (const m of Object.keys(E.X.mods.ep.moves)) assert.ok(T['ep.' + m] > 0, 'ep.' + m + ' never played'); for (const f of ['ep.setup', 'ep.move', 'ep.pirate', 'main', 'build', 'trade', 'discard', 'roll']) assert.ok(P[f] > 0, 'phase ' + f);
 });
