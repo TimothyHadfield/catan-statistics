@@ -29,8 +29,17 @@ A special building phase, not paired turns: after every `end`, each other seat i
 - Base training data and trained weights are byte-identical between the old and new tools (40 games, 2 epochs).
 - `tests/expert-big.test.js`: forward = the plain formula at 5 and 6 seats, forms, hidden cards, records, look-ahead through the build phase (seen to fail with the phase left out and with "pass" not passing).
 
+- `js/expert-worker.js`: with `big=<version>` in the worker's URL, fetches `expert-net-big-w.js` the first time a 5-6 player table comes up. NOT wired in `js/app.js` / `speed.html` yet (no net to ship).
+
 ## Runs
-(none yet)
+| Run | What | Result |
+|---|---|---|
+| net-run/big-m1, 52107771748 | 9,600 games, 4 jobs, 3 epochs: only to measure the cost and test the pipeline | queued 12-27 12:21 UTC behind lossmap-run/t1 and ck-run/s1 (they hold all 20 slots) |
+| laptop, seed 20100 | 24,000 games, 2 processes: cost and a first look at `--flat 1` against `--flat 0` | playing |
+
+Next (round 1): `tools/v4/bigrun.ps1 -Name big-r1 -Config <json>` with
+`{"games":400000,"jobs":20,"seed":20200,"big":1,"p5":0.5,"xfrac":0.3,"ps":0.06,"vps":0.15,"open":0.1,"epochs":10,"variants":[{"name":"br1f","args":"--flat 1"},{"name":"br1s","args":"--flat 0"}],"then":[two arenas big-a1f / big-a1s: js/expert.js:expert:b60/w<net> against tests/hard-2026-12.js:hard*5, 1,200 games, 5 jobs, seed 31]}`.
+Shrink the games if the measured time per game puts a play job over 200 minutes. Round 2: the better net plays (`b60/w<net>`), search values in the target (`--qmix`), then all bars.
 
 ## Not verified
 - Anything about strength.
