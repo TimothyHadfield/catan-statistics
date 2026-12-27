@@ -186,6 +186,7 @@ const wander = p => p.evaluate(() => {
   const own = all('#panel [data-xdo], .ck-bar [data-xdo], #live [data-xdo]'); if (own.length && Math.random() < .4) return click(any(own), 'own');
   if (g.phase === 'roll') return click(all('#rollBtn')[0], 'roll');
   if (g.phase === 'main' || g.phase === 'build') { const b = all('.builds button').filter(e => e.id !== 'tradeBtn'); return click(any(b), 'build'); }
+  const give = all('#panel [data-xdo^="ckGive"]'); if (give.length && Math.random() < .9) return click(any(give), 'pick'); // else Reset wins nearly every time
   const pb = all('#panel [data-xb], #stopRoads, #cancelDeal'); if (pb.length) return click(any(pb), 'panel');
   return own.length ? click(any(own), 'own') : 'stuck:' + g.phase;
 });
@@ -233,7 +234,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     check(await q.evaluate(w => window.__catan.app.st.logN >= w && !!window.__catan.app.st.x.ck, at), `${n}: game ${i + 1} goes on after a reload`);
     r = await game(q); check(r === 'over', `${n}: game ${i + 1} to the end: ${r}`); await add(q); await q.waitForTimeout(400); await shot(q, `${n}-end${i + 1}.png`); check(!(await overflow(q)), `${n}: no sideways overflow at the end`);
     check(!o.errs.length, `${n}: game ${i + 1} without page errors ${o.errs.slice(0, 3)}`);
-    await q.click('#againBtn'); check(!!(await q.waitForSelector('#startBtn', { timeout: 4000 }).catch(() => null)), `${n}: New game after the end`); await o.ctx.close();
+    if (r === 'over') await q.click('#againBtn'); check(!!(await q.waitForSelector('#startBtn', { timeout: 4000 }).catch(() => null)), `${n}: New game after the end`); await o.ctx.close();
   }
   if (!scene1) {
     const M = Object.keys(E.X.mods.ck.moves).map(k => 'ck.' + k), P = Object.keys(E.X.mods.ck.phases).map(k => 'ck.' + k), C = Object.keys(T.DECK).filter(k => !T.POINT.includes(k));
