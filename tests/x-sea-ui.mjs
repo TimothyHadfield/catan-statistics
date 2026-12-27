@@ -159,6 +159,30 @@ const CASES = {
     const st = find('pirates', 4, s => main(s) && s.x.sea.fleet.lairs[0] > 0 && s.x.sea.fleet.war[0] > 1 && K.lineOf(s, 0).pop() === s.x.sea.fleet.fort[0]), o = await open(size, 'pirates', 4, st); await good(o, 'before the attack'); await shot(o, 'pirates-attack'); check(/End turn attacks your fortress/.test(await text(o.p)), `${size}: the attack is announced`);
     await button(o, 'End'); check((await state(o.p)).log.some(q => q.k === 'sea.attack' && q.p === 0), `${size}: ending the turn attacks`); return o;
   },
+  // ---- what lies over what
+  async devs(size) { // holding all kinds of development cards (one just bought), the whole action box stays above the hand
+    const hold = (st, k) => { const P = st.players[0]; P.dev = k.slice(); P.fresh = [k[0]]; return give(st, [3, 3, 3, 3, 3]); }, base5 = ['K', 'R', 'P', 'M', 'V'];
+    const sail = s => main(s) && K.movable(s, 0).some(e => K.shipEdges(s, 0, e).length) && !s.x.sea.moved;
+    const list = [['shores', hold(find('shores', 4, sail), base5), 'Ship'], ['cloth', hold(find('cloth', 4, sail), base5), 'Ship'], ['tribe', hold(find('tribe', 4, sail), base5), 'Ship'], ['wonders', hold(find('wonders', 4, s => main(s) && s.x.sea.wonder.of[0]), base5)],
+      ['pirates', hold(find('pirates', 4, s => main(s) && s.x.sea.fleet.lairs[0] > 0 && s.x.sea.fleet.war[0] > 1 && K.lineOf(s, 0).pop() === s.x.sea.fleet.fort[0]), ['sea.war', 'R', 'P', 'M', 'V'])],
+      ['shores', hold(find('shores', 4, s => mine(s) && s.phase === 'robber' && legal(s, 'sea.pirate').length > 0), base5), '', 'robber'], ['shores', hold(find('shores', 4, s => s.phase === 'sea.gold' && E.actors(s).includes(0)), base5), '', 'gold']];
+    list.push(['desert', hold(find('desert', 6, s => sail(s) && s.turns > 40), base5), 'Ship']);
+    let last; for (const [sc, st, tapOn, what] of list) {
+      if (last) await last.ctx.close(); const o = last = await open(size, sc, st.n, st); if (tapOn) await button(o, tapOn); await o.p.waitForTimeout(150); const f = await fits(o.p), n = await o.p.$$eval('#mine [data-dev]', L => L.length);
+      check(n === 5 && f.box <= f.top && !f.side, `${size}: ${sc} ${what || tapOn || 'turn'} with ${n} development cards: action box ends at ${f.box}, the hand starts at ${f.top}`); await shot(o, `devs-${sc}${what ? '-' + what : ''}`);
+    }
+    return last;
+  },
+  async tags(size) { // a player's tag never lies on somebody's Longest road / Largest army
+    let last; for (const sc of ['tribe', 'wonders']) { const pos = find(sc, 4, s => main(s) && s.turns > 20); for (const p of [1, 2, 3]) for (const both of [false, true]) {
+      if (last) await last.ctx.close(); const st = structuredClone(pos), Q = st.x.sea;
+      for (let i = 0; i < 4; i++) if (Q.tribe) Q.tribe.vp[i] = 2; else { Q.got[i] = [90]; Q.wonder.of[i] = Object.keys(K.WONDERS)[i]; }
+      st.longest = { p, len: 9 }; st.army = { p: both ? p : -1, size: both ? 3 : 0 }; const o = last = await open(size, sc, 4, st);
+      const r = await o.p.evaluate(() => { const box = q => q.getBoundingClientRect(), T = [...document.querySelectorAll('.seats .sea-seat')], A = [...document.querySelectorAll('.seats .aw')].filter(q => box(q).width), on = []; T.forEach((t, i) => A.forEach(a => { const x = box(t), y = box(a); if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom) on.push(i); })); return { tags: T.length, awards: A.length, on: on.length }; });
+      check(r.tags === 3 && r.awards === (both ? 2 : 1) && !r.on, `${size}: ${sc}, player ${p} holds ${both ? 'both awards' : 'the longest road'}: ${JSON.stringify(r)}`); if (p === 3) await shot(o, `tags-${sc}-${both ? 2 : 1}`);
+    } }
+    return last;
+  },
   async fleetgold(size) { const st = find('pirates', 3, s => s.phase === 'sea.gold' && E.actors(s).includes(0)), o = await open(size, 'pirates', 3, st); await good(o, 'a card for beating the pirates'); await shot(o, 'pirates-won'); await button(o, 'Wheat'); check((await state(o.p)).players[0].res[3] === st.players[0].res[3] + 1, `${size}: the card picked`); return o; },
 };
 

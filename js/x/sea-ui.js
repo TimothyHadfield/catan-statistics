@@ -78,7 +78,7 @@
     const g = c.g, Q = X(g), S = K().SC[scen(g)], U = T.U; if (!Q.each || (S.home && (c.seat < 0 || g.phase === 'setup'))) return '';
     const done = c.seat < 0 ? [1] : Q.home[c.seat].concat(Q.got[c.seat]), top = {};
     Q.region.forEach((r, h) => { if (r > 0 && !done.includes(r) && (!(r in top) || T.hexAt(h)[1] < T.hexAt(top[r])[1])) top[r] = h; });
-    return Object.values(top).map(h => { const [x, y] = T.hexAt(h); return at(x, y - .69 * U, `<rect x="${-.36 * U}" y="${-.19 * U}" width="${.72 * U}" height="${.38 * U}" rx="${.19 * U}" fill="#1d1405" stroke="${GOLD}" stroke-width="1.6"/>${word('+' + Q.each, .34 * U, .12 * U, GOLD)}`, 'class="sea-flag"'); }).join('');
+    return Object.values(top).map(h => { const [x, y] = T.hexAt(h); return at(x, y - .6 * U, `<rect x="${-.36 * U}" y="${-.19 * U}" width="${.72 * U}" height="${.38 * U}" rx="${.19 * U}" fill="#1d1405" stroke="${GOLD}" stroke-width="1.6"/>${word('+' + Q.each, .34 * U, .12 * U, GOLD)}`, 'class="sea-flag"'); }).join('');
   }
   const portToken = (T, type) => { const r = NAME.indexOf(type), U = T.U; return `<circle r="${f1(.29 * U)}" fill="#f6ecd2" stroke="${r >= 0 ? ART.RES_COL[r] : '#6b4a2b'}" stroke-width="2.6"/>${r >= 0 ? `<svg x="${f1(-.19 * U)}" y="${f1(-.19 * U)}" width="${f1(.38 * U)}" height="${f1(.38 * U)}" viewBox="0 0 20 20">${T.resIcon(r).replace(/^[^]*?<svg[^>]*>|<\/svg>[^]*$/g, '')}</svg>` : word('3:1', .27 * U, .1 * U, INK)}`; };
   // Lost tribe: what still lies on the edges of the small islands
@@ -235,8 +235,13 @@
     return out;
   }
   const tag = (L, where) => (L.length ? `<div class="sea-seat" style="position:absolute;right:6px;${where};z-index:1;display:flex;gap:6px;align-items:center;height:16px;padding:0 6px;border-radius:8px;background:#1d1405;box-shadow:0 0 0 1px ${GOLD};color:${GOLD};font-size:11px;font-weight:700;white-space:nowrap">${L.map(([title, html]) => `<span title="${title}" style="display:inline-flex;align-items:center;gap:2px">${html}</span>`).join('')}</div>` : '');
-  // under my own hand: my tag, on the upper edge. Great works has a line more in the action box, so its board is a little lower on a phone
-  const mineOf = c => `<style>#mine{position:relative}${X(c.g).wonder ? '@media(max-width:899px){body.at-table .board-wrap.board-wrap{max-height:304px}}' : ''}</style>${tag(wonOf(c.g, c.seat), 'top:-10px')}`;
+  // under my own hand: my tag, on the upper edge. On a phone the board gives way to the action box: Great works has a line more there,
+  // and development cards make the hand higher. On a laptop the players' cards lie under each other: their tag goes to the left, away
+  // from the next card's Longest road / Largest army (both together take the whole width, so that card moves down)
+  const mineOf = c => { const W = X(c.g).wonder, low = (sel, px) => `${sel} .board-wrap.board-wrap{max-height:max(200px,calc(100dvh - ${px}px))}`;
+    return `<style>#mine{position:relative}
+      @media(max-width:899px) and (min-height:501px){${W ? low('body.at-table', 355) : ''}${low('body.at-table:has(#mine .devs)', W ? 369 : 344)}}
+      @media(min-width:900px) and (min-height:501px){body.at-table .seats .sea-seat{right:auto!important;bottom:-14px!important;left:6px}body.at-table .seats .opp:has(.sea-seat)+.opp:has(.aw+.aw){margin-top:14px}}</style>${tag(wonOf(c.g, c.seat), 'top:-10px')}`; };
 
   // ------------------------------------------------------------ log lines, sounds
   const tileName = e => (e.res >= 0 ? NAME[e.res] : e.res === E.TILE.GOLD ? 'gold' : e.res === E.TILE.SEA ? 'open sea' : 'a desert');
