@@ -36,7 +36,8 @@ A special building phase, not paired turns: after every `end`, each other seat i
 |---|---|---|
 | net-run/big-m1, 52107771748 | 9,600 games, 4 jobs, 3 epochs: only to measure the cost and test the pipeline | 7-10 games a second per process (400,000 games = about 15 min on 20 jobs). Held-out mid-game log-loss: `--flat 0` 1.314, `--flat 1` 1.344, Hard's formula 1.508, uniform 1.703 |
 | net-run/big-r1, 52111434999 | round 1: 400,000 games (seed 20200), 16 epochs, nets br1f / br1s | 2,143,092 records. Held-out mid-game log-loss: **br1s (`--flat 0`) 1.255**, br1f (`--flat 1`) 1.275 (overfits after epoch 5), Hard's formula 1.510; br1s minus formula -0.255 ± 0.005. After the setup: 1.553 / 1.567, formula 1.675, uniform 1.700. The prediction half of the pilot stop rule is passed |
-| arenas big-a1s 52118042331, big-a1f 52118040139 | 1,200 games each, 6 players, `b60/w<net>` against 5 Hard, seed 31 | queued 12-27 13:48 UTC behind other runs |
+| arenas big-a1s 52118042331, big-a1f 52118040139 | 1,200 games each, 6 players, `b60/w<net>` against 5 Hard, seed 31 | **br1s 61.4% (58.6-64.1)**, br1f 59.2% (56.4-61.9). br1s plays round 2 (better held-out loss, simpler; the gap in wins is within noise) |
+| net-run/big-r2 | round 2: 40,000 games by `b60/wbr1s` (82% of seats), Hard and two bots, seed 30300, ps 0.3; cost measured on the laptop at 9 s a game (12 games). Nets br2a (from scratch on both rounds) and br2b (goes on from br1s, 30% of the old data), both `--qmix 0.3`. Then big-a2a / big-a2b: 1 new against 5 br1s, 2,400 games, seed 32 (even = 16.7%) | started 12-27 |
 | laptop arena, seed 77, 300 games | pilot net bm1s (9,600 games of data), `b60/wbm1s` against 5 Hard | **50.3% (44.7-56.0)** |
 | laptop arena, seed 77, 300 games | control, same boards: `nobig` against 5 Hard | 17.0% (13.2-21.7), as before this work |
 
