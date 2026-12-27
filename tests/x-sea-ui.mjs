@@ -33,6 +33,7 @@ const SIZE = { phone: { ...pw.devices['iPhone 15'], viewport: { width: 393, heig
 async function open(size, sc, n, st, speed = 'test', more) {
   const ctx = await b.newContext(SIZE[size]), errs = [];
   await ctx.addInitScript(s => { if (sessionStorage.s) return; sessionStorage.s = 1; localStorage.setItem('catan.settings', JSON.stringify({ speed: s.speed, x: { on: { sea: true }, opt: { sea: Object.assign({ scenario: s.sc }, s.more) } }, n: s.n, seats: ['human', 'medium', 'medium', 'medium', 'medium', 'medium'] })); if (s.st) localStorage.setItem('catan.game', JSON.stringify(s.st)); }, { sc, n, st, speed, more });
+  if (process.env.NO_HOOK) await ctx.route('**/sea-ui.js*', async r => { const f = await r.fetch(); await r.fulfill({ response: f, body: (await f.text()).replace('mine: mineOf, noTown,', 'mine: mineOf,') }); }); // proof that the odds case can fail
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(base.replace(/\/?$/, '/') + '?x=all#play'); await p.waitForFunction(() => window.CatanEngine && window.CatanEngine.X.uis.sea); await p.waitForTimeout(st ? 700 : 300);
   return { ctx, p, errs, size };
@@ -119,13 +120,16 @@ const CASES = {
     const st = find('tribe', 4, s => s.phase === 'sea.port' && mine(s)); st.x.sea.tribe.held[0] = ['wheat', 'any']; const o = await open(size, 'tribe', 4, st), e = K.portSpots(st, 0)[0]; await good(o, 'placing a harbour'); await shot(o, 'tribe-port');
     await button(o, '3:1'); await tapAt(o, 'e', e); check((await state(o.p)).ports.some(q => q.e === e && q.type === 'any'), `${size}: the harbour picked goes to the coast tapped`); return o;
   },
-  async odds(size) { // no odds number on a corner where the map never allows a town
-    for (const sc of ['tribe', 'cloth', 'pirates']) {
-      const st = find(sc, 4, s => s.phase === 'setup' && s.sub === 'settle' && mine(s)), o = await open(size, sc, 4, st), G = E.geo(st), no = G.V.map((_, v) => v).filter(v => E.landCorner(st, v) && !SC[sc].town(st, 0, v, false) && ![1, 2, 3].some(p => SC[sc].town(st, p, v, false)));
-      const got = await o.p.evaluate(() => [...document.querySelectorAll('#board svg text, #live text, svg text')].filter(t => /^\d+$/.test(t.textContent.trim())).map(t => { const m = t.getScreenCTM(), b = t.getBBox(), L = document.querySelector('#live').getScreenCTM().inverse(), q = new DOMPoint(b.x + b.width / 2, b.y + b.height / 2).matrixTransform(m).matrixTransform(L); return [q.x / 40, q.y / 40]; }));
-      const wrong = no.filter(v => got.some(q => Math.hypot(q[0] - G.V[v].x, q[1] - G.V[v].y) < 0.12)), right = G.V.filter((_, v) => E.landCorner(st, v) && !no.includes(v)).filter(k => got.some(q => Math.hypot(q[0] - k.x, q[1] - k.y) < 0.12)).length;
-      check(no.length > 0 && !wrong.length && right > 10, `${size}: ${sc}, ${no.length} corners without a town, odds on ${wrong.length} of them and on ${right} others`); await shot(o, 'odds-' + sc); if (sc !== 'pirates') await o.ctx.close(); else return o;
+  async odds(size) { // no odds number on a corner where the map never allows a town: in the game and before Start
+    const read = o => o.p.evaluate(() => { const L = document.querySelector('#live').getScreenCTM().inverse(); return [...document.querySelectorAll('.odds-p')].map(t => { const c = t.querySelector('circle').getBoundingClientRect(), q = new DOMPoint(c.left + c.width / 2, c.top + c.height / 2).matrixTransform(L); return [q.x / 40, q.y / 40]; }); });
+    let last; for (const sc of ['tribe', 'cloth', 'pirates']) {
+      const st = find(sc, 4, s => main(s) && s.turns < 9), G = E.geo(st), no = G.V.map((_, v) => v).filter(v => E.landCorner(st, v) && !(st.x.sea.fleet && st.x.sea.fleet.land.includes(v)) && ![0, 1, 2, 3].some(p => SC[sc].town(st, p, v, false)));
+      for (const how of ['game', 'before Start']) {
+        const o = await open(size, sc, 4, how === 'game' ? st : null); await o.p.waitForTimeout(300); const got = await read(o), at = v => got.some(q => Math.hypot(q[0] - G.V[v].x, q[1] - G.V[v].y) < 0.12), wrong = no.filter(at).length;
+        check(no.length > 0 && !wrong && got.length > 3, `${size}: ${sc}, ${how}: ${got.length} odds, ${wrong} of them on the ${no.length} corners without a town`); await shot(o, `odds-${sc}-${how === 'game' ? 'game' : 'start'}`); if (last) await last.ctx.close(); last = o;
+      }
     }
+    return last;
   },
   // ---- cloth trade
   async cloth(size) {
