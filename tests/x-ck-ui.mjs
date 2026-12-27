@@ -63,7 +63,7 @@ const SCENES = [
   ['wall', setup(() => {}), [btn('Wall'), any('v', true)], g => !!last(g, 'ck.wall') && T.wallsOf(g, 0) === 1],
   ['improve', setup(st => { st.x.ck.lvl[0] = [1, 0, 2]; }), [xdo('ckImprove'), xdo('ckDoImp:0')], g => g.x.ck.lvl[0][0] === 2],
   ['metropolis, choosing the city', setup(st => { st.x.ck.lvl[0] = [1, 3, 2]; st.x.ck.metro = [null, null, null]; }), [xdo('ckImprove'), xdo('ckDoImp:1'), any('v', true)], g => g.x.ck.metro[1] && g.x.ck.metro[1].p === 0],
-  ['loaded dice', setup(st => { card(st, 0, 'alchemy'); st.phase = 'roll'; st.dice = null; }), [xdo('ckPlay:alchemy'), xdo('ckDie:y3'), xdo('ckDie:r6'), xdo('ckSet'), { sel: '#rollBtn' }], g => { const e = last(g, 'roll'); return !!e && e.d.join() === '3,6'; }],
+  ['loaded dice', setup(st => { card(st, 0, 'alchemy'); st.phase = 'roll'; st.dice = null; }), [xdo('ckPlay:alchemy'), xdo('ckDie:y3'), xdo('ckDie:r6'), xdo('ckSet'), { sel: '#rollBtn' }, { sum: 1 }], g => { const e = last(g, 'roll'); return !!e && e.d.join() === '3,6'; }],
   cardScene('crane', st => { st.x.ck.lvl[0] = [1, 3, 2]; st.x.ck.metro = [null, null, null]; }, [xdo('ckDoImp:1:crane'), any('v', true)]),
   cardScene('engineering', null, [any('v', true)]),
   cardScene('invention', null, [any('h'), any('h')]),
@@ -144,6 +144,10 @@ async function step(p, s, name) {
   if (s.sel) return press(p, p.locator(s.sel).first());
   if (s.btn) return press(p, p.locator('#panel button', { hasText: s.btn }).first());
   if (s.undo) return p.click('#backBtn');
+  if (s.sum) { // three dice and the total fit in the box of the roll
+    const o = await p.waitForFunction(() => { const b = document.querySelector('#diceFx:not([hidden])'), t = b && b.querySelector('.dfx-sum'); return t && { over: Math.round(t.getBoundingClientRect().right - b.getBoundingClientRect().right) }; }, null, { timeout: 4000 }).then(h => h.jsonValue());
+    if (o.over > 0) throw new Error(`the total is ${o.over} px outside its box`); return undefined;
+  }
   if (s.close) return p.click('#sheet [data-close]');
   if (s.see) { const t = await p.innerText('#sheet'); if (!s.see.test(t)) throw new Error('the sheet says ' + t.slice(0, 80)); return undefined; }
   if (s.knight != null) { const q = await p.evaluate(i => { const v = window.CatanEngine.X.mods.ck.tools.knightsOf(window.__catan.app.st, 0)[i].v, r = document.querySelector(`[data-xdo="ckKnight:${v}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, s.knight); return point(p, q.x, q.y); }
@@ -164,7 +168,8 @@ async function openPage(b, n, opts, extra) {
 }
 const url = base.replace(/\/?$/, '/') + '?x=all#play';
 async function load(p, st) {
-  const s = JSON.stringify(st); await p.evaluate(s => localStorage.setItem('catan.game', s), s); await p.reload();
+  const s = JSON.stringify(st); await p.goto(base.replace(/\/?$/, '/') + 'css/style.css'); // away first: the old game's computers would save over it
+  await p.evaluate(s => localStorage.setItem('catan.game', s), s); await p.goto(url);
   await p.waitForFunction(() => window.__catan && window.__catan.app.st && window.__catan.E.__hook && document.querySelector('.ck-bar'), null, { timeout: 15000 });
   await p.evaluate(s => { window.__start = s; }, s);
 }
@@ -221,6 +226,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   if (!scene1 || scene1 === 'games') for (let i = 0; i < 2; i++) { // whole games, from the New game button, 4 and then 6 players
     const o = await openPage(b, n, opts, { n: i ? 6 : 4 }); const q = o.p; await q.goto(url); await q.waitForSelector('#startBtn'); await q.waitForFunction(() => window.CatanEngine.X.uis.ck);
     await q.waitForTimeout(200); check(/Knights and Raiders/.test(await q.innerText('#panel')), `${n}: the new game names the expansion`); if (!i) await shot(q, `${n}-new.png`);
+    if (!i) { await q.click('[data-why="game"]'); await q.waitForTimeout(300); const t = await q.innerText('#sheet'); check(/Event die/.test(t) && /Turncoat/.test(t) && !/undefined|\[object/.test(t), `${n}: How to play explains it`); await shot(q, `${n}-rules.png`); await q.click('#sheet [data-close]'); await q.waitForTimeout(300); }
     await q.click('#startBtn'); await q.waitForFunction(() => window.__catan.app.st);
     let r = await game(q, s => s[1] >= 12 && s[2] === 'main' && s[3]); check(r === 'stopped', `${n}: game ${i + 1}, first part: ${r}`); await shot(q, `${n}-game${i + 1}.png`); check(!(await overflow(q)), `${n}: no sideways overflow in play`);
     await add(q); const at = await q.evaluate(() => JSON.parse(localStorage.getItem('catan.game')).logN); await q.reload(); await q.waitForFunction(() => window.__catan && window.__catan.app.st && window.__catan.E.__hook);

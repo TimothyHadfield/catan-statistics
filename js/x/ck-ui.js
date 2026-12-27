@@ -69,7 +69,7 @@
 .seats.many .ck-seat { gap: 3px; font-size: 11px; } .seats.many .ck-seat .ck-bars { width: 22px; } .seats.many .ck-seat .ck-i { width: 10px; height: 10px; }
 .tbl-die.yellow { --die: #eebc3d; --pip: #2a1d05; }
 .ck-die { width: var(--die-size); height: var(--die-size); border-radius: 18%; display: grid; place-items: center; flex: none; background: #232838; border: 1px solid currentColor; box-shadow: 0 2px 4px rgba(0,0,0,.45); } .ck-die .ck-i { width: 72%; height: 72%; }
-.ck-x { margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.3; } .ck-x .grow { flex: 1; min-width: 8em; }
+.ck-x { margin: 5px 0 -4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.3; } .ck-x .grow { flex: 1; min-width: 8em; }
 .ck-x .btn, .ck-row .btn { min-height: 42px; } .ck-row { display: flex; align-items: center; gap: 8px; padding: 6px 0 6px 9px; border-left: 4px solid var(--k); margin-bottom: 6px; background: rgba(255,255,255,.03); border-radius: 6px; } .ck-row .grow { flex: 1; min-width: 0; line-height: 1.3; }
 .ck-imp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ck-col { border: 1px solid var(--line); border-top: 4px solid var(--k); border-radius: 10px; padding: 7px 6px; display: flex; flex-direction: column; gap: 5px; text-align: center; font-size: 12px; line-height: 1.25; }
 .ck-col .n { font-weight: 750; font-size: 14px; display: flex; gap: 4px; align-items: center; justify-content: center; color: var(--k); } .ck-lv { display: flex; gap: 3px; justify-content: center; } .ck-lv i { width: 13px; height: 8px; border-radius: 2px; background: #39405a; } .ck-lv i.on { background: var(--k); }
@@ -77,13 +77,14 @@
 .ck-red { display: inline-flex; gap: 2px; } .ck-red i { width: 15px; height: 15px; border-radius: 3px; background: #c8262f; color: #fff; font: 700 10px/15px system-ui, sans-serif; text-align: center; } .ck-red i.no { opacity: .25; }
 .ck-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .ck-kinds.k3 { grid-template-columns: repeat(3, 1fr); } .ck-kinds.k5 { grid-template-columns: repeat(5, 1fr); } .ck-kinds .btn { min-height: 48px; padding: 4px; flex-direction: column; gap: 1px; font-size: 12px; } .ck-kinds .ri { width: 22px; height: 22px; }
 .ck-pick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .ck-pick .btn { min-width: 48px; min-height: 44px; padding: 3px 8px; } .ck-pick .ri { width: 21px; height: 21px; }
-.ck-give { display: flex; gap: 4px; margin-top: 6px; } .ck-give .btn { flex: 1 1 0; max-width: 72px; min-width: 0; min-height: 46px; padding: 2px 0; flex-direction: column; gap: 1px; position: relative; font-size: 13px; line-height: 1; } .ck-give .ri { width: 22px; height: 22px; } .ck-give em { position: absolute; top: 2px; right: 3px; font-style: normal; font-weight: 800; color: #ffb0a4; font-size: 12px; }
+.ck-give { display: flex; gap: 4px; margin-top: 2px; } .ck-give .btn { flex: 1 1 0; max-width: 72px; min-width: 0; min-height: 46px; padding: 2px 0; flex-direction: column; gap: 1px; position: relative; font-size: 13px; line-height: 1; } .ck-give .ri { width: 22px; height: 22px; } .ck-give em { position: absolute; top: 2px; right: 3px; font-style: normal; font-weight: 800; color: #ffb0a4; font-size: 12px; }
 .ck-dice { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 4px 0 10px; } .ck-dice .btn { padding: 0; min-height: 46px; font-size: 18px; font-weight: 800; } .ck-dice.y .btn.on { background: #eebc3d; color: #2a1d05; } .ck-dice.r .btn.on { background: #c8262f; color: #fff; }
 .ck-tab { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .ck-tab th { font-size: 11px; color: var(--muted); font-weight: 600; } .ck-tab th, .ck-tab td { padding: 5px 3px; text-align: center; border-bottom: 1px solid var(--line); } .ck-tab td:first-child, .ck-tab th:first-child { text-align: left; } .ck-tab .ck-bars { width: 46px; display: inline-block; vertical-align: middle; } .ck-tab .pc { display: inline-block; margin-right: 5px; } .ck-tab .no { color: #ff9d8a; font-weight: 700; }
 .ck-news { position: fixed; z-index: 35; pointer-events: none; background: rgba(15,17,23,.97); border: 2px solid var(--k); border-radius: 12px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; line-height: 1.3; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.55); transition: opacity .3s; } .ck-news .ck-i { width: 30px; height: 30px; color: var(--k); } .ck-news b { font-size: 16px; }
-#board .ck-kn { cursor: pointer; }
+#board .ck-kn { cursor: pointer; } body:has(.ck-seat) .hv.zero { display: none; }
 .ck-sel { fill: none; stroke: #fff; stroke-width: 2; }
 @media (max-width: 899px) { body.at-table:not(.game-over):has(.ck-bar) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 346px); } .bld-btn .cost { gap: 1px; } }
+@media (min-width: 900px) { .dfx-dice:has(.ck-die) { --die-size: 60px; gap: 12px; } }
 @media (min-width: 900px) and (min-height: 501px) { .ck-bar { justify-content: flex-end; } .ck-ship { flex: 0 1 230px; } .ck-tr { width: 120px; } .ck-cards { width: 66px; } .ck-seat { gap: 11px; padding-top: 5px; font-size: 14px; } .ck-seat .ck-bars { width: 44px; height: 16px; } .ck-seat .ck-i { width: 14px; height: 14px; } .ck-news { flex-direction: column; text-align: center; } }`;
   if (typeof document !== 'undefined' && !document.getElementById('ckCss')) { const s = document.createElement('style'); s.id = 'ckCss'; s.textContent = CSS; document.head.appendChild(s); }
 
@@ -328,10 +329,11 @@
 
   // ------------------------------------------------------------ log lines and news
   function attackText(g, a, me) { // [what happened, what came of it]
-    const nm = p => (p === me ? 'you' : g.players[p].name), Nm = p => (p === me ? 'You' : g.players[p].name), won = `Knights ${a.def} held off raiders ${a.barb}.`;
-    if (a.win) return [won, a.hero >= 0 ? `${Nm(a.hero)} fought hardest: 1 point.` : a.tied.length ? `${a.tied.map(nm).join(' and ')} fought hardest: a card each.` : ''];
+    const Nm = p => (p === me ? 'You' : g.players[p].name), won = `Knights ${a.def} held off raiders ${a.barb}.`;
+    const list = L => { const N = L.slice().sort((p, q) => (q === me) - (p === me)).map(Nm); return N.length > 1 ? N.slice(0, -1).join(', ') + ' and ' + N[N.length - 1] : N[0]; }; // you first
+    if (a.win) return [won, a.hero >= 0 ? `${Nm(a.hero)} fought hardest: 1 point.` : a.tied.length ? `${list(a.tied)} fought hardest: a card each.` : ''];
     const lost = [...new Set((a.lost || []).map(q => q.p))];
-    return [`Raiders ${a.barb} beat knights ${a.def}.`, lost.length ? `${lost.map((p, i) => (i ? nm(p) : Nm(p))).join(' and ')} lost a city.` : ''];
+    return [`Raiders ${a.barb} beat knights ${a.def}.`, lost.length ? `${list(lost)} lost a city.` : ''];
   }
   const own = (g, e, k) => ((X(g).me && X(g).me.notes) || []).find(q => q.n === e.n && (!k || q.k === k));
   function describe(g, e, me, who) {
@@ -382,7 +384,7 @@
     switch (e.k) {
       case 'ck.event': if (e.f === 'ship') T.FX.play('splash'); break;
       case 'ck.attack': T.FX.play(e.win ? 'capture' : 'explosion'); news(c, X(g).last || e); break;
-      case 'ck.fall': T.mark('v', e.v); if (!other) say('The raiders took your city'); break;
+      case 'ck.fall': T.mark('v', e.v); break; // the news above already says whose city it was
       case 'ck.draw': case 'ck.point': if (!other) { T.FX.play('cardFlip'); say(line()); } break;
       case 'ck.metro': T.FX.play('ding'); say(line()); T.mark('v', e.v); break;
       case 'ck.improve': T.FX.play('chip'); break;
