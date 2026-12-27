@@ -355,7 +355,7 @@
   E.X.ui('ep', {
     goods: { gold: { name: 'gold', icon: I.gold } }, tiles, defs: DEFS, under, over, taps, buttons, panel, waiting, seat, mine, describe, fx, rules, actions,
     extra: c => (c.g.phase === 'main' || c.g.phase === 'build' ? `<i class="ep-on${c.g.phase === 'main' && mineShips(c).length ? ' ep-ready' : ''}" hidden></i>` : ''), // ready: Sail is the next step, not End
-    seatOff: ['dev', 'knights', 'road'], off: ['board', 'friendly'], pace: { 'ep.step': 330, 'ep.found': 1000, 'ep.lair': 1600, 'ep.nets': 900, 'ep.chase': 900, 'ep.raid': 700, 'ep.deliver': 800, 'ep.trade': 800, 'ep.land': 800 },
+    cityName: ['port town', 'port towns'], seatOff: ['dev', 'knights', 'road'], off: ['board', 'friendly'], pace: { 'ep.step': 330, 'ep.found': 1000, 'ep.lair': 1600, 'ep.nets': 900, 'ep.chase': 900, 'ep.raid': 700, 'ep.deliver': 800, 'ep.trade': 800, 'ep.land': 800 },
     vp: o => (A.SCEN[o.scenario] || A.SCEN.s1).goal,
     options: [{ id: 'scenario', label: 'Map', sub: SC.s1[1], def: 's1', values: Object.keys(SC).map(k => [k, SC[k][0]]), show(n, o) { this.sub = (SC[o.scenario] || SC.s1)[1]; return true; } }], // the line under it follows the choice
   });
