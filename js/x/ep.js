@@ -50,6 +50,7 @@
     { port: [4, 5, 3], town: [5, 1, 3], road: [6, 0, 2], ship: [4, 5, 2] },
   ];
   const START_GOLD = { 2: [5, 2], 3: [0, 6, 6], 4: [2, 2, 6, 7] }; // by players, in turn order: evens out who wins (measured over computer games)
+  const LATE_GOLD = { s2: { 2: [0, 2] }, s3: { 2: [0, 2] }, s4: { 2: [0, 6], 3: [0, 2, 2] } }; // on top of the usual 2, in turn order: whoever starts won too often
   const START_SEAT = { 2: [0, 1, 2, 3], 3: [1, 0, 2, 3], 4: [0, 1, 2, 3] }; // which start goes to the first, second... player of the round (the rest: the seat nobody plays)
   const scenOf = o => (SCEN[o && o.scenario] ? o.scenario : 's1');
   const MAPS = {}; // the rows as the core's map, letters half a tile wide
@@ -407,6 +408,11 @@
     });
   }
 
+  function lateGold(st) { // two or three players: a little more gold for those who don't start (see LATE_GOLD)
+    const T = LATE_GOLD[st.rules.x.ep.scenario], seats = st.players.filter(P => P.kind !== 'none').length, L = T && T[seats];
+    if (L) L.forEach((n, i) => gold(st, ((st.x.first || 0) + i) % seats, n));
+  }
+
   // ------------------------------------------------------------ the plug
   const NO = 'Not in this mode', solo = { city: NO, buy: NO, play: NO };
   E.X.add('ep', {
@@ -463,7 +469,7 @@
         R.vp = Number.isInteger(o.vp) ? Math.max(goal - 2, Math.min(goal + 3, o.vp)) : goal; R.maxTurns = 900; delete R.friendly;
         if (n === 2 || (o.scenario === 's1' && n === 3)) seats.push({ name: 'Neutral', kind: 'none' }); // its towns only stand in the way
       },
-      setup(st) { if (st.rules.x.ep.scenario === 's1') fixedStart(st); else E.ask(st, 'ep.setup', { steps: setupSteps(st), i: 0, town: {} }); },
+      setup(st) { if (st.rules.x.ep.scenario === 's1') return fixedStart(st); lateGold(st); E.ask(st, 'ep.setup', { steps: setupSteps(st), i: 0, town: {} }); },
       turnStart(st) { const D = X(st); D.buys = D.sales = 0; D.cur = null; D.fishRolled = false; D.fishDie = 0; for (const s of D.ships) { s.used = 0; s.boost = s.toll = s.tried = s.done = false; } },
       produced(st, t, got) { // cleared gold fields pay 2 gold a building; whoever got no card gets 1 gold
         const pays = st.players.map(() => 0), O = st.vOwner;
@@ -490,7 +496,7 @@
   });
 
   // for the computer player, the page and the tests
-  const api = { SCEN, BOARDS, TRACK, LABEL, START, START_GOLD, START_SEAT, FIELD, SHOAL, VILLAGE, GUILD, tab, mapOf, tileAt, coastal, shutAt, fits, range, leader, friends, unknown, shipsAt, portsOf, dockAt, prey, pirateTiles, tolled, docked, places };
+  const api = { SCEN, BOARDS, TRACK, LABEL, START, START_GOLD, LATE_GOLD, START_SEAT, FIELD, SHOAL, VILLAGE, GUILD, tab, mapOf, tileAt, coastal, shutAt, fits, range, leader, friends, unknown, shipsAt, portsOf, dockAt, prey, pirateTiles, tolled, docked, places };
   E.X.mods.ep.api = api;
   if (node) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

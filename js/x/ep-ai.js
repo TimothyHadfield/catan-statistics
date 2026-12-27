@@ -10,9 +10,7 @@
   const { pips, sum } = E, PT = 8;
   // what things are worth: Easy and Medium use BASE, Hard its tuned values
   const BASE = { EXPL: 4.2, LOADED: 6.6, SHIP1: 5.6, SHIP2: 3.8, SETL: 7.6, PORT: 1, FAR: 1.5, SOON: 0.42, SAVE: 2, WORTH: 0.22, CREW: 1, OFFERS: 2, HOME: 3.4, ROAD: 0.72, YES: 0.2, RAID: 0.85, FISH: 0.8, SPICE: 0.75, LEAD: 1 };
-  const HARD = Object.assign({}, BASE, { SHIP1: 7, SHIP2: 6, ROAD: 0.6 });
-  if (node && process.env.EP_X) Object.assign(HARD, JSON.parse(process.env.EP_X)); // tuning only
-  const X = st => st.x.ep;
+  const HARD = Object.assign({}, BASE, { SHIP1: 7, SHIP2: 6, ROAD: 0.6 });  const X = st => st.x.ep;
   const legalOf = (st, p, name) => E.X.mods.ep.moves[name].list(st, p).map(a => Object.assign({}, a, { t: 'ep.' + name }));
 
   // ------------------------------------------------------------ what the table looks like from seat p

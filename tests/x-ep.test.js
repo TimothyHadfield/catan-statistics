@@ -85,11 +85,15 @@ test('every board: tiles, regions, numbers, harbour corners, and all of it can b
   }
   const s3 = Object.entries(X(K.start({ rules: { x: { ep: { scenario: 's3' } } }, n: 4, seed: 5 })).secret.tiles).map(e => e[1]).filter(t => t.c === SHOAL).map(t => t.num).sort(); assert.strictEqual(s3.length, 5); assert.deepStrictEqual(s3.slice(2), [4, 5, 6]);
 });
+const EDGES = { 2: [138, 149], 3: [149, 138, 140], 4: [138, 149, 140, 147] }; // where the first ships lie
 test('First Crossing starts as written, unused seats leave neutral towns', () => {
   for (const n of [2, 3, 4]) {
     const st = K.start({ rules: { x: { ep: { scenario: 's1' } } }, n, seed: 2 }), D = X(st), g = E.geo(st); check(st);
     assert.strictEqual(st.phase, 'roll'); assert.strictEqual(st.rules.vp, 8); assert.strictEqual(st.n, n < 4 ? n + 1 : 4); assert.strictEqual(D.ships.length, n);
     for (let p = 0; p < n; p++) { assert.strictEqual(E.vp(st, p), 3); assert.strictEqual(E.sum(st.players[p].res), 3); const s = D.ships.find(q => q.p === p); assert.deepStrictEqual(s.hold, ['settler']); assert.ok(g.E[s.e].v.some(v => st.vOwner[v] === p && st.vLevel[v] === 2)); }
+    const turned = K.start({ rules: { x: { ep: { scenario: 's1' } }, first: 1 }, n, seed: 2 }); // the start and its gold go by turn order, not by seat
+    D.ships.forEach((s, i) => { assert.strictEqual(X(turned).ships[i].e, s.e); assert.strictEqual(X(turned).ships[i].p, (s.p + 1) % n); assert.strictEqual(X(turned).gold[(s.p + 1) % n], D.gold[s.p]); });
+    assert.deepStrictEqual(D.gold.slice(0, n), { 2: [5, 2], 3: [0, 6, 6], 4: [2, 2, 6, 7] }[n]); assert.deepStrictEqual(D.ships.map(s => s.e), EDGES[n]);
     assert.strictEqual(st.vOwner.filter(o => o >= 0).length, 8); assert.strictEqual(st.eOwner.filter(o => o >= 0).length, 4); assert.ok(st.vOwner.every((o, v) => o < 0 || g.V[v].adj.every(u => st.vOwner[u] < 0)));
   }
 });
@@ -97,8 +101,9 @@ test('setup: port towns, towns back again, roads and ships in turn; cards only f
   let st = K.start({ rules: { x: { ep: { scenario: 's2' } }, first: 2 }, n: 4, seed: 9 }); const d = E.phaseData(st);
   assert.deepStrictEqual(d.steps, [[2, 'port'], [3, 'port'], [0, 'port'], [1, 'port'], [1, 'town'], [0, 'town'], [3, 'town'], [2, 'town'], [2, 'road'], [2, 'ship'], [3, 'road'], [3, 'ship'], [0, 'road'], [0, 'ship'], [1, 'road'], [1, 'ship']]);
   assert.throws(() => E.apply(copy(st), 2, { t: 'ep.setup', v: 0 })); while (st.phase === 'ep.setup') { const p = E.actors(st)[0]; st = E.apply(st, p, E.legal(st, p)[0]); check(st); }
-  assert.strictEqual(st.turn, 2); st.players.forEach((P, p) => { const v = st.vOwner.findIndex((o, i) => o === p && st.vLevel[i] === 1); assert.strictEqual(E.sum(P.res), E.geo(st).V[v].hexes.filter(h => st.hexRes[h] >= 0).length); });
+  assert.strictEqual(st.turn, 2); st.players.forEach((P, p) => { const v = st.vOwner.findIndex((o, i) => o === p && st.vLevel[i] === 1), due = [0, 0, 0, 0, 0]; E.geo(st).V[v].hexes.forEach(h => { if (st.hexRes[h] >= 0) due[st.hexRes[h]]++; }); assert.deepStrictEqual(P.res, due); });
   st = K.start({ rules: { x: { ep: { scenario: 's2' } } }, n: 2, seed: 9 }); assert.deepStrictEqual(E.phaseData(st).steps.map(s => s[1]), ['port', 'port', 'nport', 'nport', 'town', 'town', 'ntown', 'ntown', 'road', 'ship', 'road', 'ship']); assert.deepStrictEqual(E.phaseData(st).steps.slice(2, 8).map(s => s[0]), [0, 1, 1, 0, 1, 0]);
+  for (const [sc, n, first, want] of [['s2', 2, 1, [4, 2, 0]], ['s4', 3, 2, [4, 4, 2]], ['s4', 4, 1, [2, 2, 2, 2]]]) assert.deepStrictEqual(X(K.start({ rules: { x: { ep: { scenario: sc } }, first }, n, seed: 1 })).gold, want, 'more gold for whoever does not start');
   while (st.phase === 'ep.setup') { const p = E.actors(st)[0]; st = E.apply(st, p, E.legal(st, p)[0]); }
   assert.strictEqual(st.vOwner.filter(o => o === 2).length, 4); const v = st.vOwner.findIndex((o, i) => o === 2 && st.vLevel[i] === 1), u = E.geo(st).V[v].adj[0], e = E.geo(st).V[v].edges.find(f => E.landEdge(st, f));
   st.eOwner[E.geo(st).V[u].edges[0]] = 0; assert.ok(!E.settleOk(st, 0, u)); const a = E.geo(st).E[e].v.find(x => x !== v); E.geo(st).V[a].edges.forEach(f => { st.eOwner[f] = f === e ? 0 : -1; });
@@ -189,6 +194,7 @@ test('12-15 landing a settler', () => {
   const st = sailing('s2'), g = E.geo(st), [e, f] = edgeBy(st, 1), h = R.unknown(st, f)[0], v = g.E[f].v.find(x => g.V[x].hexes.includes(h)); g.V[v].hexes.forEach(x => { if (x !== h && st.hexRes[x] === HIDDEN) tile(st, x, SEA); });
   const T = X(st).secret.tiles, k = Object.keys(T).find(x => T[x].c === 3); [T[h], T[k]] = [T[k], T[h]]; const id = ship(st, 0, e, ['settler']); no(st, { t: 'land', s: id, v }); let s = act(st, { t: 'step', s: id, e: f });
   assert.strictEqual(s.players[0].res[3], 1); s = act(s, { t: 'land', s: id, v }); assert.strictEqual(s.vOwner[v], 0); assert.strictEqual(X(s).ships.length, 0); assert.strictEqual(X(s).settlers[0], 2); assert.strictEqual(X(s).cur, null); check(s); // 12, 15
+  const by = act(st, { t: 'step', s: id, e: f }); build(by, 1, g.V[v].adj[0]); no(by, { t: 'land', s: id, v }, /Too close/);
   assert.strictEqual(E.vp(s, 0), 4); no(s, { t: 'port', v }, /Not now/);
   const u = act(st, { t: 'step', s: id, e: f }), z = g.V[v].hexes.find(x => x !== h); if (z !== undefined) { u.hexRes[z] = HIDDEN; no(u, { t: 'land', s: id, v }, /Explore that tile/); u.hexRes[z] = SEA; } // 13
   const free = g.V.map((_, i) => i).filter(i => i !== v && !g.V[v].adj.includes(i) && u.vOwner[i] < 0); while (E.settlesLeft(u, 0) > 0) build(u, 0, free.pop()); no(u, { t: 'land', s: id, v }, /No settlements left/); assert.strictEqual(X(u).ships.length, 1); // 14
