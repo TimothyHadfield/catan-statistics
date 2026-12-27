@@ -45,7 +45,8 @@
     .tb-i { flex: none; vertical-align: -3px; }
     .tb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 12.5px; }
     .tb-chip { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-size: 12.5px; font-variant-numeric: tabular-nums; } .tb-chip.on { color: #f5d76e; }
-    .opp .tb-line { gap: 0 7px; } .mine .tb-line { margin-top: 3px; padding: 0 2px; gap: 0 10px; font-size: 12px; line-height: 14px; } .mine .tb-line .tb-chip { font-size: 12px; } .mine .tb-line .tb-i { height: 13px; } body.at-table .mine .tb-line { justify-content: flex-end; }
+    .opp .tb-line { gap: 0 7px; } .opp:not(:only-child) .tb-line { flex-wrap: nowrap; } .opp:not(:only-child) .tb-line:has(> :nth-child(3)) { flex-wrap: wrap; min-height: 32px; align-content: start; } /* the same height all game: the board must not move */
+    .seats.many .opp .tb-line { gap: 0 4px; } .seats.many .opp .tb-chip { font-size: 11px; gap: 1px; letter-spacing: -.3px; } .seats.many .opp .tb-i { width: 11px; } .mine .tb-line { margin-top: 3px; padding: 0 2px; gap: 0 10px; font-size: 12px; line-height: 14px; } .mine .tb-line .tb-chip { font-size: 12px; } .mine .tb-line .tb-i { height: 13px; } body.at-table .mine .tb-line { justify-content: flex-end; }
     .phase:has(> .tb-foot) { position: relative; } .phase:has(> .tb-foot) > .row { padding-right: 88px; } .tb-foot { position: absolute; right: 11px; top: 9px; } .tb-foot .btn { width: 80px; min-height: 48px; padding: 2px; flex-direction: column; gap: 0; }
     .tb-nodie { position: absolute !important; opacity: 0 !important; pointer-events: none; }
     .tb-ev { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 58px; height: 44px; padding: 0 2px; border-radius: 7px; border: 2px solid #9b8457; background: #f3e7c9; color: #22190f; line-height: 1; font: inherit; }
@@ -391,7 +392,7 @@
       const i = L.findIndex(q => q.id === 'buy'); if (i >= 0) L.splice(i, 1);
       const m = one(c, 'tb.card'); L.splice(L.findIndex(q => q.id === 'city') + 1, 0, { id: 'tb.card', label: 'Card', cost: E.costOf(c.g, c.seat, 'dev'), ok: !!m, do: m || (() => {}) });
     },
-    seat: (c, T, p) => chip(ico(I.barb), prisoners(c.g, p), 'Prisoners: 1 point for 2') + chip(ico(I.knight), S(c.g).attack.knights.filter(k => k.p === p).length, 'Knights on the board'),
+    seat: (c, T, p) => chip(ico(I.barb), prisoners(c.g, p), 'Prisoners: 1 point for 2'),
     mine: c => chip(ico(I.barb), `Prisoners ${prisoners(c.g, c.seat)}`, 'Prisoners: 1 point for 2'),
     panel: {
       knight(c) { const d = data(c), who = d.own === c.seat ? 'Knight' : `Knight for ${c.g.players[d.own].name}`; return { title: `${who}: tap an edge${d.castle ? ' at the castle' : ''}`, html: '<div class="tb-b"></div>' }; },
