@@ -656,7 +656,7 @@
   }
 
   // expansions: goods that are not cards (gold, coins) in an offer: gx = given, wx = wanted, { '<key>.<name>': count }
-  const goodsOf = (st, x) => { const o = {}; if (st.x && x && typeof x === 'object') for (const k of Object.keys(x)) { if (!x[k]) continue; if (!part(st, 'goods', k) || !Number.isInteger(x[k]) || x[k] < 0) fail('Pick what to give and get'); o[k] = x[k]; } return Object.keys(o).length ? o : null; };
+  const goodsOf = (st, x) => { const o = {}; if (st.x && x && typeof x === 'object') for (const k of Object.keys(x)) { if (!x[k]) continue; const q = part(st, 'goods', k); if (!q || (q.on && !q.on(st)) || !Number.isInteger(x[k]) || x[k] < 0) fail('Pick what to give and get'); o[k] = x[k]; } return Object.keys(o).length ? o : null; };
   const hasGoods = (st, p, x) => !x || Object.keys(x).every(k => part(st, 'goods', k).have(st, p) >= x[k]);
   const canGive = (st, p, cards, x) => canPay(st.players[p].res, cards) && hasGoods(st, p, x);
   function xOffer(st, p, a) {
