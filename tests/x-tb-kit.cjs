@@ -39,7 +39,8 @@ function check(st) {
   if (s.rivers) { const at = F.sites(st); st.eOwner.forEach((o, e) => { if (o >= 0) assert.strictEqual(at.includes(e), s.rivers.bridges.includes(e), 'bridges on bridge sites, roads elsewhere'); }); }
   if (s.caravans) { const C = s.caravans; assert.strictEqual(C.wagons.length + C.left, b ? 33 : 22, 'wagons'); assert.strictEqual(new Set(C.wagons.map(w => w.e)).size, C.wagons.length); assert.strictEqual(new Set(C.wagons.filter(w => !D.STARTS[b].some(x => x.e === w.e && x.from === w.from)).map(w => w.from)).size, C.wagons.filter(w => !D.STARTS[b].some(x => x.e === w.e && x.from === w.from)).length, 'no branches'); }
   if (s.attack) {
-    const A = s.attack, d = st.phase === 'tb.treason' ? E.phaseData(st).held : 0, coast = D.ATTACK[b].coast;
+    const A = s.attack, c = st.log.map(l => l.k).lastIndexOf('tb.card'), won = st.phase !== 'over' ? 0 : sum(st.log.slice(c).map(l => (l.k === 'tb.treason' ? (l.on ? -1 : 1) : 0))); // won in the middle of Treason: a freed town gave the point, the barbarian is still in hand
+    const d = st.phase === 'tb.treason' ? E.phaseData(st).held : Math.max(0, won), coast = D.ATTACK[b].coast;
     assert.strictEqual(sum(A.barb) + A.stock + sum(A.pris) + d, b ? 48 : 36, 'barbarians'); A.barb.forEach((x, h) => assert.ok(x >= 0 && x <= 3 && (coast.includes(h) || !x), 'barbarians on tile ' + h));
     assert.strictEqual(A.deck.length + A.used.length, 26, 'cards'); assert.strictEqual(new Set(A.knights.map(k => k.e)).size, A.knights.length, 'one knight an edge'); st.players.forEach((_, p) => assert.ok(A.knights.filter(k => k.p === p).length <= 6)); assert.strictEqual(st.robber, -1);
   }
@@ -83,7 +84,8 @@ function many(mode, o, n, from, games, more) {
 module.exports = Object.assign({}, K, { tb, F, D, S, sum, check, stir, many, pointsOf });
 
 if (require.main === module) {
+  const T = [], bot = CG.game.bot; CG.game.bot = (...a) => { const b = process.hrtime.bigint(), m = bot(...a); T.push(Number(process.hrtime.bigint() - b) / 1e6); return m; }; // thinking times
   const [mode, o, n, from, games] = process.argv.slice(2), t = Date.now(), r = many(mode, JSON.parse(o), +n, +from, +games);
-  console.log(JSON.stringify({ o: JSON.parse(o), n: +n, games: r.games, turns: [r.turns[0], r.turns[r.games >> 1], r.turns[r.games - 1]], timeouts: r.timeouts, winsBySeatFromFirst: r.wins, refused: r.refused, last: r.last, ms: Date.now() - t }));
+  console.log(JSON.stringify({ o: JSON.parse(o), n: +n, games: r.games, turns: [r.turns[0], r.turns[r.games >> 1], r.turns[r.games - 1]], timeouts: r.timeouts, winsBySeatFromFirst: r.wins, refused: r.refused, last: r.last, thinkMs: T.length ? [0.5, 0.99, 1].map(q => +T.sort((a, b) => a - b)[Math.min(T.length - 1, Math.floor(q * T.length))].toFixed(1)) : 0, ms: Date.now() - t }));
   if (process.env.TYPES) console.log(JSON.stringify(r.types));
 }
