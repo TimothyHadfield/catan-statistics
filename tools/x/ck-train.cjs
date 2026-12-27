@@ -5,7 +5,7 @@
 const fs = require('fs'), arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const NF = +arg('nf', 237), W = NF + 3, files = process.argv.slice(2).filter(f => f.endsWith('.bin')), epochs = +arg('epochs', 8), lr0 = +arg('lr', 0.002), l2 = +arg('l2', 1e-5), B = 256;
 const size = files.reduce((a, f) => a + Math.floor(fs.statSync(f).size / 4 / W), 0), max = +arg('max', 1e9), D = new Float32Array(Math.min(size, max) * W); let N = 0;
-for (const f of files) { const fd = fs.openSync(f, 'r'), rows = Math.min(Math.floor(fs.statSync(f).size / 4 / W), D.length / W - N); let done = 0; while (done < rows) { const k = Math.min(rows - done, 50000), b = Buffer.from(D.buffer, (N + done) * W * 4, k * W * 4); fs.readSync(fd, b, 0, b.length, done * W * 4); done += k; } fs.closeSync(fd); N += rows; }
+const starts = new Set(); for (const f of files) { const fd = fs.openSync(f, 'r'), rows = Math.min(Math.floor(fs.statSync(f).size / 4 / W), D.length / W - N); let done = 0; while (done < rows) { const k = Math.min(rows - done, 50000), b = Buffer.from(D.buffer, (N + done) * W * 4, k * W * 4); fs.readSync(fd, b, 0, b.length, done * W * 4); done += k; } fs.closeSync(fd); starts.add(N); N += rows; }
 const train = [], test = []; for (let i = 0; i < N; i++) (Math.floor(D[i * W]) % 10 === 0 ? test : train).push(i);
 let r = 12345; const rnd = () => { r = (r + 0x6d2b79f5) | 0; let t = Math.imul(r ^ (r >>> 15), 1 | r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const sizes = [NF, ...String(arg('h', '48,16')).split(',').map(Number), 1], L = [];
@@ -30,7 +30,7 @@ console.log(`${N} positions from ${files.length} files, ${test.length} apart, ne
 function save() { const w = []; L.forEach((q, l) => { for (let j = 0; j < q.b; j++) for (let k = 0; k <= q.a; k++) w.push(Math.round(1000 * q.w[j * (q.a + 1) + k] / (l === 0 && k ? sd[k - 1] : 1))); }); fs.writeFileSync(arg('out'), JSON.stringify({ nf: NF, h: sizes.slice(1, -1), w })); }
 // --td 0.7: learn less from who won in the end and more from what the net says later in the same game (1 = only who won)
 const td = +arg('td', 1), Y = new Float32Array(N); for (let i = 0; i < N; i++) Y[i] = D[i * W + 1];
-function targets() { const next = new Map(); for (let i = N - 1; i >= 0; i--) { const id = D[i * W], n = next.get(id), v = sig(forward(i)); if (n) Y[i] = td * n.y + (1 - td) * n.v; next.set(id, { y: Y[i], v }); } } // rows of one game and seat stand in order of time
+function targets() { const next = new Map(); for (let i = N - 1; i >= 0; i--) { const id = D[i * W], n = next.get(id), v = sig(forward(i)); if (n) Y[i] = td * n.y + (1 - td) * n.v; next.set(id, { y: Y[i], v }); if (starts.has(i)) next.clear(); } } // (another file may use the same game numbers) // rows of one game and seat stand in order of time
 for (let ep = 0; ep < epochs; ep++) {
   if (td < 1 && (arg('from') || ep >= 2)) targets(); // a new net first learns who won, or it would teach itself noise
   for (let i = train.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = train[i]; train[i] = train[j]; train[j] = t; }

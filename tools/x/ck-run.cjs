@@ -28,7 +28,7 @@ async function main() {
   if (cmd === 'train') {
     fs.mkdirSync('data', { recursive: true }); fs.mkdirSync('nets', { recursive: true });
     for (const id of C.reuse || []) execFileSync('gh', ['run', 'download', String(id), '-R', REPO, '-p', 'data-*', '-D', 'data/' + id], { stdio: 'inherit' });
-    const files = fs.readdirSync('data', { recursive: true }).map(f => 'data/' + f).filter(f => f.endsWith('.bin')), t = C.train[+a1]; await go('tools/x/ck-train.cjs', ['--out', `nets/${t.name}.json`, ...words(t.args), ...files]); return;
+    const files = fs.readdirSync('data', { recursive: true }).map(f => 'data/' + f).filter(f => f.endsWith('.bin')).filter(f => !words(C.train[+a1].args).includes('--fresh') || !/^data[\\/]\d+[\\/]/.test(f)), t = C.train[+a1]; await go('tools/x/ck-train.cjs', ['--out', `nets/${t.name}.json`, ...words(t.args), ...files]); return;
   }
   if (cmd === 'arena') { const [i, j] = a1.split('-').map(Number), x = C.arena[i], k = (x.jobs || 1) * CPUS, n = +(words(x.args)[words(x.args).indexOf('--n') + 1]) || 4, per = Math.ceil(x.games / k / n) * n; await Promise.all(Array.from({ length: CPUS }, (_, c) => { const s = j * CPUS + c; return go('tools/x/ck-arena.cjs', ['--range', String(s * per), String((s + 1) * per), '--out', `out/${x.name}~${s}.json`, ...words(x.args)]); })); return; }
   if (cmd === 'report') {
