@@ -213,6 +213,7 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
      | v4.1 | 25 (equal) | 23.3% (22.0-24.6) |
 
      Full gates launched: `gates.ps1 -Knobs b180/oop2 -Nets op2 -Parent b180 -Tag v42 -Seed 800`. If they pass: ships as v4.2 (`add-open.js`).
+     **RESULT (12-27): all 11 gates passed, ships as v4.2.** 3 Hard 67.5% (66.0-68.9); 3 players 66.6% (64.9-68.2); friendly 66.7% (64.6-68.7); v3.15 46.0% (44.9-47.1); v3.10 48.1% (46.6-49.7); 8 points 27.9% (26.5-29.3); 13 points 28.6% (27.2-30.0); lone Hard 9.8%; bots 7.0, 8.8, 2.1%. Table: `docs/ai-strength.md`. Next: audit, then step 2.
      *Bars, fixed now:* vs 3 Hard, 3 players and friendly robber = lower bound above 50% (about 66% expected); vs 3 v3.15 lower bound above 38%; vs 3 v3.10 above 38%; lone Hard and the three trick bots each under 15%; 8 and 13 points: lower bound vs 3 v4.1 not under 23.5%.
   2. **Trained attacker** against whichever version wins step 1. Control first: the same recipe must beat 3 v4.0, where `op2` shows a hole exists; it learns setup picks too. Hole = lower bound above 25% on a fresh seed, 8,000 games: fix once, retest. Done = the control works and the attacker's upper bound is under 27%. Control fails twice = drop it and report "not tested".
   3. Tim's own games alongside, blocking nothing (10 can't settle it; about 4 wins or fewer in 40 would). After 1 and 2: done.
