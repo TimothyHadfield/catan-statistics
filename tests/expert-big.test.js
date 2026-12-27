@@ -158,6 +158,31 @@ test('a net name without a file is an error, never the old net in silence', () =
   assert.throws(() => XP.choose(st, p, mulberry(1), { memory: new Map(), knobs: 'b8/ono-such-net' }), /no-such-net/);
 });
 
+// the real worker in a sandbox (as in tests/expert-versions.test.js), with a toy net as the big weights file
+function startWorker(net) {
+  const vm = require('vm'), JS = path.join(__dirname, '..', 'js'), url = /XP_WORKER = '([^']+)'/.exec(fs.readFileSync(path.join(JS, 'app.js'), 'utf8'))[1], out = [], loaded = [];
+  const search = url.slice(url.indexOf('?')) + (/[?&]big=/.test(url) ? '' : '&big=1'), M = toy(true), { t, ...meta } = M;
+  const file = 'self.CatanExpertNetBigW = ' + JSON.stringify({ meta, t: Object.fromEntries(Object.entries(t).map(([k, a]) => [k, [[a.length], Buffer.from(a.buffer).toString('base64')]])) });
+  const ctx = { URLSearchParams, performance, console: { warn() {} }, Math, atob, location: { search } }; ctx.self = ctx;
+  ctx.postMessage = m => out.push(m);
+  ctx.importScripts = (...files) => files.forEach(f => {
+    const p = f.split('?')[0]; loaded.push(p); const big = p === 'expert-net-big-w.js'; if (big && !net()) throw new Error('offline');
+    vm.runInContext(big ? file : fs.readFileSync(path.join(JS, p), 'utf8'), ctx, { filename: p });
+  });
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(JS, 'expert-worker.js'), 'utf8'), ctx, { filename: 'expert-worker.js' });
+  return { ask(view, seat, knobs) { out.length = 0; ctx.onmessage({ data: { id: 1, view, seat, knobs, key: 'g', tracker: null, capMs: 1e9, seed: 5 } }); return JSON.parse(JSON.stringify(out[0])); }, bigs: () => loaded.filter(f => f.includes('big')).length };
+}
+test('the worker fetches the big weights only when a 5-6 player table comes up, once; offline it plays the old search and asks again', () => {
+  let on = false; const W = startWorker(() => on), M = toy(true), N = Object.assign({}, NET, { loadW: f => (f === M ? M : NET.loadW(f)) }), S = require('../js/expert-net-w.js');
+  const want = XP.make(E, AI, AD, 'vt', N, () => S, () => M), none = XP.make(E, AI, AD, 'vt', NET, () => S), four = positions(4, 68, s => s.phase === 'main' && s.turns === 20)[0], six = positions(6, 69, s => ['main', 'build'].includes(s.phase)).filter((_, i) => i % 9 === 4).slice(0, 8);
+  const here = (X, st, p) => X.decide(AD.seatView(st, p), p, mulberry(5), { memory: new Map(), key: 'g' }), p4 = E.actors(four)[0];
+  assert.deepStrictEqual(W.ask(AD.seatView(four, p4), p4).a, here(XP, four, p4)); assert.strictEqual(W.bigs(), 0, 'not for 4 players');
+  const p0 = E.actors(six[0])[0]; assert.deepStrictEqual(W.ask(AD.seatView(six[0], p0), p0).a, here(none, six[0], p0)); assert.strictEqual(W.bigs(), 1);
+  on = true; let differ = 0;
+  for (const st of six) { const p = E.actors(st)[0], a = W.ask(AD.seatView(st, p), p).a, b = here(want, st, p); assert.deepStrictEqual(a, b); if (JSON.stringify(b) !== JSON.stringify(here(none, st, p))) differ++; }
+  assert.strictEqual(W.bigs(), 2, 'asked again once, then kept'); assert.ok(differ > 0, 'the big net changes moves');
+});
+
 test('JS forward = PyTorch on real big-board records (shipped big weights)', { skip: !fs.existsSync(path.join(__dirname, '..', 'js', 'expert-net-big-w.js')) }, () => {
   const file = path.join(__dirname, '..', 'js', 'expert-net-big-w.js'), W = NET.loadW(require(file)), C = JSON.parse(fs.readFileSync(path.join(__dirname, 'expert-net-big-check.json'), 'utf8'));
   assert.ok(fs.statSync(file).size < 1024 * 1024); assert.strictEqual(C.recBytes, D.BIG.REC); assert.ok(C.records.length >= 10);
