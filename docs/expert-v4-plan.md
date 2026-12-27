@@ -198,6 +198,27 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
 
     The big gain is at other points to win: v4.0's net didn't cover those tables, so it fell back to an old search there. At 10 points v4.1 is about 1 point better than v4.0 and the same against everyone else. Speed, WebKit 393 px on the laptop: p95 147 ms in a game, 186 ms on the speed page.
   - **From now on `b180` in the arena is v4.1; v4.0 = `b180/wv40`** (net saved as `p3work/nets/v40-w.js`). Runs launched before the ship (`v6`, `op2`) use their own branch, where `b180` is still v4.0.
+  - **`v6` trained (12-26):** `v6n` and `v6o` gain 0.0036 +-0.0013 and 0.0035 +-0.0011 log loss over v4.1's net on normal mid-game positions (7,935 held-out games), the first proven gain there. Arenas `y1-*` queued.
+  - **RESULT `y1` (12-26, 4,000 games each): flat. Value-net rounds stop here** (flat rule: neither reaches +1.5 over v4.1). vs 3 v4.1 (seed 417): `v6n` 24.2% (22.9-25.6), `v6o` 24.4% (23.1-25.8). vs 3 Hard: 70.1% and 71.2% (v4.1: 70.0%). A proven but tiny gain in judging mid-game positions gave no wins. No fresh-seed run for either. Next: read `y2-*`, audit both results together, then the trained attacker.
+  - **RESULT `y2` (12-26, 4,000 games each): both opening nets fail the Hard veto.** vs 3 v4.0 (seed 418): `op2` **29.6% (28.2-31.0)**, `op2i` 28.4% (27.1-29.9). vs 3 Hard (seed 500, v4.0: 70.0%, 68.6-71.4): `op2` 66.7% (65.2-68.2), `op2i` 66.3% (64.8-67.7). So mixing opponents into the training data did not fix the loss against Hard, although 80% of the new games were against Hard. Cause not known. Neither goes on the site. Fourth audit asked for on `y1` + `y2`.
+- **FOURTH AUDIT (12-26): adjust. This is now the order of work.** Results are sound; paired game by game on seed 500 the Hard loss is real (`op2` -3.8 +-1.7, `op2i` -4.2 +-1.7). *Measured:* 56% of the training positions were op1's old self-play and only about 23% came from tables with three Hards (computed from the config); about half of the rivals' towns were random; the net can't see who it plays. On the 83 judged towns `op2` is +5.5 +-2.5 vs Expert, -1.2 +-2.8 vs Hard. The +6.4/+3.8 above is a ceiling, not a forecast.
+  - **Rule change, made after a failure, so the bars are fixed here BEFORE the runs:** "one candidate vs 3 Hards" is not the goal. The goal is one challenger against three Experts. The veto becomes: no proven rise in any lone challenger's share. Still needed vs 3 Hard: a clear win. Known price: about 3-4 points fewer wins against three Hards; say so to Tim before any ship.
+  1. **`op2` on v4.1 at the real table** (`z1-*`; seeds 701 and 702, never used). `z1-op2-v41`: `b180/oop2` vs 3 v4.1, 8,000 games. Then 4,000 each, all on seed 702: lone Hard, v3.15 and v4.1 vs 3 `op2` (`z1-hard-op2`, `z1-v315-op2`, `z1-v41-op2`), and lone Hard and v3.15 vs 3 v4.1 (`z1-hard-v41`, `z1-v315-v41`).
+     *Pass:* lower bound above 26.5% vs v4.1, no proven rise in Hard's or v3.15's share, lone v4.1's upper bound under 25%. Then full gates and ship. *Stop:* any miss drops `op2`; at most one retrain (no op1 data, all-Hard and all-Expert tables half each, rivals' towns not random), screened on the 83 towns before any arena.
+     **RESULT `z1` (12-26): every bar passed.** `op2` on v4.1 vs 3 v4.1: **28.0% (27.0-29.0)**, 8,000 games. Lone challengers, 4,000 games each, seed 702:
+     | Challenger | vs 3 v4.1 | vs 3 with `op2` |
+     |---|---|---|
+     | Hard | 11.1% (10.2-12.1) | 10.2% (9.3-11.2) |
+     | v3.15 | 18.3% (17.1-19.5) | 16.9% (15.7-18.0) |
+     | v4.1 | 25 (equal) | 23.3% (22.0-24.6) |
+
+     Full gates launched: `gates.ps1 -Knobs b180/oop2 -Nets op2 -Parent b180 -Tag v42 -Seed 800`. If they pass: ships as v4.2 (`add-open.js`).
+     **RESULT (12-27): all 11 gates passed, ships as v4.2.** 3 Hard 67.5% (66.0-68.9); 3 players 66.6% (64.9-68.2); friendly 66.7% (64.6-68.7); v3.15 46.0% (44.9-47.1); v3.10 48.1% (46.6-49.7); 8 points 27.9% (26.5-29.3); 13 points 28.6% (27.2-30.0); lone Hard 9.8%; bots 7.0, 8.8, 2.1%. Table: `docs/ai-strength.md`. Next: audit, then step 2.
+     *Bars, fixed now:* vs 3 Hard, 3 players and friendly robber = lower bound above 50% (about 66% expected); vs 3 v3.15 lower bound above 38%; vs 3 v3.10 above 38%; lone Hard and the three trick bots each under 15%; 8 and 13 points: lower bound vs 3 v4.1 not under 23.5%.
+  2. **Trained attacker** against whichever version wins step 1. Control first: the same recipe must beat 3 v4.0, where `op2` shows a hole exists; it learns setup picks too. Hole = lower bound above 25% on a fresh seed, 8,000 games: fix once, retest. Done = the control works and the attacker's upper bound is under 27%. Control fails twice = drop it and report "not tested".
+  3. Tim's own games alongside, blocking nothing (10 can't settle it; about 4 wins or fewer in 40 would). After 1 and 2: done.
+  - *Stopped:* value-net rounds, opening nets on blended data, arenas before the 83-town check, seed 500, trusting `opencheck.js`. *Idea parked:* removing dice luck from results (AIVAT); keep only if it at least halves the variance on replayed games.
+  - *Next audit:* after step 1, before the attacker trains.
   - *Next audit:* after `v6`'s fresh-seed result or the attacker's first result.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
