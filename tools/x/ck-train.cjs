@@ -6,7 +6,7 @@ const fs = require('fs'), arg = (k, d) => { const i = process.argv.indexOf('--' 
 const NF = +arg('nf', 237), W = NF + 3, files = process.argv.slice(2).filter(f => f.endsWith('.bin')), epochs = +arg('epochs', 8), lr0 = +arg('lr', 0.002), l2 = +arg('l2', 1e-5), B = 256;
 const size = files.reduce((a, f) => a + Math.floor(fs.statSync(f).size / 4 / W), 0), max = +arg('max', 1e9), D = new Float32Array(Math.min(size, max) * W); let N = 0;
 for (const f of files) { const fd = fs.openSync(f, 'r'), rows = Math.min(Math.floor(fs.statSync(f).size / 4 / W), D.length / W - N); let done = 0; while (done < rows) { const k = Math.min(rows - done, 50000), b = Buffer.from(D.buffer, (N + done) * W * 4, k * W * 4); fs.readSync(fd, b, 0, b.length, done * W * 4); done += k; } fs.closeSync(fd); N += rows; }
-const train = [], test = []; for (let i = 0; i < N; i++) (D[i * W] % 10 === 0 ? test : train).push(i);
+const train = [], test = []; for (let i = 0; i < N; i++) (Math.floor(D[i * W]) % 10 === 0 ? test : train).push(i);
 let r = 12345; const rnd = () => { r = (r + 0x6d2b79f5) | 0; let t = Math.imul(r ^ (r >>> 15), 1 | r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const sizes = [NF, ...String(arg('h', '48,16')).split(',').map(Number), 1], L = [];
 const sd = new Float64Array(NF); { let m = new Float64Array(NF); const s = Math.min(N, 100000); for (let i = 0; i < s; i++) { const o = Math.floor(rnd() * N) * W + 3; for (let k = 0; k < NF; k++) { m[k] += D[o + k]; sd[k] += D[o + k] * D[o + k]; } } for (let k = 0; k < NF; k++) sd[k] = Math.max(0.05, Math.sqrt(Math.max(0, sd[k] / s - (m[k] / s) ** 2))); }
@@ -28,10 +28,14 @@ const sig = z => 1 / (1 + Math.exp(-z)), loss = I => { let s = 0; for (const i o
 let step = 0; const total = epochs * Math.floor(train.length / B), t0 = Date.now(), base = (() => { let s = 0; for (const i of test) s += D[i * W + 1]; const p = s / test.length; return -(p * Math.log(p) + (1 - p) * Math.log(1 - p)); })();
 console.log(`${N} positions from ${files.length} files, ${test.length} apart, net ${sizes}, guessing the average: ${base.toFixed(4)}`);
 function save() { const w = []; L.forEach((q, l) => { for (let j = 0; j < q.b; j++) for (let k = 0; k <= q.a; k++) w.push(Math.round(1000 * q.w[j * (q.a + 1) + k] / (l === 0 && k ? sd[k - 1] : 1))); }); fs.writeFileSync(arg('out'), JSON.stringify({ nf: NF, h: sizes.slice(1, -1), w })); }
+// --td 0.7: learn less from who won in the end and more from what the net says later in the same game (1 = only who won)
+const td = +arg('td', 1), Y = new Float32Array(N); for (let i = 0; i < N; i++) Y[i] = D[i * W + 1];
+function targets() { const next = new Map(); for (let i = N - 1; i >= 0; i--) { const id = D[i * W], n = next.get(id), v = sig(forward(i)); if (n) Y[i] = td * n.y + (1 - td) * n.v; next.set(id, { y: Y[i], v }); } } // rows of one game and seat stand in order of time
 for (let ep = 0; ep < epochs; ep++) {
+  if (td < 1) targets();
   for (let i = train.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = train[i]; train[i] = train[j]; train[j] = t; }
   let s = 0; for (let b = 0; b + B <= train.length; b += B) {
-    for (let q = b; q < b + B; q++) { const i = train[q], p = sig(forward(i)), e = p - D[i * W + 1]; s += e * e; backward(e); }
+    for (let q = b; q < b + B; q++) { const i = train[q], p = sig(forward(i)), e = p - Y[i]; s += e * e; backward(e); }
     step++; const lr = lr0 * Math.min(1, step / 200) * 0.5 * (1 + Math.cos(Math.PI * step / total)), c1 = 1 - Math.pow(0.9, step), c2 = 1 - Math.pow(0.999, step);
     for (const { w, g, m, v } of L) for (let k = 0; k < w.length; k++) { const G = g[k] / B + l2 * w[k]; g[k] = 0; m[k] = 0.9 * m[k] + 0.1 * G; v[k] = 0.999 * v[k] + 0.001 * G * G; w[k] -= lr * (m[k] / c1) / (Math.sqrt(v[k] / c2) + 1e-8); }
   }

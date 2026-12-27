@@ -1,7 +1,7 @@
 // Cities and Knights: games to learn from. Every position before a roll is written down from every seat, with who won.
 //   node tools/x/ck-data.cjs --out data/part-0.bin --range 0 100 [--seed 1] [--keep 0.25] [--n 0] [--mix 0.3] [--ap net=nets/x.json,W=2] [--eps 0.03]
 // --n 0 = tables of 3 and 4 (and a few of 5 and 6). --mix = share of seats played by the frozen first version.
-// File: 32-bit floats, per row: the game number, the result (1 = this seat won), rounds still to go, then feats().
+// File: 32-bit floats, per row: the game number + seat / 8, the result (1 = this seat won), rounds still to go, then feats().
 'use strict';
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '../..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
@@ -17,7 +17,7 @@ for (let i = from; i < to; i++) {
   let st = E.newGame(who.map((_, k) => ({ name: 'P' + k, kind: 'cpu', level: 'hard' })), { vp: 13, first: Math.floor(rng() * n), x: { ck: {} } }, (seed * 1000003 + i * 97) >>> 0); st.stats = null;
   const R = []; let last = -1, k = 0;
   while (st.phase !== 'over') {
-    if (st.phase === 'roll' && st.turns !== last) { last = st.turns; st.hist = undefined; for (let p = 0; p < n; p++) if (rng() < keep) { NEW.feats(st, p, ((p - st.turn + n) % n) + 1, F); const r = new Float32Array(W); r[0] = i; r[1] = p; r[2] = st.turns; r.set(F, 3); R.push(r); } }
+    if (st.phase === 'roll' && st.turns !== last) { last = st.turns; st.hist = undefined; for (let p = 0; p < n; p++) if (rng() < keep) { NEW.feats(st, p, ((p - st.turn + n) % n) + 1, F); const r = new Float32Array(W); r[0] = i + p / 8; r[1] = p; r[2] = st.turns; r.set(F, 3); R.push(r); } }
     const L = E.actors(st), p = L[k++ % L.length]; let m = null;
     if (st.phase === 'main' && rng() < eps) { const O = E.legal(st, p).filter(a => a.t !== 'bank' && a.t !== 'end'); if (O.length) m = O[Math.floor(rng() * O.length)]; } // now and then something else
     st = E.apply(st, p, m || CG.game.bot({ state: st }, p, rng));
