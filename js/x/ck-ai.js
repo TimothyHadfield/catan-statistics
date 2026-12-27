@@ -287,7 +287,7 @@
   // feats() describes the table as seat p may see it (own hand and cards, for the others only counts). The net was trained on
   // the results of the computer's own games (tools/x/ck-data.cjs, ck-train.cjs): its answer rises with the chance that p wins.
   // turnH() tries whole turns, move after move on copies, and plays the first move of the best one.
-  const H = { W: 4, D: 6, MAX: 40, EPS: 0.004, OFF: 0.03, ACC: 0.02, LEAD: 0.06, MAXOFF: 2, SETUP: 1, HOLD: 0 };
+  const H = { W: 4, D: 6, MAX: 40, EPS: 0.004, OFF: 0.03, ACC: 0.02, LEAD: 0.06, MAXOFF: 2, SETUP: 0, S1: 8, S2: 5, ALCH: 9 };
   const PIP = [0, 0, 1, 2, 3, 4, 5, 0, 5, 4, 3, 2, 1], KIND2 = [7, -1, 5, -1, 6], TK = [7, 5, 6], IDS = Object.keys(WORTH), CARDAT = {}; IDS.forEach((id, i) => { CARDAT[id] = i; });
   const SHIPS = []; for (let n = 0; n <= 7; n++) { const row = []; for (let k = 0; k <= 7; k++) { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c; c = c * (n - i) / (i + 1); } row.push(s / Math.pow(2, n)); } SHIPS.push(row); } // chance of k ships in n rolls
   const Z = { town: new Int8Array(8), city: new Int8Array(8), road: new Int8Array(8), prod: new Float64Array(64), blk: new Float64Array(8), cover: new Int32Array(8), metro: new Int8Array(8), act: new Int8Array(8), ina: new Int8Array(8), ns: new Int8Array(8), n2: new Int8Array(8), n3: new Int8Array(8), vp: new Int16Array(8), port: new Uint8Array(8), wall: new Int8Array(8),
@@ -390,7 +390,7 @@
   // how good the position is for p once it has done what it wants to do now
   const turnOf = g => (g.real === undefined ? g.turn : g.real); // after() makes it p's turn for a moment, also in the build step
   const rollsTo = (g, p) => ((p - turnOf(g) - 1 + 2 * g.n) % g.n) + 1;
-  function judgeH(g, p) { const f = feats(g, p, rollsTo(g, p)); return Z.vp[p] < g.rules.vp ? run(f) : turnOf(g) === p ? 50 : 4 + run(f); }
+  function judgeH(g, p, R) { const f = feats(g, p, R || rollsTo(g, p)); return Z.vp[p] < g.rules.vp ? run(f) : turnOf(g) === p ? 50 : 4 + run(f); }
 
   // ------------------------------------------------------------ what a card or a knight would bring, as a position
   const ALLC = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -493,11 +493,33 @@
     const res = g.players[p].res, keep = res.slice(), out = zero8(); for (let i = 0; i < count; i++) { let b = -1, bv = -1e9; for (let r = 0; r < 8; r++) if (res[r] && (!only || only.includes(r))) { res[r]--; const v = judgeH(g, p); res[r]++; if (v > bv) { bv = v; b = r; } } res[b]--; out[b]++; }
     g.players[p].res = keep; return out;
   }
+  // the setup: the others are expected to take the best open corners, then the finished table is judged
+  function setupH(g, p) {
+    const w = AI.weights(g, 'hard'), pickFor = s => { const q = s.order[s.step]; if (s.sub !== 'settle') return AI._x.hardSetup(s, q); const have = AI.prodOf(s, q), none = have.every(x => x === 0); return { t: 'settle', v: top(E.setupSpots(s), v => AI.spotValue(s, v, w, none ? null : have, 'hard')) }; };
+    const at = s => judgeH(s, p, ((p - s.turn + s.n) % s.n) + 1);
+    // (the others' cards are only a count here: a list while the rules deal, then a count again)
+    const put1 = (s, m) => { const c = clone(s), q = s.order[s.step], P = c.players[q], hid = !Array.isArray(P.res), n = hid ? P.res : 0; if (hid) P.res = c.players[p].res.map(() => 0); const d = E.apply(c, q, m); if (hid) d.players[q].res = n + sum(d.players[q].res); return d; };
+    const roads = s => E.geo(s).V[s.lastV].edges.filter(e => s.eOwner[e] < 0).map(e => ({ t: 'road', e }));
+    const second = s => { let b = null, bv = -1e9; for (const v of E.setupSpots(s)) { const c = put1(s, { t: 'settle', v }); for (const m of roads(c)) { const q = clone(c); q.eOwner[m.e] = p; const x = at(q); if (x > bv) { bv = x; b = { v, m, c }; } } } return b; };
+    function finish(s) { while (s.phase === 'setup') { const q = s.order[s.step]; if (q === p && s.sub === 'settle') { const b = second(s); s = put1(b.c, b.m); } else if (q === p) s = put1(s, AI._x.hardSetup(s, p)); else s = put1(s, pickFor(s)); } return at(s); }
+    if (g.sub !== 'settle') return top(roads(g), m => finish(put1(g, m)));
+    const first = !g.vOwner.includes(p), L = E.setupSpots(g).map(v => { const c = put1(g, { t: 'settle', v }); return { m: { t: 'settle', v }, c, s: first ? AI.spotValue(g, v, w, null, 'hard') : Math.max(...roads(c).map(m => { const q = clone(c); q.eOwner[m.e] = p; return at(q); })) }; }).sort((a, b) => b.s - a.s).slice(0, first ? H.S1 : H.S2);
+    return top(L, x => finish(put1(x.c, AI._x.hardSetup(x.c, p)))).m;
+  }
+  // Alchemy: the roll that helps me most, if it beats an ordinary one by more than the card is worth
+  function diceH(g, p) {
+    const V = [], c0 = clone(g), D = X(c0); D.hand[p].splice(D.hand[p].indexOf('alchemy'), 1); const draw = (() => { const c = clone(c0); X(c).hand[p].push('mining'); return judgeH(c, p) - judgeH(c0, p); })();
+    let mean = 0; for (let t = 2; t <= 12; t++) { const c = clone(c0); if (t === 7) { const R = c.players[p].res; if (sum(R) > E.handLimit(c, p)) { const out = giveH(c, p, sum(R) >> 1); out.forEach((x, r) => { c.players[p].res[r] -= x; }); } } else for (let h = 0; h < c.hexNum.length; h++) if (E.hits(c, h, t) && !E.blocked(c, h)) for (const v of E.geo(c).hexVerts[h]) { const o = c.vOwner[v]; if (o < 0) continue; const y = E.yields(c, h, v); if (o === p) y.forEach((x, r) => { c.players[p].res[r] += x; }); else c.players[o].res = sum(c.players[o].res) + sum(y); } V[t] = judgeH(c, p); mean += V[t] * (t === 7 ? 6 : PIP[t]) / 36; }
+    let b = null, bv = -1e9; for (let y = 1; y <= 6; y++) for (let r = 1; r <= 6; r++) { let v = V[y + r]; for (let k = 0; k < 3; k++) { const l = D.lvl[p][k]; if (l > 0 && r <= l + 1) v += draw / 6; } if (v > bv) { bv = v; b = { t: 'ck.alchemy', y, r }; } }
+    const loss = judgeH(g, p) - judgeH(c0, p); return bv - mean > loss + H.ALCH ? b : null;
+  }
   const top = (L, f) => { let b = L[0], bv = -1e9; for (const x of L) { const v = f(x); if (v > bv) { bv = v; b = x; } } return b; };
   function hard(next, g, p, A) {
     const phase = g.phase, d = E.phaseData(g), D = X(g), P = g.players[p], t = phase, judge1 = f => { const c = clone(g); f(c, X(c), c.players[p].res); return judgeH(c, p); };
     const newCard = id => judge1((c, C) => { C.hand[p].push(id); });
     switch (phase) {
+      case 'setup': return H.SETUP && g.x.on[0] === 'ck' ? setupH(g, p) : null;
+      case 'roll': return (!D.force && D.hand[p].includes('alchemy') && diceH(g, p)) || next();
       case 'robber': { const b = robH(g, p, 10); return b ? { t: 'robber', h: b.h, from: b.from } : next(); }
       case 'discard': return { t: 'discard', cards: giveH(g, p, g.discard[p]) };
       case 'trade': {
@@ -522,7 +544,7 @@
 
   function choose(next, st, p, rng) {
     const lvl = st.players[p].level || 'medium', phase = st.phase; rng = rng || Math.random;
-    if (lvl === 'hard' && NET && phase !== 'setup' && phase !== 'roll') { if (phase === 'trade' && st.offer.stage !== 'ask') return next(); const g = look(st, p), m = hard(next, g, p, ctx(g, p, lvl, rng)); if (m) return m.t === 'end' && phase === 'main' && st.x.on.length > 1 ? next() : m; }
+    if (lvl === 'hard' && NET && (phase !== 'roll' || X(st).hand[p].includes('alchemy'))) { if (phase === 'trade' && st.offer.stage !== 'ask') return next(); const g = look(st, p), m = hard(next, g, p, ctx(g, p, lvl, rng)); if (m) return m.t === 'end' && phase === 'main' && st.x.on.length > 1 ? next() : m; }
     if (phase === 'robber' || (phase === 'trade' && st.offer.stage !== 'ask')) return next();
     if (phase === 'setup') { if (lvl === 'easy' || st.sub !== 'settle' || !st.vOwner.includes(p) || st.x.on[0] !== 'ck') return next(); }
     if (phase === 'roll' && (X(st).force || !X(st).hand[p].includes('alchemy'))) return next();

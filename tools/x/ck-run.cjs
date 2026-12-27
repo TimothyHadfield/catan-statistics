@@ -1,6 +1,6 @@
 // Cities and Knights on GitHub Actions (see ck-run.yml). On the laptop:
 //   node tools/x/ck-run.cjs push <name> settings.json [file=path ...]   pushes the temporary branch ck-run/<name> (this commit + the settings + extra files, e.g. nets/a.json=C:/x/a.json)
-//   node tools/x/ck-run.cjs get <name> [folder]                         waits for nothing: prints the state, or fetches and prints the report
+//   node tools/x/ck-run.cjs get|wait <name> [folder]                    prints the state, or (wait: as soon as it is finished) fetches and prints the report
 // The other words (plan, data, train, arena, report) are the workflow's own steps.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync, spawn } = require('child_process');
@@ -16,7 +16,8 @@ async function main() {
     put('.github/workflows/ck-run.yml', path.join(ROOT, 'tools/x/ck-run.yml')); put('ck-run.json', path.resolve(a2)); for (const m of more) { const [at, file] = m.split('='); put(at, path.resolve(file)); }
     const c = g(['commit-tree', g(['write-tree']), '-p', 'HEAD', '-m', 'ck run ' + a1]); fs.unlinkSync(idx); git(['push', '-q', '-f', 'origin', c + ':refs/heads/ck-run/' + a1]); console.log('pushed ck-run/' + a1, c.slice(0, 8)); return;
   }
-  if (cmd === 'get') {
+  if (cmd === 'get' || cmd === 'wait') { // wait = get, once it is finished
+    if (cmd === 'wait') for (;;) { let s = ''; try { s = execFileSync('gh', ['run', 'list', '-R', REPO, '--branch', 'ck-run/' + a1, '--limit', '1', '--json', 'status', '--jq', '.[0].status'], { encoding: 'utf8' }).trim(); } catch (e) { /* no network for a moment */ } if (s === 'completed') break; await new Promise(k => setTimeout(k, 40000)); }
     const L = JSON.parse(execFileSync('gh', ['run', 'list', '-R', REPO, '--branch', 'ck-run/' + a1, '--limit', '1', '--json', 'databaseId,status,conclusion'], { encoding: 'utf8' })); if (!L.length) return console.log('no run yet');
     const { databaseId: id, status, conclusion } = L[0]; console.log(id, status, conclusion); if (status !== 'completed') return;
     const to = path.resolve(a2 || path.join(os.tmpdir(), 'claude/ck-res', a1)); fs.rmSync(to, { recursive: true, force: true }); execFileSync('gh', ['run', 'download', String(id), '-R', REPO, '-n', 'report', '-D', to]); console.log(to); process.stdout.write(fs.readFileSync(path.join(to, 'report.txt'), 'utf8')); return;
