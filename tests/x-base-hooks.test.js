@@ -103,6 +103,29 @@ test('goods that are not cards can be offered, asked for and swapped', () => {
   s = ok({ give: one, wx: { 'demo.coin': 1 } }); assert.deepStrictEqual(s.offer.resp, [false, false, null, false], 'only a seat with a coin is asked');
 });
 
+const played = () => { let st = game({ demo: { plain: true } }); while (st.phase === 'setup') { const p = E.actors(st)[0]; st = E.apply(st, p, E.legal(st, p).find(m => !m.t.includes('.'))); } st.phase = 'main'; return st; };
+test('free roads: no road without one left, but another piece may still go down', () => {
+  const st = played(), p = st.turn; st.phase = 'roads'; st.freeRoads = 2;
+  assert.ok(E.legalRoads(st, p).length > 0);
+  let n = st.eOwner.filter(o => o === p).length; for (let e = 0; n < 15; e++) if (st.eOwner[e] < 0) { st.eOwner[e] = p; n++; }
+  assert.deepStrictEqual(E.legalRoads(st, p), []); assert.ok(E.legal(st, p).some(m => m.t === 'stop'));
+});
+test('points won in the last step of a turn win at once; a seat can win on another turn', () => {
+  const st = played(), p = st.turn; st.rules.vp = E.vp(st, p) + 1;
+  E.X.mods.demo.points = (g, q) => (g.x.demo.star === q ? [['Star', 1]] : []);
+  const gift = E.X.mods.demo.phases.gift, was = gift.apply; gift.apply = (g, q, a, d) => { E.done(g); g.x.demo.star = d.from; };
+  try {
+    st.x.demo.coin[p] = 3; let s = E.apply(copy(st), p, { t: 'end' }); assert.strictEqual(s.phase, 'demo.gift');
+    s = E.apply(s, E.actors(s)[0], { t: 'demo.gift', yes: true }); assert.strictEqual(s.phase, 'over'); assert.strictEqual(s.winner, p);
+    const o = copy(st), q = (p + 1) % 4; E.win(o, q); assert.strictEqual(o.winner, q); assert.strictEqual(o.x.demo.winner, q);
+  } finally { gift.apply = was; delete E.X.mods.demo.points; }
+});
+test('a Knight with no tile for the robber: the game goes on', () => {
+  const st = played(), p = st.turn, m = E.X.mods.demo.wrap, was = m.robberTo; st.players[p].dev = ['K']; st.players[p].fresh = [];
+  m.robberTo = () => []; E.X.add('demo', E.X.mods.demo);
+  try { const s = E.apply(copy(st), p, { t: 'play', card: 'K' }); assert.strictEqual(s.phase, 'main'); assert.strictEqual(s.players[p].knights, 1); } finally { m.robberTo = was; E.X.add('demo', E.X.mods.demo); }
+});
+
 test('two expansions: fixed order, each builds on the answer before it', () => {
   E.X.add('sea', { on: { ready(st) { st.x.log = 0; st.x.sea.n = ['sea']; } }, wrap: { handLimit: next => next() * 2, rate: (next, st, p, r) => next(p, 0) } });
   E.X.add('ck', { kinds: [{ id: 'coin', bank: 9 }, { id: 'cloth', bank: 9 }], on: { ready(st) { st.x.sea.n.push('ck'); } }, wrap: { handLimit: next => next() + 1 }, moves: { x: { list: () => [{}], apply() {} } } });

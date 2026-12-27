@@ -161,32 +161,46 @@ board(next, st, n, R) {
 - Helpers: `E.isSea(st, h)`, `E.landCorner(st, v)`, `E.landEdge(st, e)` (touches a tile that isn't sea or hidden), `E.seaEdge(st, e)` (touches a sea tile or the rim). Base roads and towns only go on land by themselves.
 
 ## 6. Helpers on `E`
-`fail(msg)` · `log(st, entry)` (never use the field `n`) · `rnd` `shuffle` `die` · `ask` `done` `phaseData` · `give(st, p, kind, count)` (from the bank, returns how many there were) · `take(st, p, kind, count)` (back to the bank) · `costOf(st, p, what)` · `payFor(st, p, what)` (refuses if they can't) · `affords(st, p, what)` · `left(st, p, what)` (pieces left; for your own pieces wrap `limit` and give `used`: see demo) · `steal(st, from, to)` (random card, returns the kind; log it as `{ k: 'robber', p, h, from, r }` and `r` is hidden from the others) · `moveRobber(st, h)` · `robberDone(st)` (after your own move in phase `robber`, e.g. the pirate) · `robberHexes(st, p)` and `victims(st, p, h)` (all wraps and the friendly robber applied, in any phase) · `robberTake(st, p, h, from)` (the whole robber move outside its phase: moves, steals, logs, `robbed` event) · `freeRoadUsed(st, p)` (after your own move with `in: ['roads']`, a piece in place of a free road) · `endTurn(st)` · `checkWin(st)` · `cityOk(st, p, v)` · `tileIs(st, h)` (`'land' 'sea' 'hidden'`) · `built` · `updateLongest(st)` · `legalRoads` `legalSettles` `setupSpots` `farEnough` `publicVP` `vp` · `setupNext(st)` (after your own move in phase `setup` that replaces the road) · `legal(st, p)` = **every legal move of a seat** (giving back cards: one example; offers to players: not listed) · `stat(st, p)`.
+`fail(msg)` · `log(st, entry)` (never use the field `n`) · `rnd` `shuffle` `die` · `ask` `done` `phaseData` · `give(st, p, kind, count)` (from the bank, returns how many there were) · `take(st, p, kind, count)` (back to the bank) · `costOf(st, p, what)` · `payFor(st, p, what)` (refuses if they can't) · `affords(st, p, what)` · `left(st, p, what)` (pieces left; for your own pieces wrap `limit` and give `used`: see demo) · `steal(st, from, to)` (random card, returns the kind; log it as `{ k: 'robber', p, h, from, r }` and `r` is hidden from the others) · `moveRobber(st, h)` · `robberDone(st)` (after your own move in phase `robber`, e.g. the pirate) · `robberHexes(st, p)` and `victims(st, p, h)` (all wraps and the friendly robber applied, in any phase) · `robberTake(st, p, h, from)` (the whole robber move outside its phase: moves, steals, logs, `robbed` event) · `freeRoadUsed(st, p)` (after your own move with `in: ['roads']`, a piece in place of a free road) · `endTurn(st)` · `checkWin(st)` · `cityOk(st, p, v)` · `tileIs(st, h)` (`'land' 'sea' 'hidden'`) · `built` · `updateLongest(st)` · `legalRoads` `legalSettles` `setupSpots` `farEnough` `publicVP` `vp` · `setupNext(st)` (after your own move in phase `setup` that replaces the road) · `legal(st, p)` = **every legal move of a seat** (giving back cards: one example; offers to players: not listed) · `stat(st, p)` · the answers of the questions with every wrap applied: `pass(st, p, v)` `blocked(st, h)` `hits(st, h, t)` `yields(st, h, v)` `handLimit(st, p)` `robberOn(st)` · `win(st, p)` (seat p has won, also when it isn't p's turn; call it from an event or a move).
+
+In phase `roads` (free roads) the core already refuses a road when no road piece is left; your own piece may still take its place.
 
 ## 7. Computer player: `E.X.ai(key, { choose(next, st, seat, rng) })`
 Return a move, or `next()` to let the expansion before you, and at the bottom the base computer (Easy, Medium, Hard), decide. The base computer knows nothing about your pieces: in your phases you must choose. If a move is refused, or nobody has one, the core plays a plain sensible move from `E.legal`, so a game never gets stuck. `st` is the full state: **don't read what the seat couldn't see.** Expert is not offered in expansion games. `CG.refused` (js/adapter.js) counts the refused moves and keeps the last one: look there first when a computer plays oddly. The base computer declines offers with `goods`, and gives back what it has most of when there are extra hand cards. Try a move ahead only on `JSON.parse(JSON.stringify(st))`.
 
 ## 8. Page file: `E.X.ui(key, {...})`
-`c` = `{ g, seat, toAct, online }` (`g` = the state this seat may see). `T` = tools: `{ U, pt(v), hexPts(h), hexAt(h), edgeAt(e), colorOf(p), kinds, resIcon(kind), costHTML(cost), act(move), sheet(html, onMount), closeSheet(), toast(text), render(), esc, FX, mode, setMode(id), S }` (`U` = svg units per tile radius; `T.S` = your own page memory for this game).
+All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state this seat may see: other hands are numbers, the deck is a number). For the still picture on the menu `seat` is -1. `T` = tools:
+- drawing: `U` (svg units per tile radius) · `pt(v)` `hexAt(h)` = `[x, y]` · `edgeAt(e)` = `[[x, y], [x, y]]` · `hexPts(h)` · `colorOf(p)` · `resIcon(r)` · `costHTML(cost)` · `esc(text)` · `name(p)` ("You" or the player's name)
+- doing: `act(move)` · `render()` · `toast(text)` · `sheet(html, onMount)` · `closeSheet()` · `mode` / `setMode(id)` (the build button that is on; `null` = none) · `mark(what, id)` (a ring for a moment: `what` = `'v'`, `'e'`, `'h'`) · `FX`
+- `pickCards({ title, count, from, onDone })` = a sheet to pick exactly `count` cards out of `from` (list per kind, default the seat's own hand); `onDone(cards)` gets a list per kind. `any: true` = any number up to `count`.
+- `S` = your own page memory for this game (an object, empty at first; not saved)
 
 | Field | Returns |
 |---|---|
 | `kinds: { coin: { name, col, icon } }` | look of your hand cards (`icon` = inner svg of a 20x20 box) |
-| `tiles: { '-20': { fill, svg(x, y, U) } }`, `defs` | look of your own tiles; `defs` = svg patterns. Sea, hidden and gold are drawn by the core. |
+| `goods: { gold: { name, icon } }` | look of your `goods` in the trade sheet and in offers |
+| `cards: { 'ck.x': { name, play(c, T) } }` | your cards in the base deck. No `play` = tapping sends `{ t: 'play', card }`. |
+| `tiles: { '-20': { fill, svg(x, y, U) } }`, `defs` | look of your own tiles (`fill` = colour or `url(#id)`; `defs` = svg patterns, ids starting with your key). Sea, hidden and gold are drawn by the core. |
+| `buildings: { 3: (x, y, U, colour) => svg }` | look of `vLevel` 3 and up (default: a city) |
 | `under(c, T)` / `over(c, T)` | svg under the roads / above the buildings |
-| `taps(c, T)` | what may be tapped now: `[{ at: 'v' or 'e' or 'h', id, do: move or function }]`. Drawn like the base game's targets. |
-| `buttons(c, T, list)` | change the list of build buttons `{ id, label, cost, left, ok, sub, do }`. `id` = `road settle city buy trade end` or yours. No `do` = the button switches the mode `T.mode === id` on and off (then answer in `taps`). |
+| `taps(c, T)` | what may be tapped now, only asked when this seat must act: `[{ at: 'v' or 'e' or 'h', id, do: move or function, ring }]`. Drawn like the base game's targets, on top of them; `ring: true` = a ring round a building instead of a dot. |
+| `buttons(c, T, list)` | return the changed list of build buttons `{ id, label, cost, left, ok, sub, do }` (phases `main` and `build`). `id` = `road settle city buy trade end` or yours. `sub` = small text in place of the cost. `do` = move or function; without it the button switches the mode `T.mode === id` on and off (then answer in `taps`). More than 7 buttons go on two rows. |
 | `panel(c, T)` | the action box while one of **your** phases waits for this seat: `{ title, text, html, buttons: [{ label, do, primary, ok }] }` |
-| `extra(c, T)` | html under the build buttons on your own turn (short) |
-| `waiting(c, T)` | the line others read while your phase is on, e.g. `'Red picks a city'` |
-| `seat(c, T, p)` / `mine(c, T)` | small extra html in a player's card / beside your own hand |
-| `describe(g, e, me, who)` | the log line for your log kinds |
-| `fx(c, T, e)`, `pace: { 'sea.ship': 1000 }` | sound or effect for a new log entry; how long (ms) the table pauses after it |
-| `options: [{ id, label, sub, values: [[v, label]], def }]` | rows under your switch in Settings. No `values` = a switch. The choice arrives as `st.rules.x.<key>[id]`. |
-| `vp(opts)` | the points to win your options ask for, or null (then the player's own setting) |
-| `rules` | html for "How to play", in our own words |
+| `extra(c, T)` | short html at the bottom of the action box in every phase where this seat must act (look at `c.g.phase`: before the roll too) |
+| `waiting(c, T)` | the line others read while your phase is on, e.g. `'Red picks a city'` (plain text) |
+| `seat(c, T, p)` / `mine(c, T)` | small extra html in a player's card / under your own hand |
+| `seatOff: ['dev', 'knights', 'road']` | numbers of the player cards that mean nothing in your rules |
+| `dice(g, d)` | `{ cls: ['', 'red'], html }`: a class per die (`red`, `black`) and html after the dice (a third die). Shown in the action box and in the roll; `d` = `[a, b]`. |
+| `describe(g, e, me, who)` | the log line. Asked first for **every** entry, also base ones (a `robber` entry of yours with `pirate: 1`): return nothing to leave it alone, `''` to show no line |
+| `fx(c, T, e)`, `pace: { 'sea.ship': 1000 }` | sound or effect for a new log entry, also asked first for every entry: return `true` = handled; how long (ms) the table pauses after it |
+| `options: [{ id, label, sub, values, def, show }]` | rows under your switch in Settings. No `values` = a switch. `values` = `[[v, label]]` or `(n, opts) => [[v, label, ok]]` (`ok` `false` = greyed; `n` = players); `show(n, opts)` `false` = row hidden. If the choice doesn't fit any more, the first one that does is taken. It arrives as `st.rules.x.<key>[id]`. |
+| `off: ['board', 'balanced', 'spread']` | base rules that do nothing with you on: their switches are hidden (list or `opts => list`) |
+| `vp(opts)` | the points to win your options ask for, or null (then the player's own setting, whose row is hidden when you answer) |
+| `rules` | html for "How to play", in our own words (string or `opts => string`) |
 
-Any element in your html with `data-xdo="name:arg"` calls `actions[name](c, T, arg)` on tap: `actions: { swap(c, T, arg) { T.act({ t: 'ck.swap', to: +arg }); } }`.
+Any element in your html with `data-xdo="name:arg"` calls `actions[name](c, T, arg)` on tap: `actions: { swap(c, T, arg) { T.act({ t: 'ck.swap', to: +arg }); } }`. Several expansions can be on: start action names with your key.
+
+**The page does by itself:** sea, gold and hidden tiles, a frame that fits any board, extra hand cards everywhere (hand, trade, giving back), your `points` on the end screen, the robber drawn faint while `robberOn` is false, no Back after a move that turned a tile over, used randomness or opened a question, no Expert seat, no Advisor, no benchmark. All three files of a key must exist (an empty one is fine) or the expansion does not load. `clash: ['ep']` in your line of `list.js` = switching you on switches those off.
 
 ## 9. Checks your expansion must pass
 `tests/x-base-kit.cjs` has `playRandom(opts)` (whole game by random legal moves, with JSON save and reload in the middle and view checks) and `playComputers(opts)`; options in its header. Your `tests/x-<key>.test.js` should run both, then check that every move type and phase of yours came up (as `tests/x-base-hooks.test.js` does). `tests/x-base.test.js` = the base game is unchanged.

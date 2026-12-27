@@ -861,7 +861,7 @@
     cost(st, p, what) { const s = split(what); return s ? (xs(st).mods.find(m => m.key === s[0]).costs || {})[s[1]] || [] : COST[what]; },
     limit(st, p, what) { const d = part(st, 'pieces', what); return d ? d.limit : what in PIECES ? PIECES[what] : 99; },
     road(st, p, e) {
-      if (!(st.eOwner[e] < 0) || !landEdge(st, e)) return false;
+      if (!(st.eOwner[e] < 0) || !landEdge(st, e) || (st.phase === 'roads' && roadsLeft(st, p) < 1)) return false; // free roads: the core doesn't check that one is left, another piece may take its place
       const g = geo(st);
       return g.E[e].v.some(v => st.vOwner[v] === p || (xs(st).q.pass(st, p, v) && g.V[v].edges.some(f => f !== e && st.eOwner[f] === p)));
     },
@@ -983,6 +983,10 @@
     throw new Error('Expansion questions never end (' + st.phase + ')');
   }
 
+  // the answers of the questions, for expansions and the page (section 6). Base game: the base answer.
+  const asks = {}; for (const k of ['pass', 'blocked', 'hits', 'yields', 'handLimit', 'robberOn']) asks[k] = (st, ...a) => (st.x ? xs(st).q : BASE)[k](st, ...a);
+  /** Seat p has won, also when it is not p's turn. */
+  function win(st, p) { if (st.phase === 'over') return; st.winner = p; st.phase = 'over'; log(st, { k: 'win', p }); snap(st, p); emit(st, 'won', p); }
   const can = (st, p, t) => (st.x ? xs(st).q.can(st, p, t) : true);
   const veto = (st, p, t) => { const r = can(st, p, t); if (r !== true) fail(typeof r === 'string' ? r : 'Not now'); };
   const sameMove = (l, a) => Object.keys(l).every(k => k === 't' || JSON.stringify(l[k]) === JSON.stringify(a[k]));
@@ -1113,6 +1117,6 @@
     roadsLeft, settlesLeft, citiesLeft, rnd, BEGIN_RES, BEGIN_NUM, maxCluster,
     // the hook layer (docs/expansions/API.md)
     X, TILE, fail, log, shuffle, die, ask, done, phaseData, give, take, costOf, payFor, affords, left, steal, moveRobber, robberDone, built, updateLongest,
-    setupNext, legal, can, stat, kinds, kindAt, mapBoard, boardDesc, geoOf, edgeOf, setTile, tileIs, isSea, isLand, cityOk, robberTake, robberHexes, freeRoadUsed, canGive, checkWin, endTurn: st => endTurn(st, st.turn), landCorner, landEdge, seaEdge, pointRows, xMine, xShow };
+    setupNext, legal, can, stat, kinds, kindAt, mapBoard, boardDesc, geoOf, edgeOf, setTile, tileIs, isSea, isLand, cityOk, robberTake, robberHexes, freeRoadUsed, canGive, checkWin, endTurn: st => endTurn(st, st.turn), landCorner, landEdge, seaEdge, pointRows, xMine, xShow, win, ...asks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CatanEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
