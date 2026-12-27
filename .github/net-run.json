@@ -1,0 +1,2 @@
+{"games": 9600, "jobs": 4, "seed": 20001, "big": 1, "p5": 0.5, "xfrac": 0.3, "ps": 0.06, "vps": 0.15, "open": 0.1, "epochs": 3,
+ "variants": [{"name": "bm1f", "args": "--flat 1"}, {"name": "bm1s", "args": "--flat 0"}]}
