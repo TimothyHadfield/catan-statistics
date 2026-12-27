@@ -129,6 +129,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: for id in $(echo "${{ fromJSON(needs.plan.outputs.cfg).dataRun }}" | tr ',' ' '); do gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'netdata-*' -D "data/run-$id"; done
+      - name: The same nets for --init nets/<name>-w.js
+        if: fromJSON(needs.plan.outputs.cfg).nets != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETS: ${{ fromJSON(needs.plan.outputs.cfg).nets }}
+          NETRUN: ${{ fromJSON(needs.plan.outputs.cfg).netrun }}
+        run: |
+          mkdir -p nets
+          for n in $(echo "$NETS" | tr ',' ' '); do gh run download "$NETRUN" -R "$GITHUB_REPOSITORY" -n "net-$n" -D "dl/$n"; cp "dl/$n/net-$n-w.js" "nets/$n-w.js"; done
       - name: Train ${{ matrix.t.name }} (derived inputs = ${{ matrix.t.derived }})
         run: |
           du -sh data; nproc; free -g

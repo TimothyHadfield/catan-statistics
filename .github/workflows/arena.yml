@@ -38,7 +38,7 @@ on:
         default: ''
         required: false
       nets:
-        description: 'Nets to fetch from the training run netrun, comma separated'
+        description: 'Nets to fetch from the training run netrun, comma separated; name@run id = from another run'
         default: ''
         required: false
       netrun:
@@ -111,7 +111,7 @@ jobs:
           NETRUN: ${{ inputs.netrun }}
         run: |
           mkdir -p nets
-          for n in $(echo "$NETS" | tr ',' ' '); do gh run download "$NETRUN" -R "$GITHUB_REPOSITORY" -n "net-$n" -D "dl/$n"; cp "dl/$n/net-$n-w.js" "nets/$n-w.js"; done
+          for n in $(echo "$NETS" | tr ',' ' '); do r="$NETRUN"; case "$n" in *@*) r="${n#*@}"; n="${n%@*}";; esac; gh run download "$r" -R "$GITHUB_REPOSITORY" -n "net-$n" -D "dl/$n"; cp "dl/$n/net-$n-w.js" "nets/$n-w.js"; done
           ls -la nets
       - name: Play games ${{ matrix.part.from }} to ${{ matrix.part.to }}
         env:
