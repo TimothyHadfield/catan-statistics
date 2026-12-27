@@ -38,7 +38,12 @@ A special building phase, not paired turns: after every `end`, each other seat i
 | net-run/big-r1, 52111434999 | round 1: 400,000 games (seed 20200), 16 epochs, nets br1f / br1s | 2,143,092 records. Held-out mid-game log-loss: **br1s (`--flat 0`) 1.255**, br1f (`--flat 1`) 1.275 (overfits after epoch 5), Hard's formula 1.510; br1s minus formula -0.255 ± 0.005. After the setup: 1.553 / 1.567, formula 1.675, uniform 1.700. The prediction half of the pilot stop rule is passed |
 | arenas big-a1s 52118042331, big-a1f 52118040139 | 1,200 games each, 6 players, `b60/w<net>` against 5 Hard, seed 31 | **br1s 61.4% (58.6-64.1)**, br1f 59.2% (56.4-61.9). br1s plays round 2 (better held-out loss, simpler; the gap in wins is within noise) |
 | net-run/big-r2 | round 2: 40,000 games by `b60/wbr1s` (82% of seats), Hard and two bots, seed 30300, ps 0.3; cost measured on the laptop at 9 s a game (12 games). Nets br2a (from scratch on both rounds) and br2b (goes on from br1s, 30% of the old data), both `--qmix 0.3`. Then big-a2a / big-a2b: 1 new against 5 br1s, 2,400 games, seed 32 (even = 16.7%) | run 52126935797: play jobs 57-123 min. Held-out log-loss on the new games, mid-game, 10 points: br1s 1.2682, br2a 1.2686, **br2b 1.2623** (gain over br1s 0.0060 ± 0.0039). Small: the arenas decide |
-| arenas big-a2a 52149705713, big-a2b 52149708265 | see the row above | queued 12-27 18:06 UTC |
+| arenas big-a2a 52149705713, big-a2b 52149708265 | see the row above | br2a 16.5% (15.0-18.0), **br2b 17.9% (16.4-19.5)**: no proven gain over br1s |
+| big-a3b 52156684932 | br2b against 5 br1s again, 4,800 games, fresh boards (seed 33), because br2b was picked as the better of two. Rule set before the result: at least 16.7% in this run alone = br2b ships, else br1s (and the bars below are played again with br1s) | queued |
+| big-b1 52156674330, big-b2 52156677949, big-b3 52156681437 | the bars with br2b at the default budget: 6 players (seed 41), 5 players (seed 42), one `nobig` Expert against 5 new (1,200 games, seed 43) | queued |
+| big-c1hard, big-c2spam, big-c3hater, big-c4hoard | one Hard / trick bot against 5 br2b, 2,000 games each, seeds 44-47, `target=1` (the default 0 makes the robber-hater target itself). Bar: none above an even share (seventh audit) | queued |
+
+No round 3 (seventh audit).
 | laptop arena, seed 77, 300 games | pilot net bm1s (9,600 games of data), `b60/wbm1s` against 5 Hard | **50.3% (44.7-56.0)** |
 | laptop arena, seed 77, 300 games | control, same boards: `nobig` against 5 Hard | 17.0% (13.2-21.7), as before this work |
 
@@ -47,4 +52,6 @@ Round 1 as launched (epochs 16): `tools/v4/bigrun.ps1 -Name big-r1 -Config <json
 Shrink the games if the measured time per game puts a play job over 200 minutes. Round 2: the better net plays (`b60/w<net>`), search values in the target (`--qmix`), then all bars.
 
 ## Not verified
-- Anything about strength.
+- Strength against people at 5-6 seats; all arenas are against computers. The full bars at the default budget are not read yet (rounds 1 and 2 above were `b60`).
+- A real iPhone. The slowed-down timing is Chrome on the laptop with its processor throttled; two runs disagreed (p95 1.1-1.2 s alone, 2.4-3.1 s while other jobs ran), a controlled repeat is running.
+- `tools/speed-check.js` does not load the 5-6 player weights: its two 5-6 player games prove the old search is unchanged, nothing about the new net.
