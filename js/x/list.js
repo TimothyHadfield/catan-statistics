@@ -1,0 +1,12 @@
+// The expansions the page may offer (docs/expansions/API.md). Each builder edits only its own line.
+// ready: false = never shown (open the page with ?x=all to try it). v = the ?v= of its files: raise it with every change.
+(function (root) {
+  'use strict';
+  const LIST = {
+    sea: { name: 'Islands', sub: 'Ships, new islands and gold', v: 1, ready: false },
+    ck: { name: 'Cities and Knights', sub: 'Bigger cities, knights and barbarians', v: 1, ready: false },
+    tb: { name: 'Variants', sub: 'Small extra rules to mix in', v: 1, ready: false },
+    ep: { name: 'Explorers', sub: 'Sail out and discover the map', v: 1, ready: false },
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = LIST; else root.CatanXList = LIST;
+})(typeof window !== 'undefined' ? window : globalThis);
