@@ -49,8 +49,11 @@
     { port: [4, 2, 3], town: [5, 6, 3], road: [6, 5, 2], ship: [4, 2, 4] },
     { port: [4, 5, 3], town: [5, 1, 3], road: [6, 0, 2], ship: [4, 5, 2] },
   ];
-  const START_GOLD = { 2: [5, 2], 3: [0, 6, 6], 4: [2, 2, 6, 7] }; // by players, in turn order: evens out who wins (measured over computer games)
-  const LATE_GOLD = { s2: { 2: [0, 2] }, s3: { 2: [0, 2] }, s4: { 2: [0, 6], 3: [0, 2, 2] } }; // on top of the usual 2, in turn order: whoever starts won too often
+  const START_GOLD = { 2: [5, 2], 3: [0, 6, 7], 4: [1, 2, 5, 8] }; // by players, in turn order: evens out who wins (measured over computer games: tests/x-ep-balance.cjs)
+  const LATE_GOLD = { // by map and players, on top of the usual 2, in turn order: for the seats that won too rarely (measured the same way)
+    s2: { 2: [0, 2], 3: [0, 2, 1], 4: [0, 1, 3, 5] }, s3: { 2: [0, 2], 4: [2, 2, 0, 0], 5: [1, 4, 3, 0, 0], 6: [2, 3, 1, 0, 0, 0] },
+    s4: { 2: [0, 6], 3: [0, 4, 2], 4: [0, 2, 0, 1], 5: [1, 5, 4, 0, 0], 6: [0, 3, 0, 0, 0, 2] }, s5: { 2: [0, 2], 3: [0, 1, 1], 4: [0, 1, 1, 2], 5: [1, 4, 3, 0, 0], 6: [1, 3, 0, 0, 0, 0] },
+  };
   const START_SEAT = { 2: [0, 1, 2, 3], 3: [1, 0, 2, 3], 4: [0, 1, 2, 3] }; // which start goes to the first, second... player of the round (the rest: the seat nobody plays)
   const scenOf = o => (SCEN[o && o.scenario] ? o.scenario : 's1');
   const MAPS = {}; // the rows as the core's map, letters half a tile wide
@@ -408,7 +411,7 @@
     });
   }
 
-  function lateGold(st) { // two or three players: a little more gold for those who don't start (see LATE_GOLD)
+  function lateGold(st) { // a little more gold for the harder seats (see LATE_GOLD)
     const T = LATE_GOLD[st.rules.x.ep.scenario], seats = st.players.filter(P => P.kind !== 'none').length, L = T && T[seats];
     if (L) L.forEach((n, i) => gold(st, ((st.x.first || 0) + i) % seats, n));
   }

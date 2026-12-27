@@ -93,7 +93,7 @@ test('First Crossing starts as written, unused seats leave neutral towns', () =>
     for (let p = 0; p < n; p++) { assert.strictEqual(E.vp(st, p), 3); assert.strictEqual(E.sum(st.players[p].res), 3); const s = D.ships.find(q => q.p === p); assert.deepStrictEqual(s.hold, ['settler']); assert.ok(g.E[s.e].v.some(v => st.vOwner[v] === p && st.vLevel[v] === 2)); }
     const turned = K.start({ rules: { x: { ep: { scenario: 's1' } }, first: 1 }, n, seed: 2 }); // the start and its gold go by turn order, not by seat
     D.ships.forEach((s, i) => { assert.strictEqual(X(turned).ships[i].e, s.e); assert.strictEqual(X(turned).ships[i].p, (s.p + 1) % n); assert.strictEqual(X(turned).gold[(s.p + 1) % n], D.gold[s.p]); });
-    assert.deepStrictEqual(D.gold.slice(0, n), { 2: [5, 2], 3: [0, 6, 6], 4: [2, 2, 6, 7] }[n]); assert.deepStrictEqual(D.ships.map(s => s.e), EDGES[n]);
+    assert.deepStrictEqual(D.gold.slice(0, n), { 2: [5, 2], 3: [0, 6, 7], 4: [1, 2, 5, 8] }[n]); assert.deepStrictEqual(D.ships.map(s => s.e), EDGES[n]);
     assert.strictEqual(st.vOwner.filter(o => o >= 0).length, 8); assert.strictEqual(st.eOwner.filter(o => o >= 0).length, 4); assert.ok(st.vOwner.every((o, v) => o < 0 || g.V[v].adj.every(u => st.vOwner[u] < 0)));
   }
 });
@@ -103,7 +103,7 @@ test('setup: port towns, towns back again, roads and ships in turn; cards only f
   assert.throws(() => E.apply(copy(st), 2, { t: 'ep.setup', v: 0 })); while (st.phase === 'ep.setup') { const p = E.actors(st)[0]; st = E.apply(st, p, E.legal(st, p)[0]); check(st); }
   assert.strictEqual(st.turn, 2); st.players.forEach((P, p) => { const v = st.vOwner.findIndex((o, i) => o === p && st.vLevel[i] === 1), due = [0, 0, 0, 0, 0]; E.geo(st).V[v].hexes.forEach(h => { if (st.hexRes[h] >= 0) due[st.hexRes[h]]++; }); assert.deepStrictEqual(P.res, due); });
   st = K.start({ rules: { x: { ep: { scenario: 's2' } } }, n: 2, seed: 9 }); assert.deepStrictEqual(E.phaseData(st).steps.map(s => s[1]), ['port', 'port', 'nport', 'nport', 'town', 'town', 'ntown', 'ntown', 'road', 'ship', 'road', 'ship']); assert.deepStrictEqual(E.phaseData(st).steps.slice(2, 8).map(s => s[0]), [0, 1, 1, 0, 1, 0]);
-  for (const [sc, n, first, want] of [['s2', 2, 1, [4, 2, 0]], ['s4', 3, 2, [4, 4, 2]], ['s4', 4, 1, [2, 2, 2, 2]]]) assert.deepStrictEqual(X(K.start({ rules: { x: { ep: { scenario: sc } }, first }, n, seed: 1 })).gold, want, 'more gold for whoever does not start');
+  for (const [sc, n, first, want] of [['s2', 2, 1, [4, 2, 0]], ['s4', 3, 2, [6, 4, 2]], ['s4', 4, 1, [3, 2, 4, 2]], ['s3', 3, 1, [2, 2, 2]], ['s3', 6, 4, [3, 2, 2, 2, 4, 5]]]) assert.deepStrictEqual(X(K.start({ rules: { x: { ep: { scenario: sc } }, first }, n, seed: 1 })).gold, want, 'the harder seats get more gold, by turn order');
   while (st.phase === 'ep.setup') { const p = E.actors(st)[0]; st = E.apply(st, p, E.legal(st, p)[0]); }
   assert.strictEqual(st.vOwner.filter(o => o === 2).length, 4); const v = st.vOwner.findIndex((o, i) => o === 2 && st.vLevel[i] === 1), u = E.geo(st).V[v].adj[0], e = E.geo(st).V[v].edges.find(f => E.landEdge(st, f));
   st.eOwner[E.geo(st).V[u].edges[0]] = 0; assert.ok(!E.settleOk(st, 0, u)); const a = E.geo(st).E[e].v.find(x => x !== v); E.geo(st).V[a].edges.forEach(f => { st.eOwner[f] = f === e ? 0 : -1; });

@@ -136,7 +136,7 @@ After **each** move, if the ship touches an unexplored tile it must explore. [R6
 5. The ship's movement ends. It can still do cargo and mission actions.
 
 NOT CONFIRMED, our choices:
-- Touching several unexplored tiles at once: the player picks **one**.
+- Touching several unexplored tiles at once: the player picks **one**. (On a hex map one step from clear water touches one new tile at most, so this never comes up; a test proves it. The code handles it anyway.)
 - A ship that starts next to an unexplored tile explores nothing until it moves; it must still touch one after moving.
 - The bank has none of the reward card: take 2 gold instead.
 
@@ -291,7 +291,9 @@ Home terrain in tile-id order, with `HOME_NUM.small`:
 | 2 | `(4,3) S` v106 | `(5,7) S` v129 | `(5,6) SE` e177 | to `(4,2) SE` e142 | wheat, ore, wood | 3 |
 | 3 | `(4,4) S` v107 | `(5,3) S` v125 | `(6,2) SE` e184 | to `(4,3) SE` e144 | wood, ore, brick | 3 |
 
-Seats 2 and 3 are 5 moves from the first exploration (seats 0 and 1: 4 and 3), so they start with 1 extra gold. That is our balance choice; check seat win rates over 200 computer games and adjust the gold, not the map.
+Seats 2 and 3 are 5 moves from the first exploration (seats 0 and 1: 4 and 3), so they start with extra gold. That is our balance choice: adjust the gold, not the map.
+
+**As built (2026-12-27):** the harder places in the turn order start with more gold, on every map: `START_GOLD` (s1, by turn order, not by seat) and `LATE_GOLD` (s2-s5, on top of the usual 2) in `js/x/ep.js`. Measured with Hard in every seat by `node tests/x-ep-balance.cjs <map> <players> <games>`, 400-600 games each. Run it again after a change to the computer player or a map.
 Resolve positions by tile and corner name; use the v/e ids as a test.
 
 ---

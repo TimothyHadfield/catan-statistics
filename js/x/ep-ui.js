@@ -233,7 +233,7 @@
   function deeds(c, T, s) { // one button per thing the chosen ship can do here
     const out = [], of = (t, k) => all(c, t).filter(m => m.s === s.id && (k === undefined || m.c === k));
     const put = (t, k, icon, label) => { const L = of(t, k); if (L.length) out.push(actBtn(T, L.length === 1 ? mv(T, L[0]) : `data-xdo="epAim:${T.esc(JSON.stringify({ t, s: s.id, c: k }))}"`, icon, label)); };
-    put('land', undefined, ico('settler', 17), 'Settle'); put('raid', 1,ico('crew', 17), 'Attack'); put('raid', 2, ico('crew', 17) + ico('crew', 17), 'Attack');
+    put('land', undefined, ico('settler', 17), 'Settle'); put('raid', 1, ico('crew', 17), 'Attack'); put('raid', 2, ico('crew', 17) + ico('crew', 17), 'Attack');
     put('net', undefined, ico('fish', 17), 'Take fish'); put('trade', undefined, ico('crew', 15) + '→' + ico('spice', 15), 'Trade'); put('deliver', undefined, s.hold.filter(k => k === 'fish' || k === 'spice').map(k => ico(k, 17)).join(''), 'Deliver');
     put('pickup', 1, ico('crew', 17), 'Pick up'); put('pickup', 2, ico('crew', 17) + ico('crew', 17), 'Pick up'); put('chase', undefined, ico('pirate', 17), 'Chase');
     if (of('cargo').length || all(c, 'dump').some(m => m.s === s.id)) out.push(actBtn(T, `data-xdo="epCargo:${s.id}"`, ico(s.hold[0] || 'ship', 17), 'Cargo'));
@@ -344,7 +344,7 @@
       ${cap('Your turn')}${li(['Roll, then trade and build as usual. 3 equal cards trade for 1 at the bank.', 'Then sail with every ship. End skips sailing.', 'If a roll gives you no card, you get 1 gold.'])}
       ${cap('Build')}${li(['A <b>port town</b> grows out of a coast town: 2 points. It gives 1 card, like a town.', '<b>Ships</b> start at a port town. You have 3.', '<b>Settlers</b> wait in a port town or go straight onto a ship there.', 'There are no cities, no cards, and no longest road.'])}
       ${cap('Sail')}${li(['Pick a ship, tap where it goes, then Sail. It has 4 steps. 1 sheep gives 2 more.', 'A ship that reaches an unexplored tile turns it over and stops. Land gives you its card, anything else 2 gold.', 'A ship with a settler can found a town on any free coast corner. That uses up the ship.', 'A ship holds one settler, one catch, or two small things (crew, spice).'])}
-      ${cap('Gold')}${li(['2 gold buy any card, twice a turn. 3 equal cards sell for 1 gold.', 'You may also use gold in trades with players.'])}
+      ${cap('Gold')}${li(['2 gold buy any card, twice a turn. 3 equal cards sell for 1 gold.', 'You may also use gold in trades with players.', 'Some seats start with more gold, to even out who goes first.'])}
       ${M.length ? cap('The pirate') + li(['On a 7, put the pirate on a sea tile and rob a ship next to it. Hands over 7 give half back.', 'Others pay 1 gold to sail past it. A ship next to it may roll to chase it off: a 6 does it.']) : ''}
       ${on('lair') ? cap('Hideouts') + li(['Gold fields are guarded. Bring crews next to them and attack.', 'With 3 crews there, the hideout falls at the end of the turn. Everybody who helped gets 2 gold and moves up.', 'Most crews plus a die wins the fight and moves up once more.', 'A cleared field pays 2 gold on its number for each town.']) : ''}
       ${on('fish') ? cap('Fish') + li(['Once a turn, cast nets: a die shows which fishing ground gets fish.', 'Take a catch with an empty ship and deliver it at the island in the middle.']) : ''}
