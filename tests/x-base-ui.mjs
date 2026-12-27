@@ -89,9 +89,10 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('request', r => { if (/js\/x\//.test(r.url())) asked.push(r.url().split('js/x/')[1]); });
     return { ctx, p, errs, asked };
   };
-  // 1. nothing ready
+  // 1. nothing ready (the real list with every one held back)
   {
     const { ctx, p, errs, asked } = await open({ x: { on: { sea: true, ck: true }, opt: {} } });
+    await ctx.route(/js\/x\/list\.js/, r => r.fulfill(js(read('../js/x/list.js').replace(/ready: true/g, 'ready: false'))));
     await p.goto(base + '#play'); await p.waitForSelector('#startBtn');
     const txt = await p.evaluate(() => document.body.innerText); check(!/Expansion|Islands/.test(txt), `${n}: nothing ready, the new game says nothing about expansions`);
     await shot(p, `x-${n}-new-none.png`);
@@ -99,6 +100,16 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     await p.goto(base + '#play'); await p.click('#startBtn'); await p.waitForTimeout(300);
     check(await p.evaluate(() => { const s = window.__catan.app.st; return !!s && !('x' in s) && !('x' in s.rules); }), `${n}: Start makes a plain base game`);
     check(asked.every(u => u.startsWith('list.js')) && !errs.length, `${n}: only the list was loaded, no errors ${asked} ${errs}`);
+    await ctx.close();
+  }
+  // 1a. the list as it ships: Settings offers exactly the ready ones, all off, and a base game loads none of their files
+  {
+    const want = Object.entries(require('../js/x/list.js')).filter(([, d]) => d.ready).map(([k]) => k).sort().join();
+    const { ctx, p, errs, asked } = await open({});
+    await p.goto(base + '#settings'); await p.waitForTimeout(200);
+    const got = await p.evaluate(() => [...document.querySelectorAll('[data-xsw]')].map(e => e.dataset.xsw).sort().join()); check(got === want, `${n}: Settings offers the ready ones only: ${got || 'none'}`);
+    await p.goto(base + '#play'); await p.click('#startBtn'); await p.waitForTimeout(300);
+    check(await p.evaluate(() => { const s = window.__catan.app.st; return !!s && !('x' in s); }) && asked.every(u => u.startsWith('list.js')) && !errs.length, `${n}: nothing switched on, a plain base game and no expansion file ${asked} ${errs}`);
     await ctx.close();
   }
   // 1b. every one listed (?x=all), as they stand
