@@ -53,5 +53,5 @@ Shrink the games if the measured time per game puts a play job over 200 minutes.
 
 ## Not verified
 - Strength against people at 5-6 seats; all arenas are against computers. The full bars at the default budget are not read yet (rounds 1 and 2 above were `b60`).
-- A real iPhone. The slowed-down timing is Chrome on the laptop with its processor throttled; two runs disagreed (p95 1.1-1.2 s alone, 2.4-3.1 s while other jobs ran), a controlled repeat is running.
+- A real iPhone. The slowed-down timing is Chrome on the laptop with its processor throttled, default budget, 2 games per size, both nets in turn, twice each (12-27). p95 at 5 / 6 players: no slowdown 0.13-0.15 / 0.18-0.22 s; 4x 0.92-1.02 / 1.24-1.29 s (bar met; slowest move 1.75 s); **6x 1.7-2.1 / 2.4-3.1 s (over the 1.5 s bar)**. One earlier 6x run gave 1.1 / 1.2 s and did not repeat.
 - `tools/speed-check.js` does not load the 5-6 player weights: its two 5-6 player games prove the old search is unchanged, nothing about the new net.
