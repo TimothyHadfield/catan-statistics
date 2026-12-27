@@ -41,7 +41,7 @@
     // v4.0's look-ahead: ROLL (real dice), ROLLGO, ROLLROB, ROLLDEV, ROLLDISC, SH, TRROLL: see EXP. Tables the net doesn't cover play by EXP.v3.
     const Q0 = { ROLL: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, ROLLDISC: 1, SH: 1, TRROLL: 1, TOP: 12, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
       BIGNET: 1, ROLLBUILD: 1, // 5-6 players: their own net; the extra build phase judged by the look-ahead
-      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1, OPENNET: 1, OPENPART: 0, // OPENNET: setup by the opening net, if the weights file carries one (W.open)
+      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1, OPENNET: 1, OPENPART: 0, OPENFIN: 0, // OPENNET: setup by the opening net, if the weights file carries one (W.open)
       NETTRADE: 1, TMIN: 0.002, TLEAD: 1.5, TOFFER: 0.004, TOPT: 6 }; // phase 4 trading brain (switch nettrade): min gain, leader factor, min offer score, offers judged // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
@@ -56,6 +56,7 @@
       // v3 = the search every v3.x played with (KEPT in js/bench.js uses it, with V3_BUDGET lines): must restore each default v4 changes
       v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, OPENNET: 0, NET: 0.5, TOP: 5, BIGNET: 0, ROLLBUILD: 0 },
       nobig: { BIGNET: 0 }, oldbuild: { ROLLBUILD: 0 }, // 5-6 players without their net = Expert up to v4.2 there; their build phase by the old formula
+      fin: { OPENFIN: 1 }, // the first town: the opening net's best 4, each with everybody's setup finished by the opening net, judged by the value net
       noopen: { OPENNET: 0 }, opentown: { OPENPART: 1 }, openroad: { OPENPART: 2 }, openfirst: { OPENPART: 3 }, // the opening net for towns only / roads only / the first town only
       // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
       // (slower, truer); tr = trades judged by the look-ahead
@@ -713,20 +714,38 @@
       const l = E.setupSpots(vw).map(v => ({ v, s: AI.spotValue(vw, v, w, first ? null : have, 'hard') })).sort((a, b) => b.s - a.s).slice(0, OPENK).map(x => x.v);
       return l.includes(hard.v) ? l : l.concat(hard.v);
     }
-    function openMove(vw, me, rng, B, M) {
-      const world = sampleWorld(vw, me, B, rng), town = vw.sub === 'settle';
-      const hard = H.hardSetup(vw, me);
+    function openForms(s, me, turn, M) { // the net's chance for me, mean over all forms of the board
+      const x = NET.encode(s, me, allKnown(s), turn), forms = NET.symmetries(x.tRes.length).hex.length; let p = 0; // 12 on the base board, 4 on the big one
+      for (let f = 0; f < forms; f++) p += NET.forward(f ? NET.turned(x, f) : x, M)[0] / forms;
+      return p;
+    }
+    function openPick(vw, world, me, M) { // { best, sc: every pick's chance }
+      const hard = H.hardSetup(vw, me), town = vw.sub === 'settle';
       const acts = town ? openSpots(vw, me, hard).map(v => ({ t: 'settle', v })) : E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0).map(e => ({ t: 'road', e }));
       let best = hard, bv = -1; const sc = [];
       for (const a of acts) {
         const s = tryApply(cloneW(world), me, a); if (!s) continue;
-        const x = NET.encode(s, me, allKnown(s), me), forms = NET.symmetries(x.tRes.length).hex.length; let p = 0; // 12 on the base board, 4 on the big one
-        for (let f = 0; f < forms; f++) p += NET.forward(f ? NET.turned(x, f) : x, M)[0] / forms;
+        const p = openForms(s, me, me, M);
         if (p > bv) { bv = p; best = a; }
-        if (probe) sc.push({ v: p, c: { a } });
+        sc.push({ v: p, c: { a } });
       }
-      if (probe) probe({ open: true, sc });
-      return best;
+      return { best, sc };
+    }
+    const FINK = 4;
+    function openMove(vw, me, rng, B, M) {
+      const world = sampleWorld(vw, me, B, rng), r = openPick(vw, world, me, M), V = Q.OPENFIN && vw.sub === 'settle' && !vw.vOwner.includes(me) && useNet(vw);
+      if (V && r.sc.length > 1) {
+        let bv = -1;
+        for (const x of r.sc.slice().sort((a, b) => b.v - a.v).slice(0, FINK)) {
+          let s = tryApply(cloneW(world), me, x.c.a);
+          for (let g = 0; s && s.phase === 'setup' && g < 40; g++) { const q = E.actors(s)[0]; s = tryApply(s, q, openPick(s, s, q, M).best); }
+          if (!s || s.phase !== 'roll') continue;
+          x.end = openForms(s, me, s.turn, V);
+          if (x.end > bv) { bv = x.end; r.best = x.c.a; }
+        }
+      }
+      if (probe) probe({ open: true, sc: r.sc });
+      return r.best;
     }
     function setupChance(s, me) { // play the rest of the setup by Hard's rule, then the net's chance for me at the first roll
       for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
