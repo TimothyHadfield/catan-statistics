@@ -237,6 +237,7 @@ Phone size (WebKit 393 px on the laptop, not a real iPhone): p95 232 and 373 ms 
   3. **Offer-mining attacker:** v4.2 that picks its 3 offers a turn by simulating Expert's answer, 8,000 games vs 3 v4.2. *Hole:* lower bound above 25%; then more lines or a margin on accepting (it accepts at a 0.2-point gain judged on 36 lines).
   4. **Expert for expansions**, one at a time, reusing 1. *Bar:* lower bound above 35% vs 3 of its Hard.
   5. Redesigned attacker, fifth audit's bars. 6. Playouts on the device: rejected (`su3`-`su25` flat or worse).
+  - **Item 2's result (12-27, run 52105487417, `lossmap-run/t1`): passed, 3.99 win points lost (2.57-5.42)** on 120 towns, 57,600 games; seats 3.3 / 4.2 / 5.5 / 3.0. The net's own ranking is right on average (its 2nd, 3rd and 4th choice are 2.3, 4.2 and 4.3 worse; it said 2.4, 4.3, 5.7), so the loss sits in single boards. `net-run/op3` launched (run 52114271953, branch `op3`: options `--oddtown`, `--xonly`, `--qturn`, and `townGain` in the net's .json).
   - *Side test:* AIVAT-style luck removal on stored games, keep if the variance halves. *Next audit:* the 5-6 pilot's first arena result, or before `op3` ships.
 - Not built yet: 5-6 players (needs shared weights per tile and corner), trade style and hand limit (no such rules in the engine yet, nothing to feed in).
 
