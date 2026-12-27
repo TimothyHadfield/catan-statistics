@@ -28,7 +28,7 @@ const PARTS = {
   rivers: [[{ scenario: 'rivers' }, 4, ['tb.bridge', 'tb.goldBuy', 'tb.goldSell']], [{ scenario: 'rivers', two: true }, 2, ['tb.neutral']], [{ scenario: 'rivers' }, 6, ['tb.bridge']]],
   caravans: [[{ scenario: 'caravans' }, 4, ['tb.bid', 'tb.vote', 'tb.wagon']], [{ scenario: 'caravans' }, 6, ['tb.wagon']]],
   attack: [[{ scenario: 'attack' }, 4, ['tb.card', 'tb.knight', 'tb.capture', 'tb.treason', 'tb.treason:stock', 'tb.treason:skip', 'tb.march', 'tb.march:done', 'tb.steal']], [{ scenario: 'attack', two: true }, 2, ['tb.chase:to', 'tb.knight']], [{ scenario: 'attack' }, 6, ['tb.march']]],
-  traders: [[{ scenario: 'traders' }, 4, ['tb.path', 'tb.upgrade', 'tb.barb:b', 'tb.push', 'tb.wagon2:to', 'tb.wagon2:wheat', 'tb.wagon2:off', 'tb.wagon2:swift', 'tb.wagon2:stay', 'tb.roads:c', 'play:tb.road', 'play:tb.knight']], [{ scenario: 'traders', two: true }, 2, ['tb.chase:b']], [{ scenario: 'traders' }, 6, ['tb.wagon2:to', 'tb.path']]],
+  traders: [[{ scenario: 'traders' }, 4, ['tb.path', 'tb.upgrade', 'tb.barb', 'tb.push', 'tb.wagon2:to', 'tb.wagon2:wheat', 'tb.wagon2:off', 'tb.wagon2:swift', 'tb.wagon2:stay', 'tb.roads:c', 'play:tb.road', 'play:tb.knight']], [{ scenario: 'traders', two: true }, 2, ['tb.chase:b']], [{ scenario: 'traders' }, 6, ['tb.wagon2:to', 'tb.path']]],
 };
 const rnd = a => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 // states of real games where seat 0 may do each of these moves: { sig: [state, state] }

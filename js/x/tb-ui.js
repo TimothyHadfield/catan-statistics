@@ -169,7 +169,7 @@
       return two(g) && tokenMoves(c).length ? `<div class="tb-foot"><button class="btn" data-xdo="tbTokens"><span>Tokens</span><small>${S(g).two.tokens[c.seat]}</small></button></div>` : '';
     },
     seat: (c, T, p) => (two(c.g) ? chip(ico(I.token), S(c.g).two.tokens[p], 'Tokens') : ''),
-    mine: c => (two(c.g) ? chip(ico(I.token), 'Tokens ' + S(c.g).two.tokens[c.seat], 'Tokens') : '') + (c.g.phase === 'roll' && mine(c) ? chip('', `Roll ${S(c.g).two.rolls.length + 1} of 2`, 'You roll twice') : ''),
+    mine: c => (two(c.g) ? chip(ico(I.token), 'Tokens ' + S(c.g).two.tokens[c.seat], 'Tokens') : '') + (c.g.phase === 'roll' && mine(c) ? chip('', `Roll ${S(c.g).two.rolls.length + 1}/2`, 'You roll twice') : ''),
     panel: {
       neutral(c, T) {
         const N = neutralNow(c, T), w = N.L[0] && N.L[0].v !== undefined ? 'town' : data(c).what === 'bridge' && N.L.some(m => S(c.g).rivers && F.sites(c.g).includes(m.e)) ? 'bridge' : 'road';
@@ -202,7 +202,7 @@
   });
   // an icon of 20 x 20 on the board, its middle at x, y, s wide
   const at = (icon, x, y, s) => `<g transform="translate(${r1(x - s / 2)} ${r1(y - s / 2)}) scale(${s / 20})" pointer-events="none">${icon}</g>`;
-  const cart = (T, x, y, s, col) => at(I.wagon.replace('#9a6a3c', col || '#9a6a3c'), x, y, s);
+  const cart = (T, x, y, s, col) => at(I.wagon.replace('#f1ead6', col || '#f1ead6'), x, y, s);
   const badge = (x, y, t, r, red) => `<g pointer-events="none"><circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" fill="#f3e7c9" stroke="#6b4a2b" stroke-width="1.3"/><text x="${r1(x)}" y="${r1(y + r * .36)}" text-anchor="middle" style="font:800 ${r1(r * 1.15)}px Georgia,serif;fill:${red ? '#b8321f' : '#22190f'}">${t}</text></g>`;
   const isRed = n => n === 6 || n === 8;
   const seg = (a, b, s) => `<line x1="${r1(a[0])}" y1="${r1(a[1])}" x2="${r1(b[0])}" y2="${r1(b[1])}" ${s}/>`;
@@ -308,7 +308,7 @@
     mine: (c, T) => ((c.g.phase === 'main' || c.g.phase === 'build') && T.mode === 'road' && one(c, 'tb.bridge') ? `<span class="tb-chip">Bridge ${T.costHTML(E.costOf(c.g, c.seat, 'tb.bridge'))} +3 gold</span>` : ''),
     log: { 'tb.bridge': (g, e, me, who) => `${who} built a bridge${F.real(g).includes(e.p) ? ' (+3 gold)' : ''}` },
   });
-  css.textContent += '.tb-chip i { font-style: normal; font-weight: 700; } .tb-plus { color: #8fe0a0; } .tb-minus { color: #ff8a7a; } .tb-b .btn { font-size: 14px; } .tb-b .btn small { font-size: 11px; }';
+  css.textContent += '.tb-chip i { font-style: normal; font-weight: 700; } .tb-plus { color: #8fe0a0; } .tb-minus { color: #ff8a7a; } .tb-b .btn { font-size: 14px; } .tb-b .ri { width: 18px; height: 18px; } .mine .tb-line:has(> :nth-child(5)) { gap: 0 8px; letter-spacing: -.2px; } .tb-b .btn small { font-size: 11px; }';
 
   // ============================================================ 7. caravans
   const wagonArt = (T, w) => { const a = T.pt(w.from), b = T.pt(w.to), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, k = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; return `<path d="M0-5l7 5-7 5z" transform="translate(${r1(a[0] + (b[0] - a[0]) * .82)} ${r1(a[1] + (b[1] - a[1]) * .82)}) rotate(${r1(k)})" fill="#f5d76e" stroke="#2b190c" stroke-width="1.2" pointer-events="none"/>${cart(T, x, y, T.U * .5)}`; };
@@ -436,11 +436,12 @@
   const waysNow = c => { if (memo.g !== c.g || memo.p !== c.seat) legal(c); return memo.ways || (memo.ways = ways(c)); };
   const nodeSpot = (g, n, q) => { const N = F.net(g); return Object.assign(n < N.nV ? { v: n } : { h: N.T.tiles[n - N.nV].h }, q); };
   const stopWalk = T => { T.S.path = null; };
-  actions.tbGo = (c, T) => { const w = waysNow(c).get(T.S.goal); if (!w) return; T.S.path = w.path.slice(1); T.S.goal = undefined; T.act({ t: 'tb.wagon2', to: w.path[0] }); };
+  actions.tbGo = (c, T) => { const w = waysNow(c).get(T.S.goal); if (!w) return; T.S.path = w.path.slice(1); T.S.turn = c.g.turns; T.S.goal = undefined; T.act({ t: 'tb.wagon2', to: w.path[0] }); };
   function walkOn(c, T) { // the next step of the way chosen, once per state
-    const P = T.S.path; if (!P || !P.length || T.S.stepN === c.g.logN) return; const n = P[0];
+    const P = T.S.path; if (!P || !P.length) return; if (T.S.turn !== c.g.turns) { stopWalk(T); return; } if (T.S.stepN === c.g.logN) return; const n = P[0];
     T.S.stepN = c.g.logN; if (!all(c, 'tb.wagon2').some(m => m.to === n)) { stopWalk(T); return; }
-    setTimeout(() => { if (T.S.path !== P || T.S.seenN !== T.S.stepN) return; T.S.path = P.slice(1); T.act({ t: 'tb.wagon2', to: n }); }, 260);
+    setTimeout(() => { if (T.S.path !== P) return; if (T.S.seenN !== T.S.stepN) { stopWalk(T); T.render(); return; } T.S.path = P.slice(1); T.act({ t: 'tb.wagon2', to: n }); }, 260);
+    setTimeout(() => { if (T.S.path && T.S.path.length && T.S.seenN === T.S.stepN) { stopWalk(T); T.render(); } }, 6000); // the step never came through: choose again
   }
   // moving a barbarian: which one (when b isn't given), then any free path
   const barbSpots = (c, T, L, b) => {
@@ -484,7 +485,7 @@
     },
     buttons(c, T, L) { const q = L.find(x => x.id === 'road'); if (q && one(c, 'tb.path')) q.ok = true; },
     seat(c, T, p) { const X = S(c.g).traders; return chip(X.load[p] ? ico(I[X.load[p]]) : ico(I.wagon), X.done[p], `${plural(X.done[p], 'delivery').replace('deliverys', 'deliveries')}, wagon level ${X.col[p]}${X.load[p] ? ', carries ' + X.load[p] : ''}`); },
-    mine(c) { const X = S(c.g).traders, k = X.load[c.seat]; return chip(k ? ico(I[k]) : ico(I.wagon), k ? `${GOOD[k]} to ${wantedAt(k).map(q => PLACE[q]).join(' or ')}` : 'Wagon empty', 'What your wagon carries') + chip('', `Delivered ${X.done[c.seat]}`, 'Deliveries, 1 point each'); },
+    mine(c) { const X = S(c.g).traders, k = X.load[c.seat]; return chip(k ? ico(I[k]) : ico(I.wagon), k ? `${GOOD[k]} to ${wantedAt(k).map(q => PLACE[q]).join(' or ')}` : 'Empty', 'What your wagon carries') + chip('', `Delivered ${X.done[c.seat]}`, 'Deliveries, 1 point each'); },
     panel: {
       wagon2(c, T) {
         const d = data(c), L = all(c, 'tb.wagon2'), w = d.over ? null : waysNow(c).get(T.S.goal), b = (m, t) => (m ? `<button class="btn" ${mv(T, m)}>${t}</button>` : ''), walking = T.S.path && T.S.path.length;
