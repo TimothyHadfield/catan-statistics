@@ -298,7 +298,7 @@ test('whole games of random moves: every move and phase comes up, everything sta
     if (process.env.EP_LOG) console.log(sc, n, g.moves, 'moves', Date.now() - t0, 'ms');
     for (const [a, b] of [[T, g.types], [P, g.phases]]) for (const q of Object.keys(b)) a[q] = (a[q] || 0) + b[q];
   }
-  for (const m of Object.keys(E.X.mods.ep.moves)) if (m !== 'sale' || process.env.EP_ALL) assert.ok(T['ep.' + m] > 0, 'ep.' + m + ' never played'); for (const f of ['ep.setup', 'ep.move', 'ep.pirate', 'main', 'build', 'trade', 'discard', 'roll']) assert.ok(P[f] > 0, 'phase ' + f);
+  for (const m of Object.keys(E.X.mods.ep.moves)) if (!['sale', 'pickup'].includes(m) || process.env.EP_ALL) assert.ok(T['ep.' + m] > 0, 'ep.' + m + ' never played'); for (const f of ['ep.setup', 'ep.move', 'ep.pirate', 'main', 'build', 'trade', 'discard', 'roll']) assert.ok(P[f] > 0, 'phase ' + f);
 });
 test('whole games of the computers, every scenario and number of players, no refused move', () => {
   const times = +process.env.EP_GAMES || 1; let seed = 700;

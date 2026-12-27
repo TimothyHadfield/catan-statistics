@@ -43,13 +43,14 @@
   const LAIR_NUM = { small: [3, 4, 5, 9, 10, 11], big: [3, 4, 5, 9, 10, 11, 9, 10] };
   // First Crossing's fixed start: port town, settlement, where the road ends, where the ship's edge ends (row, place, corner)
   const HOME_S1 = [2, 4, 4, 2, 0, 0, 3, 1, 4, 0, 2, 1, 2, 3, 0];
-  const START = [ // seats 0 and 2 start in the west, 1 and 3 in the east; port towns mirror each other
+  const START = [ // the first and third in the west, the others in the east; port towns mirror each other
     { port: [4, 1, 3], town: [5, 5, 3], road: [6, 4, 2], ship: [4, 1, 4] },
     { port: [4, 6, 3], town: [5, 3, 3], road: [6, 2, 2], ship: [4, 6, 2] },
     { port: [4, 2, 3], town: [5, 6, 3], road: [6, 5, 2], ship: [4, 2, 4] },
     { port: [4, 5, 3], town: [5, 1, 3], road: [6, 0, 2], ship: [4, 5, 2] },
   ];
-  const START_GOLD = { 2: [2, 2], 3: [3, 1, 4], 4: [2, 2, 4, 2] }; // by players: evens out the seats (measured over computer games)
+  const START_GOLD = { 2: [5, 2], 3: [0, 6, 6], 4: [2, 2, 6, 7] }; // by players, in turn order: evens out who wins (measured over computer games)
+  const START_SEAT = { 2: [0, 1, 2, 3], 3: [1, 0, 2, 3], 4: [0, 1, 2, 3] }; // which start goes to the first, second... player of the round (the rest: the seat nobody plays)
   const scenOf = o => (SCEN[o && o.scenario] ? o.scenario : 's1');
   const MAPS = {}; // the rows as the core's map, letters half a tile wide
   function mapOf(id) {
@@ -399,8 +400,8 @@
   function fixedStart(st) {
     const g = E.geo(st), at = ([r, k, c]) => g.hexVerts[tileAt('s1', r, k)][c], edge = (a, b) => g.V[a].edges.find(e => g.E[e].v.includes(b));
     const seats = st.players.filter(P => P.kind !== 'none').length;
-    START.map((_, i) => START[seats === 3 ? [0, 1, 3, 2][i] : i]).forEach((s, i) => { // three players: two start in the east
-      const used = i < st.n && real(st, i), o = used ? i : st.n - 1, port = at(s.port), town = at(s.town);
+    START_SEAT[seats].map(k => START[k]).forEach((s, i) => {
+      const used = i < seats, o = used ? ((st.x.first || 0) + i) % seats : st.n - 1, port = at(s.port), town = at(s.town);
       st.vOwner[port] = st.vOwner[town] = o; st.vLevel[port] = 2; st.vLevel[town] = 1; st.eOwner[edge(town, at(s.road))] = o;
       if (used) { X(st).gold[o] = START_GOLD[seats][i]; launch(st, o, edge(port, at(s.ship)), ['settler']); X(st).settlers[o]--; pay(st, o, town); }
     });
@@ -489,7 +490,7 @@
   });
 
   // for the computer player, the page and the tests
-  const api = { SCEN, BOARDS, TRACK, LABEL, START, START_GOLD, FIELD, SHOAL, VILLAGE, GUILD, tab, mapOf, tileAt, coastal, shutAt, fits, range, leader, friends, unknown, shipsAt, portsOf, dockAt, prey, pirateTiles, tolled, docked, places };
+  const api = { SCEN, BOARDS, TRACK, LABEL, START, START_GOLD, START_SEAT, FIELD, SHOAL, VILLAGE, GUILD, tab, mapOf, tileAt, coastal, shutAt, fits, range, leader, friends, unknown, shipsAt, portsOf, dockAt, prey, pirateTiles, tolled, docked, places };
   E.X.mods.ep.api = api;
   if (node) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,7 +10,7 @@
   const { pips, sum } = E, PT = 8;
   // what things are worth: Easy and Medium use BASE, Hard its tuned values
   const BASE = { EXPL: 4.2, LOADED: 6.6, SHIP1: 5.6, SHIP2: 3.8, SETL: 7.6, PORT: 1, FAR: 1.5, SOON: 0.42, SAVE: 2, WORTH: 0.22, CREW: 1, OFFERS: 2, HOME: 3.4, ROAD: 0.72, YES: 0.2, RAID: 0.85, FISH: 0.8, SPICE: 0.75, LEAD: 1 };
-  const HARD = Object.assign({}, BASE, {});
+  const HARD = Object.assign({}, BASE, { SHIP1: 7, SHIP2: 6, ROAD: 0.6 });
   if (node && process.env.EP_X) Object.assign(HARD, JSON.parse(process.env.EP_X)); // tuning only
   const X = st => st.x.ep;
   const legalOf = (st, p, name) => E.X.mods.ep.moves[name].list(st, p).map(a => Object.assign({}, a, { t: 'ep.' + name }));
@@ -189,7 +189,7 @@
   function main(st, p, rng, inBuild) {
     const C = look(st, p), lvl = C.lvl, over = lvl === 'easy' ? 0 : 1, total = sum(C.hand), W = wants(st, C), mustSpend = total > 7;
     const stop = inBuild || !C.ships.length ? { t: 'end' } : { t: 'ep.sail' };
-    if (lvl === 'easy' && rng() < 0.22) return stop;
+    if (rng() < (lvl === 'easy' ? 0.22 : lvl === 'medium' ? 0.12 : 0)) return stop; // overlooks something
     let wish = null; // the best thing that can't be paid yet
     for (const w of W) {
       const S = swaps(st, C, w.cost, inBuild);
@@ -217,7 +217,9 @@
     const m = w.cost.findIndex((c, r) => c > C.hand[r]), get = [0, 0, 0, 0, 0]; get[m] = 1;
     const spare = C.hand.map((c, r) => c - w.cost[r]), order = [0, 1, 2, 3, 4].filter(r => spare[r] > 0).sort((a, b) => spare[b] - spare[a] || a - b), made = st.offered || [];
     for (const r of order) { const give = [0, 0, 0, 0, 0]; give[r] = 1; if (!made.includes(E.offerKey(give, get))) return { t: 'offer', give, get }; }
-    return null; // no gold in its own offers: js/adapter.js drops gx / wx from a computer's offer
+    const zero = [0, 0, 0, 0, 0], gx = { 'ep.gold': 2 }; // the two gold buys of the turn are used up: gold for a card from somebody else
+    if (C.lvl === 'hard' && C.gold >= 2 && C.D.buys >= 2 && !made.includes(E.offerKey(zero, get, gx))) return { t: 'offer', give: zero, get, gx };
+    return null;
   }
   function answer(st, p, rng) {
     const o = st.offer, C = look(st, p), sure = { t: 'answer', yes: false };
