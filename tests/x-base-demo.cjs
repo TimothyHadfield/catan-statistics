@@ -84,7 +84,7 @@
     kinds: [{ id: 'shell', bank: 12, bankBig: 18 }],
     costs: { boat: [1, 0, 1, 0, 0] },
     tiles: { '-91': 'sea' }, // the harbour bar: an own kind of tile that counts as sea
-    goods: { coin: { have: (st, p) => X(st).coin[p], move(st, from, to, n) { hit('goods'); X(st).coin[from] -= n; X(st).coin[to] += n; } } }, // coins may be part of an offer
+    goods: { coin: { on: st => !X(st).noCoins, have: (st, p) => X(st).coin[p], move(st, from, to, n) { hit('goods'); X(st).coin[from] -= n; X(st).coin[to] += n; } } }, // coins may be part of an offer
     pieces: { boat: { limit: 6, used: (st, p) => Object.values(X(st).boat).filter(o => o === p).length } },
     init(st, opts, keep) { hit('init'); return { boat: {}, hid: (keep && keep.hid) || {}, seen: 0, coin: st.players.map(() => 0), secret: st.players.map(() => 1 + Math.floor(E.rnd(st) * 100)), pirate: -1, count: [], swapped: false, started: false }; },
     points: (st, p) => { const n = Object.values(X(st).boat).filter(o => o === p).length; return n >= 3 ? [['Boats', Math.floor(n / 3)]] : []; },

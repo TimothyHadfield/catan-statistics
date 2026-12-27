@@ -10,7 +10,7 @@
   const order = c => 'KVRPM'.indexOf(c);
 
   const game = {
-    id: 'catan', minSeats: 3, maxSeats: 6,
+    id: 'catan', minSeats: 2, maxSeats: 6,
     // options: { rules: { board, vp, friendly, balanced }, levels: ['hard', ...] } (5-6 seats get the big board)
     setup(n, options, rng, seats) {
       const o = options || {}, lv = o.levels || [];
@@ -75,7 +75,7 @@
     let m = null, why = null;
     try { m = ask(); } catch (e) { why = e; }
     if (m && m.t === 'discard' && m.cards.length < st.bank.length) m = E.legal(st, seat)[0]; // it only counts the base five: give back what there is most of
-    if (m && m.t === 'offer') { const K = st.bank.length, fit = a => a.concat(Array(Math.max(0, K - a.length)).fill(0)); m = { t: 'offer', give: fit(m.give), get: fit(m.get) }; }
+    if (m && m.t === 'offer') { const K = st.bank.length, fit = a => a.concat(Array(Math.max(0, K - a.length)).fill(0)); m = Object.assign({}, m, { give: fit(m.give), get: fit(m.get) }); }
     if (m) { try { E.apply(JSON.parse(JSON.stringify(st)), seat, m); return m; } catch (e) { why = e; } }
     refused.n++; refused.last = { key: st.phase, move: m, why: why && why.message };
     return plainMove(st, seat, rng);

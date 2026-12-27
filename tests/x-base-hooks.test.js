@@ -103,6 +103,26 @@ test('goods that are not cards can be offered, asked for and swapped', () => {
   s = ok({ give: one, wx: { 'demo.coin': 1 } }); assert.deepStrictEqual(s.offer.resp, [false, false, null, false], 'only a seat with a coin is asked');
 });
 
+test('goods that are out of this game (on) can not be offered or asked for', () => {
+  const st = played(), no = [0, 0, 0, 0, 0, 0], one = [1, 0, 0, 0, 0, 0], p = st.turn, ok = a => E.apply(copy(st), p, Object.assign({ t: 'offer', give: no, get: no }, a));
+  st.x.demo.coin = [2, 2, 2, 2]; st.players.forEach(P => { P.res = [1, 1, 0, 0, 0, 0]; }); assert.strictEqual(ok({ gx: { 'demo.coin': 1 }, get: one }).phase, 'trade');
+  st.x.demo.noCoins = true;
+  assert.throws(() => ok({ gx: { 'demo.coin': 1 }, get: one }), /Pick what/); assert.throws(() => ok({ give: one, wx: { 'demo.coin': 1 } }), /Pick what/);
+});
+
+test('a computer may offer goods that are not cards', () => {
+  let st = game({ demo: { plain: true } }); while (st.phase === 'setup') { const p = E.actors(st)[0]; st = E.apply(st, p, E.legal(st, p)[0]); }
+  st.phase = 'main'; st.turn = 0; st.x.demo.coin = [2, 0, 1, 0]; st.players.forEach(P => { P.res = [1, 1, 0, 0, 0, 0]; });
+  const ai = E.X.ais.demo, was = ai.choose, n = CG.refused.n;
+  try {
+    ai.choose = () => ({ t: 'offer', give: [0, 0, 0, 0, 0], get: [1, 0, 0, 0, 0], gx: { 'demo.coin': 2 } });
+    assert.deepStrictEqual(CG.game.bot({ state: st }, 0, Math.random), { t: 'offer', give: [0, 0, 0, 0, 0, 0], get: [1, 0, 0, 0, 0, 0], gx: { 'demo.coin': 2 } });
+    ai.choose = () => ({ t: 'offer', give: [1, 0, 0, 0, 0], get: [0, 0, 0, 0, 0], wx: { 'demo.coin': 1 } });
+    assert.deepStrictEqual(CG.game.bot({ state: st }, 0, Math.random).wx, { 'demo.coin': 1 });
+    assert.strictEqual(CG.refused.n, n, 'nothing refused');
+  } finally { ai.choose = was; }
+});
+
 const played = () => { let st = game({ demo: { plain: true } }); while (st.phase === 'setup') { const p = E.actors(st)[0]; st = E.apply(st, p, E.legal(st, p).find(m => !m.t.includes('.'))); } st.phase = 'main'; return st; };
 test('free roads: no road without one left, but another piece may still go down', () => {
   const st = played(), p = st.turn; st.phase = 'roads'; st.freeRoads = 2;
