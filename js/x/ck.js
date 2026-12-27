@@ -428,7 +428,7 @@
     },
     points(st, p) {
       const D = X(st);
-      return [['Metropolises', 2 * D.metro.filter(m => m && m.p === p).length], ['Defender of the island', D.def[p]], ['Merchant', D.merch.p === p ? 1 : 0], ['Point cards', D.pts[p].length]].filter(r => r[1]);
+      return [['Metropolises', 2 * D.metro.filter(m => m && m.p === p).length], ['Defender of the island', D.def[p]], ['Market stall', D.merch.p === p ? 1 : 0], ['Point cards', D.pts[p].length]].filter(r => r[1]);
     },
     hide(g, st) { if (st.phase === 'over') return; const D = g.x.ck; D.hand = D.hand.map(len); D.decks = D.decks.map(len); delete D.notes; delete D.esc; },
     mine(st, seat) {

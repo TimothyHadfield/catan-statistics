@@ -1,4 +1,4 @@
-// Knights and raiders (key ck): the page part (docs/expansions/API.md, section 8). Rules: js/x/ck.js.
+// Cities and Knights (key ck): the page part (docs/expansions/API.md, section 8). Rules: js/x/ck.js.
 // One bar above your hand is always there: how far the raiders are and who would win, your improvements, your cards.
 // Names, texts and drawings are our own. T.S (page memory): kn = the knight picked on the board, play = the card being
 // aimed, imp = the metropolis being placed, pay = cards picked to give, al = the two dice picked.
