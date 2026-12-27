@@ -1,0 +1,5 @@
+{"games": 400000, "jobs": 20, "seed": 20200, "big": 1, "p5": 0.5, "xfrac": 0.3, "ps": 0.06, "vps": 0.15, "open": 0.1, "epochs": 16,
+ "variants": [{"name": "br1f", "args": "--flat 1"}, {"name": "br1s", "args": "--flat 0"}],
+ "then": [
+  {"name": "big-a1f", "games": 1200, "jobs": 5, "seed": 31, "table": "js/expert.js:expert:b60/wbr1f,tests/hard-2026-12.js:hard*5", "nets": "br1f"},
+  {"name": "big-a1s", "games": 1200, "jobs": 5, "seed": 31, "table": "js/expert.js:expert:b60/wbr1s,tests/hard-2026-12.js:hard*5", "nets": "br1s"}]}
