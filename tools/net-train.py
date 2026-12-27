@@ -15,19 +15,25 @@ import torch.nn as nn
 import torch.nn.functional as Fn
 import subprocess
 
-NT, NV, NE = 19, 54, 72
-C_TRES, C_TNUM = 0, NT * 6
-C_ROB = C_TNUM + NT * 13
-C_PORT = C_ROB + NT
-NSHARED = C_PORT + NV * 6
-O_V, O_E = 0, NV * 4
-NOWN = O_E + NE * 2
+def sizes(nt=19, nv=54, ne=72, seats=4):  # tiles, corners, edges, seats (base board unless the data says otherwise) -> first-layer columns
+    global NT, NV, NE, SEATS, C_TRES, C_TNUM, C_ROB, C_PORT, NSHARED, O_V, O_E, NOWN
+    NT, NV, NE, SEATS = nt, nv, ne, seats
+    C_TRES, C_TNUM = 0, NT * 6
+    C_ROB = C_TNUM + NT * 13
+    C_PORT = C_ROB + NT
+    NSHARED = C_PORT + NV * 6
+    O_V, O_E = 0, NV * 4
+    NOWN = O_E + NE * 2
+
+
+sizes()
 
 
 def load(paths, fresh=0, oldfrac=1.0):  # oldfrac: share kept of the data whose seed is below fresh
     files = []
     for p in paths:
         files += sorted(glob.glob(os.path.join(p, '**', '*.bin'), recursive=True)) if os.path.isdir(p) else [p]
+    if json.load(open(files[0][:-4] + '.json')).get('seats', 4) != 4: return load_big(files, fresh, oldfrac)
     metas, arrs = [], []
     for f in files:
         m = json.load(open(f[:-4] + '.json'))
@@ -49,9 +55,24 @@ def load(paths, fresh=0, oldfrac=1.0):  # oldfrac: share kept of the data whose 
     return np.concatenate(arrs), m0, metas
 
 
+def load_big(files, fresh, oldfrac):  # 5-6 player records are 2 KB each: read into one array, never two copies in memory
+    m0 = json.load(open(files[0][:-4] + '.json')); size = m0['recBytes']
+    R = np.empty((sum(os.path.getsize(f) for f in files) // size, size), dtype=np.uint8); k, metas = 0, []
+    for f in files:
+        m = json.load(open(f[:-4] + '.json'))
+        a = np.fromfile(f, dtype=np.uint8)
+        if a.size == 0: continue
+        assert all(m.get(x) == m0[x] for x in ('recBytes', 'nf', 'nt', 'nv', 'ne', 'seats')), 'mixed data layouts'
+        a = a.reshape(-1, size)
+        if oldfrac < 1 and m['seed'] < fresh: a = a[np.random.rand(a.shape[0]) < oldfrac]
+        R[k:k + len(a)] = a; k += len(a); metas.append(dict(m, kept_rows=int(len(a))))
+    return R[:k], m0, metas
+
+
 class Data:
     def __init__(self, R, meta):
         nf, ng, H = meta['nf'], meta['ng'], meta['head']
+        S = SEATS
         self.meta = meta
         self.n = R[:, 0].astype(np.int64)
         self.win = R[:, 1].astype(np.int64)
@@ -66,13 +87,14 @@ class Data:
         self.vRel = R[:, p:p + NV]; p += NV
         self.vLvl = R[:, p:p + NV]; p += NV
         self.eRel = R[:, p:p + NE]; p += NE
-        fl = R[:, meta['floatOffset']:].copy().view('<f2')
+        if S == 4: fl = R[:, meta['floatOffset']:].copy().view('<f2')
+        else: fl = np.lib.stride_tricks.as_strided(R[:, meta['floatOffset']:meta['floatOffset'] + 2].view('<f2'), (R.shape[0], (R.shape[1] - meta['floatOffset']) // 2), (R.shape[1], 2))  # the same bytes, no copy
         goal = R[:, 11].astype(np.float32); goal[goal == 0] = 10  # points to win (header byte 11, 0 = 10)
         self.goal = goal.astype(np.int64)
         self.G = np.concatenate([fl[:, :ng].astype(np.float32), ((goal - 10) / 5)[:, None]], axis=1)
-        self.F = fl[:, ng:ng + 4 * nf].reshape(-1, 4, nf)
-        self.wo = fl[:, ng + 4 * nf:ng + 4 * nf + 4].astype(np.float64)
-        self.q = fl[:, ng + 4 * nf + 4:ng + 4 * nf + 8].astype(np.float32)  # search value (NaN = none)
+        self.F = fl[:, ng:ng + S * nf].reshape(-1, S, nf) if S == 4 else np.lib.stride_tricks.as_strided(fl[:, ng:], (R.shape[0], S, nf), (R.shape[1], 2 * nf, 2))
+        self.wo = fl[:, ng + S * nf:ng + S * nf + S].astype(np.float64)
+        self.q = fl[:, ng + S * nf + S:ng + S * nf + 2 * S].astype(np.float32)  # search value (NaN = none)
         self.hasq = ~np.isnan(self.q[:, 0])
         self.N = R.shape[0]
 
@@ -83,7 +105,7 @@ SYM = None  # the board's 12 symmetries (tools/net-sym.js): index maps for tiles
 def sym():
     global SYM
     if SYM is None:
-        js = subprocess.check_output(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'net-sym.js')])
+        js = subprocess.check_output(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'net-sym.js'), str(NT)])
         m = json.loads(js)
         SYM = {k: np.array(m[k], dtype=np.int64) for k in ('hex', 'v', 'e')}
     return SYM
@@ -95,13 +117,33 @@ def permute(a, maps, s):  # a (B, K): value at index i moves to index maps[s][i]
     return out
 
 
+FLAT = True  # --flat 0: no one-hots of tiles, corners and edges at all, only the numbers
+
+
 def batch(D, idx, nfu, aug=False, qmix=0.0):
-    """tensors for records idx: shared one-hot (B, NSHARED), own one-hot (B, 4, NOWN), F (B,4,nfu), G, mask, y.
-    aug: each record turned/mirrored by a random one of the board's 12 symmetries (the numbers don't change)"""
+    """tensors for records idx: shared one-hot (B, NSHARED), own one-hot (B, SEATS, NOWN), F (B,SEATS,nfu), G, mask, y.
+    aug: each record turned/mirrored by a random one of the board's symmetries (the numbers don't change)"""
+    B = len(idx)
+    sh, own = onehots(D, idx, aug) if FLAT else (None, None)
+    F = torch.from_numpy(D.F[idx][:, :, :nfu].astype(np.float32))
+    G = torch.from_numpy(D.G[idx].astype(np.float32))
+    n = torch.from_numpy(D.n[idx])
+    mask = torch.arange(SEATS).unsqueeze(0) < n.unsqueeze(1)
+    y = torch.from_numpy(D.win[idx])
+    if qmix > 0:  # soft target: (1 - qmix) x the winner + qmix x the search's value where there is one
+        t = Fn.one_hot(y, SEATS).float()
+        hq = torch.from_numpy(D.hasq[idx]); q = torch.from_numpy(np.nan_to_num(D.q[idx], nan=0.0))
+        q = q * mask.float(); q = q / q.sum(1, keepdim=True).clamp_min(1e-6)
+        t = torch.where(hq.unsqueeze(1), (1 - qmix) * t + qmix * q, t)
+        return sh, own, F, G, mask, t
+    return sh, own, F, G, mask, y
+
+
+def onehots(D, idx, aug):
     B = len(idx)
     tR, tN, rb, pt, vR, vL, eR = D.tRes[idx], D.tNum[idx], D.rob[idx], D.port[idx], D.vRel[idx], D.vLvl[idx], D.eRel[idx]
     if aug:
-        S = sym(); s = np.random.randint(0, 12, size=B)
+        S = sym(); s = np.random.randint(0, len(S['hex']), size=B)
         tR, tN = permute(tR, S['hex'], s), permute(tN, S['hex'], s)
         rb = S['hex'][s, rb.astype(np.int64)]
         pt, vR, vL = permute(pt, S['v'], s), permute(vR, S['v'], s), permute(vL, S['v'], s)
@@ -120,24 +162,12 @@ def batch(D, idx, nfu, aug=False, qmix=0.0):
     vRel = torch.from_numpy(vR.astype(np.int64)); vLvl = torch.from_numpy(vL.astype(np.int64))
     eRel = torch.from_numpy(eR.astype(np.int64))
     e = torch.arange(NE)
-    own = torch.zeros(B, 4, NOWN + 1)
-    for k in range(4):
+    own = torch.zeros(B, SEATS, NOWN + 1)
+    for k in range(SEATS):
         vc = torch.where(vRel == 255, torch.full_like(vRel, NOWN), O_V + v * 4 + torch.where(vRel == k, 0, 2) + vLvl - 1)
         ec = torch.where(eRel == 255, torch.full_like(eRel, NOWN), O_E + e * 2 + torch.where(eRel == k, 0, 1))
         own[:, k].scatter_(1, vc, 1.0); own[:, k].scatter_(1, ec, 1.0)
-    own = own[:, :, :NOWN]
-    F = torch.from_numpy(D.F[idx][:, :, :nfu].astype(np.float32))
-    G = torch.from_numpy(D.G[idx].astype(np.float32))
-    n = torch.from_numpy(D.n[idx])
-    mask = torch.arange(4).unsqueeze(0) < n.unsqueeze(1)
-    y = torch.from_numpy(D.win[idx])
-    if qmix > 0:  # soft target: (1 - qmix) x the winner + qmix x the search's value where there is one
-        t = Fn.one_hot(y, 4).float()
-        hq = torch.from_numpy(D.hasq[idx]); q = torch.from_numpy(np.nan_to_num(D.q[idx], nan=0.0))
-        q = q * mask.float(); q = q / q.sum(1, keepdim=True).clamp_min(1e-6)
-        t = torch.where(hq.unsqueeze(1), (1 - qmix) * t + qmix * q, t)
-        return sh, own, F, G, mask, t
-    return sh, own, F, G, mask, y
+    return sh, own[:, :, :NOWN]
 
 
 class Net(nn.Module):
@@ -146,8 +176,9 @@ class Net(nn.Module):
         self.drop = nn.Dropout(drop)
         self.h1, self.h2, self.h3, self.nf = h1, h2, h3, nf
         s = 0.05
-        self.ws = nn.Parameter(torch.randn(NSHARED, h1) * s)
-        self.wo = nn.Parameter(torch.randn(NOWN, h1) * s)
+        if FLAT:
+            self.ws = nn.Parameter(torch.randn(NSHARED, h1) * s)
+            self.wo = nn.Parameter(torch.randn(NOWN, h1) * s)
         self.wf = nn.Parameter(torch.randn(nf, h1) * s)
         self.wg = nn.Parameter(torch.randn(ng, h1) * s)
         self.b1 = nn.Parameter(torch.zeros(h1))
@@ -156,8 +187,11 @@ class Net(nn.Module):
         self.l4 = nn.Linear(h3, 1)
 
     def forward(self, sh, own, F, G, mask):
-        S = sh @ self.ws + G @ self.wg + self.b1                       # (B, h1)
-        a = self.drop(torch.relu(S.unsqueeze(1) + own @ self.wo + F @ self.wf))  # (B, 4, h1); dropout only while training
+        if FLAT:
+            S = sh @ self.ws + G @ self.wg + self.b1                   # (B, h1)
+            x = S.unsqueeze(1) + own @ self.wo + F @ self.wf
+        else: x = (G @ self.wg + self.b1).unsqueeze(1) + F @ self.wf
+        a = self.drop(torch.relu(x))                                   # (B, 4, h1); dropout only while training
         h = torch.relu(self.l2(a))                                     # (B, 4, h2)
         m = mask.unsqueeze(2).float()
         n = mask.sum(1).float().view(-1, 1, 1)
@@ -170,8 +204,9 @@ class Net(nn.Module):
 def load_init(net, f):  # weights from a page file; a table input the file doesn't know yet starts at 0
     s = open(f, encoding='utf8').read(); i = s.index('const W = ') + 10
     t = json.JSONDecoder().raw_decode(s[i:])[0]['t']
-    P = {'ws': net.ws, 'wo': net.wo, 'wf': net.wf, 'wg': net.wg, 'b1': net.b1, 'w2': net.l2.weight, 'b2': net.l2.bias,
+    P = {'wf': net.wf, 'wg': net.wg, 'b1': net.b1, 'w2': net.l2.weight, 'b2': net.l2.bias,
          'w3': net.l3.weight, 'b3': net.l3.bias, 'w4': net.l4.weight, 'b4': net.l4.bias}
+    if FLAT: P.update(ws=net.ws, wo=net.wo)
     with torch.no_grad():
         for k, p in P.items():
             x = torch.from_numpy(np.frombuffer(base64.b64decode(t[k][1]), dtype='<f2').astype(np.float32).reshape(t[k][0]))
@@ -187,7 +222,7 @@ def evaluate(net, D, idx, nfu, bs=4096):
         for i in range(0, len(idx), bs):
             sh, own, F, G, mask, y = batch(D, idx[i:i + bs], nfu)
             out.append(torch.log_softmax(net(sh, own, F, G, mask), 1).numpy())
-    return np.concatenate(out) if out else np.zeros((0, 4))
+    return np.concatenate(out) if out else np.zeros((0, SEATS))
 
 
 def ll(logp, y):  # mean log-loss
@@ -216,10 +251,16 @@ def main():
     ap.add_argument('--oldfrac', type=float, default=1.0) # share of the older data to keep
     ap.add_argument('--minfresh', type=float, default=0.0) # stop if the new games are a smaller share than this
     ap.add_argument('--init', default='')                # start from these weights (<name>-w.js, same sizes) instead of random ones
+    ap.add_argument('--flat', type=int, default=1)       # 0: no one-hots of the board, only the numbers (the same weights for every tile and corner)
     a = ap.parse_args()
+    global FLAT
+    FLAT = bool(a.flat)
     torch.set_num_threads(a.threads); torch.manual_seed(a.seed); np.random.seed(a.seed)
     t0 = time.time()
     R, meta, metas = load(a.data, a.fresh, a.oldfrac)
+    big = meta.get('seats', 4) != 4
+    if big: sizes(meta['nt'], meta['nv'], meta['ne'], meta['seats'])
+    seat = np.arange(SEATS)[None]
     by = {}
     for m in metas: by[m['seed']] = by.get(m['seed'], 0) + m['kept_rows']
     new = sum(v for k, v in by.items() if k >= a.fresh) / len(R)
@@ -245,7 +286,8 @@ def main():
     if isnew[va].sum() > 1000: va = va[isnew[va]]  # and at the new teacher's games if there are any
     # and at normal 4-player, 10-point positions in the middle of the game, what the arena plays (third audit: the blended
     # loss moves mostly with setup positions the net is never asked about)
-    core = (D.stage == 1) & (D.n == 4) & (D.goal == 10)
+    # (5-6 player data: both table sizes)
+    core = (D.stage == 1) & ((D.n == 4) | big) & (D.goal == 10)
     if core[va].sum() > 1000: va = va[core[va]]
     print(f'records {D.N} train {len(tr)} (league {lg[tr].sum()}) val {len(va)} test {len(te)} (league {lg[te].sum()}, with q {D.hasq[te].sum()}) nf {nfu} with q in training {D.hasq[tr].mean() * 100:.1f}% load {time.time() - t0:.1f}s', flush=True)
     net = Net(nfu, meta['ng'] + 1, h1=a.h1, drop=a.drop)
@@ -279,12 +321,12 @@ def main():
     # baselines on the same held-out positions
     n_te = D.n[te]
     uni = float(np.log(n_te).mean())
-    wo = np.clip(D.wo[te], 1e-6, 1); wo = wo / np.where(np.arange(4)[None] < n_te[:, None], wo, 0).sum(1, keepdims=True)
-    wol = np.log(np.where(np.arange(4)[None] < n_te[:, None], wo, 1e-9))
+    wo = np.clip(D.wo[te], 1e-6, 1); wo = wo / np.where(seat < n_te[:, None], wo, 0).sum(1, keepdims=True)
+    wol = np.log(np.where(seat < n_te[:, None], wo, 1e-9))
     # softmax over Hard's evalX (derived column 31 = evalX/100), temperature fitted on the training games
     ex = D.F[:, :, meta['nr'] + 31].astype(np.float64) * 100
     def exll(T, idx):
-        s = ex[idx] / T; s = np.where(np.arange(4)[None] < D.n[idx][:, None], s, -1e9)
+        s = ex[idx] / T; s = np.where(seat < D.n[idx][:, None], s, -1e9)
         s = s - s.max(1, keepdims=True); l = s - np.log(np.exp(s).sum(1, keepdims=True))
         return l
     Ts = [5, 8, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 130, 160, 200]
@@ -302,6 +344,11 @@ def main():
         'p3': split('3p', n_te == 3), 'p4': split('4p', n_te == 4), 'expertTables': split('x', D.kind[te] == 1),
         'league': split('league', D.kind[te] == 2), 'leagueMid': split('league mid', (D.kind[te] == 2) & (st == 1)), 'qmix': a.qmix, 'rep': a.rep, 'maxold': a.maxold,
     }
+    if big:
+        res['p5'], res['p6'], res['flat'] = split('5p', n_te == 5), split('6p', n_te == 6), a.flat
+        mid = st == 1; g = -lp[np.arange(len(y)), y][mid] + exl[np.arange(len(y)), y][mid]; u, inv = np.unique(D.gid[te][mid], return_inverse=True); s = np.bincount(inv, g - g.mean())
+        res['midVsEvalX'] = {'mean': float(g.mean()), 'ci95': float(1.96 * np.sqrt((s ** 2).sum()) / len(g)), 'games': int(len(u))}  # below 0 = better than Hard's formula, error over whole games
+        print('against evalX in mid-game', json.dumps(res['midVsEvalX']), flush=True)
     if isnew[te].any(): res['newGames'] = split('new', isnew[te]); res['oldGames'] = split('old', ~isnew[te])
     res['init'] = os.path.basename(a.init)
     cu = core[te] & (isnew[te] if isnew[te].any() else True)
@@ -324,15 +371,17 @@ def main():
     json.dump(res, open(a.out + '.json', 'w'), indent=1)
     print(json.dumps({k: res[k] for k in ['all', 'setupEnd', 'midGame', 'p3', 'p4', 'trainSeconds', 'params']}, indent=1))
     # weights file for the page
-    T = {'ws': net.ws, 'wo': net.wo, 'wf': net.wf, 'wg': net.wg, 'b1': net.b1, 'w2': net.l2.weight, 'b2': net.l2.bias,
-         'w3': net.l3.weight, 'b3': net.l3.bias, 'w4': net.l4.weight.view(-1), 'b4': net.l4.bias}
+    T = dict({'ws': net.ws, 'wo': net.wo} if FLAT else {}, **{'wf': net.wf, 'wg': net.wg, 'b1': net.b1, 'w2': net.l2.weight, 'b2': net.l2.bias,
+         'w3': net.l3.weight, 'b3': net.l3.bias, 'w4': net.l4.weight.view(-1), 'b4': net.l4.bias})
     t = {k: [list(v.shape), base64.b64encode(v.detach().half().numpy().astype('<f2').tobytes()).decode()] for k, v in T.items()}
     W = {'meta': {'nf': nfu, 'h1': net.h1, 'h2': net.h2, 'h3': net.h3, 'derived': bool(a.derived), 'dtype': 'f16', 'vp': [int(D.goal.min()), int(D.goal.max())], 'heldOutLogLoss': res['all']['net'],
                   'records': int(D.N), 'dataSeed': meta['seed']}, 't': t}
+    if big: W['meta'].update(board={'nt': NT, 'nv': NV, 'ne': NE, 'seats': SEATS, 'nf': meta['nf']}, n=[int(D.n.min()), int(D.n.max())])
+    if not FLAT: W['meta']['flat'] = 0
     with open(a.out + '-w.js', 'w') as f:
         f.write('// GENERATED by tools/net-train.py: Expert value net weights (float16, base64). Never hand-edit.\n')
         f.write('(function (root) { const W = ' + json.dumps(W) + ';\n')
-        f.write("  if (typeof module !== 'undefined' && module.exports) module.exports = W; else root.CatanExpertNetW = W;\n")
+        f.write("  if (typeof module !== 'undefined' && module.exports) module.exports = W; else root." + ('CatanExpertNetBigW' if big else 'CatanExpertNetW') + " = W;\n")
         f.write("})(typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : globalThis);\n")
     # check file: raw records + chances
     pick = te[:20]
