@@ -16,10 +16,10 @@ $q = @(
 $planned = @{}
 foreach ($it in $q) { $planned["arena-run/$Tag-$($it.n)"] = $it.j }
 function Get-Runs {
-  for ($k = 0; $k -lt 20; $k++) {
+  for ($k = 0; $k -lt 240; $k++) {
     $raw = gh run list -R $Repo -L 60 --json headBranch,status,name
     if ($LASTEXITCODE -eq 0 -and $raw) { return @($raw | ConvertFrom-Json | ForEach-Object { $_ }) }
-    Start-Sleep 20
+    Start-Sleep 30
   }
   throw 'gh run list keeps failing'
 }
@@ -32,8 +32,8 @@ foreach ($it in $q) {
     foreach ($r in $runs) { if ($r.status -ne 'completed') { $busy += $(if ($planned[$r.headBranch]) { $planned[$r.headBranch] } else { 4 }) } }
     if ($busy + $it.j -le $Max) {
       & "$PSScriptRoot/arun.ps1" -Name "$Tag-$($it.n)" -Games $it.g -Jobs $it.j -Table $it.t -Seed $it.s -Nets $Net
-      Start-Sleep 30   # let the run appear before counting again
-      break
+      Start-Sleep 45   # let the run appear; the next pass checks it is really there (a failed push gets another try)
+      continue
     }
     Start-Sleep 60
   }
