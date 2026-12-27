@@ -13,7 +13,7 @@ function add(a, b) { for (const k of Object.keys(b)) if (typeof b[k] === 'number
 
 if (process.argv.includes('--merge')) {
   const R = {}; process.argv.slice(process.argv.indexOf('--merge') + 1).filter(f => f.endsWith('.json')).forEach(f => add(R, JSON.parse(fs.readFileSync(f, 'utf8'))));
-  console.log(line(R)); console.log(table(R)); process.exit(0);
+  console.log(line(R) + (R.from ? ' ' + JSON.stringify(R.from) : '')); console.log(table(R)); process.exit(0);
 }
 
 const E = require(path.join(ROOT, 'js/engine.js')), CG = require(path.join(ROOT, 'js/adapter.js')), T = require(path.join(ROOT, 'js/x/ck.js'));
@@ -28,7 +28,7 @@ const A = load(arg('a', 'js/x/ck-ai.js'), arg('ap')), B = load(arg('b', 'tests/c
 let seatA = 0; E.X.ai('ck', { choose: (next, st, p, rng) => (p === seatA ? A : B).choose(next, st, p, rng) });
 
 const n = +arg('n', 4), games = +arg('games', 40), seed = +arg('seed', 1), i0 = process.argv.indexOf('--range'), from = i0 < 0 ? 0 : +process.argv[i0 + 1], to = i0 < 0 ? games : +process.argv[i0 + 2];
-const R = { n, games: 0, wins: 0, turns: 0, refused: 0, timeout: 0, msA: 0, movesA: 0, maxA: 0, slow: 0, msB: 0, movesB: 0, A: {}, B: {} };
+const R = { n, games: 0, wins: 0, turns: 0, refused: 0, timeout: 0, msA: 0, movesA: 0, maxA: 0, slow: 0, msB: 0, movesB: 0, A: {}, B: {}, from: {} }; // from: wins by seat, counted from A's (win+1 = the seat after it)
 const t0 = Date.now();
 for (let i = from; i < to; i++) {
   seatA = i % n; const g = Math.floor(i / n), rng = mulberry((seed * 100003 + i) * 7919), seats = Array.from({ length: n }, (_, k) => ({ name: 'P' + k, kind: 'cpu', level: 'hard' }));
@@ -50,14 +50,14 @@ for (let i = from; i < to; i++) {
       else if (e.k === 'ck.displace') { up(e.p, 'displace'); up(e.q, 'pushed'); }
       else if (e.k === 'deal') { up(e.p, 'deals'); up(e.with, 'dealsFor'); }
       else if (e.k === 'roll' || e.k === 'gain') { if (e.gain) e.gain.forEach((x, q) => { up(q, 'got', E.sum(x)); up(q, 'gotComm', x[5] + x[6] + x[7]); }); }
-      else if (['settle', 'city', 'road', 'ck.recruit', 'ck.promote', 'ck.activate', 'ck.chase', 'ck.move', 'ck.fall', 'ck.toss', 'ck.wall', 'ck.draw', 'bank'].includes(e.k)) up(e.p, e.k);
+      else if (['settle', 'city', 'road', 'ck.recruit', 'ck.promote', 'ck.activate', 'ck.chase', 'ck.move', 'ck.fall', 'ck.toss', 'ck.wall', 'ck.draw', 'bank', 'offer'].includes(e.k)) up(e.p, e.k);
     }
   }
   seats.forEach((_, p) => {
     const D = st.x.ck, c = C[p]; c.points = E.vp(st, p); c.pMetro = 2 * D.metro.filter(m => m && m.p === p).length; c.pDef = D.def[p]; c.pRoad = st.longest.p === p ? 2 : 0; c.pMerch = D.merch.p === p ? 1 : 0; c.pCards = D.pts[p].length; c.pTown = T.corners(st, p, 1).length; c.pCity = 2 * T.corners(st, p, 2).length; c.leftHand = E.sum(st.players[p].res); c.leftCards = D.hand[p].length;
     add(p === seatA ? R.A : R.B, c);
   });
-  R.games++; R.turns += st.turns; if (st.winner === seatA) R.wins++; R.refused += CG.refused.n - r0; if (st.turns >= st.rules.maxTurns) R.timeout++;
+  R.games++; R.turns += st.turns; if (st.winner === seatA) R.wins++; if (st.winner >= 0) { const o = 'win+' + (st.winner - seatA + n) % n; R.from[o] = (R.from[o] || 0) + 1; } R.refused += CG.refused.n - r0; if (st.turns >= st.rules.maxTurns) R.timeout++;
   if (CG.refused.n > r0) console.log('refused', JSON.stringify(CG.refused.last));
   if (process.argv.includes('--v') || R.games % 100 === 0) console.log(R.games, line(R), ((Date.now() - t0) / 1000).toFixed(0) + ' s');
 }
