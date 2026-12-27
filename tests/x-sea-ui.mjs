@@ -159,6 +159,11 @@ const CASES = {
     const st = find('pirates', 4, s => main(s) && s.x.sea.fleet.lairs[0] > 0 && s.x.sea.fleet.war[0] > 1 && K.lineOf(s, 0).pop() === s.x.sea.fleet.fort[0]), o = await open(size, 'pirates', 4, st); await good(o, 'before the attack'); await shot(o, 'pirates-attack'); check(/End turn attacks your fortress/.test(await text(o.p)), `${size}: the attack is announced`);
     await button(o, 'End'); check((await state(o.p)).log.some(q => q.k === 'sea.attack' && q.p === 0), `${size}: ending the turn attacks`); return o;
   },
+  async listed(size) { // without ?x=all, as everybody opens it: Islands can be switched on in Settings, and the game starts with it
+    const ctx = await b.newContext(SIZE[size]), errs = [], p = await ctx.newPage(), o = { ctx, p, errs, size }; p.on('pageerror', e => errs.push(e.message)); await p.goto(base.replace(/\/?$/, '/') + '#play'); await p.waitForSelector('#startBtn');
+    await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('catan.settings') || '{}'); s.x = { on: { sea: true }, opt: {} }; s.speed = 'test'; localStorage.setItem('catan.settings', JSON.stringify(s)); }); await p.reload(); await p.waitForSelector('#startBtn'); await p.waitForTimeout(500);
+    check(/Islands/.test(await text(p)), `${size}: Islands is offered to everybody`); await p.click('#startBtn'); await p.waitForTimeout(300); const st = await state(p); check(!!(st && st.x && st.x.sea), `${size}: and starts`); return o;
+  },
   // ---- what lies over what
   async devs(size) { // holding all kinds of development cards (one just bought), the whole action box stays above the hand
     const hold = (st, k) => { const P = st.players[0]; P.dev = k.slice(); P.fresh = [k[0]]; return give(st, [3, 3, 3, 3, 3]); }, base5 = ['K', 'R', 'P', 'M', 'V'];

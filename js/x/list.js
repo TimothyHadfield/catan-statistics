@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const LIST = {
-    sea: { name: 'Islands', sub: 'Ships, new islands and gold', v: 3, ready: false, clash: ['ck', 'tb', 'ep'] },
+    sea: { name: 'Islands', sub: 'Ships, new islands and gold', v: 4, ready: true, clash: ['ck', 'tb', 'ep'] },
     ck: { name: 'Cities and Knights', sub: 'Bigger cities, knights and barbarians', v: 1, ready: false },
     tb: { name: 'Variants', sub: 'Small extra rules and 5 scenarios', v: 3, ready: true, clash: ['sea', 'ck', 'ep'] },
     ep: { name: 'Explorers', sub: 'Sail out and discover the map', v: 1, ready: false },
