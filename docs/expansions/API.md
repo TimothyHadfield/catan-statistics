@@ -187,10 +187,12 @@ All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state thi
 | `buttons(c, T, list)` | return the changed list of build buttons `{ id, label, cost, left, ok, sub, do }` (phases `main` and `build`). `id` = `road settle city buy trade end` or yours. `sub` = small text in place of the cost. `do` = move or function; without it the button switches the mode `T.mode === id` on and off (then answer in `taps`). More than 7 buttons go on two rows. |
 | `panel(c, T)` | the action box while one of **your** phases waits for this seat: `{ title, text, html, buttons: [{ label, do, primary, ok }] }` |
 | `extra(c, T)` | short html at the bottom of the action box in every phase where this seat must act (look at `c.g.phase`: before the roll too) |
+| `robbing(c, T)` | `[title, text]` in place of "Move the robber" while this seat moves the robber, or nothing |
 | `waiting(c, T)` | the line others read while your phase is on, e.g. `'Red picks a city'` (plain text) |
 | `seat(c, T, p)` / `mine(c, T)` | small extra html in a player's card / under your own hand |
 | `noTown(g, v)` | `true` = your rules never allow a town on land corner `v`: no odds number there, and it doesn't count as an open corner |
-| `seatOff: ['dev', 'knights', 'road']` | numbers of the player cards that mean nothing in your rules |
+| `seatOff: ['dev', 'knights', 'road']` | numbers of the player cards that mean nothing in your rules (`dev` also hides "0 hidden" on the end screen) |
+| `cityName: ['port town', 'port towns']` | what a city is called on the end screen in your rules |
 | `dice(g, d)` | `{ cls: ['', 'red'], html }`: a class per die (`red`, `black`) and html after the dice (a third die). Shown in the action box and in the roll; `d` = `[a, b]`. |
 | `describe(g, e, me, who)` | the log line. Asked first for **every** entry, also base ones (a `robber` entry of yours with `pirate: 1`): return nothing to leave it alone, `''` to show no line. `me` = the seat reading, `who` = "You" or the name of `e.p` |
 | `fx(c, T, e)`, `pace: { 'sea.ship': 1000 }` | sound or effect for a new log entry, also asked first for every entry: return `true` = handled; how long (ms) the table pauses after it |

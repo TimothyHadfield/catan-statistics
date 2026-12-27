@@ -1349,15 +1349,16 @@ function panelHTML(c) {
 function endRowsHTML(g) {
   { // (block kept from when this sat inside panelHTML)
     const w = g.winner;
+    const city = (g.x && xList(g, 'cityName')) || [], [one, many] = city.length ? city : ['city', 'cities'], noDev = g.x && xList(g, 'seatOff').includes('dev');
     const parts = i => {
       const t = g.vLevel.filter((l, v) => l === 1 && g.vOwner[v] === i).length, ci = g.vLevel.filter((l, v) => l === 2 && g.vOwner[v] === i).length;
-      return [t && `${t} town${t > 1 ? 's' : ''}`, ci && `${ci} cit${ci > 1 ? 'ies' : 'y'} (${ci * 2})`, g.longest.p === i && 'Longest road (2)', g.army.p === i && 'Largest army (2)', ...E.pointRows(g, i).filter(r => r[1]).map(r => `${esc(r[0])} (${r[1]})`)].filter(Boolean).join(' · ');
+      return [t && `${t} town${t > 1 ? 's' : ''}`, ci && `${ci} ${ci > 1 ? many : one} (${ci * 2})`, g.longest.p === i && 'Longest road (2)', g.army.p === i && 'Largest army (2)', ...E.pointRows(g, i).filter(r => r[1]).map(r => `${esc(r[0])} (${r[1]})`)].filter(Boolean).join(' · ');
     };
     // what each player was holding when it ended: hidden points, cards, dev cards (Tim 2026-11-25:
     // "show how many hidden victory points each player had and what was in each player's hand")
     const held = i => {
       const h = g.hands && g.hands[i], hv = g.players[i].vpCards || 0;
-      const hid = `<span class="hv${hv ? '' : ' zero'}" title="Hidden point cards">${hv} hidden</span>`;
+      const hid = noDev ? '' : `<span class="hv${hv ? '' : ' zero'}" title="Hidden point cards">${hv} hidden</span>`;
       if (!h) return hid;
       const res = h.res.some(n => n) ? h.res.map((n, r) => n ? `<span class="hc" aria-label="${RES_NAME[r]} ${n}">${resIcon(r)}<b>${n}</b></span>` : '').join('') : '<span>no cards</span>';
       const cnt = {}; h.dev.filter(k => k !== 'V').forEach(k => { cnt[k] = (cnt[k] || 0) + 1; });
@@ -1401,7 +1402,8 @@ function panelPlay0(c, mineTurn, head, status) {
         const vs = E.victims(g, seat, app.robHex);
         return `<div class="phase">${head('Rob who?', '<button class="btn sm ghost" id="robBack">Back</button>')}<div class="row wrap">${vs.map(v => `<button class="btn" data-rob="${v}" style="border-color:${colorOf(v)}"><i class="pc" style="background:${colorOf(v)}"></i>${esc(g.players[v].name)} · ${g.players[v].res}</button>`).join('')}</div></div>`;
       }
-      return `<div class="phase">${head('Move the robber')}<div class="small muted">Tap a tile. You steal a card from someone there.</div></div>`;
+      const q = (g.x && xAsk(c, u => (u.robbing ? u.robbing(c, u.T) : undefined))) || ['Move the robber', 'Tap a tile. You steal a card from someone there.'];
+      return `<div class="phase">${head(q[0])}<div class="small muted">${q[1]}</div></div>`;
     }
     case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
     case 'trade': {
@@ -2044,7 +2046,7 @@ function dotsHTML(c, cards) {
   const pl = g.players.map(() => [0, 0, 0, 0, 0]);
   g.vOwner.forEach((o, v) => {
     if (o < 0) return;
-    G.V[v].hexes.forEach(h => { if (g.hexRes[h] >= 0) pl[o][g.hexRes[h]] += E.pips(g.hexNum[h]) * (g.vLevel[v] === 2 ? 2 : 1); });
+    G.V[v].hexes.forEach(h => { if (g.hexRes[h] >= 0) pl[o][g.hexRes[h]] += E.pips(g.hexNum[h]) * (g.x ? E.yields(g, h, v).reduce((a, b) => a + b, 0) : g.vLevel[v] === 2 ? 2 : 1); });
   });
   // same look as In-person play's table: Weighted switch, icon header, bold Table row, then a row per
   // player (colour dot + towns) with grey zeros and a bold "all"; online adds a cards-held column
