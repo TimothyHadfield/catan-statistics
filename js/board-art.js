@@ -21,7 +21,10 @@
   <radialGradient id="tileShade" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>
   <radialGradient id="seaG" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#4f93b8"/><stop offset="1" stop-color="#2f6d92"/></radialGradient>
   <pattern id="waves" width="34" height="14" patternUnits="userSpaceOnUse"><path d="M0 9q8.5-6 17 0t17 0" fill="none" stroke="#bfe0f0" stroke-opacity=".18" stroke-width="1.2"/></pattern>`;
-  const patterns = () => `<defs>${DEFS}</defs>`;
+  // only on boards of expansions: gold (pays any card) and tiles not turned over yet
+  const XDEFS = `<pattern id="xpGold" width="20" height="16" patternUnits="userSpaceOnUse"><rect width="20" height="16" fill="#c9972b"/><path d="M0 12q5-5 10 0t10 0" fill="none" stroke="#a87817" stroke-width="1.3"/><circle cx="6" cy="5" r="2.2" fill="#ffe08a"/><circle cx="15" cy="8" r="1.6" fill="#ffe08a"/></pattern>
+  <pattern id="xpHidden" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#33475c"/><path d="M0 16L16 0" stroke="#3f566e" stroke-width="2"/></pattern>`;
+  const patterns = extra => `<defs>${DEFS}${extra || ''}</defs>`;
   // a town: k = half width in svg units
   const houseD = (x, y, k) => `M${x - k},${y + k * .75}V${y - k * .15}L${x},${y - k * .95}L${x + k},${y - k * .15}V${y + k * .75}Z`;
   // a city: k = 0.36 hex radii in both Online and In-person play
@@ -100,5 +103,5 @@
     document.body.appendChild(pop);
     requestAnimationFrame(() => pop.classList.add('open'));
   }
-  root.CatanArt = { RES_COL, RES_ICON, DEFS, patterns, houseD, cityD, GOLD, SILVER, adviceRings, oddsFill, ODDS, oddsBadge, ODDS_MIN, oddsShown, oddsCut, DICE_EXP, curveD, diceCurve, chartPop };
+  root.CatanArt = { RES_COL, RES_ICON, DEFS, XDEFS, patterns, houseD, cityD, GOLD, SILVER, adviceRings, oddsFill, ODDS, oddsBadge, ODDS_MIN, oddsShown, oddsCut, DICE_EXP, curveD, diceCurve, chartPop };
 })(typeof window !== 'undefined' ? window : globalThis);
