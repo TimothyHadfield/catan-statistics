@@ -443,7 +443,7 @@
     const T = S(st).traders, o = roadOwner(st, id), broken = id < net(st).nE && isBroken(st, id), road = o >= 0 && !broken;
     return { mp: (road ? 1 : 2) + (T.barb.includes(id) ? 2 : 0), gold: road && o !== p ? 1 : 0, to: road && o !== p ? o : -1 };
   }
-  const swiftOk = (st, p, d) => d.steps > 0 && !st.devUsed && E.playable(st, p, 'TJ') > 0;
+  const swiftOk = (st, p, d) => d.steps > 0 && !st.devUsed && E.playable(st, p, 'tb.swift') > 0;
   function wagonMoves(st, p, d) {
     const T = S(st).traders, N = net(st), at = T.wagon[p], out = [];
     if (!d.over) {
@@ -458,7 +458,7 @@
     const T = S(st).traders, G = S(st).gold, N = net(st);
     if (a.stay) { E.done(st); return; }
     if (a.wheat) { E.take(st, p, 3, 1); d.wheat = true; d.mp += 2; log(st, { k: 'tb.feed', p }); return; }
-    if (a.swift) { const P = st.players[p]; P.dev.splice(P.dev.indexOf('TJ'), 1); st.devUsed = true; Object.assign(d, { mp: TRACK.mp[T.col[p]], wheat: false, over: false, steps: 0 }); log(st, { k: 'play', p, card: 'TJ' }); return; }
+    if (a.swift) { const P = st.players[p]; P.dev.splice(P.dev.indexOf('tb.swift'), 1); st.devUsed = true; Object.assign(d, { mp: TRACK.mp[T.col[p]], wheat: false, over: false, steps: 0 }); log(st, { k: 'play', p, card: 'tb.swift' }); return; }
     if (a.off !== undefined) {
       const die = E.die(st), ok = die >= TRACK.off[T.col[p]]; d.tried.push(a.off); log(st, { k: 'tb.drive', p, e: T.barb[a.off], die, ok: ok ? 1 : 0 });
       if (ok) E.ask(st, 'tb.push', { p, b: a.off }, { now: true }); return;
@@ -550,8 +550,8 @@
     deck(next, st, isBig) {
       const s = sc(st); if (s === 'attack') return [];
       const of = o => [].concat(...Object.keys(o).map(k => Array(o[k]).fill(k)));
-      if (s === 'traders') return of(isBig ? { TK: 22, TR: 6, TJ: 6, V: 3 } : { TK: 16, TR: 3, TJ: 3, V: 3 });
-      return O(st).events ? next().map(c => (c === 'R' ? 'TR' : c)) : next();
+      if (s === 'traders') return of(isBig ? { 'tb.knight': 22, 'tb.road': 6, 'tb.swift': 6, V: 3 } : { 'tb.knight': 16, 'tb.road': 3, 'tb.swift': 3, V: 3 });
+      return O(st).events ? next().map(c => (c === 'R' ? 'tb.road' : c)) : next();
     },
     limit(next, st, p, what) {
       let n = next(); if (what === 'road') { if (S(st).rivers) n += bridgesOf(st, p); if (S(st).traders) n -= innerOf(st, p); } return n;
@@ -811,20 +811,20 @@
   for (const T of [moves, phases]) for (const k of Object.keys(T)) T[k] = mv(T[k]);
 
   const cards0 = {
-    TR: { ok: (st, p) => freeRoads(st, p).length > 0, play(st, p) { E.ask(st, 'tb.roads', { p, left: 2 }); } },
-    TK: { play(st, p) {
+    'tb.road': { ok: (st, p) => freeRoads(st, p).length > 0, play(st, p) { E.ask(st, 'tb.roads', { p, left: 2 }); } },
+    'tb.knight': { play(st, p) {
       const P = st.players[p]; P.knights++;
       if (P.knights >= 3 && P.knights > st.army.size && st.army.p !== p) { const from = st.army.p; st.army = { p, size: P.knights }; log(st, { k: 'army', p, from }); } else if (st.army.p === p) st.army.size = P.knights;
       E.ask(st, 'tb.barb', { p });
     } },
-    TJ: { ok: () => false, play() { fail('Play it after moving your wagon'); } }, // played inside the wagon's journey
+    'tb.swift': { ok: () => false, play() { fail('Play it after moving your wagon'); } }, // played inside the wagon's journey
   };
 
   E.X.add('tb', {
     tiles: { '-30': 'land', '-31': 'land', '-32': 'land', '-33': 'land', '-34': 'land', '-35': 'land' },
     costs: { bridge: [1, 2, 0, 0, 0], repair: T0 },
     pieces: { bridge: { limit: 3, used: (st, p) => (S(st).rivers ? bridgesOf(st, p) : 0) }, knight: { limit: MAX_KNIGHTS, used: (st, p) => (S(st).attack ? knightsOf(st, p) : 0) } },
-    goods: { gold: { have: (st, p) => (S(st).gold ? S(st).gold[p] : 0), move(st, from, to, n) { S(st).gold[from] -= n; S(st).gold[to] += n; } } },
+    goods: { gold: { on: st => !!st.x.tb.gold, have: (st, p) => (S(st).gold ? S(st).gold[p] : 0), move(st, from, to, n) { S(st).gold[from] -= n; S(st).gold[to] += n; } } },
     cards: cards0,
     players: o => (o && o.two ? [2] : [3, 4, 5, 6]),
     init, on, wrap, points, hide, mine, moves, phases,

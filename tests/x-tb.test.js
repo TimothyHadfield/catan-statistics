@@ -114,9 +114,13 @@ test('event cards: earthquake, a damaged road and its repair', () => {
   eq(E.legalRoads(s, 0).length, 0); no(s, 0, 'road', { e: E.legalRoads(st, 0)[0] }); assert.ok(!E.legalSettles(s, 0).includes(ends[0]), 'no town at the damaged end'); assert.ok(E.legalSettles(st, 0).includes(ends[0]) || !E.farEnough(st, ends[0]));
   s = act(s, 0, 'city', { v: v0 }); no(s, 0, 'tb.repair', { e: es[1] }, /isn't damaged/); s = act(s, 0, 'tb.repair', { e: es[4] }); assert.ok(E.legalRoads(s, 0).length > 0);
 });
+test('own development cards are named the way the page plays them (tb.<name>)', () => {
+  for (const k of Object.keys(tb.cards)) assert.ok(/^tb\.\w+$/.test(k), k + ' would open the Monopoly sheet when tapped');
+  for (const o of [{ events: true }, { scenario: 'traders' }]) assert.ok(blank(o).deck.every(c => 'KRPMV'.includes(c) || tb.cards[c]), 'deck');
+});
 test('event cards: road building also repairs, in two steps', () => {
-  const st = blank({ events: true }), es = longRoad(st, 0, 3); S(st).ev.broken = [es[2]]; st.players[0].dev.push('TR'); assert.ok(st.deck.includes('TR') && !st.deck.includes('R'));
-  let s = act(st, 0, 'play', { card: 'TR' }); eq(s.phase, 'tb.roads'); same(E.legal(s, 0).filter(m => m.e !== undefined), [], 'first the repair'); s = act(s, 0, 'tb.roads', { fix: es[2] }); const e = E.legal(s, 0).find(m => m.e !== undefined).e; s = act(s, 0, 'tb.roads', { e }); eq(s.phase, 'main'); eq(s.eOwner[e], 0);
+  const st = blank({ events: true }), es = longRoad(st, 0, 3); S(st).ev.broken = [es[2]]; st.players[0].dev.push('tb.road'); assert.ok(st.deck.includes('tb.road') && !st.deck.includes('R'));
+  let s = act(st, 0, 'play', { card: 'tb.road' }); eq(s.phase, 'tb.roads'); same(E.legal(s, 0).filter(m => m.e !== undefined), [], 'first the repair'); s = act(s, 0, 'tb.roads', { fix: es[2] }); const e = E.legal(s, 0).find(m => m.e !== undefined).e; s = act(s, 0, 'tb.roads', { e }); eq(s.phase, 'main'); eq(s.eOwner[e], 0);
 });
 test('event cards: gifts to the left all at once, and bank cards', () => {
   const st = blank({ events: true }); st.hexNum = st.hexNum.map(() => 0); give(st, 0, [1, 0, 0, 0, 0]); give(st, 1, [0, 1, 0, 0, 0]);
@@ -332,7 +336,7 @@ test('traders: driving barbarians off, and a 7', () => {
   const st = trade(), g = E.geo(st), v = g.hexVerts[9][0], [e1, e2] = g.V[v].edges; S(st).traders.barb = [e1, e2, 0]; let s = drive(st, v, 1); no(s, 0, 'tb.wagon2', { off: 0 }, /Upgrade/); let ok = 0, bad = 0;
   for (let i = 1; i < 40; i++) { s = drive(st, v, 2); s.dseed = i * 7919; s = act(s, 0, 'tb.wagon2', { off: 0 }); const l = logs(s, 'tb.drive')[0]; eq(l.ok, l.die === 6 ? 1 : 0); if (l.ok) { ok++; eq(s.phase, 'tb.push'); no(s, 0, 'tb.push', { e: e2 }, /already there/); s = act(s, 0, 'tb.push', { e: 40 }); eq(S(s).traders.barb[0], 40); eq(s.phase, 'tb.wagon2'); } else { bad++; no(s, 0, 'tb.wagon2', { off: 0 }, /already tried/); assert.ok(E.legal(s, 0).some(m => m.off === 1)); assert.ok(E.legal(s, 0).some(m => m.to !== undefined)); } } assert.ok(ok && bad);
   const [r1, r0, r2] = g.E.map((_, e) => e).filter(e => ![e1, e2, 0].includes(e)); road(st, 1, r1); give(st, 1, [1, 0, 0, 0, 0]); road(st, 0, r0); road(st, 2, r2); s = roll(st, 7); eq(s.phase, 'tb.barb'); eq(hand(act(s, 0, 'tb.barb', { b: 0, e: r1 }), 0), 1); eq(hand(act(s, 0, 'tb.barb', { b: 0, e: r0 }), 1), 1); eq(act(s, 0, 'tb.barb', { b: 0, e: r2 }).phase, 'main'); no(s, 0, 'tb.barb', { b: 0, e: e2 }, /already there/); no(s, 0, 'tb.barb', { b: 0, e: e1 }, /already there/);
-  st.players[0].dev.push('TK', 'TK', 'TK'); st.players[0].knights = 2; give(st, 0, [8, 0, 0, 0, 0]); s = act(st, 0, 'play', { card: 'TK' }); eq(s.phase, 'tb.barb', 'nobody gives back cards'); eq(s.army.p, 0); eq(pts(s, 0), 2);
+  st.players[0].dev.push('tb.knight', 'tb.knight', 'tb.knight'); st.players[0].knights = 2; give(st, 0, [8, 0, 0, 0, 0]); s = act(st, 0, 'play', { card: 'tb.knight' }); eq(s.phase, 'tb.barb', 'nobody gives back cards'); eq(s.army.p, 0); eq(pts(s, 0), 2);
 });
 test('traders: roads, inner paths, towns and the wagon track', () => {
   const st = trade(), g = E.geo(st), N = F.net(st), closed = D.TRADE[0].closed, c = 1, mid = N.at[N.nV + c], corners = mid.map(id => N.ends[id][0]); assert.ok(N.sea.size === 6); const sp = K.start({ rules: { x: { tb: { scenario: 'traders' } } }, n: 3 }); assert.ok(E.setupSpots(sp).every(v => !N.sea.has(v))); assert.ok(corners.some(v => E.setupSpots(sp).includes(v)));
@@ -341,8 +345,8 @@ test('traders: roads, inner paths, towns and the wagon track', () => {
   let u = st; for (let i = 0; i < 4; i++) u = act(u, 0, 'tb.upgrade'); eq(S(u).traders.col[0], 5); same(res(u, 0), [3, 5, 2, 1, 2]); eq(pts(u, 0), pts(st, 0) + 1); no(u, 0, 'tb.upgrade', {}, /can't get better/);
 });
 test('traders: the Swift journey card is a second journey', () => {
-  const st = trade(), g = E.geo(st), v = g.hexVerts[9][0], w = x => E.legal(x, 0).find(m => m.to !== undefined && m.to < g.V.length); st.players[0].dev.push('TJ'); give(st, 0, [0, 0, 0, 2, 0]); no(st, 0, 'play', { card: 'TJ' }); let s = drive(st, v); assert.ok(!E.legal(s, 0).some(m => m.swift), 'only after moving'); s = act(s, 0, 'tb.wagon2', { wheat: 1 }); while (mp(s) >= 2) s = act(s, 0, 'tb.wagon2', w(s)); eq(s.phase, 'tb.wagon2'); s = act(s, 0, 'tb.wagon2', { swift: 1 }); eq(mp(s), 4); eq(s.players[0].dev.length, 0); s = act(s, 0, 'tb.wagon2', { wheat: 1 }); eq(mp(s), 6);
-  st.players[0].fresh.push('TJ'); s = drive(st, v); s = act(s, 0, 'tb.wagon2', w(s)); assert.ok(!E.legal(s, 0).some(m => m.swift), 'not in the turn it was bought');
+  const st = trade(), g = E.geo(st), v = g.hexVerts[9][0], w = x => E.legal(x, 0).find(m => m.to !== undefined && m.to < g.V.length); st.players[0].dev.push('tb.swift'); give(st, 0, [0, 0, 0, 2, 0]); no(st, 0, 'play', { card: 'tb.swift' }); let s = drive(st, v); assert.ok(!E.legal(s, 0).some(m => m.swift), 'only after moving'); s = act(s, 0, 'tb.wagon2', { wheat: 1 }); while (mp(s) >= 2) s = act(s, 0, 'tb.wagon2', w(s)); eq(s.phase, 'tb.wagon2'); s = act(s, 0, 'tb.wagon2', { swift: 1 }); eq(mp(s), 4); eq(s.players[0].dev.length, 0); s = act(s, 0, 'tb.wagon2', { wheat: 1 }); eq(mp(s), 6);
+  st.players[0].fresh.push('tb.swift'); s = drive(st, v); s = act(s, 0, 'tb.wagon2', w(s)); assert.ok(!E.legal(s, 0).some(m => m.swift), 'not in the turn it was bought');
 });
 
 // ============================================================ whole games (more with node tests/x-tb-kit.cjs)

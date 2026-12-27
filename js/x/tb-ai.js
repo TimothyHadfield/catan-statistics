@@ -215,8 +215,8 @@
     if (lvl === 'easy' && rng() < 0.35) return null;
     if (s.fish && main && s.fish.boot === p) { const b = best(list('boot'), m => E.publicVP(st, m.to)); if (b) return act('boot', b); }
     if (s.ev) { const b = list('repair'); if (b.length) return act('repair', b[0]); }
-    if (has('TR') && E.X.mods.tb.cards.TR.ok(st, p)) return { t: 'play', card: 'TR' };
-    if (has('TK')) return { t: 'play', card: 'TK' };
+    if (has('tb.road') && E.X.mods.tb.cards['tb.road'].ok(st, p)) return { t: 'play', card: 'tb.road' };
+    if (has('tb.knight')) return { t: 'play', card: 'tb.knight' };
     if (s.two && !s.fish && main) {
       if (list('sellKnight').length) { const q = F.other(st, p), k = P.knights, theirs = st.players[q].knights; if (st.army.p === p ? k - 1 >= 3 && k - 1 > theirs : theirs >= k + 2) return { t: 'tb.sellKnight' }; }
       const m = twoMoves(st, p); if (m) return m;
@@ -290,7 +290,7 @@
       if (st.phase === 'robber' && s.two) return robTwo(st, p, lvl, rng);
       if (st.phase === 'roll') {
         if (s.two && !s.fish) { const m = twoMoves(st, p); if (m && m.t === 'tb.chase') return m; }
-        if (s.traders && !st.devUsed && E.playable(st, p, 'TK') > 0 && lvl === 'hard' && st.players[p].knights >= 2 && st.army.p !== p) return { t: 'play', card: 'TK' };
+        if (s.traders && !st.devUsed && E.playable(st, p, 'tb.knight') > 0 && lvl === 'hard' && st.players[p].knights >= 2 && st.army.p !== p) return { t: 'play', card: 'tb.knight' };
       }
       if (st.phase === 'main' || st.phase === 'build') { const m = special(st, p, lvl, rng); if (m) return m; }
       return base(next, st, p, lvl, rng);
