@@ -189,6 +189,7 @@ All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state thi
 | `extra(c, T)` | short html at the bottom of the action box in every phase where this seat must act (look at `c.g.phase`: before the roll too) |
 | `waiting(c, T)` | the line others read while your phase is on, e.g. `'Red picks a city'` (plain text) |
 | `seat(c, T, p)` / `mine(c, T)` | small extra html in a player's card / under your own hand |
+| `noTown(g, v)` | `true` = your rules never allow a town on land corner `v`: no odds number there, and it doesn't count as an open corner |
 | `seatOff: ['dev', 'knights', 'road']` | numbers of the player cards that mean nothing in your rules |
 | `dice(g, d)` | `{ cls: ['', 'red'], html }`: a class per die (`red`, `black`) and html after the dice (a third die). Shown in the action box and in the roll; `d` = `[a, b]`. |
 | `describe(g, e, me, who)` | the log line. Asked first for **every** entry, also base ones (a `robber` entry of yours with `pirate: 1`): return nothing to leave it alone, `''` to show no line. `me` = the seat reading, `who` = "You" or the name of `e.p` |

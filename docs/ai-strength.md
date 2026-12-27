@@ -509,6 +509,26 @@ an input. All gates on seed 600 (the 10-point row on seed 416). Full table: `doc
 
 Speed: WebKit 393 px (laptop): p95 147 ms, max 455 ms. Real iPhone NOT measured. Strength against people NOT measured.
 
+### v4.2 (2026-12-27): an opening net picks the first towns and roads (`expert@v4.2/b180/s0/neutral`)
+v4.1 unchanged after the setup. The opening net (net run `op2`) sits in `js/expert-net-w.js` as `W.open`. Gates on seed 800, the
+first two rows on seeds 701 and 702. Fair share 25% (33% at 3 players).
+| Table | Games | Result |
+|---|---|---|
+| **v4.2 vs 3 v4.1, 10 points** | 8,000 | **28.0% (27.0-29.0)** |
+| One v4.1 vs 3 v4.2 | 4,000 | 23.3% (22.0-24.6) |
+| vs 3 v4.1, 8 points | 4,000 | 27.9% (26.5-29.3) |
+| vs 3 v4.1, 13 points | 4,000 | 28.6% (27.2-30.0) |
+| vs 3 v3.15 | 8,000 | 46.0% (44.9-47.1) |
+| vs 3 v3.10 | 4,000 | 48.1% (46.6-49.7) |
+| vs 3 frozen Hard | 4,000 | 67.5% (66.0-68.9) |
+| vs 2 frozen Hard (3 players) | 3,000 | 66.6% (64.9-68.2) |
+| vs 3 frozen Hard, friendly robber | 2,000 | 66.7% (64.6-68.7) |
+| One Hard vs 3 v4.2 | | 9.8% |
+| Trick bots (offer spammer, hater, hoarder) vs 3 v4.2 | | 7.0%, 8.8%, 2.1% |
+
+Price: about 3 fewer wins per 100 games against three Hards than v4.1 (70.0%): the best first towns depend on the opponents.
+Speed: WebKit 393 px (laptop, two other jobs running): p95 391 ms, max 608 ms. Real iPhone NOT measured. Strength against people NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades

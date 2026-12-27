@@ -1013,7 +1013,8 @@
   // trades (switch v3 = v3.15's search)
   // v4.1 = v4.0's search with the net trained on (net run v5p, v5f5): 50,000 games by v4.0-level players, search values from the
   // look-ahead, points to win as an input (8-13 points play by the full search now)
-  const VERSION = 'v4.1';
+  // v4.2 = v4.1 with an opening net (net run op2) that picks the first towns and roads; it sits in the weights file (W.open)
+  const VERSION = 'v4.2';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
   const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)

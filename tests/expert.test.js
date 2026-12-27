@@ -57,8 +57,9 @@ test('engine: monopoly logs the count as c (e.n stays the sequence number)', () 
 test('card counting: follows real games closely, totals always match the public counts', () => {
   // Pooled over 3 games: one game's wrong share swings 0-6.3% with the net's play (8 seeds measured 2026-12-21,
   // v3.12 mean 3.3%, v3.13 mean 3.7%), so a single game is too noisy for the 6% bar.
-  let known = 0, wrong = 0, hand = 0;
-  for (const seed of [4242, 4243, 4244]) {
+  // 8 games since v4.2: over 24 games v4.2 has 4.5% and v4.1 4.7% wrong, but 3 games alone swing past 6% (12-27).
+  let known = 0, wrong = 0, hand = 0, total = 0;
+  for (const seed of [4242, 4243, 4244, 4245, 4246, 4247, 4248, 4249]) {
   let st = E.newGame(seats(4, 'expert'), {}, seed);
   const memory = new Map(), ctx = { memory }, rng = mulberry(5);
   let checks = 0;
@@ -75,9 +76,11 @@ test('card counting: follows real games closely, totals always match the public 
     }
     checks++;
   }
-  assert.ok(checks > 300, 'seed ' + seed + ': ' + checks + ' checks');
+  total += checks;
+  assert.ok(st.phase === 'over' && checks > 100, 'seed ' + seed + ': ' + checks + ' checks'); // some games are short
   assert.strictEqual(memory.get('game:0').gaps, 0);
   }
+  assert.ok(total > 2400, total + ' checks');
   assert.ok(known / hand > 0.8, 'most cards known: ' + (known / hand).toFixed(3));
   assert.ok(wrong / known < 0.06, 'few wrong: ' + (wrong / known).toFixed(3));
 });

@@ -47,7 +47,7 @@ const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || ''
 const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
-const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=2&engine=14&ai=5.3&adapter=6&weights=4&net=3&netw=17&expert=20';
+const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=2&engine=14&ai=5.3&adapter=6&weights=4&net=3&netw=18&expert=21';
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, AI, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
@@ -650,7 +650,8 @@ const ringsSVG = a => ART.adviceRings(a, { pt, ends: e => G.E[e].v.map(pt), U, c
 // The robber's tile always counts (it moves too often to matter; Tim 2026-11-24).
 const boardTot = g => W.totals(g.hexRes.map((r, h) => ({ resource: W.RES[r], number: g.hexNum[h] })));
 const cornerHexes = (g, v) => G.V[v].hexes.filter(h => g.hexRes[h] >= 0).map(h => ({ resource: W.RES[g.hexRes[h]], pips: E.pips(g.hexNum[h]) }));
-const openCorner = (g, v) => g.vOwner[v] < 0 && (!g.x || E.landCorner(g, v)) && G.V[v].edges.every(e => G.E[e].v.every(u => g.vOwner[u] < 0));
+const townLand = (g, v) => !g.x || (E.landCorner(g, v) && !g.x.on.some(k => { const f = (E.X.uis[k] || {}).noTown; return f && f(g, v); }));
+const openCorner = (g, v) => g.vOwner[v] < 0 && townLand(g, v) &&G.V[v].edges.every(e => G.E[e].v.every(u => g.vOwner[u] < 0));
 function ownDots(g, seat) {
   const own = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
   g.vOwner.forEach((o, v) => { if (o === seat) cornerHexes(g, v).forEach(h => { own[h.resource] += h.pips * (g.vLevel[v] === 2 ? 2 : 1); }); });
@@ -672,9 +673,9 @@ function previewOdds(g) {
   if (!opt('spotOdds')) return '';
   const w = weightsFor(g, 0), adv = advisorFor(g, 0);
   let h = '';
-  const val = v => (adv && adv[v] != null ? Math.round(adv[v]) : spotPips(g, v, w)), cut = ART.oddsCut(g.vOwner.map((_, v) => v).filter(v => !g.x || E.landCorner(g, v)).map(val));
+  const val = v => (adv && adv[v] != null ? Math.round(adv[v]) : spotPips(g, v, w)), cut = ART.oddsCut(g.vOwner.map((_, v) => v).filter(v => townLand(g, v)).map(val));
   g.vOwner.forEach((o, v) => {
-    if (g.x && !E.landCorner(g, v)) return;
+    if (!townLand(g, v)) return;
     const [x, y] = pt(v), odds = val(v);
     if (ART.oddsShown(odds, S.oddsAll, cut)) h += `<g class="odds-p">${ART.oddsBadge(x, y, U, odds)}</g>`;
   });
