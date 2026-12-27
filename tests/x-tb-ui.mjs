@@ -12,11 +12,12 @@ const require = createRequire(import.meta.url);
 const pw = require(path.join(os.homedir(), '.claude/tools/node_modules/playwright'));
 const E = require('../js/engine.js'); require('../js/x/tb.js');
 const [base, out, only, size] = process.argv.slice(2);
-let bad = 0;
-const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) bad++; };
+let bad = 0, ran = 0;
+const check = (ok, msg) => { ran++; console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) bad++; };
 
 // a move's name for the list: its type and which of its forms
-const SIG = `m => { const k = ['fix', 'c', 'stop', 'v', 'skip', 'done', 'wheat', 'off', 'swift', 'stay', 'to', 'b', 'from'].find(q => m[q] !== undefined);
+const SIG = `(m, st) => { const X = typeof window === 'undefined' ? E : window.CatanEngine; if (m.t === 'tb.wagon2' && m.to !== undefined && st.x.tb.traders.wagon[0] >= X.geo(st).V.length) return 'tb.wagon2:leave'; // out of a trade place
+  const k = ['fix', 'c', 'stop', 'v', 'skip', 'done', 'wheat', 'off', 'swift', 'stay', 'to', 'b', 'from'].find(q => m[q] !== undefined);
   if (m.t === 'play') return 'play:' + m.card; if (m.t === 'tb.treason' && m.h === -1) return 'tb.treason:stock';
   return ['tb.roads', 'tb.neutral', 'tb.treason', 'tb.march', 'tb.wagon2', 'tb.swapFish', 'tb.chase'].includes(m.t) && k ? m.t + ':' + k : m.t; }`;
 const sig = eval(SIG);
@@ -28,7 +29,7 @@ const PARTS = {
   rivers: [[{ scenario: 'rivers' }, 4, ['tb.bridge', 'tb.goldBuy', 'tb.goldSell']], [{ scenario: 'rivers', two: true }, 2, ['tb.neutral']], [{ scenario: 'rivers' }, 6, ['tb.bridge']]],
   caravans: [[{ scenario: 'caravans' }, 4, ['tb.bid', 'tb.vote', 'tb.wagon']], [{ scenario: 'caravans' }, 6, ['tb.wagon']]],
   attack: [[{ scenario: 'attack' }, 4, ['tb.card', 'tb.knight', 'tb.capture', 'tb.treason', 'tb.treason:stock', 'tb.treason:skip', 'tb.march', 'tb.march:done', 'tb.steal']], [{ scenario: 'attack', two: true }, 2, ['tb.chase:to', 'tb.knight']], [{ scenario: 'attack' }, 6, ['tb.march']]],
-  traders: [[{ scenario: 'traders' }, 4, ['tb.path', 'tb.upgrade', 'tb.barb', 'tb.push', 'tb.wagon2:to', 'tb.wagon2:wheat', 'tb.wagon2:off', 'tb.wagon2:swift', 'tb.wagon2:stay', 'tb.roads:c', 'play:tb.road', 'play:tb.knight']], [{ scenario: 'traders', two: true }, 2, ['tb.chase:b']], [{ scenario: 'traders' }, 6, ['tb.wagon2:to', 'tb.path']]],
+  traders: [[{ scenario: 'traders' }, 4, ['tb.path', 'tb.upgrade', 'tb.barb', 'tb.push', 'tb.wagon2:to', 'tb.wagon2:leave', 'tb.wagon2:wheat', 'tb.wagon2:off', 'tb.wagon2:swift', 'tb.wagon2:stay', 'tb.roads:c', 'play:tb.road', 'play:tb.knight']], [{ scenario: 'traders', two: true }, 2, ['tb.chase:b']], [{ scenario: 'traders' }, 6, ['tb.wagon2:to', 'tb.path']]],
 };
 const rnd = a => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 // states of real games where seat 0 may do each of these moves: { sig: [state, state] }
@@ -39,7 +40,7 @@ function find(o, n, want) {
     const R = rnd(seed), pick = a => a[Math.floor(R() * a.length)], used = {};
     let st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: i ? ['', 'Blue', 'Orange', 'White', 'Green', 'Brown'][i] : 'You', kind: i ? 'cpu' : 'human', level: 'medium' })), { x: { tb: JSON.parse(JSON.stringify(o)) }, vp: 18, first: 0 }, seed);
     for (let i = 0; i < 2500 && st.phase !== 'over' && open(); i++) {
-      const p = pick(E.actors(st)), L = E.legal(st, p), by = {}; L.forEach(m => { (by[sig(m)] = by[sig(m)] || []).push(m); });
+      const p = pick(E.actors(st)), L = E.legal(st, p), by = {}; L.forEach(m => { (by[sig(m, st)] = by[sig(m, st)] || []).push(m); });
       if (p === 0 && st.turns > 5) for (const k of Object.keys(by)) if (got[k] && got[k].length < per && !used[k]) { used[k] = 1; got[k].push(JSON.parse(JSON.stringify(st))); }
       let k = pick(Object.keys(by)); if (k === 'end' && Object.keys(by).length > 2 && R() < .5) k = pick(Object.keys(by));
       st = E.apply(st, p, pick(by[k]));
@@ -50,7 +51,7 @@ function find(o, n, want) {
 
 const inPage = `
   window.__sig = ${SIG}; window.__did = [];
-  addEventListener('DOMContentLoaded', () => { const e = window.CatanEngine; if (!e) return; const f = e.apply; e.apply = (st, p, a) => { const r = f(st, p, a); if (p === 0 && window.__watch) window.__did.push(window.__sig(a)); return r; }; });
+  addEventListener('DOMContentLoaded', () => { const e = window.CatanEngine; if (!e) return; const f = e.apply; e.apply = (st, p, a) => { const r = f(st, p, a); if (p === 0 && window.__watch) window.__did.push(window.__sig(a, st)); return r; }; });
   window.__see = () => { // what is wrong with the page as it stands
     const w = [], P = document.querySelector('#panel'), box = P && P.firstElementChild, X = window.__catan, c = X.current(); if (!c || X.app.tab !== 'play') return w;
     if (document.documentElement.scrollWidth > innerWidth + 1) w.push('sideways overflow');
@@ -112,19 +113,34 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
         const st = L[n === 'phone' ? 0 : L.length - 1]; let r = null;
         r = await p.evaluate(async ([st, k, seats]) => {
           const X = window.__catan, A = X.app, wrong = {}, wait = ms => new Promise(q => setTimeout(q, ms)), stop = () => clearTimeout(A.botTimer);
-          const load = async () => { if (!document.querySelector('#sheet').hidden) { document.querySelector('#sheet [data-close]').click(); await wait(20); } A.st = JSON.parse(JSON.stringify(st)); A.viewer = 0; A.coverFor = -1; A.mode = null; A.robHex = -1; A.logN = st.logN; A.finale = null; X.changed(); stop(); };
+          const load = async () => { if (!document.querySelector('#sheet').hidden) { document.querySelector('#sheet [data-close]').click(); await wait(20); } A.st = JSON.parse(JSON.stringify(st)); A.st.gid = 't' + Math.random(); A.viewer = 0; A.coverFor = -1; A.mode = null; A.robHex = -1; A.logN = st.logN; A.finale = null; X.changed(); stop(); };
           await load(); const first = window.__see(), taps = [];
           for (let i = 0; i < 1500; i++) {
             const at = A.st; window.__did = []; const t = window.__tap(false); taps.push(t); if (!document.querySelector('#sheet').hidden || A.st === at) await wait(t === 'board' ? 0 : 12); stop();
             window.__see().forEach(w => { wrong[w] = 1; });
             if (window.__did.includes(k)) return { ok: true, taps: i + 1, first, wrong: Object.keys(wrong) };
-            if (A.st !== at && A.st.phase !== at.phase || t === 'wait' || t === 'over' || (A.st !== at && !window.CatanEngine.legal(A.st, 0).some(m => window.__sig(m) === k))) await load();
+            if (A.st !== at && A.st.phase !== at.phase || t === 'wait' || t === 'over' || (A.st !== at && !window.CatanEngine.legal(A.st, 0).some(m => window.__sig(m, A.st) === k))) await load();
           }
           return { ok: false, taps: taps.slice(-14), first, wrong: Object.keys(wrong), phase: st.phase };
         }, [st, k, seats]);
         check(r.ok, `${n} ${part} ${seats}: ${k} by tapping${r.ok ? '' : ' ' + JSON.stringify(r)}`); note(r.first.concat(r.wrong), k);
-        if (out) { await p.evaluate(([st]) => { const X = window.__catan, A = X.app; A.st = JSON.parse(JSON.stringify(st)); A.viewer = 0; A.mode = null; A.robHex = -1; A.logN = st.logN; X.changed(); clearTimeout(A.botTimer); }, [st]); await p.waitForTimeout(60); if (await p.evaluate(() => !document.querySelector('#sheet').hidden)) { await p.click('#sheet [data-close]'); await p.waitForTimeout(150); } await shot(p, `${part}${i || ''}-${n}-${k.replace(/[^\w.]/g, '-')}`); }
+        if (out) { await p.evaluate(([st]) => { const X = window.__catan, A = X.app; A.st = JSON.parse(JSON.stringify(st)); A.st.gid = 't' + Math.random(); A.viewer = 0; A.mode = null; A.robHex = -1; A.logN = st.logN; X.changed(); clearTimeout(A.botTimer); }, [st]); await p.waitForTimeout(60); if (await p.evaluate(() => !document.querySelector('#sheet').hidden)) { await p.click('#sheet [data-close]'); await p.waitForTimeout(150); } await shot(p, `${part}${i || ''}-${n}-${k.replace(/[^\w.]/g, '-')}`); }
       }
+    }
+    if (part === 'traders') { // the wagon drives a way of several steps by itself, at the normal speed
+      const r = await p.evaluate(async ([L, sp]) => {
+        const X = window.__catan, A = X.app, wait = ms => new Promise(q => setTimeout(q, ms)), N = window.CatanEngine.X.mods.tb.fn;
+        for (const st of L) for (let i = 0; i < 40; i++) {
+          A.st = JSON.parse(JSON.stringify(st)); A.st.gid = 'w' + i; A.st.x.tb.traders.barb = [0, 1, 2]; A.viewer = 0; A.mode = null; A.logN = st.logN; X.changed(); clearTimeout(A.botTimer);
+          const B = [...document.querySelectorAll('#live [data-x]')]; if (i >= B.length) break;
+          const b = B[i].getBoundingClientRect(); document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2, view: window })); await wait(5);
+          const n = document.querySelectorAll('#live line[stroke="#f5d76e"]').length; if (n < 3) continue;
+          const from = A.st.x.tb.traders.wagon[0], k = A.st.logN; document.querySelector('[data-xdo="tbGo"]').click(); await wait(n * 700 + 800); clearTimeout(A.botTimer);
+          return { n, went: A.st.log.filter(e => e.n > k && e.k === 'tb.step' && e.p === 0).length, from, at: A.st.x.tb.traders.wagon[0] };
+        }
+        return { n: 0 };
+      }, [found.traders0['tb.wagon2:to']]);
+      check(r.n >= 3 && r.went === r.n && r.at !== r.from, `${n} traders: Go drives the whole way ${JSON.stringify(r)}`);
     }
     // 3. a whole game by tapping
     await p.evaluate(() => { const A = window.__catan.app; A.st = null; localStorage.removeItem('catan.game'); }); await p.reload(); await p.waitForFunction(() => window.CatanEngine.X.uis.tb && document.querySelector('#startBtn')); await p.waitForTimeout(150); await p.click('#startBtn'); await p.waitForTimeout(100);
@@ -151,5 +167,5 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     await ctx.close();
   }
 }
-await b.close();
+await b.close(); check(ran > 0, 'something was tested');
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

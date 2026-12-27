@@ -54,7 +54,7 @@
     @media (max-width: 899px) and (orientation: portrait) { /* a phone: my line under the hand must not push the buttons out of view */
       .panel-col:has(~ .mine .tb-line) { padding: 1px 10px; } .mine:has(.tb-line) { padding-top: 3px; padding-bottom: 3px; }
       .panel-col:has(~ .mine .tb-line) .phase:has(.builds) { padding-top: 4px; padding-bottom: 4px; } .panel-col:has(~ .mine .tb-line) .builds { margin-top: 3px; } .panel-col:has(~ .mine .tb-line) .bld-btn { min-height: 44px; padding: 3px 1px 2px; }
-      .phase .tb-ev { height: 40px; margin: -4px 0; } .phase .tb-ev b { line-height: 18px; } .phase .tb-ev small { line-height: 10px; font-size: 9px; white-space: nowrap; letter-spacing: -.2px; } .phase .tb-ev { width: auto; min-width: 58px; }
+      .phase .tb-ev { height: 40px; margin: -5px 0; } .phase .tb-ev b { line-height: 18px; } .phase .tb-ev small { line-height: 10px; font-size: 9px; white-space: nowrap; letter-spacing: -.2px; } .phase .tb-ev { width: auto; min-width: 58px; }
     }
     .dfx-dice .tb-ev { width: 84px; height: 62px; } .dfx-dice .tb-ev b { font-size: 28px; line-height: 30px; }
   `; document.head.append(css);
@@ -428,7 +428,7 @@
     const q = [{ n: from, mp: 0, gold: 0, path: [] }];
     while (q.length) {
       q.sort((a, b) => a.gold - b.gold || a.mp - b.mp); const x = q.shift(), was = best.get(x.n); if (was !== undefined && was <= x.mp) continue; // dearer and no shorter
-      best.set(x.n, x.mp); if (x.n !== from && !out.has(x.n)) out.set(x.n, x); if (x.n >= N.nV) continue; // a trade place ends the journey
+      best.set(x.n, x.mp); if (x.n !== from && !out.has(x.n)) out.set(x.n, x); if (x.n >= N.nV && x.n !== from) continue; // a trade place ends the journey
       for (const id of N.at[x.n]) { const s = F.stepCost(g, p, id), to = N.ends[id][0] === x.n ? N.ends[id][1] : N.ends[id][0], mp = x.mp + s.mp, gold = x.gold + s.gold; if (mp <= d.mp && gold <= have) q.push({ n: to, mp, gold, path: x.path.concat(to), ids: (x.ids || []).concat(id) }); }
     }
     return out;
