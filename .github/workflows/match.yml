@@ -1,0 +1,97 @@
+# Our computers against Good Settler (docs/outside-match-plan.md). Push a branch match-run/<name> whose
+# .github/match-run.json lists the runs. Their code and weights are pinned, fetched and run here only: no secrets, a
+# read-only token that is not left on disk, at most 6 jobs at a time.
+name: match
+run-name: ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ['match-run/**']
+
+permissions:
+  contents: read
+
+env:
+  GS_COMMIT: 4242928e2deba104fbcba6a7f01c069d6bb9ec54
+  GS_WEIGHTS: 377c04e0f166986bc3b829cd9e43ed7e2e983b99
+  GS_SHA256: 3750c35be178cdac7cd15d375d4a4477984f6f597a85174d85b68bffc8e85c07
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: plan
+        run: node tools/match/run-part.js --plan
+
+  play:
+    needs: plan
+    name: ${{ matrix.part.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Good Settler, pinned
+        run: |
+          set -e
+          git init -q "$RUNNER_TEMP/gs" && cd "$RUNNER_TEMP/gs"
+          git fetch -q --depth 1 https://github.com/GoodStartLabs/good-settler "$GS_COMMIT" && git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GS_COMMIT"
+          python -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q ".[test]"
+          mkdir -p "$RUNNER_TEMP/weights" && cd "$RUNNER_TEMP/weights"
+          for f in config.json model.safetensors; do curl -sSfL --retry 5 -o $f "https://huggingface.co/GoodStartLabs/good-settler/resolve/$GS_WEIGHTS/$f"; done
+          echo "$GS_SHA256  model.safetensors" | sha256sum -c
+      - name: Play
+        env:
+          PART: ${{ toJSON(matrix.part) }}
+        run: |
+          export GOODSETTLER_MODEL="$RUNNER_TEMP/weights" GS_SRC="$RUNNER_TEMP/gs" OMP_NUM_THREADS=1
+          node tools/match/run-part.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: match-${{ matrix.part.id }}
+          path: out/
+          retention-days: 90
+
+  merge:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: match-*
+          path: parts
+      - run: node tools/match/match.js --merge parts --md "$GITHUB_STEP_SUMMARY" --json match-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: match-report
+          path: |
+            match-report.json
+            parts/
+          retention-days: 90
