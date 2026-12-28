@@ -1,0 +1,70 @@
+# Good Settler in the browser: test build
+
+Tim: "I really want you to keep working on improveing the catan expert as much as you possibly can ... keep working until you
+really feel there's nothing to improve anymore." Goal of the computer: "nearly impossible to have a winning record against in
+the long run, no matter the human."
+
+Written 2026-12-28, **before the first run**. Branch `gs-web`. Nothing here is on main or the live site. Question: can Good
+Settler (GS, `docs/outside-match-plan.md`; 39.0% as 1 against 3 Experts, even = 25%) run in a phone browser and play the same
+moves as the original?
+
+## What it is
+Commit and weights are the ones pinned in `outside-match-plan.md`. It picks its top move, no search.
+
+- **Input:** 1,084 numbers seen from the seat (players 80, corners 432, roads 288, tiles 133, harbours 54, robber / phase / dice /
+  bank / deck / titles / open offer 97) + 63 worked out from those (missing cards, dots, risk on a 7, harbour rates) = 1,147.
+- **Net:** 4,558,735 weights. 78 tokens of width 192 (54 corners with their roads and harbours, 19 tiles, 4 seats, 1 for the
+  rest), 4 transformer layers (6 heads, inner width 768, a learned bonus for token pairs that touch on the board), one summary
+  of width 768.
+- **Memory:** a GRU cell with 256 numbers a seat, carried through the whole game. It moves on once per question the net is
+  asked, forced answers included.
+- **Output:** a score for each of 286 moves (54 towns, 54 cities, 72 roads, roll, end, 5 discards one card at a time, 19 robber
+  tiles, 3 victims, 25 bank trades, buy, knight, road card, 25 year of plenty, 5 monopoly, 10 offer-building steps, open,
+  accept, decline, 4 partners, cancel) and a win estimate the player does not use.
+- **One move of ours can be several questions:** an offer is built a card at a time, a discard is a question a card, the robber
+  is tile then victim. The time that counts is the whole decision.
+
+## What the browser version needs
+| Part | File |
+|---|---|
+| Weights to one flat file, 32-bit and 8-bit (runner only, passed on as an artifact, never in the repo) | `tools/gs-web/convert.py` |
+| The net: plain JS, plus a small WebAssembly kernel the file builds itself (speed pass, below) | `js/gs/gs-net.js` |
+| Input from our engine's seat view, the 63 worked-out numbers, legal moves in their numbering | `js/gs/gs-encode.js` |
+| The player: memory, offer building, its online rules; `choose` / `observe` as our computers have | `js/gs/gs-player.js` |
+| Worker and timing page | `js/gs/gs-worker.js`, `gs-speed.html` |
+| Runner jobs | `.github/workflows/gs-web.yml`, `tools/gs-web/`, `tools/match/` (shadow player, `gsweb:` table entries) |
+
+- **8-bit:** each row of a weight table is stored as whole numbers -127..127 with one scale; bias, norm and small tables stay
+  32-bit. They are turned back into 32-bit numbers when loaded, so 8-bit saves download, not thinking time.
+- **Seat-fair:** the input is built from the seat view (own cards, public counts). Deck numbers are the seat's unseen cards, as
+  in the match. Our engine marks seats that can't pay for an offer at once; the player ignores that for seats that answer later.
+- **Questions it can't say yes to:** the original is also asked about offers it can't pay, and its memory moves on. Our engine
+  skips such seats, so the player follows the table with `observe` and asks its net then.
+- **Harbours:** the net sees harbours only through "which corners touch harbour i". That table is taken from the game, so our
+  spots only need another table. What it costs in strength is measured, not a bar.
+
+## Bars (fixed, from the brief)
+1. **Same moves:** the original's top move on at least **99.5%** of 5,000 recorded positions from whole games, 32-bit and 8-bit
+   separately; largest score difference reported. Before that, two planted faults (input shifted by one, memory not carried on)
+   must fail the same check.
+2. **Speed:** p95 of a whole decision **under 1 s**, WebKit at 393 px, 4x slowdown, headless, on a runner. Also mean, max,
+   download size, load time, memory. A simulated phone, not a real one.
+3. **Strength:** 1 browser player vs 3 originals, 4,000 games, seed 1210: lower end of the 95% interval **above 23%**.
+
+If the 8-bit version is too slow after one speed pass: stop and report. No smaller net.
+
+## How each is measured
+- **Positions:** GS seats play whole games through the match bridge (their harbours, online rules, seat-fair input). For every
+  question the original gets, the server also returns its input, its 286 scores and its pick. The JS player gets our engine's
+  state only, keeps **its own memory** the whole game, and is told the original's pick after each question so both stay in the same game.
+  Compared: number and order of questions, input, scores, top legal move, the finished move. Only positions with **two or more
+  legal moves** count towards the 5,000 (a forced move agrees by itself). Half from tables of 4 GS, half from 1 GS vs 3 Expert,
+  all on different boards. Seed 1209.
+- **Slowdown:** WebKit has no built-in one. The browser runs under a processor quota of 25% of one core (`systemd-run`, 10 ms
+  periods, so all its threads share it). Checked against the same page without quota times 4; the worse of the two counts.
+  The page plays whole games with GS in every seat, in a worker, and times question to answer.
+- **Games:** the match bridge with `gsweb:int8` in the first seat entry. More than 1% error games voids the run.
+- At most 4 jobs at a time, unfinished jobs over all runs counted before each launch (cap 16).
+
+## Results
+None yet.
