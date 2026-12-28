@@ -2,6 +2,5 @@
   { "name": "spammer", "table": "tests/bots/trade-spammer.js:hard,gs:online*3", "games": 2000, "seed": 1200 },
   { "name": "v40", "nets": ["v4.0"], "table": "js/expert.js:expert:b180/noopen/wv40,gs:online*3", "games": 2000, "seed": 1200 },
   { "name": "ofr", "parts": 2, "code": { "x-offers": "1807feae726f9e040be74592436d15c5d3879baa" }, "table": "x-offers/js/expert.js:expert:b180/ofr,gs:online*3", "games": 2000, "seed": 1200 },
-  { "name": "mine", "parts": 2, "code": { "x-offers": "1807feae726f9e040be74592436d15c5d3879baa" }, "table": "x-offers/js/expert.js:expert:b180/mine,gs:online*3", "games": 2000, "seed": 1200 },
   { "name": "b-ours", "ports": "built", "parts": 2, "table": "gs:online,js/expert.js:expert:b180*3", "games": 2000, "seed": 1200 }
 ] }
