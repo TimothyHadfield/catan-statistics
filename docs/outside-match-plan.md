@@ -237,6 +237,9 @@ engine built with our harbours (`"ports": "built"`), seed 1212, 2,000 games each
 **The same with three players** (written 2026-12-28 before any of these games, after C3 below passed): each of the six alone against 2 GS and
 an empty fourth seat, our harbours, seed 1217, 1,500 games each. **Bar: every upper end under 33.3%.** Same error rule.
 
+*Result* (measured 2026-12-28, Actions run 52382041436, 0 errors, no game at the turn limit): **passed, no hole.** `mine` 24.9% (22.8 to 27.2), v4.2
+23.5% (21.5 to 25.7), `ofr` 22.4% (20.4 to 24.6), trade-spammer 6.9% (5.8 to 8.3), robber-hater 6.6% (5.5 to 8.0), seven-hoarder 3.7% (2.8 to 4.7).
+
 ## What GS doesn't know (tenth audit, C)
 **Written 2026-12-28 before any of these games.** All on our harbours (`"ports": "built"`), online rules, fair input. Intervals and
 error bar as before. A miss keeps v4.2 there.
@@ -343,6 +346,18 @@ Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 20
 **Match** (seed 1300, no player trades, even = 25%): **CA** 1 Expert vs 3 AlphaBeta, 1,000. **CB** 1 AlphaBeta vs 3 Expert,
 1,000. Verdict and error bar as above. (The side runs CC, trades among the Experts, and CD, AlphaBeta seeing the real cards, were
 dropped by the ninth audit before any Catanatron match game.) It waits until the diagnosis above is in.
+
+**Result** (measured 2026-12-28, Actions run 52382041436): **Expert is stronger, by a lot.**
+
+| | Games | Errors | Wins | 95% | All errors against the winner |
+|---|---|---|---|---|---|
+| CA: 1 Expert vs 3 AlphaBeta | 998 | 2 | 76.9% | 74.1 to 79.4 | 74.0 to 79.2 |
+| CB: 1 AlphaBeta vs 3 Expert | 996 | 4 | 4.0% | 3.0 to 5.4 | 3.3 to 5.9 |
+
+- All six error games are the same fault of ours: the card count we keep for AlphaBeta found a contradiction it couldn't repair. Under the
+  1% bar, so left as it is.
+- Time a move: AlphaBeta 130 to 166 ms, Expert 17 to 22 ms. No player trades, since AlphaBeta can't trade.
+- What the bridge may have cost AlphaBeta: it plays without its look at hidden cards, with a card count of ours. How much that costs was not measured.
 
 ## Running it
 Push a branch `match-run/<name>` whose `.github/match-run.json` lists the runs; `.github/workflows/match.yml` splits
