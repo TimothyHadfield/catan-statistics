@@ -7,7 +7,8 @@ const Net = require('../../js/gs/gs-net.js'), Player = require('../../js/gs/gs-p
 const loaded = {};
 function net(knobs) {
   const [kind, kernel] = (knobs || 'int8').split('/');
-  if (!/^(int8|f32)$/.test(kind)) throw new Error('unknown weights ' + kind);
+  if (!/^(int8|f32|row|b\d+(in)?)$/.test(kind)) // the last two: formats tried by convert.py --try
+ throw new Error('unknown weights ' + kind);
   if (!loaded[knobs]) {
     const b = fs.readFileSync(path.join(process.env.GSWEB_DIR || '', `gs-${kind}.bin`));
     loaded[knobs] = Net.load(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), { simd: kernel !== 'js' });

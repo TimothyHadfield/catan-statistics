@@ -69,4 +69,7 @@ If the 8-bit version is too slow after one speed pass: stop and report. No small
 - At most 4 jobs at a time, unfinished jobs over all runs counted before each launch (cap 16).
 
 ## Results
-None yet.
+**Planted faults** (run 52274668802, boards 1000 on, 12 games, 2,559 choices): input shifted by one 29.7%, memory not carried on
+90.1%: both caught. The 32-bit version: 100%, scores within 0.00005. The 8-bit version as first written (one scale per table
+row): 99.10%, **below the bar**. So other 8-bit formats are compared, on boards 1000 on only: a scale for every 32, 16 or 8
+numbers, and the 0.2 MB of input tables left 32-bit. The best one within about 6 MB is then measured **once**, on boards 0 on.

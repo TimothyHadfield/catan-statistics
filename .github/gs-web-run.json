@@ -1,5 +1,5 @@
-{ "parts": [
-  { "kind": "shadow", "name": "faults-four", "table": "gs:online*4", "boards": 4, "from": 1000 },
-  { "kind": "shadow", "name": "faults-one", "table": "gs:online,js/expert.js:expert:b180*3", "boards": 8, "from": 1000 },
+{ "try": true, "parts": [
+  { "kind": "shadow", "name": "try-four", "table": "gs:online*4", "boards": 28, "from": 1000, "only": "f32,row,b32,b32in,b16in,b8in" },
+  { "kind": "shadow", "name": "try-one", "table": "gs:online,js/expert.js:expert:b180*3", "boards": 48, "from": 1000, "only": "f32,row,b32,b32in,b16in,b8in" },
   { "kind": "speed", "name": "speed-trial", "passes": [{ "label": "trial-quarter", "quota": 25, "simd": "on", "games": 1 }, { "label": "trial-full", "quota": 0, "simd": "on", "games": 1 }] }
 ] }

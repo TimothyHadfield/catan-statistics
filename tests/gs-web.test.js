@@ -23,7 +23,7 @@ test('plain JS, WebAssembly and the 8-bit file agree', () => {
   const f = fakeFile(32, 5), js = Net.load(f, { simd: false }), wa = Net.load(f), rng = mulberry(3), x = Float32Array.from({ length: 1147 }, () => rng()), h = Float32Array.from({ length: 256 }, () => rng() - 0.5);
   assert.strictEqual(js.simd, false); assert.strictEqual(wa.simd, true);
   const a = js.run(x, h, B.HOME_PORTS), b = wa.run(x, h, B.HOME_PORTS); near(a.logits, b.logits, 2e-4); near(a.h, b.h, 1e-5); assert.ok(Math.max(...a.logits) - Math.min(...a.logits) > 0.1);
-  const q = Net.load(fakeFile(8, 5)).run(x, h, B.HOME_PORTS); near(a.logits, q.logits, 0.2); assert.notDeepStrictEqual(Array.from(q.logits), Array.from(b.logits));
+  const q = Net.load(fakeFile(8, 5)).run(x, h, B.HOME_PORTS); near(a.logits, q.logits, 0.05); assert.notDeepStrictEqual(Array.from(q.logits), Array.from(b.logits));
   const c = wa.run(x, new Float32Array(256), B.HOME_PORTS); assert.ok(c.logits.some((v, i) => Math.abs(v - b.logits[i]) > 1e-3), 'memory must matter');
   assert.deepStrictEqual(Array.from(wa.run(x, h, B.HOME_PORTS).logits), Array.from(b.logits), 'a run leaves nothing behind');
 });

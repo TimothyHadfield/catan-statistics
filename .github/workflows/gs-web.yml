@@ -40,7 +40,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/weights" "$RUNNER_TEMP/flat"
           curl -sSfL --retry 5 -o "$RUNNER_TEMP/weights/model.safetensors" "https://huggingface.co/GoodStartLabs/good-settler/resolve/$GS_WEIGHTS/model.safetensors"
           (cd "$RUNNER_TEMP/weights" && echo "$GS_SHA256  model.safetensors" | sha256sum -c)
-          python -I tools/gs-web/convert.py "$RUNNER_TEMP/weights/model.safetensors" "$RUNNER_TEMP/flat" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -I tools/gs-web/convert.py "$RUNNER_TEMP/weights/model.safetensors" "$RUNNER_TEMP/flat" $(node -p "JSON.parse(require('fs').readFileSync('.github/gs-web-run.json')).try ? '--try' : ''") | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: gs-flat
@@ -87,7 +87,7 @@ jobs:
         if: matrix.part.kind == 'speed'
         run: |
           set -e
-          npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.55.0
+          npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.66.1
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps webkit > /dev/null
       - name: Run
         env:

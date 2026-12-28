@@ -115,7 +115,7 @@
   }
 
   // ------------------------------------------------------------ the flat file
-  // "GSW1", header length (4 bytes), JSON { bits, tensors: { name: { shape, at, bits, scale } } }, padding to 4 bytes, data
+  // "GSW1", header length (4 bytes), JSON { bits, tensors: { name: { shape, at, bits, scale, block } } }, padding to 4 bytes, data
   function read(buffer) {
     const u8 = new Uint8Array(buffer, 0, 8), dv = new DataView(buffer);
     if (String.fromCharCode(...u8.subarray(0, 4)) !== 'GSW1') throw new Error('Not a weights file');
@@ -124,8 +124,8 @@
       const t = head.tensors[name]; if (!t) throw new Error('Weights file has no ' + name);
       const size = t.shape.reduce((a, b) => a * b, 1);
       if (t.bits === 32) return { shape: t.shape, row: (r, c) => new Float32Array(buffer, base + t.at + r * c * 4, c), all: () => new Float32Array(buffer, base + t.at, size) };
-      const q = new Int8Array(buffer, base + t.at, size), s = new Float32Array(buffer, base + t.scale, t.shape[0]);
-      return { shape: t.shape, row: (r, c) => { const o = new Float32Array(c); for (let i = 0; i < c; i++) o[i] = q[r * c + i] * s[r]; return o; } };
+      const C = t.shape[1], step = t.block || C, per = Math.ceil(C / step), q = new Int8Array(buffer, base + t.at, size), s = new Float32Array(buffer, base + t.scale, t.shape[0] * per); // one scale for every `block` numbers of a row
+      return { shape: t.shape, row: (r, c) => { const o = new Float32Array(c); for (let i = 0; i < c; i++) o[i] = q[r * c + i] * s[r * per + Math.floor(i / step)]; return o; } };
     };
     return { bits: head.bits, get, names: Object.keys(head.tensors) };
   }

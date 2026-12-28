@@ -13,7 +13,7 @@ const { expand } = require('../../tests/arena.js'), { Server, checkMap, seatOfTa
 const VARIANTS = ['f32', 'int8', 'plain', 'shift', 'nomem'];
 
 function netOf(v) {
-  if (v === 'f32' || v === 'int8') return W.net(v); if (v === 'plain') return W.net('int8/js');
+  if (/^(f32|int8|row|b\d+(in)?)$/.test(v)) return W.net(v); if (v === 'plain') return W.net('int8/js');
   const n = W.net('f32');
   if (v === 'shift') return Object.assign({}, n, { run: (x, h, p) => { const y = new Float32Array(x.length); y.set(x.subarray(0, x.length - 1), 1); return n.run(y, h, p); } });
   if (v === 'nomem') return Object.assign({}, n, { run: (x, h, p) => n.run(x, new Float32Array(h.length), p) });

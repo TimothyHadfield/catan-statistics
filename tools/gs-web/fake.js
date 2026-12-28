@@ -21,9 +21,9 @@ function fakeFile(bits, seed) {
   const add = arr => { const b = Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), here = at, pad = (4 - b.length % 4) % 4; parts.push(b, Buffer.alloc(pad)); at += b.length + pad; return here; };
   for (const [name, shape, v] of list) {
     if (bits === 32 || shape.length < 2 || shape[0] * shape[1] < 4096) { T[name] = { shape, bits: 32, at: add(v) }; continue; }
-    const [R, C] = shape, s = new Float32Array(R), q = new Int8Array(R * C);
-    for (let r = 0; r < R; r++) { let m = 0; for (let c = 0; c < C; c++) m = Math.max(m, Math.abs(v[r * C + c])); s[r] = m / 127 || 1; for (let c = 0; c < C; c++) q[r * C + c] = Math.round(v[r * C + c] / s[r]); }
-    T[name] = { shape, bits: 8, at: add(q), scale: add(s) };
+    const [R, C] = shape, block = 16, per = Math.ceil(C / block), s = new Float32Array(R * per), q = new Int8Array(R * C);
+    for (let r = 0; r < R; r++) for (let k = 0; k < per; k++) { let m = 0; const from = r * C + k * block, to = Math.min(from + block, r * C + C); for (let i = from; i < to; i++) m = Math.max(m, Math.abs(v[i])); s[r * per + k] = m / 127 || 1; for (let i = from; i < to; i++) q[i] = Math.round(v[i] / s[r * per + k]); }
+    T[name] = { shape, bits: 8, at: add(q), scale: add(s), block };
   }
   const head = Buffer.from(JSON.stringify({ bits, tensors: T })), len = Buffer.alloc(4); len.writeUInt32LE(head.length);
   const f = Buffer.concat([Buffer.from('GSW1'), len, head, Buffer.alloc((4 - (8 + head.length) % 4) % 4), ...parts]);
