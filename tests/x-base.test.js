@@ -9,6 +9,8 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const E = require('../js/engine.js'), AI = require('../js/ai.js'), CG = require('../js/adapter.js');
 const FILE = path.join(__dirname, 'x-base-fixture.json');
+// st.stats[p].spent (card efficiency, 2026-12-28) is newer than the recording: left out here, all the rest must be the same
+const J = x => JSON.stringify(x, (k, v) => (k === 'spent' ? undefined : v));
 
 const hash = (s, n = 6) => crypto.createHash('sha1').update(s).digest('hex').slice(0, n);
 function mulberry(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -23,18 +25,18 @@ const AI_GAMES = [
 ];
 const RANDOM_GAMES = [{ n: 3, seed: 41 }, { n: 4, seed: 42, rules: { friendly: true } }, { n: 5, seed: 43 }, { n: 6, seed: 44, rules: { balanced: true } }];
 
-const views = st => JSON.stringify([E.view(st), st.players.map((_, p) => [CG.game.privateView(st, p), CG.seatView(st, p)])]);
+const views = st => J([E.view(st), st.players.map((_, p) => [CG.game.privateView(st, p), CG.seatView(st, p)])]);
 const start = (n, lv, g) => E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: lv ? lv[i] : M })), Object.assign({}, g.rules), g.seed);
 
 function aiGame(g) {
-  let st = start(g.lv.length, g.lv, g); const rng = mulberry(g.seed * 7919), moves = [hash(JSON.stringify(st))], V = crypto.createHash('sha1');
+  let st = start(g.lv.length, g.lv, g); const rng = mulberry(g.seed * 7919), moves = [hash(J(st))], V = crypto.createHash('sha1');
   while (st.phase !== 'over') {
     const p = E.actors(st)[0], a = AI.choose(st, p, rng);
     st = E.apply(JSON.parse(JSON.stringify(st)), p, a);
-    moves.push(hash(JSON.stringify([p, a, st]))); if (moves.length % 7 === 0) V.update(views(st));
+    moves.push(hash(J([p, a, st]))); if (moves.length % 7 === 0) V.update(views(st));
   }
   V.update(views(st));
-  return { moves: moves.join(''), views: V.digest('hex'), end: hash(JSON.stringify(st), 40) };
+  return { moves: moves.join(''), views: V.digest('hex'), end: hash(J(st), 40) };
 }
 // any move at all, legal or not: what the engine answers (state or message) must stay the same
 function randomMove(st, p, r) {
@@ -54,13 +56,13 @@ function randomMove(st, p, r) {
   return pick(L);
 }
 function randomGame(g) {
-  let st = start(g.n, null, g); const r = mulberry(g.seed * 104729), moves = [hash(JSON.stringify(st))]; let refused = 0;
+  let st = start(g.n, null, g); const r = mulberry(g.seed * 104729), moves = [hash(J(st))]; let refused = 0;
   for (let i = 0; i < 1800 && st.phase !== 'over'; i++) {
     const act = E.actors(st), p = r() < 0.04 ? Math.floor(r() * g.n) : act[Math.floor(r() * act.length)], a = randomMove(st, p, r), s = JSON.parse(JSON.stringify(st)); let out;
-    try { st = E.apply(s, p, a); out = JSON.stringify(st); } catch (err) { refused++; out = err.message; }
+    try { st = E.apply(s, p, a); out = J(st); } catch (err) { refused++; out = err.message; }
     moves.push(hash(p + out, 4));
   }
-  return { moves: moves.join(''), refused, views: hash(views(st), 40), end: hash(JSON.stringify(st), 40) };
+  return { moves: moves.join(''), refused, views: hash(views(st), 40), end: hash(J(st), 40) };
 }
 
 if (process.argv[2] === 'record') {

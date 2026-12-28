@@ -295,10 +295,22 @@
   }
   function stats(st) {
     if (st.stats === null) return null;
-    if (!st.stats) st.stats = st.players.map(() => newStats(st.bank.length));
+    if (!st.stats) {
+      st.stats = st.players.map(() => newStats(st.bank.length));
+      // spent = cards paid for roads, towns, cities and dev cards (card efficiency). Base game, counted from the start of a
+      // game only: a save from before the counter has none and shows no number
+      if (!st.x && st.phase === 'setup') st.stats.forEach(s => { s.spent = 0; });
+    }
     return st.stats;
   }
   function stat(st, p) { const S = stats(st); return S && S[p]; }
+  function payBuild(st, p, what) {
+    const cost = costOf(st, p, what); pay(st, p, cost);
+    const s = stat(st, p); if (s && s.spent !== undefined) s.spent += addUp(cost);
+  }
+  /** Card efficiency (Tim 2026-12-28): cards paid for roads, towns, cities and dev cards / cards from production (dice + the
+   *  second town's starting cards = got). Steals, trades, discards and cards left in hand move it; it can pass 1. null = not known. */
+  function efficiency(g, p) { const s = g.stats && g.stats[p], got = s ? addUp(s.got) : 0; return got && s.spent !== undefined ? s.spent / got : null; }
   function snap(st, p) {
     const S = stats(st); if (!S) return;
     if (!st.hist) { st.hist = []; st.histVp = []; }
@@ -682,23 +694,23 @@
         if (!roadsLeft(st, p)) fail('No roads left');
         if (!canPay(P.res, costOf(st, p, 'road'))) fail('Need wood + brick');
         if (!(a.e >= 0 && a.e < geo(st).E.length) || !roadOk(st, p, a.e)) fail('Roads must join your roads or towns');
-        pay(st, p, costOf(st, p, 'road')); st.eOwner[a.e] = p; log(st, { k: 'road', p, e: a.e });
+        payBuild(st, p, 'road'); st.eOwner[a.e] = p; log(st, { k: 'road', p, e: a.e });
         updateLongest(st); if (st.x) emit(st, 'built', p, 'road', a.e); break;
       case 'settle':
         if (!settlesLeft(st, p)) fail('No settlements left');
         if (!canPay(P.res, costOf(st, p, 'settle'))) fail('Need wood, brick, sheep, wheat');
         if (!(a.v >= 0 && a.v < geo(st).V.length) || !settleOk(st, p, a.v)) fail('Needs your road and no town next door');
-        pay(st, p, costOf(st, p, 'settle')); st.vOwner[a.v] = p; st.vLevel[a.v] = 1; log(st, { k: 'settle', p, v: a.v });
+        payBuild(st, p, 'settle'); st.vOwner[a.v] = p; st.vLevel[a.v] = 1; log(st, { k: 'settle', p, v: a.v });
         updateLongest(st); if (st.x) emit(st, 'built', p, 'settle', a.v); break;
       case 'city':
         if (!citiesLeft(st, p)) fail('No cities left');
         if (!canPay(P.res, costOf(st, p, 'city'))) fail('Need 2 wheat + 3 ore');
         if (!(a.v >= 0) || !cityOk(st, p, a.v)) fail('Upgrade one of your settlements');
-        pay(st, p, costOf(st, p, 'city')); st.vLevel[a.v] = 2; log(st, { k: 'city', p, v: a.v }); if (st.x) emit(st, 'built', p, 'city', a.v); break;
+        payBuild(st, p, 'city'); st.vLevel[a.v] = 2; log(st, { k: 'city', p, v: a.v }); if (st.x) emit(st, 'built', p, 'city', a.v); break;
       case 'buy': {
         if (!st.deck.length) fail('No development cards left');
         if (!canPay(P.res, costOf(st, p, 'dev'))) fail('Need sheep, wheat, ore');
-        pay(st, p, costOf(st, p, 'dev')); const c = st.deck.pop(); P.dev.push(c); P.fresh.push(c);
+        payBuild(st, p, 'dev'); const c = st.deck.pop(); P.dev.push(c); P.fresh.push(c);
         if (c === 'V') P.vpCards++;
         { const s = stat(st, p); if (s) s.buy++; }
         log(st, { k: 'buy', p }); break;
@@ -1112,7 +1124,7 @@
 
 
   const api = { RES, COST, PIECES, DEV, DEV_BIG, COLORS, G, BIG, geo, build, BEGIN_PORTS, HEXES, pips, hexAdj, tables, newGame, apply, actors, vp, publicVP, rate, portsOf,
-    robberHexes, canBuildAny, HIST, stats,
+    robberHexes, canBuildAny, HIST, stats, efficiency,
     roadOk, settleOk, legalRoads, legalSettles, setupSpots, farEnough, playable, longestRoad, victims, view, sum, canPay, offerKey,
     roadsLeft, settlesLeft, citiesLeft, rnd, BEGIN_RES, BEGIN_NUM, maxCluster,
     // the hook layer (docs/expansions/API.md)

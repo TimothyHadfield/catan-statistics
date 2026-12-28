@@ -64,6 +64,7 @@
       ['Discarded on 7s', i => S[i].disc],
       ['Robber', i => robber(i), 'b'],
       ['Total', i => tot(S[i].got) - robber(i), 'b'],
+      ...(order.some(i => E.efficiency(g, i) != null) ? [['Card efficiency', i => { const e = E.efficiency(g, i); return e == null ? '–' : Math.round(e * 100) + '%'; }]] : []),
       ['Rolled 7', i => S[i].sev],
       ['Bank trades 4:1', i => S[i].bank],
       ['Harbour trades', i => S[i].port],
