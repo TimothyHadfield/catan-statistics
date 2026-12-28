@@ -1,4 +1,10 @@
 { "runs": [
-  { "name": "c-p8", "ports": "built", "points": 8, "table": "gs:online,js/expert.js:expert:b180*3", "games": 2000, "seed": 1213 },
-  { "name": "c-three", "ports": "built", "table": "gs:online,js/expert.js:expert:b180*2", "games": 2001, "seed": 1215 }
+  { "name": "t-v42", "ports": "built", "table": "js/expert.js:expert:b180,gs:online*2", "games": 1500, "seed": 1217 },
+  { "name": "t-mine", "ports": "built", "code": { "x-offers": "1807feae726f9e040be74592436d15c5d3879baa" }, "table": "x-offers/js/expert.js:expert:b180/mine,gs:online*2", "games": 1500, "seed": 1217 },
+  { "name": "t-ofr", "ports": "built", "code": { "x-offers": "1807feae726f9e040be74592436d15c5d3879baa" }, "table": "x-offers/js/expert.js:expert:b180/ofr,gs:online*2", "games": 1500, "seed": 1217 },
+  { "name": "t-hater", "ports": "built", "target": 1, "table": "tests/bots/robber-hater.js:hard,gs:online*2", "games": 1500, "seed": 1217 },
+  { "name": "t-spammer", "ports": "built", "table": "tests/bots/trade-spammer.js:hard,gs:online*2", "games": 1500, "seed": 1217 },
+  { "name": "t-hoarder", "ports": "built", "table": "tests/bots/seven-hoarder.js:hard,gs:online*2", "games": 1500, "seed": 1217 },
+  { "name": "ca-expert-vs-ab2", "engine": "ctn", "trades": "off", "table": "js/expert.js:expert:b180,ctn:ab2*3", "games": 1000, "seed": 1300, "parts": 2 },
+  { "name": "cb-ab2-vs-expert", "engine": "ctn", "trades": "off", "table": "ctn:ab2,js/expert.js:expert:b180*3", "games": 1000, "seed": 1300 }
 ] }

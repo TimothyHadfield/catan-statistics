@@ -223,6 +223,20 @@ only just), `rob` none (fails).
 engine built with our harbours (`"ports": "built"`), seed 1212, 2,000 games each. **Bar: the upper end of every arm's 95% interval
 (the usual one per game) is under 25%.** More than 1% error games voids an arm.
 
+*Result* (measured 2026-12-28, Actions run 52307855296, 2,000 games an arm, 0 errors, no game at the turn limit): **passed, no hole.**
+
+| Alone against 3 GS, our harbours | Wins | 95% |
+|---|---|---|
+| `ofr` | 15.4% | 13.9 to 17.1 |
+| v4.2 | 15.0% | 13.5 to 16.6 |
+| `mine` | 14.8% | 13.4 to 16.5 |
+| robber-hater | 4.2% | 3.4 to 5.1 |
+| trade-spammer | 3.1% | 2.5 to 4.0 |
+| seven-hoarder | 1.6% | 1.1 to 2.2 |
+
+**The same with three players** (written 2026-12-28 before any of these games, after C3 below passed): each of the six alone against 2 GS and
+an empty fourth seat, our harbours, seed 1217, 1,500 games each. **Bar: every upper end under 33.3%.** Same error rule.
+
 ## What GS doesn't know (tenth audit, C)
 **Written 2026-12-28 before any of these games.** All on our harbours (`"ports": "built"`), online rules, fair input. Intervals and
 error bar as before. A miss keeps v4.2 there.
@@ -258,6 +272,26 @@ table hits the limit no more often than theirs, give or take 2 games.
 100 old games of seed 78), but 5 of 200 games with GS hit the turn limit against 0 of 200 with four Experts. Games are longer too
 (120 turns against 104) with twice the bank trades. In those small runs GS won 35.5% (29.2 to 42.3) and 29.0% (21.0 to 38.5); a game
 at the limit goes to whoever leads. That's a hint only, not a result. Why those games stall was not looked into.
+
+### What GS doesn't know, results (measured 2026-12-28, Actions runs 52316260473 and 52320744306, 0 errors, no game at the turn limit)
+
+| 1 GS against v4.2 | Games | Wins | 95% | Verdict |
+|---|---|---|---|---|
+| turn 0 | 4,000 | 36.3% | 34.8 to 37.8 | reference |
+| turn 1 | 4,000 | 37.1% | 35.6 to 38.6 | no clear gain |
+| turn 6 | 4,000 | 38.0% | 36.5 to 39.5 | no clear gain |
+| 8 points | 2,000 | 26.3% | 24.4 to 28.2 | **bar missed**: v4.2 stays |
+| three players | 2,001 | 41.1% | 38.9 to 43.3 | **bar met** (33.3%) |
+
+| Paired by board | against the browser run (36.5%) | against our turn 0 |
+|---|---|---|
+| turn 1 | +0.6 (-1.4 to +2.6) | +0.8 (-1.2 to +2.7) |
+| turn 6 | +1.5 (-0.4 to +3.4) | +1.7 (-0.2 to +3.5) |
+
+- Neither turn is clear in either pairing, so no repeat on seed 1216 and turn 0 stays. A gain of 1 to 2 points isn't ruled out for turn 6.
+- The 8-bit browser copy plays like the full network: turn 0 minus the browser run is -0.2 (-0.8 to +0.5), same winner in 3,727 of 4,000 games.
+- The report file of 52316260473 says "turn 0" for every arm. That's a label mistake of the merge step (now fixed): the job logs show
+  turns 1 and 6 were played, and their winners differ from turn 0's.
 
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**

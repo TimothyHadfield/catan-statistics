@@ -90,7 +90,7 @@ function report(o, r) {
   const worst = [wilson(W, r.games + r.errors), wilson(W + r.errors, r.games + r.errors)];
   const groups = {}; o.entries.forEach((s, j) => { (groups[s] = groups[s] || []).push(r.entries[j]); });
   return {
-    name: o.name, table: o.entries, points: (o.rules && o.rules.vp) || 10, turn: M.pick, games: r.games, errors: r.errors, ports: o.ports, trades: o.trades, deck: o.fair ? 'fair' : 'native', seed: o.seed,
+    name: o.name, table: o.entries, points: (o.rules && o.rules.vp) || 10, turn: o.turn === undefined ? M.pick : o.turn, games: r.games, errors: r.errors, ports: o.ports, trades: o.trades, deck: o.fair ? 'fair' : 'native', seed: o.seed,
     winRate: pc(W / G), interval95: `${pc(lo)} to ${pc(hi)}`, ifErrorsAllLost: `${pc(worst[0][0])} to ${pc(worst[0][1])}`, ifErrorsAllWon: `${pc(worst[1][0])} to ${pc(worst[1][1])}`,
     loneBySeat: r.loneSeat.map(s => pc(s[0] / Math.max(1, s[1]))).join(' '), winsBySeat: r.seatWins.map(w => pc(w / G)).join(' '), turns: +(r.turns / G).toFixed(1), timeouts: r.timeouts,
     offersPerGame: +(r.entries.reduce((a, e) => a + e.offer, 0) / G).toFixed(1), dealsPerGame: +(r.entries.reduce((a, e) => a + e.deal, 0) / 2 / G).toFixed(1),
@@ -113,6 +113,7 @@ function merge(o) {
 async function main() {
   const o = parse(process.argv.slice(2));
   if (o.merge) return merge(o);
+  o.turn = M.pick; // the merge job doesn't know it otherwise
   if (o.child) { const r = await runRange(o, o.range[0], o.range[1]); process.send(r, () => process.exit(0)); return; }
   const [from, to] = o.range, n = o.entries.length, k = Math.max(1, Math.min(o.procs, (to - from) / n)), per = Math.ceil((to - from) / n / k) * n, argv = process.argv.slice(2), args = [];
   for (let i = 0; i < argv.length; i++) { if (argv[i] === '--range') i += 2; else if (['--procs', '--json'].includes(argv[i])) i++; else args.push(argv[i]); }
