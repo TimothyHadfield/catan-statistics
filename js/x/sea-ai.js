@@ -519,12 +519,13 @@
   function cardsH(g, p) { // the cards in hand and the free moves: { m, s, v }
     const out = [], P = g.players[p]; T().claims(g, p).forEach(w => { const m = { t: 'sea.claim', w }, s = after(g, p, m); if (s) out.push({ m, s }); });
     if (!g.devUsed) for (const card of new Set(P.dev)) {
-      if (card === 'V' || E.playable(g, p, card) < 1) continue; const s = after(g, p, { t: 'play', card, r1: 0, r2: 1 }); if (!s && card !== 'P') continue; if (s && s.phase === 'over') { out.push({ m: { t: 'play', card, r1: 0, r2: 1 }, s }); continue; }
+      if (card === 'V' || E.playable(g, p, card) < 1) continue; const s = card === 'M' ? null : after(g, p, { t: 'play', card, r1: 0, r2: 1 }); if (!s && card !== 'P' && card !== 'M') continue; if (s && s.phase === 'over') { out.push({ m: { t: 'play', card, r1: 0, r2: 1 }, s }); continue; }
       if (card === 'K') { if (s.phase === 'robber') { const b = robH(s, p, 6); if (b) out.push({ m: { t: 'play', card }, s: b.s, v: b.v }); } }
       else if (card === 'sea.war') out.push({ m: { t: 'play', card }, s });
       else if (card === 'R') { const k = s.freeRoads; s.phase = 'main'; s.freeRoads = 0; const x = k > 0 ? freeH(s, p, k) : null; if (x) out.push({ m: { t: 'play', card }, s: x.s, v: x.v }); }
       else if (card === 'P') { for (let a = 0; a < 5; a++) for (let b = a; b < 5; b++) { const m = { t: 'play', card, r1: a, r2: b }, c = after(g, p, m); if (c) out.push({ m, s: c }); } }
-      else if (card === 'M') for (let r = 0; r < 5; r++) { let c = 0; g.players.forEach((Q, q) => { if (q !== p && sum(Q.res)) c += 0.85 * sum(Q.res) * likely(g, q)[r]; }); c = Math.round(c); if (!c) continue; const x = clone(s); x.players[p].res = P.res.slice(); x.players[p].res[r] += c; out.push({ m: { t: 'play', card, r1: r }, s: x }); }
+      else if (card === 'M') for (let r = 0; r < 5; r++) { // (the others' hands are only counts here, so the rules can't play it: what they would lose is a guess)
+        const x = clone(g), I = x.players[p]; x.phase = 'main'; x.turn = p; I.dev.splice(I.dev.indexOf('M'), 1); x.devUsed = true; let c = 0; x.players.forEach((Q, q) => { if (q === p || !Q.res) return; const k = 0.85 * Q.res * likely(g, q)[r]; c += k; Q.res = Math.max(0, Math.round(Q.res - k)); }); c = Math.round(c); if (!c) continue; I.res[r] += c; out.push({ m: { t: 'play', card, r1: r }, s: x }); }
     }
     return out;
   }
