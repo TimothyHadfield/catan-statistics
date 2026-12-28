@@ -4,7 +4,7 @@
 #   every level:       {"levels":"all","games":2000,"jobs":6}
 #   a new Expert only: {"levels":"expert-v4.3","games":2000,"jobs":4}   (the levels already in js/skill-data.js stay)
 # or "Run workflow" once this file is on main. Then: gh run download <id> -n skill-data -D <dir>, copy skill-data.js
-# into js/, bump SKILL_V in js/app.js.
+# into js/, bump SKILL_V in js/skill.js and skill.js?v= in index.html.
 name: skill
 run-name: ${{ github.ref_name }}
 

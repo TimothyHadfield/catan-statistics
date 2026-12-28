@@ -18,22 +18,49 @@ const SEED = 20261227;
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-// What is counted. share = a yes/no per game (shown as %).
-const KEYS = ['win', 'deal', 'offer', 'bank', 'port', 'ports', 'dev', 'kn', 'lr', 'la', 'dots', 'kinds', 'town', 'city', 'road', 'got', 'robbed', 'turns'];
-const SHARE = ['win', 'lr', 'la'];
+// Kept per game, for the level's seat (measure(), watch()).
+const COLS = ['win', 'deal', 'offer', 'bank', 'port', 'ports', 'dev', 'kn', 'lr', 'la', 'dots', 'kinds', 'ows', 'wb', 'town', 'city', 'road', 'got', 'spent', 'robbed', 'turns',
+  'recv', 'gave', 'ahead', 'hit', 'moved', 'cityR', 'cityN', 'devR', 'devN', 'hand', 'ends', 'effg'];
+// What the file holds: the average of a column, or [a, b] = all of a / all of b over the level's games.
+const RATIO = { eff: ['spent', 'got'], swap: ['recv', 'gave'], ahead: ['ahead', 'deal'], lead: ['hit', 'moved'], city1: ['cityR', 'cityN'], dev1: ['devR', 'devN'], hand: ['hand', 'ends'] };
+const KEYS = ['win', 'eff', 'effg', 'deal', 'swap', 'ahead', 'offer', 'bank', 'port', 'ports', 'dev', 'dev1', 'kn', 'la', 'lr', 'road', 'town', 'city', 'city1', 'dots', 'ows', 'wb', 'kinds', 'got', 'hand', 'robbed', 'lead', 'turns'];
+const SHARE = ['win', 'lr', 'la'];                                   // a yes/no per game
+const PCT = SHARE.concat('eff', 'effg', 'ahead', 'lead');           // shown as %
 
-/** The two starting towns, once setup is done: dots (pips) of every tile they touch, and how many different resources. */
+/** The two starting towns, once setup is done: dots (pips) of every tile they touch, how many different resources, and the
+ *  dots on ore + wheat + sheep (cities and cards) and on wood + brick (roads and towns). */
 function opening(st, seat) {
-  const kinds = new Set(); let dots = 0;
+  const kinds = new Set(); let dots = 0, ows = 0, wb = 0;
   E.geo(st).hexVerts.forEach((vs, h) => {
-    for (const v of vs) if (st.vOwner[v] === seat && st.hexRes[h] >= 0) { dots += E.pips(st.hexNum[h]); kinds.add(st.hexRes[h]); }
+    for (const v of vs) if (st.vOwner[v] === seat && st.hexRes[h] >= 0) {
+      const d = E.pips(st.hexNum[h]), r = st.hexRes[h]; dots += d; kinds.add(r);
+      if (r === 0 || r === 1) wb += d; else ows += d; // wood + brick; ore + wheat + sheep
+    }
   });
-  return { dots, kinds: kinds.size };
+  return { dots, kinds: kinds.size, ows, wb };
+}
+/** What only shows while the game goes on: call after every move with the state before and after it. */
+const watching = () => ({ recv: 0, gave: 0, ahead: 0, hit: 0, moved: 0, cityR: 0, cityN: 0, devR: 0, devN: 0, hand: 0, ends: 0 });
+function watch(w, was, st, seat) {
+  const round = Math.floor(was.turns / was.n) + 1, pts = i => E.publicVP(was, i), most = Math.max(...was.players.map((_, i) => (i === seat ? -1 : pts(i))));
+  for (const e of st.log) {
+    if (e.n <= (was.logN || 0)) continue;
+    if (e.k === 'deal' && (e.p === seat || e.with === seat)) { // cards both ways, and was the other one ahead (points everyone sees)?
+      const mine = e.p === seat; w.recv += E.sum(mine ? e.get : e.give); w.gave += E.sum(mine ? e.give : e.get);
+      if (pts(mine ? e.with : e.p) > pts(seat)) w.ahead++;
+    }
+    if (e.k === 'robber' && e.p === seat) { w.moved++; if (e.from >= 0 && pts(e.from) === most) w.hit++; } // it robbed the opponent with most points (or level with it)
+    if (e.k === 'city' && e.p === seat && !w.cityN) { w.cityN = 1; w.cityR = round; }
+    if (e.k === 'buy' && e.p === seat && !w.devN) { w.devN = 1; w.devR = round; }
+    if (e.k === 'end' && e.p === seat) { w.ends++; w.hand += E.sum(st.players[seat].res); }
+  }
+  return w;
 }
 /** One finished game, for one seat. */
-function measure(st, seat, open) {
+function measure(st, seat, open, w) {
   const s = st.stats[seat], ed = E.geo(st).E, own = l => st.vOwner.filter((o, v) => o === seat && st.vLevel[v] === l).length;
-  return {
+  const got = E.sum(s.got);
+  return Object.assign({
     win: st.winner === seat ? 1 : 0,
     deal: s.deal,       // trades with players, whoever offered
     offer: s.offer,     // its own offers, taken or not
@@ -42,12 +69,13 @@ function measure(st, seat, open) {
     ports: st.ports.filter(p => ed[p.e].v.some(v => st.vOwner[v] === seat)).length, // harbours with its town or city at the end
     dev: s.buy, kn: st.players[seat].knights,
     lr: st.longest.p === seat ? 1 : 0, la: st.army.p === seat ? 1 : 0,
-    dots: open.dots, kinds: open.kinds,
     town: own(1), city: own(2), road: st.roadLen[seat], // towns still towns; longest connected road, not pieces
-    got: s.got.reduce((a, b) => a + b, 0), // cards from dice rolls
+    got,                // cards from dice rolls and the second town's starting cards
+    spent: s.spent,     // cards paid for roads, towns, cities and dev cards
+    effg: got ? s.spent / got : 0, // card efficiency of this game alone
     robbed: s.robbed,   // cards lost to the robber
     turns: st.turns,    // turns of the whole table
-  };
+  }, open, w);
 }
 
 /** The computer of a level: { choose, observe }, an older Expert with its own weights and switches (as js/expert-worker.js). */
@@ -83,30 +111,39 @@ function prove(levels) {
 function playGame(id, g) {
   const n = 4, seat = g % n, C = computer(id), r = mulberry(SEED + g * 7919), seed = Math.floor(r() * 4294967296) || 1, dice = Math.floor(r() * 4294967296) || 1;
   let st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: i === seat ? C.level : 'hard' })), { board: 'random', vp: 10, diceSeed: dice }, seed);
-  const rngs = Array.from({ length: n }, (_, i) => mulberry(seed * 31 + i * 7919 + 5)), ctx = { memory: new Map(), key: 'g' };
+  const rngs = Array.from({ length: n }, (_, i) => mulberry(seed * 31 + i * 7919 + 5)), ctx = { memory: new Map(), key: 'g' }, w = watching();
   let open = null, moves = 0;
   while (st.phase !== 'over') {
     const p = E.actors(st)[0];
-    st = E.apply(st, p, p === seat ? C.choose(st, p, rngs[p], ctx) : AI.choose(st, p, rngs[p]));
+    const a = p === seat ? C.choose(st, p, rngs[p], ctx) : AI.choose(st, p, rngs[p]), was = { n, turns: st.turns, logN: st.logN, players: st.players, vOwner: st.vOwner.slice(), vLevel: st.vLevel.slice(), longest: Object.assign({}, st.longest), army: Object.assign({}, st.army) };
+    st = E.apply(st, p, a); // (changes st itself: was = what watch() needs of the position before)
+    watch(w, was, st, seat);
     if (C.observe) C.observe(st, seat, ctx);
     if (!open && st.phase !== 'setup') open = opening(st, seat);
     if (++moves > 60000) throw new Error('stuck: ' + id + ' game ' + g);
   }
-  return measure(st, seat, open);
+  return measure(st, seat, open, w);
 }
 
-// ---- sums: per level { n, s: [sum per key], q: [sum of squares per key] }
-const blank = () => ({ n: 0, s: KEYS.map(() => 0), q: KEYS.map(() => 0) });
-function count(r, x) { r.n++; KEYS.forEach((k, i) => { if (!Number.isFinite(x[k])) throw new Error('no ' + k); r.s[i] += x[k]; r.q[i] += x[k] * x[k]; }); return r; }
-function add(r, x) { r.n += x.n; KEYS.forEach((_, i) => { r.s[i] += x.s[i]; r.q[i] += x.q[i]; }); return r; }
-/** [average, 95% margin] of key i. A share's margin is the longer arm of the Wilson interval (never 0 at 0%). */
-function average(r, i) {
-  const n = r.n, m = r.s[i] / n, z = 1.96;
-  if (SHARE.includes(KEYS[i])) { const d = 1 + z * z / n, c = (m + z * z / (2 * n)) / d, h = z * Math.sqrt(m * (1 - m) / n + z * z / (4 * n * n)) / d; return [m, Math.max(c + h - m, m - (c - h))]; }
-  return [m, n > 1 ? z * Math.sqrt(Math.max(0, r.q[i] - n * m * m) / (n - 1) / n) : 0];
+// ---- averages. A level's games = rows of COLS
+const toRow = x => COLS.map(k => { if (!Number.isFinite(x[k])) throw new Error('no ' + k); return Math.round(x[k] * 1e6) / 1e6; });
+const Z = 1.96, BOOT = 1000, r4 = v => Math.round(v * 1e4) / 1e4;
+/** [average, 95% margin]. A yes/no: the longer arm of the Wilson interval (never 0 at 0%). A ratio: all of a / all of b,
+ *  its margin by drawing whole games again (bootstrap, BOOT times, seeded). */
+function average(games, k) {
+  const n = games.length, tot = i => games.reduce((a, g) => a + g[i], 0);
+  if (RATIO[k]) {
+    const [a, b] = RATIO[k].map(c => COLS.indexOf(c)), r = mulberry(SEED + n), v = [];
+    if (!tot(b)) throw new Error('nothing to divide by: ' + k);
+    for (let t = 0; t < BOOT; t++) { let x = 0, y = 0; for (let i = 0; i < n; i++) { const g = games[Math.floor(r() * n)]; x += g[a]; y += g[b]; } if (y) v.push(x / y); }
+    const m = v.reduce((p, q) => p + q, 0) / v.length;
+    return [tot(a) / tot(b), Z * Math.sqrt(v.reduce((p, q) => p + (q - m) * (q - m), 0) / (v.length - 1))];
+  }
+  const i = COLS.indexOf(k), m = tot(i) / n;
+  if (SHARE.includes(k)) { const d = 1 + Z * Z / n, c = (m + Z * Z / (2 * n)) / d, h = Z * Math.sqrt(m * (1 - m) / n + Z * Z / (4 * n * n)) / d; return [m, Math.max(c + h - m, m - (c - h))]; }
+  return [m, n > 1 ? Z * Math.sqrt(games.reduce((a, g) => a + (g[i] - m) * (g[i] - m), 0) / (n - 1) / n) : 0];
 }
-const r4 = v => Math.round(v * 1e4) / 1e4;
-const row = r => { const o = { n: r.n }; KEYS.forEach((k, i) => { o[k] = average(r, i).map(r4); }); return o; };
+const row = games => { const o = { n: games.length }; KEYS.forEach(k => { o[k] = average(games, k).map(r4); }); return o; };
 
 function fileText(data) {
   const lv = Object.keys(data.levels).map(id => `  ${JSON.stringify(id)}: ${JSON.stringify(data.levels[id])}`).join(',\n');
@@ -134,45 +171,45 @@ function parse(argv) {
 }
 
 async function run(o) { // small pieces handed out as workers get free
-  const todo = [], sums = {}, t0 = Date.now(); o.levels.forEach(id => { sums[id] = blank(); for (let a = o.range[0]; a < o.range[1]; a += 10) todo.push([id, a, Math.min(o.range[1], a + 10)]); });
+  const todo = [], games = {}, t0 = Date.now(); o.levels.forEach(id => { games[id] = []; for (let a = o.range[0]; a < o.range[1]; a += 10) todo.push([id, a, Math.min(o.range[1], a + 10)]); });
   const all = todo.length; let done = 0;
   await Promise.all(Array.from({ length: o.procs }, () => new Promise((res, rej) => {
     const ch = fork(__filename, ['--child']);
     const next = () => { if (todo.length) ch.send(todo.shift()); else { ch.disconnect(); res(); } };
-    ch.on('message', m => { add(sums[m.id], m.r); if (++done % 50 === 0) console.log(`${done}/${all} (${((Date.now() - t0) / 60000).toFixed(1)} min)`); next(); });
+    ch.on('message', m => { games[m.id].push(...m.r); if (++done % 50 === 0) console.log(`${done}/${all} (${((Date.now() - t0) / 60000).toFixed(1)} min)`); next(); });
     ch.on('error', rej); ch.on('exit', c => { if (c) rej(new Error('worker exit ' + c)); });
     next();
   })));
-  return sums;
+  return games;
 }
 
 function merge(o) {
-  const sums = {}, seen = new Set(); let made = '';
+  const all = {}, seen = new Set(); let made = '';
   for (const f of fs.readdirSync(o.merge).filter(x => x.endsWith('.json')).sort()) {
     const p = JSON.parse(fs.readFileSync(path.join(o.merge, f), 'utf8'));
-    if (p.seed !== SEED) throw new Error(f + ': another seed'); made = p.made;
-    for (const id of Object.keys(p.sums)) { const k = id + ':' + p.range[0]; if (seen.has(k)) throw new Error('twice: ' + k); seen.add(k); add(sums[id] = sums[id] || blank(), p.sums[id]); }
+    if (p.seed !== SEED || p.cols.join() !== COLS.join()) throw new Error(f + ': another seed or other columns'); made = p.made;
+    for (const id of Object.keys(p.games)) { const k = id + ':' + p.range[0]; if (seen.has(k)) throw new Error('twice: ' + k); seen.add(k); (all[id] = all[id] || []).push(...p.games[id]); }
   }
   const old = o.into ? require(path.resolve(ROOT, o.into)) : null;
   if (old && old.seed !== SEED) throw new Error(o.into + ': another seed');
   const levels = {};
-  LEVELS.forEach(id => { if (sums[id]) levels[id] = row(sums[id]); else if (old && old.levels[id]) levels[id] = old.levels[id]; });
+  LEVELS.forEach(id => { if (all[id]) levels[id] = row(all[id]); else if (old && old.levels[id]) levels[id] = old.levels[id]; });
   if (new Set(Object.values(levels).map(l => l.n)).size > 1) throw new Error('levels with different numbers of games');
   fs.mkdirSync(path.dirname(path.resolve(ROOT, o.out)), { recursive: true });
   fs.writeFileSync(path.resolve(ROOT, o.out), fileText({ seed: SEED, made, levels }));
   console.log('| level | games | ' + KEYS.join(' | ') + ' |\n|' + '---|'.repeat(KEYS.length + 2));
-  for (const id in levels) console.log(`| ${B.label(id)} | ${levels[id].n} | ` + KEYS.map(k => { const [m, e] = levels[id][k], s = SHARE.includes(k); return s ? `${(m * 100).toFixed(1)}% ±${(e * 100).toFixed(1)}` : `${m.toFixed(2)} ±${e.toFixed(2)}`; }).join(' | ') + ' |');
+  for (const id in levels) console.log(`| ${B.label(id)} | ${levels[id].n} | ` + KEYS.map(k => { const [m, e] = levels[id][k], s = PCT.includes(k); return s ? `${(m * 100).toFixed(1)}% ±${(e * 100).toFixed(1)}` : `${m.toFixed(2)} ±${e.toFixed(2)}`; }).join(' | ') + ' |');
 }
 
-module.exports = { KEYS, SHARE, LEVELS, SEED, opening, measure, computer, prove, playGame, blank, count, add, average, row, fileText };
+module.exports = { KEYS, COLS, RATIO, PCT, LEVELS, SEED, opening, watching, watch, measure, computer, prove, playGame, toRow, average, row, fileText };
 if (require.main === module) {
   const o = parse(process.argv.slice(2));
-  if (o.child) process.on('message', ([id, a, b]) => { const r = blank(); for (let g = a; g < b; g++) count(r, playGame(id, g)); process.send({ id, r }); });
+  if (o.child) process.on('message', ([id, a, b]) => { const r = []; for (let g = a; g < b; g++) r.push(toRow(playGame(id, g))); process.send({ id, r }); });
   else if (o.prove) console.log(prove(o.levels).join('\n'));
   else if (o.merge) merge(o);
-  else run(o).then(sums => {
-    const p = { seed: SEED, made: new Date().toISOString().slice(0, 10), range: o.range, sums };
+  else run(o).then(games => {
+    const p = { seed: SEED, made: new Date().toISOString().slice(0, 10), range: o.range, cols: COLS, games };
     if (o.json) { fs.mkdirSync(path.dirname(path.resolve(o.json)), { recursive: true }); fs.writeFileSync(o.json, JSON.stringify(p)); console.log('wrote ' + o.json); }
-    else console.log(JSON.stringify(Object.fromEntries(Object.keys(sums).map(id => [id, row(sums[id])])), null, 1));
+    else console.log(JSON.stringify(Object.fromEntries(Object.keys(games).map(id => [id, row(games[id])])), null, 1));
   }).catch(e => { console.error(e); process.exit(1); });
 }
