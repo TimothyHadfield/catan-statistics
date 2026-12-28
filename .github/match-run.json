@@ -1,20 +1,5 @@
 { "runs": [
-  { "name": "c1-ours", "table": "js/expert.js:expert:b180,tests/hard-2026-12.js:hard*3", "games": 1000, "seed": 800, "ports": "ours", "parts": 2 },
-  { "name": "c3-harbours", "table": "js/expert.js:expert:b180,tests/hard-2026-12.js:hard*3", "games": 1000, "seed": 800, "ports": "theirs", "parts": 2 },
-  { "name": "c2-card", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "card" },
-  { "name": "c2-robber", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "robber" },
-  { "name": "c2-road", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "road" },
-  { "name": "c2-point", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "point" },
-  { "name": "c2-dev", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "dev" },
-  { "name": "c2-legal", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "legal" },
-  { "name": "c2-none", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7 },
   { "name": "c4-fair", "pytest": "fair" },
-  { "name": "c4-native-random", "native": "--games 50 --seed 0 --opponents random" },
-  { "name": "c4-native-raw", "native": "--games 300 --seed 0" },
-  { "name": "c4-native-online", "native": "--games 300 --seed 0 --rules online" },
-  { "name": "c4-random", "table": "gs:raw,gs:random*3", "games": 52, "seed": 11, "deck": "native" },
-  { "name": "c4-self-raw", "table": "gs:raw*4", "games": 1200, "seed": 11, "deck": "native" },
-  { "name": "c4-self-online", "table": "gs:online*4", "games": 1200, "seed": 11, "deck": "native" },
-  { "name": "c5-raw", "table": "gs:raw,tests/hard-2026-12.js:hard*3", "games": 1000, "seed": 1000 },
-  { "name": "c5-online", "table": "gs:online,tests/hard-2026-12.js:hard*3", "games": 1000, "seed": 1000 }
+  { "name": "c5-raw-vs-online", "table": "gs:raw,gs:online*3", "games": 600, "seed": 1100 },
+  { "name": "c5-online-vs-raw", "table": "gs:online,gs:raw*3", "games": 600, "seed": 1100 }
 ] }

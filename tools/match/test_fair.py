@@ -45,7 +45,8 @@ def test_input_ignores_hidden_cards():
                 if other:
                     y = other[0]
                     held[x] -= 1; held[y] += 1; deck[x] += 1; deck[y] -= 1
-                    g._state[g.O["player_vp"] + a] += int(y == 1) - int(x == 1)
+                    at = g.O["player_vp"] + a
+                    g._state[at] = int(g._state[at]) + int(y == 1) - int(x == 1)
                     did = True
                     break
             srv.fair = True
