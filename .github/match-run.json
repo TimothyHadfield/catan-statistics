@@ -1,9 +1,8 @@
 { "runs": [
-  { "name": "a-expert-vs-gs", "table": "js/expert.js:expert:b180,gs:online*3", "games": 2000, "seed": 1200, "parts": 2 },
-  { "name": "b-gs-vs-expert", "table": "gs:online,js/expert.js:expert:b180*3", "games": 2000, "seed": 1200, "parts": 3 },
-  { "name": "c-expert-vs-gs-notrade", "table": "js/expert.js:expert:b180,gs:online*3", "games": 1000, "seed": 1200, "trades": "off" },
-  { "name": "d-gs-vs-expert-notrade", "table": "gs:online,js/expert.js:expert:b180*3", "games": 1000, "seed": 1200, "trades": "off", "parts": 2 },
-  { "name": "e-gs-native-deck", "table": "gs:online,js/expert.js:expert:b180*3", "games": 1000, "seed": 1200, "deck": "native", "parts": 2 },
-  { "name": "f-expert-vs-raw", "table": "js/expert.js:expert:b180,gs:raw*3", "games": 1000, "seed": 1200 },
-  { "name": "g-raw-vs-expert", "table": "gs:raw,js/expert.js:expert:b180*3", "games": 1000, "seed": 1200, "parts": 2 }
+  { "name": "s1-ours", "engine": "ctn", "table": "js/expert.js:expert:b180,tests/hard-2026-12.js:hard*3", "games": 40, "seed": 800 },
+  { "name": "s2-ab2-vs-hard", "engine": "ctn", "table": "ctn:ab2,tests/hard-2026-12.js:hard*3", "games": 24, "seed": 1, "trades": "off" },
+  { "name": "s3-ab3p-vs-hard", "engine": "ctn", "table": "ctn:ab3p,tests/hard-2026-12.js:hard*3", "games": 8, "seed": 1, "trades": "off" },
+  { "name": "s4-expert-vs-ab2", "engine": "ctn", "table": "js/expert.js:expert:b180,ctn:ab2*3", "games": 8, "seed": 1, "trades": "off" },
+  { "name": "s5-tests", "engine": "ctn", "pytest": "ctn" },
+  { "name": "s6-fair", "engine": "ctn", "pytest": "ctnfair" }
 ] }

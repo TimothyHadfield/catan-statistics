@@ -111,7 +111,44 @@ out, and the verdict must also hold with every error counted against the winner.
 taken off its list. Expert's look-ahead may still imagine trades on later turns (small, not measured).
 
 ## Second, only if this works
-Catanatron's AlphaBeta (GPL-3, runner only, none of its code here).
+Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
+
+- `github.com/bcollazo/catanatron`, commit `ecf931181b9a65bb4116a2153fb78c16f1438e00`. Its own list names AlphaBeta with a
+  2-move look-ahead (`ab2`) as its best computer. Setting "contender" is the same player at this commit (it falls back to the
+  same weights), so the only other candidate is `ab3p`: 3 moves with its own pruning.
+- Same bridge idea: our engine referees, `tools/match/ctn_server.py` mirrors, `tools/match/ctn-bridge.js` compares after every
+  move (the same list as above, the whole move list included, robber victims too). Their engine takes the referee's dice, stolen card and dev deck
+  directly, and any harbour spots, so these games are on **our own boards and harbours**.
+- **It can't trade with players:** it never offers, and its search crashes on an offer. So the match has no player trades. A
+  side run lets three Experts trade among themselves while AlphaBeta declines.
+- **It looks at hidden cards** (its search reads opponents' real hands, dev cards and deck order). In the match it gets a
+  seat-fair game: opponents' dev cards and the deck are mixed anew each move, and their hands come from a card count kept
+  from public events, where a card stolen between two others is a random guess until something contradicts it. A side run
+  gives it the real cards.
+
+| Topic | Theirs | Bridge |
+|---|---|---|
+| Bank short, one player due | nobody gets any | patched, `shortBank` |
+| 10 points on another's turn | search thinks the game is over | the winning mark is lifted for that decision, `endOther` |
+| Road past a corner an opponent settled | sometimes allowed | not offered to it, `roadExtra` |
+| Road into an opponent's town, ties, title under 5 roads after a cut | counted differently | patched, `roadLen`, `roadTitle` |
+| Free roads, wasted road card | must place both / not playable | patched, `freeRoads`, `lastRoad`, `roadsWasted` |
+| Year of plenty with a nearly empty bank | one card allowed | not offered to it, `yopOne` |
+| Discards | one card a step, by seat number | collected into one discard |
+
+**Checks first** (each must pass; seeds and sizes fixed now):
+1. v4.2 vs 3 Hard, seed 800, games 0-999: every winner equals the published run, 0 errors.
+2. The six planted faults: an error in 8 of 8 games each.
+3. Their own tests pass (the ones that need no extra packages). `ab2` through the bridge wins at least 49 of 52 games against 3
+   random players. `ab2` vs 3 of their ValueFunction players, 400 games in their own tool and 400 through the bridge with
+   native cards: the two win shares don't differ at the 1% level.
+4. `tools/match/test_ctn_fair.py`: with hidden cards swapped, what the seat gets stays the same; the native game doesn't.
+5. `ab2` or `ab3p`: 1 vs 3 Hard, no player trades, seed 900, 400 games each. The higher share plays; within 3 points, `ab2`.
+   `ab3p` is dropped if it needs more than 2 minutes a game.
+
+**Match** (seed 1300, no player trades, even = 25%): **CA** 1 Expert vs 3 AlphaBeta, 1,000. **CB** 1 AlphaBeta vs 3 Expert,
+1,000. Side runs that can't change the verdict: **CC** as CB with trades among the Experts, 400. **CD** as CB with AlphaBeta
+seeing the real cards, 400. Verdict and error bar as above.
 
 ## Running it
 Push a branch `match-run/<name>` whose `.github/match-run.json` lists the runs; `.github/workflows/match.yml` splits

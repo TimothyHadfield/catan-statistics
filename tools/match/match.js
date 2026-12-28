@@ -1,7 +1,8 @@
 // Plays our computers against Good Settler, on a GitHub Actions runner (docs/outside-match-plan.md, .github/workflows/match.yml).
 //   node tools/match/match.js --table "js/expert.js:expert:b180,gs:online*3" --games 2000 --seed 1200 [--range 0 500] [--procs 4]
 //        [--ports theirs|ours] [--trades on|off] [--deck fair|native] [--break card|robber|road|point|dev|legal] --json out.json
-// A table entry is `file:level[:knobs]` as in tests/arena.js, or gs:raw, gs:online, gs:random; `*k` repeats it. Entry 0 is the one
+// A table entry is `file:level[:knobs]` as in tests/arena.js, or gs:raw, gs:online, gs:random, or ctn:ab2, ctn:ab3p, ctn:f, ctn:random
+// (Catanatron, always on our harbour spots; `--engine ctn` mirrors a table without it); `*k` repeats it. Entry 0 is the one
 // measured. Boards, dice seeds and seat turns are numbered as in tests/arena.js, so games compare one by one.
 //   node tools/match/match.js --merge dir [--md file] [--json out.json]     adds up the parts of one or more runs
 'use strict';
@@ -17,21 +18,23 @@ function parse(argv) {
     const a = argv[i], v = () => argv[++i];
     if (a === '--table') o.table = v(); else if (a === '--games') o.games = +v(); else if (a === '--seed') o.seed = +v(); else if (a === '--range') o.range = [+v(), +v()];
     else if (a === '--procs') o.procs = +v(); else if (a === '--ports') o.ports = v(); else if (a === '--trades') o.trades = v() !== 'off'; else if (a === '--deck') o.fair = v() !== 'native';
-    else if (a === '--break') o.break = v() || null; else if (a === '--json') o.json = v(); else if (a === '--child') o.child = true; else if (a === '--merge') o.merge = v(); else if (a === '--md') o.md = v(); else if (a === '--name') o.name = v();
+    else if (a === '--break') o.break = v() || null; else if (a === '--json') o.json = v(); else if (a === '--child') o.child = true; else if (a === '--merge') o.merge = v(); else if (a === '--md') o.md = v(); else if (a === '--name') o.name = v(); else if (a === '--engine') o.engine = v();
     else throw new Error('unknown option ' + a);
   }
   if (o.merge) return o;
   o.entries = expand(o.table); if (o.entries.length !== 4) throw new Error('four seats');
   o.games = Math.ceil(o.games / 4) * 4; if (!o.range) o.range = [0, o.games];
   if (o.range[0] % 4 || o.range[1] % 4) throw new Error('whole rotations only');
+  if (o.entries.some(e => e.startsWith('ctn:'))) o.engine = 'ctn';
+  if (o.engine === 'ctn') { o.ports = 'ours'; if (o.entries.some(e => e.startsWith('gs:'))) throw new Error('one outside engine at a time'); }
   if (o.ports === 'ours' && o.entries.some(e => /^gs:(raw|online)/.test(e))) throw new Error('Good Settler needs its own harbour spots');
   return o;
 }
-const seatOfTable = s => (s.startsWith('gs:') ? { gs: s.slice(3), tag: 'good-settler/' + s.slice(3) } : spec(s));
+const seatOfTable = s => (s.startsWith('gs:') ? { gs: s.slice(3), tag: 'good-settler/' + s.slice(3) } : s.startsWith('ctn:') ? { ctn: s.slice(4), tag: 'catanatron/' + s.slice(4) } : spec(s));
 
-class Server { // gs_server.py as question and answer
-  constructor() {
-    this.p = spawn('python3', [path.join(__dirname, 'gs_server.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
+class Server { // gs_server.py or ctn_server.py as question and answer
+  constructor(file) {
+    this.p = spawn('python3', [path.join(__dirname, file)], { stdio: ['pipe', 'pipe', 'inherit'] });
     this.wait = [];
     readline.createInterface({ input: this.p.stdout }).on('line', l => this.wait.shift().ok(JSON.parse(l)));
     this.p.on('exit', c => { this.dead = new Error('server stopped ' + c); for (const w of this.wait) w.no(this.dead); });
@@ -52,14 +55,12 @@ function add(r, x) {
 }
 
 async function runRange(o, from, to) {
-  const T = o.entries.map(seatOfTable), srv = new Server(), r = blank(), t0 = Date.now(); r.who[from] = '';
+  const T = o.entries.map(seatOfTable), ctn = o.engine === 'ctn', srv = new Server(ctn ? 'ctn_server.py' : 'gs_server.py'), r = blank(), t0 = Date.now(); r.who[from] = '';
   const hi = await srv.ask({ c: 'hello' }); if (hi.err) throw new Error(hi.err);
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b); // our map must describe their board exactly
-  if (!same(hi.edges, M.edges) || !same(hi.ports, M.PORT_NODES)) throw new Error('board numbering differs from map.js');
-  const { G } = require('../../js/engine.js');
-  hi.hexes.forEach((h, i) => { if (!same(h.map(v => M.v[v]).sort((a, b) => a - b), G.hexVerts[M.h[i]].slice().sort((a, b) => a - b))) throw new Error('tile ' + i + ' differs from map.js'); });
+  const play = ctn ? require('./ctn-bridge.js').playGame : playGame, link = ctn ? require('./ctn-bridge.js').boardMap(hi) : hi.offsets;
+  if (!ctn) checkMap(hi);
   for (let g = from; g < to; g++) {
-    const x = await playGame(o, T, g, srv, hi.offsets);
+    const x = await play(o, T, g, srv, link);
     r.who[from] += x.error ? 'x' : x.winEntry;
     for (const k in x.count) r.count[k] = (r.count[k] || 0) + x.count[k];
     if (x.error) { r.errors++; if (r.errorText.length < 10) r.errorText.push(x.error); console.error('ERROR ' + x.error); continue; }
@@ -68,6 +69,12 @@ async function runRange(o, from, to) {
     r.entries.forEach((e, j) => { e.vp += x.vp[j]; for (const k of ['ms', 'dec', 'bite', 'compose']) e[k] += x.entry[j][k]; e.slow = Math.max(e.slow, x.entry[j].slow); for (const k in x.stat[j]) e[k] += x.stat[j][k]; });
   }
   r.seconds = (Date.now() - t0) / 1000; srv.stop(); return r;
+}
+function checkMap(hi) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b); // our map must describe their board exactly
+  if (!same(hi.edges, M.edges) || !same(hi.ports, M.PORT_NODES)) throw new Error('board numbering differs from map.js');
+  const { G } = require('../../js/engine.js');
+  hi.hexes.forEach((h, i) => { if (!same(h.map(v => M.v[v]).sort((a, b) => a - b), G.hexVerts[M.h[i]].slice().sort((a, b) => a - b))) throw new Error('tile ' + i + ' differs from map.js'); });
 }
 
 const pc = x => (x * 100).toFixed(1) + '%';
