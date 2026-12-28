@@ -108,3 +108,20 @@ Quota checked in the run (2.5 ms in every 10 ms, 10,751 of 10,776 periods cut). 
 the quota figures, so those count. Download 5.90 MB (5.59 gzipped; 32-bit 18.2 MB), 0.55 s to unpack at quarter speed, 25 MB for
 the net, about 120-160 MB more in the whole browser. The WebAssembly kernel (built by `gs-net.js` itself, no extra file) was the
 one speed pass; plain JS is the fallback and passes too.
+
+**Bar 3, strength: passed** (run 52280601098, seed 1210, 1 browser player (8-bit) vs 3 originals, 4,000 games, 0 errors):
+**24.9%, 95% interval 23.6 to 26.2%**. The four seat turns of a board share board and dice, and a player equal to the original
+wins exactly one of the four, so taken by board the interval is 24.3 to 25.4%; 880 of 1,000 boards gave exactly one win. This
+shows that it plays the same, not how strong GS is (that is the match in `outside-match-plan.md`).
+
+## What shipping would still need
+- Tim's yes: the Expert would then be somebody else's network (Good Start Labs, Apache-2.0), with credit and licence texts for it
+  and for fastCatan (MIT) on the site, and the 5.9 MB weights in our repo.
+- Only tables of 4 at 10 points. 3 players, 5-6 players, other targets and variants keep today's Expert.
+- The page has to keep each seat's notes (256 numbers, the offer being built, offers made) with the saved game, tell every GS seat
+  about each offer (`observe`), and ask seats clockwise. A game joined halfway starts with an empty memory.
+- Our harbour spots, measured below. Offline use: the weights in the page's cache.
+- No randomness: the same board and dice give the same game. A real iPhone has not been tried.
+
+## Harbours
+Running.
