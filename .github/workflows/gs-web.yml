@@ -1,6 +1,6 @@
 # Good Settler in the browser, test build (docs/gs-web-plan.md). Push a branch gs-web-run/<name> whose .github/gs-web-run.json
 # names the parts. Its code and weights are pinned, fetched and run here only: no secrets, a read-only token that is not left on
-# disk, at most 4 jobs at a time. The converted weights go from job to job as an artifact that is kept for a day.
+# disk, at most 6 jobs at a time. The converted weights go from job to job as an artifact that is kept for a day.
 name: gs-web
 run-name: ${{ github.ref_name }}
 
@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 6
       matrix:
         part: ${{ fromJSON(needs.weights.outputs.matrix) }}
     steps:
@@ -72,7 +72,7 @@ jobs:
           name: gs-flat
           path: ${{ runner.temp }}/flat
       - name: Good Settler, pinned
-        if: matrix.part.kind != 'speed'
+        if: matrix.part.kind == 'games' || matrix.part.kind == 'shadow'
         run: |
           set -e
           git init -q "$RUNNER_TEMP/gs" && cd "$RUNNER_TEMP/gs"
