@@ -93,7 +93,8 @@ function report(o, r) {
 }
 
 function merge(o) {
-  const by = {}, walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(f => { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (/^part-.*\.json$/.test(f.name)) { const x = JSON.parse(fs.readFileSync(p, 'utf8')); if (x.kind === 'catan-match') (by[x.o.name] = by[x.o.name] || []).push(x); } });
+  const seen = new Set(), once = x => { const k = JSON.stringify([x.o.name, x.o.seed, x.o.range]); return !seen.has(k) && !!seen.add(k); }; // the same part downloaded twice counts once
+  const by = {}, walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(f => { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (/^part-.*\.json$/.test(f.name)) { const x = JSON.parse(fs.readFileSync(p, 'utf8')); if (x.kind === 'catan-match' && once(x)) (by[x.o.name] = by[x.o.name] || []).push(x); } });
   walk(o.merge);
   const out = Object.keys(by).sort().map(k => { const r = by[k].reduce((a, x) => add(a, x.raw), blank()), cfg = by[k][0].o; return { report: report(cfg, r), o: cfg, commit: by[k][0].commit, raw: r }; });
   let md = '| run | table | games | errors | first seat entry wins | 95% | offers / deals |\n|---|---|---|---|---|---|---|\n';
