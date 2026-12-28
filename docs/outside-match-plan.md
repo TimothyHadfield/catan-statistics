@@ -191,6 +191,10 @@ the many single intervals will miss the truth by chance; that's what the second 
 | v3.15 | 6.5% (5.5-7.7) | -4.1 (-5.8 to -2.4) against A |
 | Robber-hater | 3.3% (2.6-4.2) | -7.3 (-8.8 to -5.8) |
 | Seven-hoarder | 0.9% (0.5-1.4) | -9.8 (-11.1 to -8.4) |
+| Trade-spammer (run 52289428860, as the next three) | 2.9% (2.3-3.8) | -7.7 (-9.2 to -6.1) |
+| v4.0 | 9.0% (7.9-10.4) | -1.6 (-3.3 to 0.2) |
+| `ofr` | 12.7% (11.3-14.2) | +2.1 (0.3 to 3.9) |
+| B on our harbours: 1 GS vs 3 Expert | 35.0% (33.0-37.2) | -4.0 (-7.0 to -0.9) against B |
 
 Average of the two directions: `main` 8.2, `open` 3.35, `trade` 3.3 (all three meet the bar here and go to seed 1201; the last two
 only just), `rob` none (fails).
