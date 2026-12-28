@@ -161,6 +161,17 @@ It predicts winning, so on with it, with low hopes.
 Each is also timed as in bar 2. **The bar, once,** with the variant that won most: 4,000 games, seed 1220, lower end of the 95%
 interval by board above **25.5%**. A miss closes step 3a. If a 40-call variant is the one, the report says which budget is playable.
 
+**Practice** (run 52319786635, seed 1800, 1,000 games each, 0 errors, intervals by board; time a decision at quarter speed, WebKit,
+393 px, whole games with search in every seat, 611-838 moves):
+
+| | wins | moves changed | mean | p95 | max |
+|---|---|---|---|---|---|
+| `s40far/c15` | 23.4% (21.0 to 25.8) | 4.2% | 209 ms | **1,248 ms** | 1,570 ms |
+| `s40far/c30` | **25.9%** (23.5 to 28.3) | 2.5% | not timed, same budget | | |
+| `s10far/c15` | 24.1% (21.6 to 26.6) | 3.5% | 102 ms | **350 ms** | 609 ms |
+
+Plain GS gets 25%. None is above it for sure; the one that changes least did best. As planned, `s40far/c30` plays the bar.
+
 ## What shipping would still need
 - Tim's yes: the Expert would then be somebody else's network (Good Start Labs, Apache-2.0), with credit and licence texts for it
   and for fastCatan (MIT) on the site, and the 5.9 MB weights in our repo.
