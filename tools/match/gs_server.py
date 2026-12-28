@@ -49,6 +49,14 @@ class Server:
                 return pick
 
             a.choose = choose
+            answer = a.policy
+
+            def policy(obs, seat, update=True):  # tools/gs-web/shadow.js compares these with the browser version
+                logits, value = answer(obs, seat, update)
+                self.seen = (obs, logits, value)
+                return logits, value
+
+            a.policy = policy
             self.agents[mode] = a
         return self.agents[mode]
 
@@ -118,7 +126,13 @@ class Server:
         mask[:] = keep
         if not legal[a]:
             raise RuntimeError(f"picked a barred move {a}")
-        return {"a": a, "us": round(us), "bit": int(self.bit)}
+        r = {"a": a, "us": round(us), "bit": int(self.bit)}
+        if c.get("trace"):
+            obs, logits, value = self.seen
+            x = self.net.pack(torch.as_tensor(np.asarray(obs, dtype=np.float32))[None])[0].numpy()
+            f32 = lambda v: base64.b64encode(np.asarray(v, dtype="<f4").tobytes()).decode()
+            r.update(x=f32(x), l=f32(logits), v=value, legal=[int(i) for i in np.flatnonzero(legal)])
+        return r
 
     def outcome(self, c, want):
         """Did the step on copy `c` give the referee's outcome? want = {dice} | {seat, card} | {victim, res}"""

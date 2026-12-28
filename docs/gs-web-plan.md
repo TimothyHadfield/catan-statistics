@@ -32,7 +32,7 @@ Commit and weights are the ones pinned in `outside-match-plan.md`. It picks its 
 | Input from our engine's seat view, the 63 worked-out numbers, legal moves in their numbering | `js/gs/gs-encode.js` |
 | The player: memory, offer building, its online rules; `choose` / `observe` as our computers have | `js/gs/gs-player.js` |
 | Worker and timing page | `js/gs/gs-worker.js`, `gs-speed.html` |
-| Runner jobs | `.github/workflows/gs-web.yml`, `tools/gs-web/`, `tools/match/` (shadow player, `gsweb:` table entries) |
+| Runner jobs | `.github/workflows/gs-web.yml`, `tools/gs-web/`, `tools/match/` (trace for the side-by-side check; the browser version is the table entry `tools/gs-web/player.js:expert:int8`) |
 
 - **8-bit:** each row of a weight table is stored as whole numbers -127..127 with one scale; bias, norm and small tables stay
   32-bit. They are turned back into 32-bit numbers when loaded, so 8-bit saves download, not thinking time.
@@ -63,7 +63,9 @@ If the 8-bit version is too slow after one speed pass: stop and report. No small
 - **Slowdown:** WebKit has no built-in one. The browser runs under a processor quota of 25% of one core (`systemd-run`, 10 ms
   periods, so all its threads share it). Checked against the same page without quota times 4; the worse of the two counts.
   The page plays whole games with GS in every seat, in a worker, and times question to answer.
-- **Games:** the match bridge with `gsweb:int8` in the first seat entry. More than 1% error games voids the run.
+- The first run (boards 1000 on, a dozen games) only shows the planted faults and tries the tools; the 5,000 come from boards 0 on.
+  If whole games bring more than 5,000 positions, all of them count.
+- **Games:** the match bridge with the 8-bit browser version in the first seat entry. More than 1% error games voids the run.
 - At most 4 jobs at a time, unfinished jobs over all runs counted before each launch (cap 16).
 
 ## Results

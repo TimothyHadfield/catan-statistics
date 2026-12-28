@@ -34,7 +34,7 @@ function decode(b64, O) { // the mirror's 384 state bytes as plain numbers
 async function playGame(o, T, g, srv, offsets) {
   const n = NPLAYERS, rot = g % n, seed = (o.seed * 100003 + Math.floor(g / n)) >>> 0 || 1; // same numbering as tests/arena.js
   const entryAt = Array.from({ length: n }, (_, s) => (s - rot + n) % n), seatOf = j => (j + rot) % n;
-  const who = s => T[entryAt[s]], isGS = s => !!who(s).gs, anyGS = T.some(t => t.gs);
+  const who = s => T[entryAt[s]], isGS = s => !!who(s).gs, anyGS = T.some(t => t.gs || /gs-web/.test(t.file || '')); // with the browser version too: answers go clockwise
   let st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: who(i).level || 'hard' })), Object.assign({}, o.rules || {}), seed);
   if (o.ports === 'theirs') st.ports = st.ports.map((p, i) => ({ e: M.ports[i], type: p.type }));
   const rngs = Array.from({ length: n }, (_, i) => mulberry(seed * 31 + i * 7919 + 5)), memory = new Map();
@@ -51,7 +51,9 @@ async function playGame(o, T, g, srv, offsets) {
 
   // ---- the referee
   function apply(p, a) {
+    if (o.shadow) o.shadow.before(st, p, a);
     st = E.apply(st, p, a);
+    if (o.shadow) o.shadow.after(st);
     if (!o.trades) st.offers = 3; // no player trades: the offer counter is always used up
     for (const i of watchers) who(i).ai.observe(st, i, ctx[i]);
     if (++moves > 60000) bad('stuck');
@@ -61,7 +63,8 @@ async function playGame(o, T, g, srv, offsets) {
     e.ms += d; e.dec++; if (d > e.slow) e.slow = d; return a;
   }
   async function actGS(p, deny) {
-    const e = entry[entryAt[p]], r = await ask({ c: 'act', seat: p, deny: deny || [] });
+    const e = entry[entryAt[p]], r = await ask({ c: 'act', seat: p, deny: deny || [], trace: o.shadow ? 1 : 0 });
+    if (o.shadow) o.shadow.asked(p, r); // the browser version follows the same game (tools/gs-web/shadow.js)
     e.ms += r.us / 1000; e.dec++; if (r.us / 1000 > e.slow) e.slow = r.us / 1000; e.bite += r.bit; return r.a;
   }
 
@@ -295,6 +298,7 @@ async function playGame(o, T, g, srv, offsets) {
   let error = null;
   try {
     const seats = {}; for (let s = 0; s < n; s++) if (isGS(s)) seats[s] = who(s).gs;
+    if (o.shadow) o.shadow.start(g, Object.keys(seats).map(Number));
     await ask({ c: 'new', seed, res: M.h.map(h => (st.hexRes[h] < 0 ? 5 : RT[st.hexRes[h]])), num: M.h.map(h => st.hexNum[h] || 0), ports: st.ports.map(p => PT[p.type]), start: st.order[0], seats, fair: o.fair });
     await sync({ t: 'new' });
     while (st.phase !== 'over') {

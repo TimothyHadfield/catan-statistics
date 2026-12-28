@@ -1,0 +1,120 @@
+# Good Settler in the browser, test build (docs/gs-web-plan.md). Push a branch gs-web-run/<name> whose .github/gs-web-run.json
+# names the parts. Its code and weights are pinned, fetched and run here only: no secrets, a read-only token that is not left on
+# disk, at most 4 jobs at a time. The converted weights go from job to job as an artifact that is kept for a day.
+name: gs-web
+run-name: ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ['gs-web-run/**']
+
+permissions:
+  contents: read
+
+env:
+  GS_COMMIT: 4242928e2deba104fbcba6a7f01c069d6bb9ec54
+  GS_WEIGHTS: 377c04e0f166986bc3b829cd9e43ed7e2e983b99
+  GS_SHA256: 3750c35be178cdac7cd15d375d4a4477984f6f597a85174d85b68bffc8e85c07
+
+jobs:
+  weights:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: plan
+        run: node tools/gs-web/run-part.js --plan
+      - name: Weights, pinned and converted
+        run: |
+          set -e
+          python -m pip install -q numpy==2.2.6 safetensors==0.5.3
+          mkdir -p "$RUNNER_TEMP/weights" "$RUNNER_TEMP/flat"
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/weights/model.safetensors" "https://huggingface.co/GoodStartLabs/good-settler/resolve/$GS_WEIGHTS/model.safetensors"
+          (cd "$RUNNER_TEMP/weights" && echo "$GS_SHA256  model.safetensors" | sha256sum -c)
+          python -I tools/gs-web/convert.py "$RUNNER_TEMP/weights/model.safetensors" "$RUNNER_TEMP/flat" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gs-flat
+          path: ${{ runner.temp }}/flat/
+          retention-days: 1
+
+  play:
+    needs: weights
+    name: ${{ matrix.part.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: ${{ fromJSON(needs.weights.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: gs-flat
+          path: ${{ runner.temp }}/flat
+      - name: Good Settler, pinned
+        if: matrix.part.kind != 'speed'
+        run: |
+          set -e
+          git init -q "$RUNNER_TEMP/gs" && cd "$RUNNER_TEMP/gs"
+          git fetch -q --depth 1 https://github.com/GoodStartLabs/good-settler "$GS_COMMIT" && git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GS_COMMIT"
+          python -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q .
+          mkdir -p "$RUNNER_TEMP/weights" && cd "$RUNNER_TEMP/weights"
+          for f in config.json model.safetensors; do curl -sSfL --retry 5 -o $f "https://huggingface.co/GoodStartLabs/good-settler/resolve/$GS_WEIGHTS/$f"; done
+          echo "$GS_SHA256  model.safetensors" | sha256sum -c
+      - name: WebKit
+        if: matrix.part.kind == 'speed'
+        run: |
+          set -e
+          npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.55.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps webkit > /dev/null
+      - name: Run
+        env:
+          PART: ${{ toJSON(matrix.part) }}
+        run: |
+          export GOODSETTLER_MODEL="$RUNNER_TEMP/weights" GSWEB_DIR="$RUNNER_TEMP/flat" OMP_NUM_THREADS=1 PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright"
+          node tools/gs-web/run-part.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: part-${{ matrix.part.id }}
+          path: out/
+          retention-days: 90
+
+  merge:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+      - run: node tools/gs-web/run-part.js --merge parts

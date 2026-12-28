@@ -118,5 +118,5 @@ async function main() {
   if (o.json) { fs.mkdirSync(path.dirname(path.resolve(o.json)), { recursive: true }); fs.writeFileSync(o.json, JSON.stringify({ kind: 'catan-match', commit: commitOf(), o, tags: o.entries.map(s => { const t = seatOfTable(s); return t.tag; }), raw })); }
   console.log(JSON.stringify(report(o, raw), null, 1));
 }
-module.exports = { parse, report, blank, add, merge };
+module.exports = { parse, report, blank, add, merge, Server, checkMap, seatOfTable };
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });

@@ -1,0 +1,5 @@
+{ "parts": [
+  { "kind": "shadow", "name": "faults-four", "table": "gs:online*4", "boards": 4, "from": 1000 },
+  { "kind": "shadow", "name": "faults-one", "table": "gs:online,js/expert.js:expert:b180*3", "boards": 8, "from": 1000 },
+  { "kind": "speed", "name": "speed-trial", "passes": [{ "label": "trial-quarter", "quota": 25, "simd": "on", "games": 1 }, { "label": "trial-full", "quota": 0, "simd": "on", "games": 1 }] }
+] }
