@@ -1,76 +1,82 @@
 # Our own network, taught by Good Settler, then trained past it
 
-Written 2026-12-28, before any run. Branch `own-net`. **NOTHING IS BUILT.**
+Written 2026-12-28, before any run; second version, after `plan-reviewer` ("go with changes", all changes taken). Branch `own-net`.
+**Being built: steps F, 0, 1 and 2.** Step 3 waits for the results of F and 2 and an audit.
 
 ## Tim's words (12-28)
 Asked whether Good Settler (GS) should become the Expert on the site: "I want to make an AI even better than that Ai that we
 can change and run our own experiments on. Can we analyze it and use it to train our own model?"
 
-So: GS itself does **not** go on the site. It is the teacher and the opponent. The network that ships is ours: our design, our
-weights, our training code. Standing goal: "nearly impossible to have a winning record against in the long run, no matter the human."
+So GS does **not** go on the site. It is the teacher and the opponent. What ships is ours: our design, weights and training code.
+Standing goal: "nearly impossible to have a winning record against in the long run, no matter the human."
 
-## What we know (measured, 12-28; `outside-match-plan.md`, `gs-web-plan.md`)
+## What we know (measured 12-28; `outside-match-plan.md`, `gs-web-plan.md`)
 - 1 GS vs 3 v4.2: 39.0% on its harbours, about 36% on ours. 1 v4.2 vs 3 GS: 10.6% and 15.0%. Even = 25%.
-- Where the gap is: building, buying, bank trades and cards 8-9 points; player trades 3-4; opening about 3; robber none.
-- GS stops being better at 8 points, stalls at 13, and can't play 5-6 players: its inputs and board are fixed.
-- GS plays about 3,600 games an hour on one 4-core job, about 480 decisions a game: roughly 1.7 million labelled decisions an hour.
-- License Apache-2.0 for code and weights; no limit on training from its play found.
-- Our old way (value net + look-ahead, self-play from our own games) went flat at v4.1-v4.2.
+- The gap: building, buying, bank and cards 8-9 points; player trades 3-4; opening about 3; robber none.
+- GS isn't better at 8 points, stalls at 13, can't play 5-6.
+- 405 questions a game (run 52304642822), about 74% with a real choice. Its win estimate is overconfident and hardly separates moves.
+- GS with its memory wiped still picks the same move 90.7% of the time, so agreement says little about strength.
+- Apache-2.0 code and weights; no limit on training from its play found. Credit in NOTICE.
+
+## Computing power (calculated by the reviewer, may be off by 2x; step 1 measures it)
+| | 0.5M weights | 1.5M weights |
+|---|---|---|
+| Training decisions/s, one 4-core job | 550-1,400 | 185-470 |
+| 30M decisions x 2 passes | 12-30 h | 35-90 h |
+
+Teacher data is cheap: about 1.1M useful decisions a job-hour. Step 3 is the hard part: a 12 x 5 h pilot learns from 40-70M decisions if
+every job learns, 5-13M if only one does. Published Catan work used hundreds of millions. **Whether we pass GS is a guess.**
 
 ## The network
-- **Any board, any table:** corners, tiles and seats are described by what they are (dots, resource, harbour kind, who's there,
-  what touches what), never by a fixed place number. Player count (3-6) and points to win are inputs. One design for every table.
-- **Output:** a score for every legal move of our engine (town and city on corners, road on edges, robber on tiles, victims and
-  trade partners on seats, the rest from the summary), plus a win chance for each seat.
-- **No carried memory at first:** what has been seen goes in as numbers (our card counting, offers made and refused this turn).
-  GS carries 256 numbers of memory; if copying it stalls because of that, adding memory is the first change.
-- **Size:** two sizes tried, about 0.5 and 1.5 million weights (GS 4.6). Phone limit as before: p95 under 1 s at 4x slowdown.
-- Seat-fair input only, checked by swapping the hidden cards.
+- Corners, tiles and seats described by what they are, never by a fixed place number; board size read from the data.
+  Players and points to win are inputs, but only 4 players at 10 points is trained in this plan.
+- **Answers the same small questions as GS:** one card at a time for offers and discards, tile then victim. Labels: GS's
+  scores over the moves its online rules allow. The trade partner is chosen by rule, as in `js/gs`.
+- **Sized by cost:** S = width 64, 3 layers, about 12M multiplications. M = width 96, 3 layers, about 27M. (GS about 150M.)
+- Win output trained on real results, not on GS's estimate.
+- No carried memory at first; what was seen goes in as numbers. Seat-fair, checked by swapping hidden cards.
+- Plays in JS, learns in PyTorch in the same job. **Check: both agree within 0.0001 on 5,000 positions, and a planted fault fails.**
 
-## Steps, each with a bar and a stop
-**0. Analysis: what does GS do differently?** One run: 2,000 games for GS in the skill chart's setting (1 vs 3 Hard), so it sits next to
-our levels in every number we track, card efficiency included. Second: v4.2 plays, GS is asked at the same positions; list by
-kind of choice how often they differ and how much win chance GS thinks each costs. For understanding and for Tim; no bar.
+## Steps
+**F. Does playing-to-learn gain anything here?** Fine-tune GS itself: 12 jobs x 5 h (in batches under the job cap), one pass, our
+harbours, one try. 1 tuned vs 3 GS, 8,000 games. Lower bound above 25% = it becomes the teacher. Upper bound under 26% = step 3 is redesigned before
+anything is spent on it. In between: keep GS as teacher, audit. It stays on the runners, never on the site. First show that 4 averaged jobs beat 1 at equal time.
 
-**1. Teacher games.** GS plays all seats: a third on its harbours, two thirds on ours and on shuffled harbours. Plus games where GS and
-v4.2 share the table, so odd positions are covered. Each decision: seat-fair state, legal moves, GS's score for each, its win
-estimate, the real result. First 5 million decisions, then 30 million. Held-out games by board.
+**0. What does GS do differently?** (a) GS in the skill chart's setting, 2,000 games vs 3 Hard, next to our levels in every number incl.
+card efficiency. (b) GS asked at v4.2's positions: how often they differ by kind of choice, and the share GS gives v4.2's move. No bar.
 
-**2. Copy the teacher** (both sizes on the first 5 million; the better on 30 million).
-- Pilot bar, on held-out games: same top move on at least 80% of real choices for one size. Measure training speed first: under
-  1,500 decisions a second on a 4-core job = smaller net or fewer decisions, decided before the long run.
-- One correction round: the student plays, GS says what it would have done there, train on both.
-- **Bar A: 1 student vs 3 v4.2 on our harbours, 4,000 games: lower bound above 30%.** Then our own network beats today's Expert and can ship
-  as the next version after full gates, without waiting for step 3.
-- **Bar B: 1 student vs 3 GS, 4,000 games: lower bound above 20%.** A miss after one retry with memory added: stop and audit.
+**1. Teacher games,** made with `js/gs` on our engine.
+- First, 20 minutes each: training speed of S and M. Under 1,500/s for both = smaller net or less data, decided then.
+- Memory test: GS wiped before each question vs 3 GS, 2,000 games. 23% or more = memory isn't needed. Lower proves little.
+- Half on our harbours, half on GS's. One seating per board (equal GS repeat the same game in each). In 15% of moves play a
+  sampled GS move, labels stay GS's scores. A part of the tables mixes GS and v4.2.
+- Whole seat-games in order, forced questions included. Packed, 300-400 bytes a decision. Chunks of 5M, kept 1-3 days; one test chunk first.
+- 5M first, then 30M. Held-out games by board.
 
-**3. Go past the teacher.** Start from the student. Training by playing (win = 1, otherwise 0), kept near the teacher at first and let go
-bit by bit. Opponents: itself, older copies, GS, v4.2, the offer miner. Our harbours, 10 points.
-- Pilot: 12 jobs x 5 h. **Bar: 1 new vs 3 of the student, 8,000 games, lower bound above 25%.** Go on while rounds pass; two
-  misses in a row = stop and audit.
-- **Bar C, the goal of this plan: 1 ours vs 3 GS, 8,000 games, lower bound above 25%, and 1 GS vs 3 ours, upper bound under 25%,** on our
-  harbours; reported on GS's harbours too.
-- Second route if playing alone goes flat: search with our own network as judge, learn the search's choices. (Search on GS itself
-  didn't look promising in practice games, step 3a; final number in `gs-web-plan.md`.)
+**2. Copy the teacher.** Agreement is reported by kind of choice against always picking the commonest move.
+- **First check: 1 student vs 3 GS, our harbours, 2,000 games: 18% or more = go on; under 15% = stop and look; between = one retry** (memory or M).
+- One correction round: the student plays, GS says what it would have done, train on both.
+- **Bar A: 1 student vs 3 v4.2, our harbours, 4,000 games, lower bound above 30%** = may ship after full gates.
+- **Bar B: 1 student vs 3 GS, our harbours, 4,000 games, lower bound above 20%.**
 
-**4. The other tables:** 3 players, 5-6 players, 8 and 13 points, by the same training from the step 3 network. Each table keeps today's
-Expert until the new one beats it there.
+**3. Go past it** (only after F, 2 and an audit). Every job plays and learns, weights averaged every 15-20 minutes. Win = 1, else 0. Teacher
+guidance fades out. Opponents: itself, older copies, v4.2, the offer miner, GS (at most 20% of decisions). Cap: 600 job-hours to Bar C.
+- Pilot bar: new and student, each alone vs 3 GS on the same boards, 8,000 games: paired gain's lower bound above 0. Two misses = stop, audit.
+- **Bar C, the goal: 1 ours vs 3 GS, our harbours, 8,000 games, lower bound above 25%, and 1 GS vs 3 ours, upper bound under 25%.** Played once per
+  candidate, after a separate 2,000-game screen at 26% or more, on unused seeds.
+- Wording: "better than GS" without limits only if it also has a lower bound above 23.5% vs 3 GS on GS's harbours. Otherwise "better on our site's boards".
 
-**Experiments Tim can ask for later** because it's ours: styles, offers tuned to people, "everyone against you", expansions.
-
-## Tests that decide strength
-Always tables with GS and with v4.2, both ways, plus the trick bots alone against three. Fresh seeds for every bar. "Beats its own older
-copy" never counts alone: that was the mistake of v4.
+**Later, own plans:** 3 and 5-6 players, 8 and 13 points, shuffled harbours, search on top, styles, offers tuned to people, "everyone against you", expansions.
 
 ## Where it runs
-GitHub Actions, $0, at most 16 jobs for all our runs, 6 h each, training on processors only. GS's code and weights stay on the runners,
-never in the repo. Our network's weights and all training code are in the repo. NOTICE says it was trained with GS as teacher.
+GitHub Actions, $0, at most 16 jobs over all our runs, 6 h each. GS's code and weights stay on the runners, never in the repo. Teacher
+data doesn't go in the repo either. Phone limit: p95 under 1 s at 4x slowdown (GS: 120 ms, so not the bottleneck).
 
-## Biggest risks
-- **Too little computing power for step 3.** The honest unknown: free runners have no graphics card. A smaller, faster network helps.
-- Copying loses more than expected without memory.
-- Teacher habits that only work against its own kind: covered by mixed tables.
-- Our engine's play speed in JS: measured in step 1 before step 3 is designed in detail.
+## Seeds
+Bars use seeds 2100-2199; practice 2000-2099; training from 5,000,000. Each used seed is written here.
 
 ## Not planned
 GS on the site · paid computers · other people's games · touching Easy, Medium or Hard.
+
+## PROGRESS
+- 12-28: reviewed; steps F, 0, 1, 2 given to builders.
