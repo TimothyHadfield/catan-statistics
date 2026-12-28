@@ -1,7 +1,7 @@
 // The jobs of .github/workflows/gs-web.yml.  --plan: .github/gs-web-run.json -> the job matrix;  --merge dir: the summary;
 // else: do the part in $PART.  gs-web-run.json = { "parts": [
 //   { kind: "shadow", name, table, boards, from?, seed?, only? }                      parity (shadow.js)
-//   { kind: "speed", name, passes: [{ label, quota (percent of one core, 0 = none), simd: "on"|"off", games, file? }] }
+//   { kind: "speed", name, passes: [{ label, quota (percent of one core, 0 = none), simd: "on"|"off", games, file?, search? }] }
 //   { kind: "value", name, games, seed, from?, judge? }                                 what the value output predicts (value.js)
 //   { kind: "games", name, table, games, seed, parts, ports? } ] }                    games (tools/match/match.js)
 'use strict';
@@ -32,8 +32,9 @@ if (process.argv[2] === '--plan') {
     spawnSync('sleep', ['2']);
     for (const q of p.passes) {
       const cmd = [process.execPath, 'tools/gs-web/speed.mjs', 'time', 'http://127.0.0.1:8123', q.file || 'gs-int8.bin', String(q.games), q.simd || 'on', q.label, `out/speed-${q.label}.json`, `out/${q.label}.png`];
+      process.env.SEARCH = q.search || '';
       if (!q.quota) run(cmd[0], cmd.slice(1));
-      else run('sudo', ['systemd-run', '--quiet', '--scope', `--uid=${me[0]}`, `--gid=${me[1]}`, '-p', `CPUQuota=${q.quota}%`, '-p', 'CPUQuotaPeriodSec=10ms', 'env', `HOME=${process.env.HOME}`, `PATH=${process.env.PATH}`, `PLAYWRIGHT=${process.env.PLAYWRIGHT}`, ...cmd]);
+      else run('sudo', ['systemd-run', '--quiet', '--scope', `--uid=${me[0]}`, `--gid=${me[1]}`, '-p', `CPUQuota=${q.quota}%`, '-p', 'CPUQuotaPeriodSec=10ms', 'env', `HOME=${process.env.HOME}`, `PATH=${process.env.PATH}`, `PLAYWRIGHT=${process.env.PLAYWRIGHT}`, `SEARCH=${process.env.SEARCH}`, ...cmd]);
     }
     srv.kill();
   }

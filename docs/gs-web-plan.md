@@ -114,6 +114,53 @@ one speed pass; plain JS is the fallback and passes too.
 wins exactly one of the four, so taken by board the interval is 24.3 to 25.4%; 880 of 1,000 boards gave exactly one win. This
 shows that it plays the same, not how strong GS is (that is the match in `outside-match-plan.md`).
 
+## Step 3a: search on top of GS, no training
+Written 2026-12-28, **before the first game of any variant** (ninth audit, `expert-v4-plan.md` on `v4`). Question: does GS win
+more if its likeliest moves are judged with its own value output?
+
+**What the value output predicts** (run 52304642822, seed 1890, 1,200 games of the 8-bit browser version against itself, 486,090
+questions and 234,897 "off turn" views, asked while another seat is about to roll; stated chance = (value + 1) / 2):
+
+| | stated | won | correlation with winning | AUC | Brier (always saying the average) |
+|---|---|---|---|---|---|
+| own question | 29.4% | 26.6% | 0.305 | 0.677 | 0.180 (0.195) |
+| opening | 27.1% | 25.8% | 0.067 | 0.540 | 0.198 (0.192) |
+| turn 40-59 | 30.6% | 27.1% | 0.393 | 0.731 | 0.169 (0.198) |
+| off turn | 25.4% | 24.8% | 0.265 | 0.665 | 0.180 (0.187) |
+
+- It is the **own chance of winning**, of the seat whose view it is given, as their docs say: right scale (stated 25% wins 22%, 64%
+  wins 56%, 97% wins 96%), the four seats add up to 1.05, and a seat's own step from question to question changes it by 0.0-0.3
+  points on average, whatever it did. Not points: it tells winning about as well as final points (0.31 and 0.36).
+- **Too sure of itself:** a 10-point difference is worth 7.5 (off turn 5.8). In the opening it knows almost nothing.
+- Off turn it reads 2.4 points lower than the own view a moment before. So moves that end the turn and moves that don't
+  may not be compared straight away: all candidates must be judged at the same kind of moment.
+- **It hardly tells GS's own candidates apart** (run 52313551600, seed 1891, the net's own move always played, 160 and 320 games):
+  a move GS finds 7-20 times less likely is judged only 0.6 points worse on average, with a spread of 4.8, and better 43% of the
+  time. Most of a difference is noise, so a less likely move must win by a clear margin. Judging right after the move also
+  called buying better than ending the turn 91% of the time (played on to the next roll: 22%), so that way is dropped.
+
+It predicts winning, so on with it, with low hopes.
+
+**The player `gs+s`** (`js/gs/gs-search.js`, table entry `tools/gs-web/player.js:expert:int8/s40far/c15`):
+1. Only when the top move's share is under 90%. Candidates: at most 4 with a share of at least 2%. Offers, forced moves, opening
+   roads and the choice of partner stay with the net.
+2. For each candidate in the same sampled worlds (other hands, dev cards and deck dealt from the Expert's card counting, same dice):
+   play it, let the net finish the turn without offers, roll for the next player, read the own win chance. If somebody else must
+   act first (a discard, an answer) it is read there. An accepted offer counts as closed with this seat.
+3. Average over worlds + c x ln(share); highest wins. Worlds are added while the budget (all net calls of the decision, the real
+   ones included) lasts.
+
+**Variants, 1 `gs+s` vs 3 GS, 1,000 games each on the same boards, seed 1800** (three, no more):
+
+| | net calls at most | c: win chance to gain per e-fold less likely |
+|---|---|---|
+| `s40far/c15` | 40 | 1.5 points (changes 19% of the judged moves) |
+| `s40far/c30` | 40 | 3 points (11%) |
+| `s10far/c15` | 10, for the phone | 1.5 points |
+
+Each is also timed as in bar 2. **The bar, once,** with the variant that won most: 4,000 games, seed 1220, lower end of the 95%
+interval by board above **25.5%**. A miss closes step 3a. If a 40-call variant is the one, the report says which budget is playable.
+
 ## What shipping would still need
 - Tim's yes: the Expert would then be somebody else's network (Good Start Labs, Apache-2.0), with credit and licence texts for it
   and for fastCatan (MIT) on the site, and the 5.9 MB weights in our repo.

@@ -1,4 +1,10 @@
 { "parts": [
-  { "kind": "value", "name": "judge-far", "games": 160, "seed": 1891, "judge": "s40far" },
-  { "kind": "value", "name": "judge-near", "games": 320, "seed": 1891, "judge": "s10near" }
+  { "kind": "games", "name": "s40-c15", "table": "tools/gs-web/player.js:expert:int8/s40far/c15,gs:online*3", "games": 1000, "seed": 1800, "parts": 1 },
+  { "kind": "games", "name": "s40-c30", "table": "tools/gs-web/player.js:expert:int8/s40far/c30,gs:online*3", "games": 1000, "seed": 1800, "parts": 1 },
+  { "kind": "games", "name": "s10-c15", "table": "tools/gs-web/player.js:expert:int8/s10far/c15,gs:online*3", "games": 1000, "seed": 1800, "parts": 1 },
+  { "kind": "speed", "name": "speed-search", "passes": [
+    { "label": "s10-quarter", "quota": 25, "games": 2, "search": "s10far/c15" },
+    { "label": "s40-quarter", "quota": 25, "games": 2, "search": "s40far/c15" },
+    { "label": "s10-full", "quota": 0, "games": 2, "search": "s10far/c15" },
+    { "label": "s40-full", "quota": 0, "games": 2, "search": "s40far/c15" } ] }
 ] }

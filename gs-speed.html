@@ -17,7 +17,7 @@
 </head>
 <body>
 <!-- Test build (docs/gs-web-plan.md): whole games with the browser version of Good Settler in every seat, thinking in a worker.
-     Options in the address: weights=<url of the flat file>, games=1, simd=off. The weights are not in the repo. -->
+     Options in the address: weights=<url of the flat file>, games=1, simd=off, search=s10far/c15 (js/gs/gs-search.js). The weights are not in the repo. -->
 <div class="sp phase">
   <div class="head"><span class="h">Good Settler speed test</span></div>
   <div class="row" style="margin-top:10px"><button class="btn primary grow" id="go">Start</button></div>
@@ -38,7 +38,7 @@
   w.onmessage = ev => { const f = wait; wait = null; if (ev.data.error) f.no(new Error(ev.data.error)); else f.ok(ev.data); }; w.onerror = e => wait && wait.no(new Error(e.message));
   const ask = m => new Promise((ok, no) => { wait = { ok, no }; w.postMessage(m); });
   const q = (a, f) => a[Math.min(a.length - 1, Math.floor(f * a.length))], stat = l => { const a = l.slice().sort((x, y) => x - y); return a.length ? { n: a.length, mean: a.reduce((x, y) => x + y, 0) / a.length, p50: q(a, 0.5), p95: q(a, 0.95), p99: q(a, 0.99), max: a[a.length - 1] } : null; };
-  window.__load = async () => { const r = await ask({ load: new URL(opt.get('weights') || 'gs-int8.bin', location.href).href, simd: opt.get('simd') !== 'off' }); return (window.__loaded = r.loaded); };
+  window.__load = async () => { const s = /^s(\d+)(far|near)\/c(\d+)$/.exec(opt.get('search') || ''), r = await ask({ load: new URL(opt.get('weights') || 'gs-int8.bin', location.href).href, simd: opt.get('simd') !== 'off', search: s && { calls: +s[1], far: s[2] === 'far', prior: +s[3] / 1000 } }); return (window.__loaded = r.loaded); };
   window.__play = async games => {
     const t = [], side = [], per = [], byQ = {}, end = []; let frames = 0, worst = 0, last = performance.now(), on = true;
     const tick = n => { worst = Math.max(worst, n - last); last = n; frames++; if (on) requestAnimationFrame(tick); }; requestAnimationFrame(tick);

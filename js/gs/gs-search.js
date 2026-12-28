@@ -82,7 +82,7 @@
         let n = 0, idle = 0, cost = 0;
         for (let w = 0; w < o.worlds && idle < 2 && used + cost <= limit; w++) {
           const before = used, q = [];
-          try { for (const c of C) q.push(judge(world(w), c.a)); } catch (e) { if (e instanceof Out) break; throw e; }
+          try { for (const c of C) q.push(judge(world(w), c.a)); } catch (e) { if (!(e instanceof Out)) throw e; if (w || q.length < 2) break; C.length = q.length; } // a small budget: only the likeliest get judged, once
           C.forEach((c, i) => { c.q += q[i]; }); n++; cost = Math.max(w ? 0 : 1, used - before); idle = used === before ? idle + 1 : 0;
         }
         limit = Infinity; if (!n) return t.pick;
