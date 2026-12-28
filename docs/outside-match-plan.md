@@ -66,7 +66,9 @@ Boards come from our generator (same rules as theirs).
 4. **GS plays like GS.** (a) Their own tests pass on the runner, and their own self-play tool gives 50 of 50 against
    random players and the published offers / deals a game over 300 games (29.8 / 11.5 raw, 15.8 / 8.9 with the online
    rules). (b) Through the bridge: at least 49 of 50 against random players, and self-play offers and deals within 15%
-   of those numbers, both settings, 300 games each, 1% errors or fewer.
+   of those numbers, both settings, 300 games each, 1% errors or fewer. (Four identical GS replay the same game in every
+   seat turn, seen in the smoke run, so 1,200 games = 300 different ones. Native input, to compare like with like.)
+   (c) `tools/match/test_fair.py`: with hidden cards swapped, the fair input stays the same and the native one doesn't.
 5. **Raw or online rules.** 1 GS vs 3 frozen Hard, 1,000 games each on the same boards. The higher win share plays the
    match. If they are within 2 points: 600 games of 1 raw vs 3 online and 600 of 1 online vs 3 raw; the better lone
    share plays; if that ties too, online (their rated setup).

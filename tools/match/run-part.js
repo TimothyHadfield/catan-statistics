@@ -16,7 +16,8 @@ if (process.argv[2] === '--plan') {
   const p = JSON.parse(process.env.PART), r = p.run; fs.mkdirSync('out', { recursive: true });
   const go = (cmd, args, log) => { const x = spawnSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 1 << 28 }); const t = x.stdout || ''; if (log) fs.writeFileSync(path.join('out', log), t); console.log(t.slice(-4000)); return x.status; };
   let code;
-  if (r.pytest) code = go('python3', ['-m', 'pytest', '-q', process.env.GS_SRC + '/tests', '-c', process.env.GS_SRC + '/pyproject.toml'], p.id + '.log');
+  if (r.pytest === 'fair') code = go('python3', ['-m', 'pytest', '-q', '-s', 'tools/match/test_fair.py'], p.id + '.log');
+  else if (r.pytest) code = go('python3', ['-m', 'pytest', '-q', process.env.GS_SRC + '/tests', '-c', process.env.GS_SRC + '/pyproject.toml'], p.id + '.log');
   else if (r.native) code = go('good-settler-selfplay', r.native.split(' ').concat(['--threads', '1']), p.id + '.log');
   else {
     const args = ['tools/match/match.js', '--name', r.name, '--table', r.table, '--games', String(r.games), '--seed', String(r.seed || 1), '--range', String(p.from), String(p.to), '--procs', String(r.procs || 4), '--json', `out/part-${p.id}.json`];
