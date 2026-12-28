@@ -38,7 +38,7 @@ test('no dice seed: games are exactly as before (fingerprint made with the engin
     let st = E.newGame([0, 1, 2, 3].map(i => ({ kind: 'cpu', level: ['hard', 'medium', 'easy', 'hard'][i] })), { first: 1 }, seed);
     assert.equal(st.dseed, undefined); assert.equal(st.rules.diceSeed, undefined);
     for (let k = 0; k < 20000 && st.phase !== 'over'; k++) { const p = E.actors(st)[0]; st = E.apply(st, p, AI.choose(st, p, r)); }
-    out.push(crypto.createHash('sha1').update(JSON.stringify(st)).digest('hex').slice(0, 16));
+    out.push(crypto.createHash('sha1').update(JSON.stringify(st, (k, v) => (k === 'spent' ? undefined : v))).digest('hex').slice(0, 16)); // spent: a counter newer than the fingerprint
   }
   assert.deepEqual(out, ['98852ec42623f6c7', 'a9702af9bf626897']);
 });

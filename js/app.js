@@ -47,7 +47,7 @@ const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || ''
 const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
-const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=3&engine=14&ai=5.3&adapter=6&weights=4&net=4&big=1&netw=18&expert=22';
+const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=3&engine=15&ai=5.3&adapter=6&weights=4&net=4&big=1&netw=18&expert=22';
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, AI, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
@@ -438,6 +438,7 @@ const WHY = {
   get even() { const nm = BN ? BN.label(app.yLv || 'hard') : 'Hard'; return ['Even', `If everyone at the table were equally good: 1 win in 4 games, 2.5th place on average, and the average points of a ${nm} player over all benchmark deals.`]; },
   luck: ['Dice luck', 'Cards the dice gave you divided by what your towns would get on average. Over 100% = lucky dice.'],
   vsl: ['Vs each level', 'Every finished game against computers in your game log. Even = what you would win if you were exactly as good as them: 1 in 3 at a 3-player table, 1 in 4 at 4, and so on. Mixed = computers of different levels (or people too) at one table. Challenge counts benchmark games too; a challenge game you quit is a loss, a regular game you left is not counted. Games from before the game log have no player count and are left out.'],
+  get skill() { return ['By skill level', window.CatanSkill.WHY]; },
   assists: ['Allowed', 'Helpers anyone in this game may turn on, the same for every player and every online friend. Switch them all off for a game with no help. Each player still chooses which allowed ones they see.'],
   game: ['How to play', 'Roll, collect from tiles next to your towns, build. Road = wood + brick. Town = wood, brick, sheep, wheat. City = 2 wheat + 3 ore. Card = sheep, wheat, ore. First to 10 points wins. A 7 moves the robber: anyone with more than 7 cards gives back half.'],
   oddsAll: ['Red odds', 'Off: corners under 7 dots show no number, since they are rarely worth a town, unless they are among the best 20% of open corners (at least 5 always show). On: every open corner shows its number. Applies to In-person play too.'],
@@ -1358,7 +1359,8 @@ function endRowsHTML(g) {
     // "show how many hidden victory points each player had and what was in each player's hand")
     const held = i => {
       const h = g.hands && g.hands[i], hv = g.players[i].vpCards || 0;
-      const hid = noDev ? '' : `<span class="hv${hv ? '' : ' zero'}" title="Hidden point cards">${hv} hidden</span>`;
+      const ef = E.efficiency(g, i), eff = ef == null ? '' : `<span class="eff">Card efficiency ${Math.round(ef * 100)}%</span>`;
+      const hid = (noDev ? '' : `<span class="hv${hv ? '' : ' zero'}" title="Hidden point cards">${hv} hidden</span>`) + eff;
       if (!h) return hid;
       const res = h.res.some(n => n) ? h.res.map((n, r) => n ? `<span class="hc" aria-label="${RES_NAME[r]} ${n}">${resIcon(r)}<b>${n}</b></span>` : '').join('') : '<span>no cards</span>';
       const cnt = {}; h.dev.filter(k => k !== 'V').forEach(k => { cnt[k] = (cnt[k] || 0) + 1; });
@@ -1756,7 +1758,7 @@ function statsPageHTML() {
     ${v.rows.length ? `<table class="sr-tbl vs-tbl num"><thead><tr><th>Level</th><th>Games</th><th>Wins</th><th>Win %</th><th>Even</th><th>±</th></tr></thead><tbody>${v.rows.map(row).join('')}${v.rows.length > 1 ? row(v.total) : ''}</tbody></table>`
       : '<div class="small muted" style="margin-top:10px">No finished games against computers yet.</div>'}
     <div class="row" style="margin-top:12px">${BN ? `<button class="btn grow" data-menu="bench">Benchmark${benchState().prog ? ` <span class="small muted num">${benchState().prog}</span>` : ''}</button>` : ''}${PF ? '<button class="btn grow" id="pfOpen">Game log</button>' : ''}</div>
-  </div></div>`;
+  </div>${window.CatanSkill ? `<div class="phase"><div class="head"><span class="h">By skill level ${why('skill')}</span></div><div id="skillBox"><div class="small muted">Loading…</div></div></div>` : ''}</div>`;
 }
 function renderPage() {
   const pg = $('#pageView');
@@ -1772,6 +1774,7 @@ function renderPage() {
   pg.querySelectorAll('[data-review]').forEach(b => b.addEventListener('keydown', e => { if (e.key === 'Enter') goTab('review', true, sArg(b.dataset.review)); }));
   on('[data-vsf]', b => { app.vsf = b.dataset.vsf; renderPage(); });
   on('#pfOpen', () => PF.openPanel());
+  const sk = pg.querySelector('#skillBox'); if (sk) window.CatanSkill.mount(sk);
 }
 
 // ---- one benchmark game: the board rebuilt from its saved moves, stepped through turn by turn ----
