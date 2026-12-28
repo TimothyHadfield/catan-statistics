@@ -153,3 +153,8 @@ seeing the real cards, 400. Verdict and error bar as above.
 ## Running it
 Push a branch `match-run/<name>` whose `.github/match-run.json` lists the runs; `.github/workflows/match.yml` splits
 them over at most 6 jobs, no secrets, read-only token that is not left on disk, and merges them into the run summary.
+
+**Cap since 2026-12-28:** at most 16 jobs running *or waiting* over all our runs in all repos (more blocks the sites' deploys).
+Before each launch count the unfinished jobs with `gh`, allow for runs whose plan job hasn't made its jobs yet, and launch
+only as many parts as fit. The Catanatron checks and match therefore go in batches: one branch and one short
+`match-run.json` each, same seeds and sizes as fixed above.
