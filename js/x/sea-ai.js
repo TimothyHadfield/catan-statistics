@@ -300,8 +300,313 @@
     return best || next();
   }
 
+  // ============================================================ Hard: a small net that judges a position, and a search over the turn
+  // lookH() is what the seat may know, as a state moves can be tried on; feats() describes it in numbers that mean the same on every
+  // map (dots, distances, points; never a tile or corner number). The net was trained on the results of the computer's own games
+  // (tools/x/ck-data.cjs --x sea, ck-train.cjs): its answer rises with the chance that p wins. turnH() tries whole turns, move after
+  // move on copies, and plays the first move of the best one.
+  const H = { W: 4, D: 6, MAX: 40, EPS: 0.004, OFF: 0.03, ACC: 0.15, LEAD: 0.3, MAXOFF: 2, SETUP: 1, S1: 7, MOVES: 2 };
+  const PIP = [0, 0, 1, 2, 3, 4, 5, 0, 5, 4, 3, 2, 1], SEA = E.TILE.SEA, MAPIDS = ['shores', 'four', 'fog', 'desert', 'world', 'tribe', 'cloth', 'wonders', 'pirates'];
+  const PB = { wood: 1, brick: 2, sheep: 4, wheat: 8, ore: 16, any: 32 }, CARDS = ['K', 'V', 'R', 'P', 'M'], clip = (x, a) => Math.max(-a, Math.min(a, x));
+  function lookH(st, p) {
+    const g = E.xShow(E.view(Object.assign({}, st, { hist: undefined, histVp: undefined, stats: undefined, log: [] })), E.xMine(st, p)), P = g.players[p], M = st.players[p], D = X(g);
+    P.res = M.res.slice(); P.dev = M.dev.slice(); P.fresh = M.fresh.slice(); P.vpCards = M.vpCards; g.stats = g.hist = g.histVp = null; g.seed = 1;
+    const war = D.fleet ? 'sea.war' : 'K'; g.deck = Array(st.deck.length).fill(war); D.hid = null; // a card nobody has seen counts as a knight, the most common one
+    if (D.tribe) { const o = {}; Object.keys(st.x.sea.tribe.cards).forEach(e => { o[e] = 'K'; }); D.tribe.cards = o; }
+    return g;
+  }
+  const lists = L => L.map(a => (Array.isArray(a) ? a.slice() : a));
+  function cloneSea(D) {
+    const c = { ...D, ship: D.ship.slice(), built: D.built.slice(), home: lists(D.home), got: lists(D.got) };
+    if (D.tribe) c.tribe = { ...D.tribe, pts: { ...D.tribe.pts }, cards: { ...D.tribe.cards }, ports: { ...D.tribe.ports }, held: lists(D.tribe.held), vp: D.tribe.vp.slice() };
+    if (D.cloth) c.cloth = { ...D.cloth, v: D.cloth.v.map(V => ({ ...V })), have: D.cloth.have.slice(), link: lists(D.cloth.link) };
+    if (D.wonder) c.wonder = { ...D.wonder, of: D.wonder.of.slice(), lvl: D.wonder.lvl.slice() };
+    if (D.fleet) c.fleet = { ...D.fleet, line: lists(D.fleet.line), war: D.fleet.war.slice(), lairs: D.fleet.lairs.slice() };
+    return c;
+  }
+  function clone(g) { // (hexRes and hexNum are shared: nothing is turned over in these copies)
+    return { ...g, players: g.players.map(Q => ({ ...Q, res: Array.isArray(Q.res) ? Q.res.slice() : Q.res, dev: Array.isArray(Q.dev) ? Q.dev.slice() : Q.dev, fresh: Array.isArray(Q.fresh) ? Q.fresh.slice() : Q.fresh })),
+      vOwner: g.vOwner.slice(), vLevel: g.vLevel.slice(), eOwner: g.eOwner.slice(), bank: g.bank.slice(), deck: g.deck.slice(), ports: g.ports.slice(), longest: { ...g.longest }, army: { ...g.army }, roadLen: g.roadLen.slice(), log: [], offered: (g.offered || []).slice(), build: null, discard: null,
+      x: { ...g.x, ask: [], at: [], sea: cloneSea(X(g)) } };
+  }
+  function after(g, p, ...moves) { // a copy after p's moves, as if it were p's own turn; null if one isn't legal
+    let c = clone(g); c.phase = 'main'; c.turn = p; try { for (const m of moves) { if (c.phase !== 'main') return c.phase === 'over' ? c : null; c = E.apply(c, p, m); } } catch (e) { return null; } return c;
+  }
+
+  // ------------------------------------------------------------ the table in numbers
+  // what the tiles alone say, kept as long as they stay the same: dots and kinds of tile at a corner, water and land edges
+  const BOARDS = new WeakMap();
+  function boardOf(g) {
+    const R = g.hexRes; let hid = 0; for (let h = 0; h < R.length; h++) if (R[h] === HIDDEN) hid++;
+    let S = BOARDS.get(R); if (S && S.hid === hid) return S; const B = E.tables(E.geo(g)), geo = E.geo(g), W = B.W;
+    S = { hid, B, spot: new Float64Array(B.nV), land: new Uint8Array(B.nV), nh: new Uint8Array(B.nV), sea: new Uint8Array(B.nE), road: new Uint8Array(B.nE), region: new Int8Array(B.nV) }; const reg = X(g).region;
+    for (let v = 0; v < B.nV; v++) for (let j = v * W; j < v * W + W; j++) { const h = B.hexes[j]; if (h < 0) break; const r = R[h]; if (r === HIDDEN) S.nh[v]++; else if (r !== SEA) S.land[v] = 1; if (r >= 0) S.spot[v] += PIP[g.hexNum[h]]; else if (r === GOLD) S.spot[v] += 1.3 * PIP[g.hexNum[h]]; if (reg[h] > S.region[v]) S.region[v] = reg[h]; }
+    const coast = T().SC[scen(g)].coast; for (let e = 0; e < B.nE; e++) { const L = geo.E[e].hexes; let w = L.length === 1, l = false; for (const h of L) if (R[h] === SEA) w = true; else if (R[h] !== HIDDEN) l = true; S.sea[e] = w && (!coast || coast(g, e)) ? 1 : 0; S.road[e] = l ? 1 : 0; }
+    BOARDS.set(R, S); return S;
+  }
+  const NV = 260, Z = { town: new Int8Array(8), city: new Int8Array(8), road: new Int8Array(8), ship: new Int8Array(8), prod: new Float64Array(40), gold: new Float64Array(8), blk: new Float64Array(8), cover: new Int32Array(8), port: new Uint8Array(8), vp: new Int16Array(8), dr: new Int8Array(NV), ds: new Int8Array(NV), opp: new Int8Array(NV) };
+  function scan(g, S) {
+    const n = g.players.length, D = X(g), B = S.B, W = B.W; for (const k of ['town', 'city', 'road', 'ship', 'prod', 'gold', 'blk', 'cover', 'port']) Z[k].fill(0);
+    for (let v = 0; v < B.nV; v++) { const o = g.vOwner[v]; if (o < 0) continue; const l = g.vLevel[v]; if (l === 2) Z.city[o]++; else Z.town[o]++; for (let j = v * W; j < v * W + W; j++) { const h = B.hexes[j]; if (h < 0) break; const r = g.hexRes[h], x = PIP[g.hexNum[h]] * l; if (!x || (r < 0 && r !== GOLD)) continue; if (h === g.robber) { Z.blk[o] += x; continue; } Z.cover[o] |= 1 << g.hexNum[h]; if (r < 0) Z.gold[o] += x; else Z.prod[o * 5 + r] += x; } }
+    for (let e = 0; e < B.nE; e++) { if (g.eOwner[e] >= 0) Z.road[g.eOwner[e]]++; if (D.ship[e] >= 0) Z.ship[D.ship[e]]++; }
+    for (const pt of g.ports) { const m = PB[pt.type]; for (let i = 2 * pt.e; i < 2 * pt.e + 2; i++) { const o = g.vOwner[B.ends[i]]; if (o >= 0) Z.port[o] |= m; } }
+    for (let q = 0; q < n; q++) Z.vp[q] = Z.town[q] + 2 * Z.city[q] + (g.longest.p === q ? 2 : 0) + (g.army.p === q ? 2 : 0) + D.each * D.got[q].length + (D.tribe ? D.tribe.vp[q] : 0) + (D.cloth ? D.cloth.have[q] >> 1 : 0);
+  }
+  const Q0 = new Int16Array(NV);
+  // steps from p's pieces to every corner over empty edges, by road (ship = false) or by ship, up to `max`; 9 = further
+  function stepsOut(g, S, p, d, ship, max) {
+    const B = S.B, { W, edges, ends, nV, nE } = B, O = g.vOwner, R = g.eOwner, F = X(g).ship, own = ship ? F : R, ok = ship ? S.sea : S.road, pir = ship ? X(g).pirate : -1, geo = pir >= 0 ? E.geo(g) : null; let k = 0; d.fill(9);
+    for (let v = 0; v < nV; v++) if (O[v] === p) { d[v] = 0; Q0[k++] = v; }
+    for (let e = 0; e < nE; e++) if (own[e] === p) for (let i = 2 * e; i < 2 * e + 2; i++) { const v = ends[i]; if (d[v] === 9 && O[v] < 0) { d[v] = 0; Q0[k++] = v; } }
+    for (let i = 0; i < k; i++) { const v = Q0[i], dv = d[v]; if (dv >= max) break; if (O[v] >= 0 && O[v] !== p) continue; for (let j = v * W; j < v * W + W; j++) { const e = edges[j]; if (e < 0 || !ok[e] || R[e] >= 0 || F[e] >= 0 || (geo && geo.E[e].hexes.includes(pir))) continue; const u = ends[2 * e] === v ? ends[2 * e + 1] : ends[2 * e]; if (d[u] > dv + 1) { d[u] = dv + 1; Q0[k++] = u; } } }
+  }
+  function othersOut(g, S, p, d) { // the same for everybody but p, by any way, up to 3
+    const B = S.B, { W, edges, ends, nV, nE } = B, O = g.vOwner, R = g.eOwner, F = X(g).ship; let k = 0; d.fill(9);
+    for (let v = 0; v < nV; v++) if (O[v] >= 0 && O[v] !== p) { d[v] = 0; Q0[k++] = v; }
+    for (let e = 0; e < nE; e++) if ((R[e] >= 0 && R[e] !== p) || (F[e] >= 0 && F[e] !== p)) for (let i = 2 * e; i < 2 * e + 2; i++) { const v = ends[i]; if (d[v] === 9 && O[v] < 0) { d[v] = 0; Q0[k++] = v; } }
+    for (let i = 0; i < k; i++) { const v = Q0[i], dv = d[v]; if (dv >= 3) break; if (O[v] === p) continue; for (let j = v * W; j < v * W + W; j++) { const e = edges[j]; if (e < 0 || !(S.sea[e] || S.road[e]) || R[e] >= 0 || F[e] >= 0) continue; const u = ends[2 * e] === v ? ends[2 * e + 1] : ends[2 * e]; if (d[u] > dv + 1) { d[u] = dv + 1; Q0[k++] = u; } } }
+  }
+  function openAt(g, S, v) { const B = S.B; if (g.vOwner[v] >= 0 || !S.land[v]) return false; for (let j = v * B.W; j < v * B.W + B.W; j++) if (B.adj[j] >= 0 && g.vOwner[B.adj[j]] >= 0) return false; return true; }
+  const COSTS = { city: [0, 0, 0, 2, 3], settle: [1, 1, 1, 1, 0], road: ROAD, ship: SHIP, dev: [0, 0, 1, 1, 1] };
+  let F = new Float64Array(400), fi = 0; const put = x => { F[fi++] = x; }, RATE = new Int8Array(5);
+  function reachFor(cost, res, ok) { // how far the hand is from it: cards missing, and what is still missing after bank trades
+    if (!ok) { put(1); put(1); put(0); return; }
+    let all = 0, miss = 0, tr = 0; for (let r = 0; r < 5; r++) { const c = cost[r]; all += c; if (res[r] < c) miss += c - res[r]; else tr += Math.floor((res[r] - c) / RATE[r]); }
+    put(miss / all); put(Math.max(0, miss - tr) / all); put(miss <= tr ? 1 : 0);
+  }
+  const nearE = (B, d, L) => { let b = 9; for (const e of L) { const x = Math.min(d[B.ends[2 * e]], d[B.ends[2 * e + 1]]); if (x < b) b = x; } return b; }, close = d => Math.max(0, 1 - d / 6);
+  const towns5 = (g, q) => 5 + (X(g).fleet && X(g).fleet.lairs[q] === 0 && g.vLevel[X(g).fleet.fort[q]] === 1 ? 1 : 0);
+  const linked = (C, q) => { let s = 0; for (const i of C.link[q]) if (C.v[i].left > 0 || C.pool > 0) s += PIP[C.v[i].n]; return s; };
+  const AHEAD = new Map(); // Pirate islands: q's way to the fortress, kept while the pieces stay the same
+  function aheadH(g, q) {
+    const D = X(g), F = D.fleet; let a = q + 1, b = q + 7; const mix = L => { for (let i = 0; i < L.length; i++) { a = Math.imul(a ^ (L[i] + 2), 0x01000193); b = Math.imul(b + L[i] + 3, 0x5bd1e995) ^ (b >>> 13); } }; mix(D.ship); mix(g.eOwner); mix(g.vOwner); mix(F.line[q]);
+    const key = (a >>> 0) * 2097152 + (b >>> 11); let x = AHEAD.get(key); if (!x) { x = T().ahead(g, q); if (AHEAD.size > 4000) AHEAD.clear(); AHEAD.set(key, x); } return x;
+  }
+  const NF = 230, ISL = new Float64Array(6), DOT = new Float64Array(6), MINP = [0, 11, 9, 7, 5, 3, 1];
+  // what seat p may know, as numbers. R = rolls until p can act again (its own next roll included)
+  function feats(g, p, R, out) {
+    const n = g.n, D = X(g), P = g.players[p], res = P.res, goal = g.rules.vp, S = boardOf(g), B = S.B, SCN = T().SC[scen(g)], canTownAt = SCN.town; if (out) F = out; fi = 0;
+    scan(g, S); Z.vp[p] += P.vpCards; const need = goal - Z.vp[p], tot = res[0] + res[1] + res[2] + res[3] + res[4], at = p * 5, lim = 7;
+    put(need / 10); put(need <= 1 ? 1 : 0); put(need <= 2 ? 1 : 0); put(need <= 3 ? 1 : 0); put(need <= 5 ? 1 : 0);
+    const canT = Z.town[p] < towns5(g, p), canC = Z.town[p] > 0 && Z.city[p] < 4;
+    put(Z.town[p] / 5); put(Z.city[p] / 4); put(canT ? 1 : 0); put(canC ? 1 : 0); put(Z.road[p] / 15); put(Z.ship[p] / 15);
+    let sumR = 0, kinds = 0; for (let r = 0; r < 5; r++) { const x = Z.prod[at + r]; put(x / 10); sumR += x; if (x > 0) kinds++; } const gold = Z.gold[p];
+    put(gold / 10); put((sumR + gold) / 30); put(kinds / 5); put(kinds === 5 ? 1 : 0); put(Z.blk[p] / 10); let cov = 0; for (let t = 2; t <= 12; t++) if (Z.cover[p] >> t & 1) cov += PIP[t]; put(cov / 30);
+    for (let r = 0; r < 5; r++) put(res[r] / 4); for (let r = 0; r < 5; r++) put(res[r] > 0 ? 1 : 0); put(res[3] >= 2 ? 1 : 0); put(res[4] >= 2 ? 1 : 0); put(res[4] >= 3 ? 1 : 0);
+    put(tot / 10); put(Math.max(0, tot - lim) / 5); put(tot > lim ? 1 : 0); put(tot > lim ? (1 - Math.pow(5 / 6, R)) * (tot >> 1) / 5 : 0); put(Math.max(0, tot + (sumR + gold) * R / 36 - lim) / 5);
+    for (let r = 0; r < 5; r++) { let k = Z.port[p] & 32 ? 3 : 4; if (Z.port[p] >> r & 1) k = 2; RATE[r] = k; put((4 - k) / 2); }
+    // where a town could go, by road or by ship, and what lies on other islands
+    stepsOut(g, S, p, Z.dr, false, 4); stepsOut(g, S, p, Z.ds, true, 5); othersOut(g, S, p, Z.opp); DOT.fill(0); ISL.fill(0); let d0b = 0, c0 = 0, c2 = 0, hd = 9, hc = 0, isle = 0, port = 0;
+    for (let v = 0; v < B.nV; v++) {
+      const d = Z.dr[v] < Z.ds[v] ? Z.dr[v] : Z.ds[v]; if (d > 5) continue; if (S.nh[v]) { if (d < hd) hd = d; if (d <= 1) hc++; }
+      if (!openAt(g, S, v) || (canTownAt && !canTownAt(g, p, v, false))) continue; let val = S.spot[v] + 0.5;
+      for (let j = v * B.W; j < v * B.W + B.W; j++) { const h = B.hexes[j]; if (h < 0) break; const r = g.hexRes[h]; if (r >= 0 && Z.prod[at + r] === 0) val += 0.5 * PIP[g.hexNum[h]] + 0.5; }
+      if (d === 0) { c0++; if (val > DOT[0]) { d0b = DOT[0]; DOT[0] = val; } else if (val > d0b) d0b = val; } if (d <= 2) c2++; if (Z.opp[v] <= d && d) val *= 0.6; if (d && val > DOT[d]) DOT[d] = val;
+      if (D.each) { const r = S.region[v]; if (r > 0 && !D.home[p].includes(r) && !D.got[p].includes(r)) { isle |= 1 << r; const w = 4 + val; if (w > ISL[d]) ISL[d] = w; } }
+    }
+    for (let d = 1; d < 6; d++) { if (DOT[d - 1] > DOT[d]) DOT[d] = DOT[d - 1]; if (ISL[d - 1] > ISL[d]) ISL[d] = ISL[d - 1]; }
+    for (let d = 0; d < 6; d++) put(canT ? DOT[d] / 12 : 0); put(canT ? d0b / 12 : 0); put(canT && c0 ? 1 : 0); put(Math.min(c0, 4) / 4); put(Math.min(c2, 10) / 10);
+    for (let d = 0; d < 6; d++) put(canT ? D.each * ISL[d] / 24 : 0); for (; isle; isle &= isle - 1) port++; put(D.each * port / 6); put(D.each * D.got[p].length / 6);
+    put(S.hid / 12); put(S.hid ? close(hd) : 0); put(S.hid ? hc / 4 : 0);
+    reachFor(COSTS.city, res, canC); reachFor(COSTS.settle, res, canT && c0 > 0); reachFor(COSTS.road, res, Z.road[p] < 15); reachFor(COSTS.ship, res, Z.ship[p] < 15); reachFor(COSTS.dev, res, true);
+    // routes, cards, the pirate
+    const len = g.roadLen[p] || 0; let olen = 0; for (let q = 0; q < n; q++) if (q !== p && (g.roadLen[q] || 0) > olen) olen = g.roadLen[q]; const has = g.longest.p === p, route = !SCN.noRoute;
+    put(len / 10); put(has ? 1 : 0); put(has ? Math.min(4, len - olen) / 4 : 0); put(has || !route ? 0 : Math.max(0, 5 - (Math.max(5, olen + 1) - len)) / 5); put(route && !has && g.longest.p < 0 ? 1 : 0);
+    let nk = 0, nv = 0, nr = 0, np = 0, nm = 0, nw = 0; if (Array.isArray(P.dev)) for (const c of P.dev) { if (c === 'K') nk++; else if (c === 'V') nv++; else if (c === 'R') nr++; else if (c === 'P') np++; else if (c === 'M') nm++; else nw++; }
+    put(nk / 3); put(nk > 0 ? 1 : 0); put(nv / 3); put(nr); put(np); put(nm); put(nw / 3); put(nw > 0 ? 1 : 0);
+    const armed = g.army.p === p, short = Math.max(3, g.army.size + 1) - P.knights; let ok2 = 0; for (let q = 0; q < n; q++) if (q !== p && g.players[q].knights > ok2) ok2 = g.players[q].knights;
+    put(P.knights / 4); put(armed ? 1 : 0); put(armed ? Math.min(3, P.knights - ok2) / 3 : 0); put(armed || D.fleet ? 0 : Math.max(0, 4 - short) / 4); put(!armed && nk >= short ? 1 : 0); put(Math.min(1, cnt(g.deck) / 25));
+    let hold = 0; if (D.pirate >= 0) { const geo = E.geo(g); for (let i = 0; i < 6; i++) if (D.ship[E.edgeOf(geo, D.pirate, i)] === p) hold++; } put(D.pirate >= 0 ? 1 : 0); put(hold / 3); put(Z.blk[p] > 0 ? 1 : 0);
+    put(R / 6); put(R === n ? 1 : 0); put(n === 3 ? 1 : 0); put(n >= 5 ? 1 : 0); put(Math.min(1, g.turns / 120)); const id = scen(g); for (let i = 0; i < 9; i++) put(MAPIDS[i] === id ? 1 : 0);
+    // the maps with rules of their own
+    if (D.tribe) { const Y = D.tribe, k = Object.keys(Y.pts); put(Y.vp[p] / 3); put(k.length / 8); put(k.length ? close(nearE(B, Z.ds, k)) : 0); const c = Object.keys(Y.cards), q = Object.keys(Y.ports); put(c.length / 4); put(c.length ? close(nearE(B, Z.ds, c)) : 0); put(q.length ? close(nearE(B, Z.ds, q)) : 0); put(Y.held[p].length / 2); } else for (let i = 0; i < 7; i++) put(0);
+    if (D.cloth) {
+      const C = D.cloth; let nd = 9, nl = 0, empty = 0, first = 1; C.v.forEach((V, i) => { if (V.left < 1) empty++; else if (!C.link[p].includes(i)) { const d = Math.min(Z.ds[V.at], Z.dr[V.at]); if (d < nd || (d === nd && V.left > nl)) { nd = d; nl = V.left; } } }); for (let q = 0; q < n; q++) if (q !== p && (Z.vp[q] > Z.vp[p] || (Z.vp[q] === Z.vp[p] && C.have[q] >= C.have[p]))) first = 0;
+      put(C.have[p] / 10); put(C.have[p] % 2); put(C.link[p].length / 4); put(linked(C, p) / 15); put(close(nd)); put(nl / 5); put(empty / 5); put(first); put(empty >= 3 ? first : 0); put(C.pool / 10);
+    } else for (let i = 0; i < 10; i++) put(0);
+    if (D.wonder) {
+      const Y = D.wonder, w = Y.of[p]; let top1 = 0; for (let q = 0; q < n; q++) if (q !== p && Y.lvl[q] > top1) top1 = Y.lvl[q]; let nd = 9; if (!w) for (const v of Y.wall.concat(Y.bridge)) { const d = Math.min(Z.ds[v], Z.dr[v]); if (d < nd && openAt(g, S, v)) nd = d; }
+      put(w ? 1 : 0); put(Y.lvl[p] / 4); put(top1 / 4); put(Y.lvl[p] > top1 ? 1 : 0); put(Y.lvl[p] === 3 ? 1 : 0); if (w && Y.lvl[p] < 4) { const c = T().WONDERS[w].cost; reachFor(c, res, true); let slow = 0; for (let r = 0; r < 5; r++) if (c[r]) slow = Math.max(slow, c[r] / (Z.prod[at + r] + gold / 3 + (sumR / 5) / RATE[r] + 0.5)); put(Math.min(2, slow)); } else { put(1); put(1); put(0); put(0); }
+      put(w ? 0 : Math.min(3, T().claims(g, p).length) / 3); put(w ? 0 : close(nd)); put(need <= 0 ? 1 : 0);
+    } else for (let i = 0; i < 12; i++) put(0);
+    if (D.fleet) {
+      const Y = D.fleet, a = Y.lairs[p] ? aheadH(g, p) : null, there = a && a.left === 0, w = Y.war[p]; put(Y.lairs[p] / 3); put(Y.lairs[p] ? 0 : 1); put(w / 6); put(a ? Math.min(10, a.left) / 10 : 0); put(a && a.land ? 1 : 0); put(there ? 1 : 0); put(there ? Math.max(0, w - 1) / 6 : 0); put(there && w > 0 ? 1 : 0); put(Y.line[p].length / 12); put(need <= 0 ? 1 : 0);
+      let lose = 0, win = 0; if (Y.at >= 0) for (let s = 1; s <= 6; s++) { const h = Y.ring[(Y.at + s) % Y.ring.length]; for (const v of E.geo(g).hexVerts[h]) if (g.vOwner[v] === p) { if (w < s) lose += MINP[s] / 36; else if (w > s) win += MINP[s] / 36; break; } } put(lose); put(win);
+    } else for (let i = 0; i < 12; i++) put(0);
+    // the others, the one nearest to winning first
+    let used = 0; for (let s = 0; s < 3; s++) {
+      let q = -1; for (let i = 1; i < n; i++) { const o = (p + i) % n; if (!(used >> o & 1) && (q < 0 || Z.vp[o] > Z.vp[q])) q = o; } if (q < 0) { for (let i = 0; i < 24; i++) put(0); continue; } used |= 1 << q;
+      const nd = goal - Z.vp[q], Q = g.players[q]; let r5 = 0; for (let r = 0; r < 5; r++) r5 += Z.prod[q * 5 + r];
+      put(1); put(nd / 10); put(nd <= 1 ? 1 : 0); put(nd <= 2 ? 1 : 0); put(nd <= 4 ? 1 : 0); put(r5 / 25); put(Z.gold[q] / 10); put(sum(Q.res) / 10); put(cnt(Q.dev) / 5); put(Q.knights / 4); put(g.longest.p === q ? 1 : 0); put(g.army.p === q ? 1 : 0); put(Z.town[q] / 5); put(Z.city[q] / 4); put(((q - g.turn + n) % n) / n); put((g.roadLen[q] || 0) / 10); put(Z.blk[q] / 10);
+      let b0 = 0, b1 = 0, bi = 0; if (Z.town[q] < towns5(g, q)) { stepsOut(g, S, q, Z.dr, false, 1); stepsOut(g, S, q, Z.ds, true, 2); for (let v = 0; v < B.nV; v++) { const d = Z.dr[v] < Z.ds[v] ? Z.dr[v] : Z.ds[v]; if (d > 2) continue; const x = S.spot[v] + 0.5, r = S.region[v], far = D.each && r > 0 && !D.home[q].includes(r) && !D.got[q].includes(r) ? D.each * (3 - d) / 6 : 0; if (!(x > (d ? b1 : b0) || far > bi) || !openAt(g, S, v) || (canTownAt && !canTownAt(g, q, v, false))) continue; if (d) b1 = Math.max(b1, x); else b0 = Math.max(b0, x); if (far > bi) bi = far; } } put(b0 / 12); put(b1 / 12); put(bi);
+      let s1 = 0, s2 = 0, s3 = 0, s4 = 0; if (D.tribe) s1 = D.tribe.vp[q] / 3; else if (D.cloth) { s1 = D.cloth.have[q] / 10; s2 = linked(D.cloth, q) / 15; } else if (D.wonder) { s1 = D.wonder.lvl[q] / 4; s2 = D.wonder.of[q] ? 1 : 0; s3 = nd <= 0 ? 1 : 0; s4 = D.wonder.lvl[q] === 3 ? 1 : 0; } else if (D.fleet) { const Y = D.fleet, a = Y.lairs[q] ? aheadH(g, q) : null; s1 = Y.lairs[q] / 3; s2 = Y.war[q] / 6; s3 = a ? Math.min(10, a.left) / 10 : 0; s4 = nd <= 0 ? 1 : 0; } put(s1); put(s2); put(s3); put(s4);
+    }
+    if (fi !== NF) throw new Error('feats: ' + fi + ' numbers, not ' + NF); return F;
+  }
+  const cnt = h => (Array.isArray(h) ? h.length : h);
+  let NET = null;
+  function setNet(o) { // { nf, h: [sizes], w: [numbers x 1000 as whole numbers: per layer, per neuron: bias, weights] }
+    const L = []; let i = 0, a = o.nf; for (const b of o.h.concat([1])) { const w = new Float32Array(b * (a + 1)); for (let k = 0; k < w.length; k++) w[k] = o.w[i++] / 1000; L.push({ a, b, w, y: new Float64Array(b) }); a = b; } NET = o.nf === NF ? L : null; if (!NET) throw new Error('net for ' + o.nf + ' numbers, not ' + NF);
+  }
+  // the net in use, 16-bit numbers in base64 (tools/x/ck-embed.cjs --x sea writes this line)
+  const TRAINED = null;
+  if (TRAINED) { const s = root.atob(TRAINED.b), w = []; for (let i = 0; i < s.length; i += 2) w.push((s.charCodeAt(i) | s.charCodeAt(i + 1) << 8) << 16 >> 16); setNet({ nf: TRAINED.nf, h: TRAINED.h, w }); }
+  const NZ = new Int32Array(NF); // the numbers that are not 0: the first layer needs only those
+  function run(x) {
+    let n = 0, y = x; for (let k = 0; k < NF; k++) if (x[k]) NZ[n++] = k;
+    for (let l = 0; l < NET.length; l++) { const { a, b, w, y: z } = NET[l], last = l === NET.length - 1; for (let j = 0, i = 0; j < b; j++, i += a + 1) { let s = w[i]; if (l) for (let k = 0; k < a; k++) s += w[i + 1 + k] * y[k]; else for (let q = 0; q < n; q++) s += w[i + 1 + NZ[q]] * y[NZ[q]]; z[j] = last || s > 0 ? s : 0.05 * s; } y = z; }
+    return y[0];
+  }
+  // how good the position is for p once it has done what it wants to do now
+  const turnOf = g => (g.real === undefined ? g.turn : g.real); // after() makes it p's turn for a moment, also in the build step
+  const rollsTo = (g, p) => ((p - turnOf(g) - 1 + 2 * g.n) % g.n) + 1;
+  function judgeH(g, p, R) {
+    const f = feats(g, p, R || rollsTo(g, p)), S = T().SC[scen(g)], enough = Z.vp[p] >= g.rules.vp;
+    if (!(S.wins ? S.wins(enough, g, p) : enough)) return run(f); return turnOf(g) === p ? 50 : 4 + run(f);
+  }
+
+  // ------------------------------------------------------------ what a card or a tile nobody has seen would bring
+  const five = () => [0, 0, 0, 0, 0];
+  const likely = (g, q) => { scan(g, boardOf(g)); const a = [0, 1, 2, 3, 4].map(r => Z.prod[q * 5 + r] + Z.gold[q] / 5 + 0.3), t = sum(a); return a.map(x => x / t); };
+  function withCard(s, p, q) { const L = likely(s, q), res = s.players[p].res; let v = 0; for (let r = 0; r < 5; r++) { res[r]++; v += L[r] * judgeH(s, p); res[r]--; } return v; } // one unknown card of q more
+  function unseen(g, p) { // the cards left in the deck and in the other hands, by kind
+    const D = X(g), big = g.rules.big, dev = g.players[p].dev; if (D.fleet) return { 'sea.war': g.n === 4 ? 19 : 14, R: 2, P: 2, M: 2 };
+    const o = { K: 14 + (big ? 6 : 0), V: 5, R: 2 + (big ? 1 : 0), P: 2 + (big ? 1 : 0), M: 2 + (big ? 1 : 0) }; for (const Q of g.players) o.K -= Q.knights; for (const c of dev) if (o[c] > 0) o[c]--; o.K = Math.max(1, o.K); return o;
+  }
+  function bought(s, p) { // s = after buying a card that counts as a knight: the mean over what it may be
+    const P = s.players[p], o = unseen(s, p), i = P.dev.length - 1, was = P.dev[i]; o[was] = (o[was] || 0) + 1; let v = 0, w = 0; for (const c of Object.keys(o)) if (o[c] > 0) { P.dev[i] = c; if (c === 'V') P.vpCards++; v += o[c] * judgeH(s, p); if (c === 'V') P.vpCards--; w += o[c]; } P.dev[i] = was; return v / w;
+  }
+  const UNDER = [{ '-2': 2, '-4': 2, 1: 2, 0: 1, 2: 1, 3: 2, 4: 2 }, { '-2': 3, '-4': 3, 1: 2, 0: 2, 2: 2, 3: 2, 4: 3, '-1': 1 }], LETTER = { W: 0, B: 1, S: 2, H: 3, O: 4, D: -1, '~': SEA, G: GOLD };
+  function under(g) { // what the hidden tiles can still be: the box holds a known mix, the open part of the map had known tiles
+    const o = Object.assign({}, UNDER[g.n > 4 ? 1 : 0]); T().MAPS[X(g).map].rows.join(' ').split(' ').forEach(t => { const r = LETTER[t[0]]; if (r in o) o[r]++; }); for (const r of g.hexRes) if (r in o) o[r]--; return o;
+  }
+  // a new piece on edge e turns hidden tiles over: the mean over what they may be, or null if there are none
+  function found(s, p, e) {
+    if (scen(s) !== 'fog' || s.phase === 'over') return null; const geo = E.geo(s), near = [...new Set([].concat(...geo.E[e].v.map(v => geo.V[v].hexes)))].filter(h => s.hexRes[h] === HIDDEN); if (!near.length) return null;
+    const o = under(s), K = Object.keys(o).filter(k => o[k] > 0).map(Number), res = s.players[p].res, keep = [s.hexRes, s.hexNum]; let v = 0, w = 0;
+    K.forEach((k, i) => { s.hexRes = keep[0].slice(); s.hexNum = keep[1].slice(); const got = five(); near.forEach((h, j) => { const r = K[(i + j) % K.length]; s.hexRes[h] = r; s.hexNum[h] = r >= 0 || r === GOLD ? 4 : 0; if (r >= 0) got[r]++; else if (r === GOLD) got[3]++; }); for (let r = 0; r < 5; r++) res[r] += got[r]; v += o[k] * judgeH(s, p); w += o[k]; for (let r = 0; r < 5; r++) res[r] -= got[r]; }); [s.hexRes, s.hexNum] = keep; return v / w;
+  }
+  function lay(g, p, m) { // a free piece (road or ship) on a copy: { s, v, m }
+    const c = clone(g), ship = m.t !== 'road'; if (ship) X(c).ship[m.e] = p; else c.eOwner[m.e] = p; E.built(c, p, ship ? 'sea.ship' : 'road', m.e); c.x.ask = []; E.updateLongest(c); const f = found(c, p, m.e); return { s: c, m, f };
+  }
+  const freeSpots = (g, p) => [].concat(E.left(g, p, 'road') > 0 ? E.legalRoads(g, p).map(e => ({ t: 'road', e })) : [], E.left(g, p, 'sea.ship') > 0 ? T().shipEdges(g, p).map(e => ({ t: 'sea.ship', e })) : []);
+  function freeH(g, p, count, R) { // the best free pieces: { s, m (the first), v } or null
+    const L = freeSpots(g, p).map(m => { const x = lay(g, p, m); x.v = x.f === null ? judgeH(x.s, p, R) : x.f; return x; }).sort((a, b) => b.v - a.v); if (!L.length) return null; if (count < 2) return L[0];
+    let b = null; for (const x of L.slice(0, 6)) { const y = x.f === null ? freeH(x.s, p, 1, R) : null, v = y && y.v > x.v ? y.v : x.v; if (!b || v > b.v) b = { s: y && y.v > x.v ? y.s : x.s, m: x.m, v }; } return b;
+  }
+  function robH(g, p, few, R) { // the best tile for the robber or the pirate, and whom to rob: { m, s, v }
+    const D = X(g), geo = E.geo(g), c = clone(g), CD = X(c); let b = null; const hurt = h => { const r = g.hexRes[h]; let s = 0, own = 0; if (r >= 0 || r === GOLD) for (const v of geo.hexVerts[h]) { const o = g.vOwner[v]; if (o === p) own = 1; else if (o >= 0) s += PIP[g.hexNum[h]] * g.vLevel[v] * (0.12 + 0.02 * E.publicVP(g, o)); } return own ? s - 9 : s; };
+    const vote = (m, from) => { const one = v => { if (!b || v > b.v) b = { m, v, from }; }; if (from < 0) return one(judgeH(c, p, R)); if (m.cloth) { CD.cloth.have[from]--; CD.cloth.have[p]++; const v = judgeH(c, p, R); CD.cloth.have[from]++; CD.cloth.have[p]--; return one(v); } const Q = c.players[from], was = Q.res; Q.res = sum(was) - 1; const v = withCard(c, p, from); Q.res = was; one(v); };
+    if (g.phase !== 'x' && T().SC[scen(g)].noRobber !== true) { const L = E.robberHexes(g, p).map(h => ({ h, w: hurt(h) })).sort((x, y) => y.w - x.w).slice(0, few); for (const { h } of L) { c.robber = h; const V = E.victims(g, p, h); if (V.length) V.forEach(from => vote({ t: 'robber', h, from }, from)); else vote({ t: 'robber', h, from: -1 }, -1); } c.robber = g.robber; }
+    const S = T().pirateHexes(g, p).map(h => { const V = T().pirateVictims(g, p, h); let w = 0; if (h >= 0) for (let i = 0; i < 6; i++) { const o = D.ship[E.edgeOf(geo, h, i)]; if (o === p) w -= 3; else if (o >= 0) w += 1; } return { h, V, w }; }).filter(x => x.h < 0 || x.w > 0).sort((x, y) => y.w - x.w).slice(0, few);
+    for (const { h, V } of S) { CD.pirate = h; if (!V.length) { vote({ t: 'sea.pirate', h, from: -1 }, -1); continue; } for (const from of V) { if (sum(g.players[from].res)) vote({ t: 'sea.pirate', h, from }, from); if (D.cloth && D.cloth.have[from]) vote({ t: 'sea.pirate', h, from, cloth: 1 }, from); } } CD.pirate = D.pirate;
+    if (!b) return null; const s = clone(g); s.phase = 'main'; if (b.m.t === 'robber') s.robber = b.m.h; else X(s).pirate = b.m.h; if (b.from >= 0) { if (b.m.cloth) { X(s).cloth.have[b.from]--; X(s).cloth.have[p]++; } else { s.players[b.from].res = sum(s.players[b.from].res) - 1; const L = likely(s, b.from); s.players[p].res[L.indexOf(Math.max(...L))]++; } } b.s = s; return b;
+  }
+
+  // ------------------------------------------------------------ the turn: move after move on copies, the best few go on
+  function tradesFor(g, p, cost) { // bank trades that turn the hand into `cost`; null if impossible
+    const res = g.players[p].res.slice(), bank = g.bank.slice(), out = [], rate = res.map((_, r) => E.rate(g, p, r));
+    for (let k = 0; k < 6; k++) { const miss = res.findIndex((x, r) => x < cost[r]); if (miss < 0) return out; let give = -1, gs = 1e9; for (let r = 0; r < 5; r++) { const s = rate[r] - 0.05 * (res[r] - cost[r]); if (r !== miss && res[r] - cost[r] >= rate[r] && s < gs) { gs = s; give = r; } } if (give < 0 || bank[miss] < 1) return null; res[give] -= rate[give]; bank[give] += rate[give]; res[miss]++; bank[miss]--; out.push({ t: 'bank', give, get: miss }); }
+    return null;
+  }
+  function buildsH(g, p) { // everything p could build, paid for or not: { m, cost }
+    const out = [], add1 = (m, cost) => out.push({ m, cost }), c = w => E.costOf(g, p, w), W = X(g).wonder;
+    if (E.left(g, p, 'city') > 0) g.vOwner.forEach((o, v) => { if (o === p && E.cityOk(g, p, v)) add1({ t: 'city', v }, c('city')); }); if (E.left(g, p, 'settle') > 0) E.legalSettles(g, p).forEach(v => add1({ t: 'settle', v }, c('settle')));
+    if (E.left(g, p, 'road') > 0) E.legalRoads(g, p).forEach(e => add1({ t: 'road', e }, ROAD)); if (E.left(g, p, 'sea.ship') > 0) T().shipEdges(g, p).forEach(e => add1({ t: 'sea.ship', e }, SHIP)); if (g.deck.length) add1({ t: 'buy' }, c('dev')); if (W && W.of[p] && W.lvl[p] < 4) add1({ t: 'sea.wonder' }, c('sea.wonder')); return out;
+  }
+  function cardsH(g, p) { // the cards in hand and the free moves: { m, s, v }
+    const out = [], P = g.players[p]; T().claims(g, p).forEach(w => { const m = { t: 'sea.claim', w }, s = after(g, p, m); if (s) out.push({ m, s }); });
+    if (!g.devUsed) for (const card of new Set(P.dev)) {
+      if (card === 'V' || E.playable(g, p, card) < 1) continue; const s = after(g, p, { t: 'play', card, r1: 0, r2: 1 }); if (!s && card !== 'P') continue; if (s && s.phase === 'over') { out.push({ m: { t: 'play', card, r1: 0, r2: 1 }, s }); continue; }
+      if (card === 'K') { if (s.phase === 'robber') { const b = robH(s, p, 6); if (b) out.push({ m: { t: 'play', card }, s: b.s, v: b.v }); } }
+      else if (card === 'sea.war') out.push({ m: { t: 'play', card }, s });
+      else if (card === 'R') { const k = s.freeRoads; s.phase = 'main'; s.freeRoads = 0; const x = k > 0 ? freeH(s, p, k) : null; if (x) out.push({ m: { t: 'play', card }, s: x.s, v: x.v }); }
+      else if (card === 'P') { for (let a = 0; a < 5; a++) for (let b = a; b < 5; b++) { const m = { t: 'play', card, r1: a, r2: b }, c = after(g, p, m); if (c) out.push({ m, s: c }); } }
+      else if (card === 'M') for (let r = 0; r < 5; r++) { let c = 0; g.players.forEach((Q, q) => { if (q !== p && sum(Q.res)) c += 0.85 * sum(Q.res) * likely(g, q)[r]; }); c = Math.round(c); if (!c) continue; const x = clone(s); x.players[p].res = P.res.slice(); x.players[p].res[r] += c; out.push({ m: { t: 'play', card, r1: r }, s: x }); }
+    }
+    return out;
+  }
+  const keyOf = s => { const D = X(s); let k = s.robber + '|' + D.pirate + '|'; for (const P of s.players) k += (Array.isArray(P.res) ? P.res.join() : P.res) + '|' + cnt(P.dev) + '|'; for (let e = 0; e < s.eOwner.length; e++) if (s.eOwner[e] >= 0) k += e + ','; for (let e = 0; e < D.ship.length; e++) if (D.ship[e] >= 0) k += '~' + e; for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] >= 0) k += v + ':' + s.vLevel[v]; if (D.wonder) k += D.wonder.of + '' + D.wonder.lvl; if (D.fleet) k += D.fleet.war; return k; };
+  // { m (the move), s (the position after it), v (its worth), more (what v knows beyond s), end = nothing to plan after it }
+  function optionsH(g, p, inBuild, deep) {
+    const P = g.players[p], out = inBuild ? [] : cardsH(g, p);
+    for (const x of buildsH(g, p)) { x.tr = E.canPay(P.res, x.cost) ? [] : inBuild ? null : tradesFor(g, p, x.cost); if (!x.tr) continue; x.s = after(g, p, ...x.tr, x.m); if (!x.s) continue; if (x.s.phase !== 'over') { if (x.m.t === 'buy') x.v = bought(x.s, p); else if (x.m.e !== undefined) { const f = found(x.s, p, x.m.e); if (f !== null) { x.v = f; x.end = true; } } } out.push(x); }
+    if (!inBuild) {
+      for (let r = 0; r < 5; r++) if (P.res[r] >= E.rate(g, p, r)) for (let w = 0; w < 5; w++) if (w !== r && g.bank[w] > 0) { const m = { t: 'bank', give: r, get: w }, s = after(g, p, m); if (s) out.push({ m, s }); }
+      if (deep < H.MOVES) for (const from of T().movable(g, p)) for (const to of T().shipEdges(g, p, from)) { const m = { t: 'sea.move', from, to }, s = after(g, p, m); if (!s) continue; const f = found(s, p, to); out.push(f === null ? { m, s } : { m, s, v: f, end: true }); }
+    }
+    for (const x of out) { const over = x.s.phase === 'over', v = over ? (x.s.winner === p ? 50 : -50) : x.v === undefined || !x.end ? judgeH(x.s, p) : 0; if (over) x.v = v; else if (x.v === undefined) x.v = v; x.more = x.end || over ? 0 : x.v - v; if (over) x.end = true; }
+    return out;
+  }
+  function planH(g, p, inBuild) {
+    const v0 = judgeH(g, p), seen = new Set([keyOf(g)]); let best = { v: v0 }, beam = [{ s: g, v: v0, x: null, more: 0 }], left = H.MAX;
+    for (let d = 0; d < H.D && beam.length && left > 0 && best.v < 40; d++) {
+      const kids = []; for (const b of beam) { if (left-- <= 0) break; for (const x of optionsH(b.s, p, inBuild, d)) { const v = x.v + b.more; if (v > best.v) best = { v, x: b.x || x }; if (x.end) continue; const k = keyOf(x.s); if (seen.has(k)) continue; seen.add(k); kids.push({ s: x.s, v, x: b.x || x, more: b.more + x.more }); } }
+      kids.sort((a, b) => b.v - a.v); beam = kids.slice(0, H.W);
+    }
+    return { v0, v: best.v, x: best.x || null };
+  }
+  function offerH(g, p, now, cost) { // one card for one: what helps me most, now or for something I lack one card for
+    const P = g.players[p], made = g.offered || []; if (g.phase !== 'main' || g.offers >= H.MAXOFF || E.can(g, p, 'offer') !== true || !g.players.some((Q, q) => q !== p && Q.kind !== 'none' && sum(Q.res) > 0)) return null;
+    const c = clone(g); c.phase = 'main'; c.turn = p; const L = buildsH(g, p).filter(x => { let m = 0; for (let r = 0; r < 5; r++) m += Math.max(0, x.cost[r] - P.res[r]); return m === 1; }).slice(0, 25); let b = null, bg = H.OFF;
+    for (let w = 0; w < 5; w++) for (let r = 0; r < 5; r++) {
+      if (r === w || P.res[r] < 1 || (cost && !(P.res[w] < cost[w] && P.res[r] > cost[r]))) continue; const give = five(), get = five(); give[r] = 1; get[w] = 1; if (made.includes(E.offerKey(give, get))) continue;
+      const res = c.players[p].res; res[r]--; res[w]++; let v = judgeH(c, p); for (const x of L) if (x.cost[w] > P.res[w] && E.canPay(res, x.cost)) { const s = after(c, p, x.m); if (s) v = Math.max(v, s.phase === 'over' ? 50 : x.m.t === 'buy' ? bought(s, p) : judgeH(s, p)); } res[r]++; res[w]--; if (v - now > bg) { bg = v - now; b = { t: 'offer', give, get }; }
+    }
+    return b;
+  }
+  function turnH(g, p) {
+    const inBuild = g.phase === 'build'; if (inBuild) g.real = g.turn; const { v0, v, x } = planH(g, p, inBuild);
+    if (x && v > v0 + H.EPS) { if (x.tr && x.tr.length) return (v < 40 && offerH(g, p, v0, x.cost)) || x.tr[0]; return x.m; }
+    return (inBuild ? null : offerH(g, p, v0, null)) || { t: 'end' };
+  }
+
+  // ------------------------------------------------------------ Hard's answers
+  const top = (L, f) => { let b = L[0], bv = -1e9; for (const x of L) { const v = f(x); if (v > bv) { bv = v; b = x; } } return b; };
+  function giveH(g, p, count) { // the cards it misses least, one by one
+    const res = g.players[p].res, keep = res.slice(), out = five(); for (let i = 0; i < count; i++) { const r = top([0, 1, 2, 3, 4].filter(k => res[k] > 0), k => { res[k]--; const v = judgeH(g, p); res[k]++; return v; }); res[r]--; out[r]++; } g.players[p].res = keep; return out;
+  }
+  // the setup: the others are expected to take the best open corners, then the finished table is judged
+  function setupH(g, p) {
+    const S = boardOf(g), geo = E.geo(g), at = s => judgeH(s, p, ((p - s.x.first + s.n) % s.n) + 1), worth = (s, q, v) => { scan(s, S); let x = S.spot[v] + (S.sea[geo.V[v].edges[0]] || S.sea[geo.V[v].edges[1]] ? 1 : 0), k = 0; for (const h of geo.V[v].hexes) { const r = s.hexRes[h]; if (r < 0 || k >> r & 1) continue; k |= 1 << r; x += Z.prod[q * 5 + r] ? 0.7 : 1.8; } for (const pt of s.ports) if (geo.E[pt.e].v.includes(v)) x += 1; return x; };
+    const put1 = (s, q, m) => { // (the others' cards are only a count here: a list while the rules deal, then a count again)
+      let c = clone(s); c.phase = 'setup'; const P = c.players[q], hid = !Array.isArray(P.res), k = hid ? P.res : 0; if (hid) P.res = five(); c = E.apply(c, q, m); while (c.phase === 'sea.gold') c = E.apply(c, q, { t: 'sea.gold', r: c.bank[3] ? 3 : 0 }); if (hid) c.players[q].res = k + sum(c.players[q].res); return c;
+    };
+    const pieces = s => E.legal(s, s.order[s.step]).filter(m => m.e !== undefined), piece = (s, q) => (q === p ? top(pieces(s), m => { const x = lay(s, p, m); return x.f === null ? at(x.s) : x.f; }) : top(pieces(s), m => { const c = clone(s); if (m.t === 'road') c.eOwner[m.e] = q; else X(c).ship[m.e] = q; const u = geo.E[m.e].v[0] === s.lastV ? geo.E[m.e].v[1] : geo.E[m.e].v[0]; return Math.max(0, ...geo.V[u].adj.map(w => (w !== s.lastV && openAt(c, S, w) ? S.spot[w] : 0))); }));
+    const lastOne = s => s.order.slice(s.step + 1).indexOf(p) < 0, one = (s, v) => { const c = put1(s, p, { t: 'settle', v }); return Math.max(...pieces(c).map(m => { const x = lay(c, p, m); return x.f === null ? at(x.s) : x.f; })); };
+    function finish(s) { while (s.phase === 'setup') { const q = s.order[s.step]; let m; if (s.sub !== 'settle') m = piece(s, q); else { const L = E.setupSpots(s); m = { t: 'settle', v: q === p && lastOne(s) ? top(L.map(v => ({ v, w: worth(s, q, v) })).sort((a, b) => b.w - a.w).slice(0, 12), x => one(s, x.v)).v : top(L, v => worth(s, q, v)) }; } s = put1(s, q, m); } return at(s); }
+    if (g.sub !== 'settle') return top(pieces(g), m => { const x = lay(g, p, m); if (x.f !== null) return x.f; return finish(put1(g, p, m)); });
+    const L = E.setupSpots(g); if (lastOne(g)) return { t: 'settle', v: top(L, v => one(g, v)) };
+    return { t: 'settle', v: top(L.map(v => ({ v, w: worth(g, p, v) })).sort((a, b) => b.w - a.w).slice(0, H.S1), x => finish(put1(g, p, { t: 'settle', v: x.v }))).v };
+  }
+  function hard(next, g, p) {
+    const phase = g.phase, d = E.phaseData(g), P = g.players[p], D = X(g), can5 = [0, 1, 2, 3, 4].filter(r => g.bank[r] > 0), plus = r => { P.res[r]++; const v = judgeH(g, p); P.res[r]--; return v; };
+    switch (phase) {
+      case 'setup': return H.SETUP ? setupH(g, p) : null;
+      case 'roll': { // a card before the dice: a knight if the robber sits on a tile of mine or it wins, a warship before the fleet comes
+        if (g.devUsed) return next(); const v0 = judgeH(g, p, 1); let b = null, bv = v0 + H.EPS;
+        if (E.playable(g, p, 'K') > 0) { const c = after(g, p, { t: 'play', card: 'K' }); if (c && c.phase === 'over') return { t: 'play', card: 'K' }; if (c && c.phase === 'robber' && (boardOf(g), scan(g, boardOf(g)), Z.blk[p] > 0)) { const r = robH(c, p, 6, 1), v = r ? judgeH(r.s, p, 1) : -99; if (v > bv) { bv = v; b = 'K'; } } }
+        if (E.playable(g, p, 'sea.war') > 0) { const c = after(g, p, { t: 'play', card: 'sea.war' }), v = c ? judgeH(c, p, 1) : -99; if (v > bv) { bv = v; b = 'sea.war'; } }
+        return b ? { t: 'play', card: b } : next();
+      }
+      case 'robber': { const b = robH(g, p, 12); return b ? b.m : null; }
+      case 'roads': { const x = freeH(g, p, g.freeRoads); return x ? x.m : { t: 'stop' }; }
+      case 'discard': return { t: 'discard', cards: giveH(g, p, g.discard[p]) };
+      case 'trade': {
+        const o = g.offer, no = { t: 'answer', yes: false }; if (!E.canPay(P.res, o.get) || o.gx || o.wx) return no; const his = E.publicVP(g, o.from); if (his >= g.rules.vp - 2) return no;
+        const a = judgeH(g, p), was = P.res; P.res = was.map((c, r) => c + o.give[r] - o.get[r]); const b = judgeH(g, p); P.res = was; return { t: 'answer', yes: b - a > (his > E.publicVP(g, p) + 1 ? H.LEAD : H.ACC) };
+      }
+      case 'main': case 'build': return turnH(g, p);
+      case 'sea.gold': return { t: phase, r: top(can5, plus) };
+      case 'sea.port': return top(E.legal(g, p), m => { const c = clone(g); c.ports.push({ e: m.e, type: m.type }); X(c).tribe.held[p].pop(); return judgeH(c, p); });
+      case 'sea.take': return top(E.legal(g, p).filter(m => m.from >= 0), m => { const Q = g.players[m.from], was = Q.res; Q.res = sum(was) - 1; const v = withCard(g, p, m.from); Q.res = was; return v; });
+    }
+    return null;
+  }
+
   E.X.ai('sea', {
     choose(next, st, p, rng) {
+      if (NET && st.players[p].level === 'hard') { if (st.phase === 'trade' && st.offer.stage !== 'ask') return next(); const m = hard(next, lookH(st, p), p); if (m) return m; }
       switch (st.phase) {
         case 'setup': return st.sub === 'settle' ? setupTown(next, st, p, rng) : firstPiece(st, p, rng);
         case 'sea.gold': return goldPick(st, p);
@@ -318,4 +623,5 @@
     'sea.port'(st, p, rng) { const L = E.legal(st, p), A = look(st, p), val = m => { const r = E.RES.indexOf(m.type); return r < 0 ? (A.rate[0] === 4 ? 1.2 : 0) : A.inc[r]; }; return A.lvl === 'easy' ? pick(L, rng) : L.sort((a, b) => val(b) - val(a) || a.e - b.e)[0]; },
     'sea.take'(st, p, rng) { const L = E.legal(st, p).filter(m => m.from >= 0), val = m => sum(st.players[m.from].res) + 2 * E.publicVP(st, m.from); return st.players[p].level === 'easy' ? pick(L, rng) : L.sort((a, b) => val(b) - val(a))[0]; },
   };
+  if (node) module.exports = { choose: E.X.ais.sea.choose, plansOf, look: lookH, feats, NF, rollsTo, judgeH, setNet, tune(o) { if (o.net) setNet(JSON.parse(require('fs').readFileSync(o.net, 'utf8'))); if (o.net === null) NET = null; Object.keys(o).forEach(k => { if (k in H) H[k] = o[k]; }); } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1027,10 +1027,13 @@
   function xCard(st, id) { for (const m of xs(st).mods) if (m.cards && Object.prototype.hasOwnProperty.call(m.cards, id)) return m.cards[id]; return null; }
 
   // longest route over every kind of piece: pieces of different kinds join only at the player's own building
+  const ROUTES = new WeakMap();
   function xLongest(st, p) {
     const g = geo(st), q = xs(st).q, P = q.routes(st, p); if (!P.length) return 0;
-    const at = new Map(), total = P.reduce((a, x) => a + (x.w == null ? 1 : x.w), 0); let best = 0;
-    P.forEach((x, i) => g.E[x.e].v.forEach(v => { if (!at.has(v)) at.set(v, { on: q.pass(st, p, v), own: st.vOwner[v] === p, i: [] }); at.get(v).i.push(i); }));
+    const at = new Map(), total = P.reduce((a, x) => a + (x.w == null ? 1 : x.w), 0); let best = 0, key = '';
+    P.forEach((x, i) => { key += x.e + x.k + x.w + ','; g.E[x.e].v.forEach(v => { if (!at.has(v)) { const on = q.pass(st, p, v), own = st.vOwner[v] === p; at.set(v, { on, own, i: [] }); key += (on ? 1 : 0) + (own ? 2 : 0); } at.get(v).i.push(i); }); });
+    // the same pieces in the same place are asked for again and again while a computer thinks: the last answers are kept
+    let M = ROUTES.get(g); if (!M) ROUTES.set(g, M = new Map()); const was = M.get(key); if (was !== undefined) return was; if (M.size > 2000) M.clear();
     const used = P.map(() => false);
     const go = (v, kind, len) => {
       if (len > best) best = len;
@@ -1042,7 +1045,7 @@
       }
     };
     for (const v of at.keys()) go(v, null, 0);
-    return best;
+    M.set(key, best); return best;
   }
   const pointRows = (st, p) => (st.x ? [].concat(...xs(st).mods.map(m => (m.points ? m.points(st, p) : []))) : []);
   function xPoints(st, p) { let s = 0; for (const m of xs(st).mods) if (m.points) for (const r of m.points(st, p)) s += r[1]; return s; }
