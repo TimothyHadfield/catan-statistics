@@ -1,0 +1,11 @@
+{
+  "name": "try1",
+  "work": [
+    { "id": "speed-S", "kind": "speed", "size": "S", "minutes": 20 },
+    { "id": "speed-M", "kind": "speed", "size": "M", "minutes": 20 },
+    { "id": "data-try", "kind": "data", "from": 4900000, "choices": 200000, "minutes": 60 },
+    { "id": "wiped", "kind": "games", "a": "gs-wiped", "b": "gs", "ports": "ours", "seed": 2000, "games": 2000, "jobs": 2 },
+    { "id": "skill-gs", "kind": "skill", "who": "gs", "games": 2000 },
+    { "id": "ask", "kind": "ask", "seed": 2010, "games": 400 }
+  ]
+}
