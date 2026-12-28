@@ -1,5 +1,5 @@
 { "runs": [
-  { "name": "o-p13b", "job": "odd", "ports": "built", "points": 13, "table": "gs:online,js/expert.js:expert:b180*3", "games": 200, "seed": 79 },
-  { "name": "o-p13-ref", "job": "odd", "ports": "built", "points": 13, "table": "js/expert.js:expert:b180*4", "games": 200, "seed": 79 },
-  { "name": "o-p13-again", "job": "odd", "ports": "built", "points": 13, "table": "gs:online,js/expert.js:expert:b180*3", "games": 100, "seed": 78 }
+  { "name": "c-turn0", "ports": "built", "turn": 0, "table": "gs:online,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2 },
+  { "name": "c-turn1", "ports": "built", "turn": 1, "table": "gs:online,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2 },
+  { "name": "c-turn6", "ports": "built", "turn": 6, "table": "gs:online,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2 }
 ] }

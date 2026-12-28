@@ -290,6 +290,17 @@ Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 20
 5. `ab2` or `ab3p`: 1 vs 3 Hard, no player trades, seed 900, 400 games each. The higher share plays; within 3 points, `ab2`.
    `ab3p` is dropped if it needs more than 2 minutes a game.
 
+*What they gave* (measured 2026-12-28, Actions run 52303526749): **all passed, `ab2` plays the match.**
+1. 1,000 of 1,000 winners the same, 0 errors.
+2. All six faults: an error in 8 of 8 games each; without a fault 0 errors in 8.
+3. Their tests: 277 passed. Against random players 52 of 52. Against 3 ValueFunction players 143 of 400 through the bridge
+   (35.8%, 31.2 to 40.6) and 31% of 400 in their tool. The tool prints only the rounded share, so 122 to 126 wins; even at 122
+   the difference has p = 0.12.
+4. Passed (1,508 swapped hands, 256 swapped dev cards).
+5. `ab2` 10.5% (7.9 to 13.9), `ab3p` 10.3% (7.6 to 13.6), 0 errors: within 3 points.
+
+`ab2` hardly ever buys dev cards (0.12 a game). It does the same in its own tool, so the bridge isn't the cause.
+
 **Match** (seed 1300, no player trades, even = 25%): **CA** 1 Expert vs 3 AlphaBeta, 1,000. **CB** 1 AlphaBeta vs 3 Expert,
 1,000. Verdict and error bar as above. (The side runs CC, trades among the Experts, and CD, AlphaBeta seeing the real cards, were
 dropped by the ninth audit before any Catanatron match game.) It waits until the diagnosis above is in.
