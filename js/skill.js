@@ -15,10 +15,11 @@
     ['robbed', 'Times robbed'], ['lead', 'Robbed the leader', 1], ['turns', 'Turns'],
   ];
   // behind the ? of the panel
-  const WHY = 'E, M, H = Easy, Medium, Hard; then every Expert version, oldest first. All levels played the same boards and dice. The band is the 95% margin. '
-    + 'Card efficiency = cards spent on roads, towns, cities and dev cards ÷ cards from dice and the starting town. Got per card traded: with players only. '
-    + 'Trades with one ahead: the other player had more points showing. Harbour trades are 3:1 or 2:1. Dots: one is one roll in 36, both starting towns together. '
-    + 'First city and first dev card count only games that had one. Towns not yet cities. Robbed the leader: share of robber moves. Turns: of the whole table.';
+  const WHY = ['E, M, H = Easy, Medium, Hard; then every Expert version, oldest first. Same boards and dice for all. The band is the 95% margin.',
+    'Card efficiency: cards spent on roads, towns, cities and dev cards ÷ cards from the dice and the second starting town.',
+    'Got per card traded: with players only.', 'Trades with one ahead: the other player had more points showing.', 'Harbour trades: 3:1 or 2:1.',
+    'Dots: 1 dot = 1 roll in 36, both starting towns together.', 'First city, first dev card: only games that had one.', 'Towns: not counting those made cities.',
+    'Robbed the leader: share of its robber moves.', 'Turns: of the whole table.'].join('<br>');
   const label = id => root.CatanBench.label(id);
 
   /** Round gridline values around lo..hi, 3 or 4 of them: from 0, or closer in when the lowest is over half the highest. */
@@ -50,7 +51,7 @@
 
   function draw(box, D, [key, , share]) {
     const ids = Object.keys(D.levels), at = places(ids), end = at[at.length - 1], v = ids.map(id => D.levels[id][key]);
-    const W = Math.max(120, box.clientWidth || 160), H = 92, L = 28, R = 8, T = 6, B = 17, pw = W - L - R, ph = H - T - B;
+    const W = Math.max(120, box.clientWidth || 160), H = 92, L = 32, R = 8, T = 6, B = 17, pw = W - L - R, ph = H - T - B;
     const ticks = scale(Math.max(0, Math.min(...v.map(a => a[0] - a[1]))), Math.max(...v.map(a => a[0] + a[1]))), lo = ticks[0], hi = ticks[ticks.length - 1];
     const x = i => L + at[i] / end * pw, y = a => T + ph - (Math.max(lo, Math.min(hi, a)) - lo) / (hi - lo) * ph, P = (i, a) => x(i).toFixed(1) + ',' + y(a).toFixed(1);
     const grid = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" class="st-grid"/><text x="${L - 5}" y="${y(t) + 3.5}" class="st-ax" text-anchor="end">${share ? Math.round(t * 100) + '%' : digits(t)}</text>`).join('');
@@ -92,7 +93,7 @@
           const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault();
           show(c, Math.max(0, Math.min(ids.length - 1, shown && shown.el === c ? shown.i + d : ids.length - 1)));
         });
-        c.addEventListener('blur', hide);
+        c.addEventListener('blur', () => { if (shown && shown.el === c) hide(); }); // (a tap on the next chart has already moved it)
       });
       const away = e => { if (!el.isConnected) { document.removeEventListener('pointerdown', away); return; } if (!e.target.closest || !e.target.closest('.sk-p')) hide(); };
       document.addEventListener('pointerdown', away);
