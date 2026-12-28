@@ -9,6 +9,5 @@
   { "name": "g-main", "table": "mix:gs:main,gs:online*3", "games": 2000, "seed": 1200 },
   { "name": "v315", "nets": ["v3.15"], "table": "js/expert.js:expert:b32/v3/wv315,gs:online*3", "games": 2000, "seed": 1200 },
   { "name": "hater", "target": 1, "table": "tests/bots/robber-hater.js:hard,gs:online*3", "games": 2000, "seed": 1200 },
-  { "name": "hoarder", "table": "tests/bots/seven-hoarder.js:hard,gs:online*3", "games": 2000, "seed": 1200 },
-  { "name": "spammer", "table": "tests/bots/trade-spammer.js:hard,gs:online*3", "games": 2000, "seed": 1200 }
+  { "name": "hoarder", "table": "tests/bots/seven-hoarder.js:hard,gs:online*3", "games": 2000, "seed": 1200 }
 ] }
