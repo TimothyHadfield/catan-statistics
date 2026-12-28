@@ -195,7 +195,6 @@ the many single intervals will miss the truth by chance; that's what the second 
 | v4.0 | 9.0% (7.9-10.4) | -1.6 (-3.3 to 0.2) |
 | `ofr` | 12.7% (11.3-14.2) | +2.1 (0.3 to 3.9) |
 | B on our harbours: 1 GS vs 3 Expert | 35.0% (33.0-37.2) | -4.0 (-7.0 to -0.9) against B |
-
 | `mine` (run 52296242764) | 10.3% (9.0-11.7) | -0.4 (-2.1 to 1.4) against A |
 
 Average of the two directions: `main` 8.2, `open` 3.35, `trade` 3.3 (all three meet the bar here and go to seed 1201; the last two
