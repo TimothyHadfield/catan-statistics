@@ -254,6 +254,11 @@ builds and trades as usual: **passed**. 13 points: **failed**, 8 of 100 games st
 run again on seed 79, 200 games, beside 200 games of four Experts at 13 points on the same boards: passed if there are 0 errors and GS's
 table hits the limit no more often than theirs, give or take 2 games.
 
+*Second check run* (52308140448): **13 points failed again, so its 2,000 games are not played and v4.2 stays there.** 0 errors (also in the
+100 old games of seed 78), but 5 of 200 games with GS hit the turn limit against 0 of 200 with four Experts. Games are longer too
+(120 turns against 104) with twice the bank trades. In those small runs GS won 35.5% (29.2 to 42.3) and 29.0% (21.0 to 38.5); a game
+at the limit goes to whoever leads. That's a hint only, not a result. Why those games stall was not looked into.
+
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
 

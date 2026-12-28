@@ -1,5 +1,4 @@
 { "runs": [
-  { "name": "c-turn0", "ports": "built", "turn": 0, "table": "gs:online,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2 },
-  { "name": "c-turn1", "ports": "built", "turn": 1, "table": "gs:online,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2 },
-  { "name": "c-turn6", "ports": "built", "turn": 6, "table": "gs:online,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2 }
+  { "name": "c-p8", "ports": "built", "points": 8, "table": "gs:online,js/expert.js:expert:b180*3", "games": 2000, "seed": 1213 },
+  { "name": "c-three", "ports": "built", "table": "gs:online,js/expert.js:expert:b180*2", "games": 2001, "seed": 1215 }
 ] }
