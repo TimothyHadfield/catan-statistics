@@ -1,0 +1,32 @@
+name: one averaging round
+description: Wait for this job's copy of the weights, share it, fetch the team's copies, average them (docs/gs-tune-plan.md)
+inputs:
+  k:
+    required: true
+    description: round number, from 1
+  token:
+    required: true
+    description: read-only token, only used to download the team's copies
+runs:
+  using: composite
+  steps:
+    - if: fromJSON(inputs.k) <= fromJSON(env.PART).rounds
+      shell: bash
+      run: node tools/gs-tune/run.js --wait ${{ inputs.k }}
+    - if: fromJSON(inputs.k) <= fromJSON(env.PART).rounds
+      uses: actions/upload-artifact@v4
+      with:
+        name: w-${{ fromJSON(env.PART).id }}-${{ inputs.k }}
+        path: send/w.safetensors
+        retention-days: 1
+        compression-level: 0
+    - if: fromJSON(inputs.k) <= fromJSON(env.PART).rounds
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        TEAM: ${{ fromJSON(env.PART).j.name }}
+        JOBS: ${{ fromJSON(env.PART).j.jobs }}
+      run: bash tools/gs-tune/fetch.sh round ${{ inputs.k }} "$TEAM" "$JOBS"
+    - if: fromJSON(inputs.k) <= fromJSON(env.PART).rounds
+      shell: bash
+      run: node tools/gs-tune/run.js --mean ${{ inputs.k }}

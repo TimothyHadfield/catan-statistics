@@ -40,7 +40,8 @@ class Server:
 
     def agent(self, mode):
         if mode not in self.agents:
-            a = Agent(self.net, rules="online" if mode == "online" else None)
+            kind, _, name = mode.partition("@")  # online@x = the weights in $GOODSETTLER_MODEL_x (step F, docs/gs-tune-plan.md)
+            a = Agent(load_model(os.environ["GOODSETTLER_MODEL_" + name]) if name else self.net, rules="online" if kind == "online" else None)
             plain = a.choose
 
             def choose(logits, legal, a=a, plain=plain):

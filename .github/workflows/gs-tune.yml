@@ -1,0 +1,113 @@
+# Step F: does learning by playing gain anything (docs/gs-tune-plan.md)? Push a branch gs-tune-run/<name> whose .github/gs-tune-run.json
+# lists the jobs (at most 8). Good Settler's code and weights are pinned, fetched and run here only; tuned weights live in artifacts
+# kept a few days, never in the repo.
+name: gs-tune
+run-name: ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ['gs-tune-run/**']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GS_COMMIT: 4242928e2deba104fbcba6a7f01c069d6bb9ec54
+  GS_WEIGHTS: 377c04e0f166986bc3b829cd9e43ed7e2e983b99
+  GS_SHA256: 3750c35be178cdac7cd15d375d4a4477984f6f597a85174d85b68bffc8e85c07
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: plan
+        run: node tools/gs-tune/run.js --plan
+
+  play:
+    needs: plan
+    name: ${{ matrix.part.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PART: ${{ toJSON(matrix.part) }}
+      PYTHONHASHSEED: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tuned weights of earlier runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/gs-tune/fetch.sh nets
+      - name: Good Settler, pinned, with our harbours
+        run: |
+          set -e
+          git init -q "$RUNNER_TEMP/gs" && cd "$RUNNER_TEMP/gs"
+          git fetch -q --depth 1 https://github.com/GoodStartLabs/good-settler "$GS_COMMIT" && git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GS_COMMIT"
+          node "$GITHUB_WORKSPACE/tools/match/our-ports.js" "$RUNNER_TEMP/gs"
+          python -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q ".[test]"
+          mkdir -p "$RUNNER_TEMP/weights" && cd "$RUNNER_TEMP/weights"
+          for f in config.json model.safetensors; do curl -sSfL --retry 5 -o $f "https://huggingface.co/GoodStartLabs/good-settler/resolve/$GS_WEIGHTS/$f"; done
+          echo "$GS_SHA256  model.safetensors" | sha256sum -c
+          echo "GOODSETTLER_MODEL=$RUNNER_TEMP/weights" >> "$GITHUB_ENV"
+          lscpu | grep -E 'Model name|^CPU\(s\)|Thread'
+      - name: Play
+        run: node tools/gs-tune/run.js --play
+      - { uses: ./.github/actions/gs-round, with: { k: 1, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 2, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 3, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 4, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 5, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 6, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 7, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 8, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 9, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 10, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 11, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 12, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 13, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 14, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 15, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 16, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 17, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 18, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 19, token: '${{ github.token }}' } }
+      - { uses: ./.github/actions/gs-round, with: { k: 20, token: '${{ github.token }}' } }
+      - name: End of the training
+        if: matrix.part.j.kind == 'train'
+        run: node tools/gs-tune/run.js --wait end
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ matrix.part.id }}
+          path: |
+            out/*.json
+            out/*.jsonl
+            out/*.log
+          if-no-files-found: ignore
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.part.j.kind == 'train'
+        with:
+          name: net-${{ matrix.part.id }}
+          path: out/final/
+          if-no-files-found: ignore
+          retention-days: 7
