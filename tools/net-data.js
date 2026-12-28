@@ -22,6 +22,10 @@
 //                positions are kept: how a move does against another kind of player. With --setup 1 = all 4 of its setup picks.
 //   --one 0.6  share of games in which exactly ONE setup town (3 in 4) or road is a random good-looking one and everything else is
 //                played normally; the position right after it is kept too (stage 2 / 3). For teaching openings with real play after them.
+//   --oddtown 1  that one random placement is always a town.   --xonly 1  keep only the positions of Expert seats (Hard may sit at the table).
+//   --qturn 6  setup picks also get a search value: the picker's own, from its first searched turn from its 6th turn on (NaN if there is none).
+//   --big 1  5-6 player tables on the big board instead (docs/big-net-plan.md); --p5 0.5 = share of them with 5 players. Their records
+//                are longer (the .json beside the data says nt, nv, ne, seats, nf) and never mix with base-board ones.
 //   --pme 0.5  chance that a position is seen by the seat about to roll (as the search uses the net) instead of a random seat
 //   Search value target (q): when the viewer is about to roll and plays js/expert.js with the net, the chances the
 //   net gave at the end of the line its first search of that turn chose (mean over worlds), relative seats; NaN if none.
@@ -39,21 +43,27 @@ const { mulberry, spec } = require('../tests/arena.js');
 
 // Points to win (NET.GLOB 'goal', v4 phase 3) sit in header byte 11, 0 = 10 points, so records keep their size and older data still loads.
 const NF = NET.NF, NG = NET.NG - 1; // NG = table numbers stored as floats
-// record layout
-const HEAD = 12, BOARD = 19 + 19 + 1 + 54 + 54 + 54 + 72, PADB = (HEAD + BOARD + 3) & ~3;
-const NFL1 = NG + 4 * NF + 4; // version 1: G, F (4 players, unused zero), winodds chance per relative seat
-const NFL = NFL1 + 4;         // version 2: + search value q per relative seat (NaN = none)
-const REC = PADB + NFL * 2;  // floats stored as float16
-const REC1 = PADB + NFL1 * 2;
+// record layout, from the net's layout of the table (js/expert-net.js: sizes of the board, seats, numbers per player)
+const HEAD = 12;
+function recLayout(Y) {
+  const { nt, nv, ne, seats, nf } = Y, BOARD = 2 * nt + 1 + 3 * nv + ne, PADB = (HEAD + BOARD + 3) & ~3;
+  const NFL1 = NG + seats * nf + seats; // version 1: G, F (all seats, unused zero), winodds chance per relative seat
+  const NFL = NFL1 + seats;             // version 2: + search value q per relative seat (NaN = none)
+  return { Y, BOARD, PADB, NFL1, NFL, REC: PADB + NFL * 2, REC1: PADB + NFL1 * 2 }; // floats stored as float16
+}
+const { BOARD, PADB, NFL1, NFL, REC, REC1 } = recLayout(NET.BASE);
+const BIG = recLayout(NET.tableLayout({ rules: { big: true }, players: new Array(6), hexRes: [] })); // --big games
 
 function parse(argv) {
-  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16, league: '', pme: 0.5, vps: 0, open: 0, setup: 0, one: 0, rival: '' };
+  const o = { from: 0, to: 100, seed: 7001, out: 'data/part.bin', xfrac: 0.1, p3: 0.3, ps: 0.045, rulesFrac: 0.1, budget: 16, league: '', pme: 0.5, vps: 0, open: 0, setup: 0, one: 0, rival: '', big: 0, p5: 0.5, oddtown: 0, xonly: 0, qturn: 0 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], v = () => argv[++i];
     if (a === '--from') o.from = +v(); else if (a === '--to') o.to = +v(); else if (a === '--seed') o.seed = +v();
     else if (a === '--out') o.out = v(); else if (a === '--xfrac') o.xfrac = +v(); else if (a === '--p3') o.p3 = +v();
     else if (a === '--ps') o.ps = +v(); else if (a === '--rules') o.rulesFrac = +v(); else if (a === '--budget') o.budget = +v();
     else if (a === '--league') o.league = v(); else if (a === '--pme') o.pme = +v();
+    else if (a === '--oddtown') o.oddtown = +v(); else if (a === '--xonly') o.xonly = +v(); else if (a === '--qturn') o.qturn = +v();
+    else if (a === '--big') o.big = +v(); else if (a === '--p5') o.p5 = +v();
     else if (a === '--vps') o.vps = +v(); else if (a === '--open') o.open = +v(); else if (a === '--setup') o.setup = +v(); else if (a === '--one') o.one = +v(); else if (a === '--rival') o.rival = v();
   }
   return o;
@@ -68,7 +78,7 @@ function entry(sp) { return loaded[sp] || (loaded[sp] = spec(sp)); }
 
 function gameCfg(o, g) {
   const r = mulberry((o.seed * 7919 + g * 104729) >>> 0);
-  const n = r() < o.p3 ? 3 : 4, expert = r() < o.xfrac ? Math.floor(r() * n) : -1;
+  const n = o.big ? (r() < o.p5 ? 5 : 6) : r() < o.p3 ? 3 : 4, expert = r() < o.xfrac ? Math.floor(r() * n) : -1;
   const rules = { first: Math.floor(r() * n) };
   if (r() < o.rulesFrac) { const k = Math.floor(r() * 4); if (k === 0) rules.friendly = true; else if (k === 1) rules.balanced = true; else if (k === 2) rules.spread = true; else rules.board = 'beginner'; }
   if (o.vps && r() < o.vps) rules.vp = [8, 9, 11, 12, 13][Math.floor(r() * 5)];
@@ -112,12 +122,13 @@ function playGame(o, g) {
   const lctx = ent ? Array.from({ length: n }, (_, i) => {
     let t = Math.floor(c.rng() * (n - 1)); if (t >= i) t++;
     return { memory, key: 'lg', target: t, entry: i, seats: Array.from({ length: n }, (_, k) => k),
-      qOut: (q, me, vw) => { if (pending && !pending.q && pending.me === me && pending.turns === vw.turns && q.length === n) pending.q = q.slice(); } };
+      qOut: (q, me, vw) => { if (pending && !pending.q && pending.me === me && pending.turns === vw.turns && q.length === n) pending.q = q.slice();
+        if (o.qturn && q.length === n && vw.turns >= (o.qturn - 1) * n) for (const s of samples) if (s.stage >= 2 && s.me === me && !s.q) s.q = q.slice(); } };
   }) : null;
   const samples = [];
   let lastTurn = -1, wo = null, moves = 0, setupN = 0;
   // the one random setup placement of this game (-1 = none): towns are the even setup moves, roads the odd ones
-  const odd = o.one && c.rng() < o.one ? 2 * Math.floor(c.rng() * 2 * n) + (c.rng() < 0.75 ? 0 : 1) : -1;
+  const odd = o.one && c.rng() < o.one ? 2 * Math.floor(c.rng() * 2 * n) + (c.rng() < 0.75 || o.oddtown ? 0 : 1) : -1;
   while (st.phase !== 'over') {
     if (!o.setup && st.phase === 'roll' && st.turns !== lastTurn) {
       lastTurn = st.turns; pending = null;
@@ -136,7 +147,7 @@ function playGame(o, g) {
     const setup = st.phase === 'setup', town = setup && st.sub === 'settle', here = setup && setupN++ === odd;
     const a = here || (o.open && setup && (town || o.setup) && c.rng() < (town ? o.open : o.open / 2)) ? (town ? oddOpening : oddRoad)(st, p, c.rng) : ent ? ent[p].ai.choose(st, p, rngs[p], lctx[p]) : p === c.expert ? xp.choose(st, p, rngs[p], ctxs[p]) : AI.choose(st, p, rngs[p]);
     st = E.apply(st, p, a);
-    if ((here || (setup && o.setup && c.rng() < o.setup)) && (c.hero < 0 || p === c.hero)) samples.push({ me: p, stage: town ? 2 : 3, rec: NET.encode(st, p, st.players.map(P => ({ k: P.res, u: 0 })), p), turns: 0, q: null });
+    if ((here || (setup && o.setup && c.rng() < o.setup)) && (c.hero < 0 || p === c.hero) && (!o.xonly || level(p) === 'expert')) samples.push({ me: p, stage: town ? 2 : 3, rec: NET.encode(st, p, st.players.map(P => ({ k: P.res, u: 0 })), p), turns: 0, q: null });
     for (let i = 0; i < n; i++) { XP.observe(st, i, ctxs[i]); if (ent && ent[i].ai.observe) ent[i].ai.observe(st, i, lctx[i]); }
     if (++moves > 60000) throw new Error('stuck in game ' + g);
   }
@@ -145,8 +156,10 @@ function playGame(o, g) {
   return { n, win: st.winner, expert: c.expert, seats: c.seats, goal: st.rules.vp, recs: samples.map(s => ({ ...s, winRel: (st.winner - s.me + n) % n, wo: Array.from({ length: n }, (_, k) => (wo ? wo[(s.me + k) % n] : 1 / n)) })) };
 }
 
-function write(buf, off, g, s, kind, goal) {
+function write(buf, off, g, s, kind, goal, lay) { // lay = recLayout (default: the base board's)
+  const { Y, PADB, NFL1, NFL, REC } = lay || recLayout(NET.BASE), { nf: NF, seats } = Y;
   const dv = new DataView(buf.buffer, buf.byteOffset + off, REC), R = s.rec;
+  if (R.vRel.length !== Y.nv || R.F.length !== R.n * NF) throw new Error('record of another board');
   dv.setUint8(0, R.n); dv.setUint8(1, s.winRel); dv.setUint8(2, s.stage); dv.setUint8(3, s.me);
   dv.setUint32(4, g, true); dv.setUint16(8, Math.min(65535, s.turns), true); dv.setUint8(10, kind); dv.setUint8(11, goal && goal !== 10 ? goal : 0);
   let p = HEAD;
@@ -154,25 +167,25 @@ function write(buf, off, g, s, kind, goal) {
   dv.setUint8(p++, R.robber);
   for (const a of [R.port, R.vRel, R.vLvl, R.eRel]) for (let i = 0; i < a.length; i++) dv.setUint8(p++, a[i]);
   const fl = new Float16Array(buf.buffer, buf.byteOffset + off + PADB, NFL);
-  fl.set(R.G.subarray(0, NG), 0); fl.set(R.F, NG); for (let k = 0; k < R.n; k++) fl[NG + 4 * NF + k] = s.wo[k];
-  for (let k = 0; k < 4; k++) fl[NFL1 + k] = s.q && k < R.n ? s.q[k] : NaN;
+  fl.set(R.G.subarray(0, NG), 0); fl.set(R.F, NG); for (let k = 0; k < R.n; k++) fl[NG + seats * NF + k] = s.wo[k];
+  for (let k = 0; k < seats; k++) fl[NFL1 + k] = s.q && k < R.n ? s.q[k] : NaN;
 }
 
-// one record back into encode()'s shape (tests: JS forward = PyTorch on the same bytes); rec = record size (version 1 or 2)
+// one record back into encode()'s shape (tests: JS forward = PyTorch on the same bytes); rec = record size (version 1 or 2, base or big board)
 function read(buf, off, rec) {
-  const REC = rec || buf.length;
+  const REC = rec || buf.length, { Y, PADB } = REC === BIG.REC ? BIG : recLayout(NET.BASE), { nt, nv, ne, nf: NF } = Y;
   const dv = new DataView(buf.buffer, buf.byteOffset + (off || 0), REC);
   const n = dv.getUint8(0);
   let p = HEAD;
   const take = k => { const a = new Uint8Array(k); for (let i = 0; i < k; i++) a[i] = dv.getUint8(p++); return a; };
-  const tRes = take(19), tNum = take(19), robber = dv.getUint8(p++), port = take(54), vRel = take(54), vLvl = take(54), eRel = take(72);
+  const tRes = take(nt), tNum = take(nt), robber = dv.getUint8(p++), port = take(nv), vRel = take(nv), vLvl = take(nv), eRel = take(ne);
   const fl = new Float16Array(buf.buffer.slice(buf.byteOffset + (off || 0) + PADB, buf.byteOffset + (off || 0) + REC));
   const G = Float32Array.from([...fl.subarray(0, NG), ((dv.getUint8(11) || 10) - 10) / 5]), F = Float32Array.from(fl.subarray(NG, NG + n * NF));
   return { n, win: dv.getUint8(1), stage: dv.getUint8(2), me: dv.getUint8(3), gid: dv.getUint32(4, true), tRes, tNum, robber, port, vRel, vLvl, eRel, F, G };
 }
 
 if (require.main === module) {
-  const o = parse(process.argv.slice(2));
+  const o = parse(process.argv.slice(2)), lay = o.big ? BIG : recLayout(NET.BASE), { Y, BOARD, PADB, REC } = lay;
   const t0 = Date.now(), chunks = [];
   let games = 0, kept = 0, recs = 0, xw = 0, xg = 0, n3 = 0, qn = 0;
   for (let g = o.from; g < o.to; g++) {
@@ -183,7 +196,7 @@ if (require.main === module) {
     const kind = r.seats ? 2 : (r.expert >= 0 ? 1 : 0);
     for (const s of r.recs) if (s.q) qn++;
     const buf = Buffer.alloc(REC * r.recs.length);
-    r.recs.forEach((s, i) => write(buf, i * REC, g, s, kind, r.goal));
+    r.recs.forEach((s, i) => write(buf, i * REC, g, s, kind, r.goal, lay));
     chunks.push(buf); recs += r.recs.length;
     if (games % 500 === 0) console.log(`${games} games, ${recs} positions, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
@@ -191,8 +204,8 @@ if (require.main === module) {
   fs.writeFileSync(o.out, Buffer.concat(chunks));
   const sec = (Date.now() - t0) / 1000;
   const meta = { kind: 'catan-net-data', version: 2, qRecords: qn, league: o.league ? leagueOf(o.league) : null, from: o.from, to: o.to, seed: o.seed, games, kept, n3, records: recs, recBytes: REC, head: HEAD, boardBytes: BOARD, floatOffset: PADB,
-    nf: NF, ng: NG, nr: NET.NR, raw: NET.RAW, der: NET.DER, glob: NET.GLOB, expertGames: xg, expertWins: xw, seconds: +sec.toFixed(1), gamesPerSec: +(games / sec).toFixed(3), opts: o };
+    nt: Y.nt, nv: Y.nv, ne: Y.ne, seats: Y.seats, nf: Y.nf, ng: NG, nr: NET.NR, raw: NET.RAW, der: NET.DER, more: Y.nf > NF ? NET.MORE : [], glob: NET.GLOB, expertGames: xg, expertWins: xw, seconds: +sec.toFixed(1), gamesPerSec: +(games / sec).toFixed(3), opts: o };
   fs.writeFileSync(o.out.replace(/\.bin$/, '') + '.json', JSON.stringify(meta, null, 1));
   console.log(JSON.stringify(meta));
 }
-module.exports = { parse, gameCfg, playGame, write, read, leagueOf, REC, REC1, HEAD, BOARD, PADB, NFL, NFL1 };
+module.exports = { parse, gameCfg, playGame, write, read, leagueOf, recLayout, BIG, REC, REC1, HEAD, BOARD, PADB, NFL, NFL1 };

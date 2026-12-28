@@ -3,6 +3,8 @@
 # (tools/net-train.py, PyTorch CPU) and keeps the weights + held-out metrics as artifacts.
 # Start: push a branch named net-run/<name> holding .github/net-run.json
 #   {"games": 200000, "jobs": 16, "seed": 7001, "xfrac": 0.1, "p3": 0.3, "epochs": 8, "derived": [1, 0], "dataRun": ""}
+# "nets": "a,b", "netrun": <run id> = nets of an earlier run for the league's w<name> players (a net that isn't there stops the job).
+# dataArgs = more tools/net-data.js options, e.g. "--oddtown 1 --xonly 1 --qturn 6"
 # dataRun = earlier run ids (comma separated) whose data is added to this run's; games 0 = train only. Free on this public repo; keep runs small.
 name: net
 
@@ -34,7 +36,7 @@ jobs:
             const per = Math.ceil(games / jobs), parts = [];
             for (let a = 0, i = 0; a < games; a += per, i++) parts.push({ i, from: a, to: Math.min(games, a + per) });
             const cfg = { seed: String(parseInt(c.seed, 10) || 7001), xfrac: String(c.xfrac ?? 0.1), p3: String(c.p3 ?? 0.3), epochs: String(c.epochs || 8),
-              dataRun: String(c.dataRun || ""), extra: String(c.trainArgs || ""), league: String(c.league || ""), ps: String(c.ps ?? 0.045), pme: String(c.pme ?? 0.5), vps: String(c.vps ?? 0), open: String(c.open ?? 0), setup: String(c.setup ?? 0), one: String(c.one ?? 0), rival: String(c.rival || ""), then: c.then || [] };
+              dataRun: String(c.dataRun || ""), extra: String(c.trainArgs || ""), league: String(c.league || ""), ps: String(c.ps ?? 0.045), pme: String(c.pme ?? 0.5), vps: String(c.vps ?? 0), open: String(c.open ?? 0), setup: String(c.setup ?? 0), one: String(c.one ?? 0), rival: String(c.rival || ""), nets: String(c.nets || ""), netrun: String(c.netrun || ""), big: String(c.big ?? 0), p5: String(c.p5 ?? 0.5), data: String(c.dataArgs || ""), then: c.then || [] };
             // phase 3: "variants": [{"name": "a", "args": "--qmix 0.3"}] (derived inputs on); else one per "derived" value
             const train = c.variants ? c.variants.map(v => ({ derived: 1, name: String(v.name), args: String(v.args || "") }))
               : (c.derived || [1, 0]).map(d => ({ derived: d, name: "d" + d, args: "" }));
@@ -58,6 +60,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Nets the league plays with, from an earlier training run
+        if: fromJSON(needs.plan.outputs.cfg).nets != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETS: ${{ fromJSON(needs.plan.outputs.cfg).nets }}
+          NETRUN: ${{ fromJSON(needs.plan.outputs.cfg).netrun }}
+        run: |
+          mkdir -p nets
+          for n in $(echo "$NETS" | tr ',' ' '); do gh run download "$NETRUN" -R "$GITHUB_REPOSITORY" -n "net-$n" -D "dl/$n"; cp "dl/$n/net-$n-w.js" "nets/$n-w.js"; done
+          ls -la nets
       - name: Play games ${{ matrix.part.from }} to ${{ matrix.part.to }}
         env:
           SEED: ${{ fromJSON(needs.plan.outputs.cfg).seed }}
@@ -71,12 +83,15 @@ jobs:
           SETUP: ${{ fromJSON(needs.plan.outputs.cfg).setup }}
           ONE: ${{ fromJSON(needs.plan.outputs.cfg).one }}
           RIVAL: ${{ fromJSON(needs.plan.outputs.cfg).rival }}
+          BIG: ${{ fromJSON(needs.plan.outputs.cfg).big }}
+          P5: ${{ fromJSON(needs.plan.outputs.cfg).p5 }}
+          DATA: ${{ fromJSON(needs.plan.outputs.cfg).data }}
         run: |
           P=$(nproc); A=${{ matrix.part.from }}; B=${{ matrix.part.to }}; S=$(( (B - A + P - 1) / P ))
           mkdir -p out
           for k in $(seq 0 $((P - 1))); do
             F=$((A + k * S)); T=$((F + S)); [ $T -gt $B ] && T=$B; [ $F -ge $T ] && continue
-            node tools/net-data.js --from $F --to $T --seed "$SEED" --xfrac "$XFRAC" --p3 "$P3" --ps "$PS" --pme "$PME" --vps "$VPS" --open "$OPEN" --setup "$SETUP" --one "$ONE" ${LEAGUE:+--league "$LEAGUE"} ${RIVAL:+--rival "$RIVAL"} --out out/d-${{ matrix.part.i }}-$k.bin > out/log-$k.txt &
+            node tools/net-data.js --from $F --to $T --seed "$SEED" --xfrac "$XFRAC" --p3 "$P3" --ps "$PS" --pme "$PME" --vps "$VPS" --open "$OPEN" --setup "$SETUP" --one "$ONE" --big "$BIG" --p5 "$P5" $DATA ${LEAGUE:+--league "$LEAGUE"} ${RIVAL:+--rival "$RIVAL"} --out out/d-${{ matrix.part.i }}-$k.bin > out/log-$k.txt &
           done
           wait
           tail -n 1 out/log-*.txt | cut -c1-400
@@ -116,6 +131,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: for id in $(echo "${{ fromJSON(needs.plan.outputs.cfg).dataRun }}" | tr ',' ' '); do gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'netdata-*' -D "data/run-$id"; done
+      - name: The same nets for --init nets/<name>-w.js
+        if: fromJSON(needs.plan.outputs.cfg).nets != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETS: ${{ fromJSON(needs.plan.outputs.cfg).nets }}
+          NETRUN: ${{ fromJSON(needs.plan.outputs.cfg).netrun }}
+        run: |
+          mkdir -p nets
+          for n in $(echo "$NETS" | tr ',' ' '); do gh run download "$NETRUN" -R "$GITHUB_REPOSITORY" -n "net-$n" -D "dl/$n"; cp "dl/$n/net-$n-w.js" "nets/$n-w.js"; done
       - name: Train ${{ matrix.t.name }} (derived inputs = ${{ matrix.t.derived }})
         run: |
           du -sh data; nproc; free -g

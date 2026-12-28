@@ -28,7 +28,7 @@
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
 
-  function make(E, AI, AD, VERSION, NET, NETW) {
+  function make(E, AI, AD, VERSION, NET, NETW, NETBIG) { // NETBIG = the weights for 5-6 players (left out: those tables play v3's search, as up to v4.2)
     const H = AI._x, X = H.X;
     const { COST, sum, canPay } = E;
     // v1: budget 16 = the smallest that passed every phase-1 gate. v2 (value net): budget 8. v3.2: budget 32 (beat b8 with the v3.1 net, docs/ai-strength.md 4e)
@@ -40,7 +40,8 @@
     // MEANW: weight of the average opponent beside the best one in a line's score (0 = best opponent only).
     // v4.0's look-ahead: ROLL (real dice), ROLLGO, ROLLROB, ROLLDEV, ROLLDISC, SH, TRROLL: see EXP. Tables the net doesn't cover play by EXP.v3.
     const Q0 = { ROLL: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, ROLLDISC: 1, SH: 1, TRROLL: 1, TOP: 12, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
-      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1, OPENNET: 1, OPENPART: 0, // OPENNET: setup by the opening net, if the weights file carries one (W.open)
+      BIGNET: 1, ROLLBUILD: 1, // 5-6 players: their own net; the extra build phase judged by the look-ahead
+      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1, OPENNET: 1, OPENPART: 0, OPENFIN: 0, // OPENNET: setup by the opening net, if the weights file carries one (W.open)
       NETTRADE: 1, TMIN: 0.002, TLEAD: 1.5, TOFFER: 0.004, TOPT: 6 }; // phase 4 trading brain (switch nettrade): min gain, leader factor, min offer score, offers judged // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
@@ -53,7 +54,10 @@
       // look-ahead; dev = card plays compared with builds by the look-ahead (not Hard's rules); kn = knight before the roll or not, the same way
       rg: { ROLL: 1, NET: 1, ROLLGO: 1 }, t8: { TOP: 8 }, t12: { TOP: 12 }, r2: { ROUNDS: 2 }, rob: { ROLLROB: 1 }, dev: { ROLLDEV: 1 }, kn: { ROLLKN: 1 },
       // v3 = the search every v3.x played with (KEPT in js/bench.js uses it, with V3_BUDGET lines): must restore each default v4 changes
-      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, OPENNET: 0, NET: 0.5, TOP: 5 }, noopen: { OPENNET: 0 }, opentown: { OPENPART: 1 }, openroad: { OPENPART: 2 }, openfirst: { OPENPART: 3 }, // the opening net for towns only / roads only / the first town only
+      v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, OPENNET: 0, NET: 0.5, TOP: 5, BIGNET: 0, ROLLBUILD: 0 },
+      nobig: { BIGNET: 0 }, oldbuild: { ROLLBUILD: 0 }, // 5-6 players without their net = Expert up to v4.2 there; their build phase by the old formula
+      fin: { OPENFIN: 1 }, // the first town: the opening net's best 4, each with everybody's setup finished by the opening net, judged by the value net
+      noopen: { OPENNET: 0 }, opentown: { OPENPART: 1 }, openroad: { OPENPART: 2 }, openfirst: { OPENPART: 3 }, // the opening net for towns only / roads only / the first town only
       // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
       // (slower, truer); tr = trades judged by the look-ahead
       sh: { SH: 1 }, ph: { POLICY: 'hard' }, tr: { TRROLL: 1 },
@@ -302,16 +306,26 @@
       }
     }
     // ---- value net (phase 2): my win chance from the net, as Hard-score-sized units (NETK per 100%)
-    let netW = null, openW = false, wName = '', oName = '', lastCh = null, qSink = null, probe = null; // probe: experiments only (tools/v4)
+    let netW = null, openW = false, bigW = null, bigOpen = false, wName = '', oName = '', lastCh = null, qSink = null, probe = null; // probe: experiments only (tools/v4)
     const netOther = {}; // Node only: other weights by name (knob w<name>, file nets/<name>-w.js), for arena and training leagues
     function namedNet(name) {
-      if (!(name in netOther)) { try { netOther[name] = NET.loadW(require(require('path').join(__dirname, '..', 'nets', name + '-w.js'))); } catch (e) { netOther[name] = false; } }
+      if (!node) return false;
+      if (!(name in netOther)) { // a missing or broken file stops the run: playing on with another net would make an arena result a lie
+        try { netOther[name] = NET.loadW(require(require('path').join(__dirname, '..', 'nets', name + '-w.js'))); } catch (e) { throw new Error(`Expert: net "${name}" (nets/${name}-w.js) can't be loaded: ${e.message}`); }
+      }
       return netOther[name];
     }
+    const isBig = st => !!(st.rules && st.rules.big);
     // the opening net, if there is one for this table: the knob's (Node only), else the one inside the shipped weights file
-    function openModel(st) { const M = NET && (oName ? namedNet(oName) : Q.OPENNET && Q.NET > 0 && ownNet() && openW); return M && NET.covers(st, M) ? M : null; }
-    function netModel() {
-      return wName ? namedNet(wName) : ownNet();
+    function openModel(st) { const M = NET && (oName ? namedNet(oName) : Q.OPENNET && Q.NET > 0 && (isBig(st) ? Q.BIGNET && bigNet() && bigOpen : ownNet() && openW)); return M && NET.covers(st, M) ? M : null; }
+    function netModel(st) { // the value net for this table
+      return wName ? namedNet(wName) : isBig(st) ? Q.BIGNET && bigNet() : ownNet();
+    }
+    function bigNet() { // the 5-6 player net; the page loads its file only when such a table needs it, so "not there" is asked again
+      if (bigW) return bigW;
+      const f = NETBIG && NETBIG(); if (!f) return false;
+      bigW = NET.loadW(f); bigOpen = f.open ? NET.loadW(f.open) : false;
+      return bigW;
     }
     function openPart(st, me) { // which setup picks the opening net makes (OPENPART: 0 all, 1 towns, 2 roads, 3 the first town)
       const town = st.sub === 'settle';
@@ -322,10 +336,10 @@
       try { const f = NETW(); netW = f ? NET.loadW(f) : false; openW = f && f.open ? NET.loadW(f.open) : false; } catch (e) { netW = openW = false; }
       return netW;
     }
-    const useNet = s => { const M = Q.NET > 0 && NET && netModel(); return M && NET.covers(s, M) && M; };
+    const useNet = s => { const M = Q.NET > 0 && NET && netModel(s); return M && NET.covers(s, M) && M; };
     const oneHot = (n, k) => { const a = new Float64Array(n); a[k] = 1; return a; };
     let rec = null; // the last net input, overwritten by the next one
-    function chances(s, me, est, turnSeat, look) { rec = NET.encode(s, me, est, turnSeat, look, rec); return NET.forward(rec, netModel()); }
+    function chances(s, me, est, turnSeat, look) { rec = NET.encode(s, me, est, turnSeat, look, rec); return NET.forward(rec, netModel(s)); }
     const allKnown = s => s.players.map(P => ({ k: P.res, u: 0 }));
     function netValue(s, me, turnSeat, look) { // s = a sampled world after my line: opponents' hands are the sampled ones (as card-count estimates)
       const est = s.players.map(P => ({ k: Array.isArray(P.res) ? P.res : [0, 0, 0, 0, 0], u: Array.isArray(P.res) ? 0 : P.res }));
@@ -369,11 +383,20 @@
       }
       return out;
     }
+    // 5-6 players: after each turn every other seat may build once more (phase 'build', no trades or cards), in turn order
+    const canGoOn = (s, q) => s.phase === 'main' || (s.phase === 'build' && s.build.queue[0] === q);
+    function buildPhase(s, w) {
+      for (let guard = 0; s.phase === 'build' && guard < 12; guard++) {
+        const q = s.build.queue[0];
+        fastBuild(s, q, w);
+        if (s.phase === 'build' && s.build.queue[0] === q && !tryApply(s, q, { t: 'end' })) return;
+      }
+    }
     function hardBuild(s, q, w) { // Hard's builds (its evaluation of every affordable build + its bank trades), no offers
-      for (let guard = 0; guard < 5 && s.phase === 'main'; guard++) {
+      for (let guard = 0; guard < 5 && canGoOn(s, q); guard++) {
         const dOpp = H.distFrom(s, o => o !== q);
         let best = null, bs = H.evalX(s, q, w, { endTurn: true, dOpp }) + X.EPS;
-        for (const pl of H.hardCandidates(s, q, false)) { const v = H.scorePlan(s, q, w, pl, dOpp); if (v > bs) { bs = v; best = pl; } }
+        for (const pl of H.hardCandidates(s, q, s.phase === 'build')) { const v = H.scorePlan(s, q, w, pl, dOpp); if (v > bs) { bs = v; best = pl; } }
         if (!best) return;
         for (const t of best.tr) if (!tryApply(s, q, t)) return;
         if (!tryApply(s, q, best.a)) return;
@@ -381,14 +404,14 @@
     }
     function fastBuild(s, q, w) { // builds by a fast rule: city, town, a road to a corner two or less away, card; bank trades for points only
       if (Q.POLICY === 'hard') return hardBuild(s, q, w);
-      const P = s.players[q];
-      for (let guard = 0; guard < 6 && s.phase === 'main'; guard++) {
+      const P = s.players[q], trades = s.phase === 'build' ? () => null : H.tradesFor;
+      for (let guard = 0; guard < 6 && canGoOn(s, q); guard++) {
         let a = null, tr = null;
-        if (E.citiesLeft(s, q) && (tr = canPay(P.res, COST.city) ? [] : H.tradesFor(s, q, COST.city))) { let bs = -1; for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] === q && s.vLevel[v] === 1) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; a = { t: 'city', v }; } } }
+        if (E.citiesLeft(s, q) && (tr = canPay(P.res, COST.city) ? [] : trades(s, q, COST.city))) { let bs = -1; for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] === q && s.vLevel[v] === 1) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; a = { t: 'city', v }; } } }
         let spots = null;
         if (!a && E.settlesLeft(s, q)) {
           spots = E.legalSettles(s, q);
-          if (spots.length && (tr = canPay(P.res, COST.settle) ? [] : H.tradesFor(s, q, COST.settle))) { let bs = -1; for (const v of spots) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; a = { t: 'settle', v }; } } }
+          if (spots.length && (tr = canPay(P.res, COST.settle) ? [] : trades(s, q, COST.settle))) { let bs = -1; for (const v of spots) { const x = H.spotProd(s, v, w); if (x > bs) { bs = x; a = { t: 'settle', v }; } } }
           if (!a && !spots.length && canPay(P.res, COST.road)) { const e = roadTo(s, q, w); if (e >= 0) { a = { t: 'road', e }; tr = []; } }
         }
         if (!a && canPay(P.res, COST.dev) && s.deck.length) { a = { t: 'buy' }; tr = []; }
@@ -424,24 +447,25 @@
       if (s.phase === 'robber') tryApply(s, q, H.hardRobber(s, q));
       if (s.phase === 'main') fastBuild(s, q, w);
       if (s.phase === 'main') tryApply(s, q, { t: 'end' });
+      if (s.phase === 'build') buildPhase(s, w);
       return s.phase === 'roll';
     }
     // one line: { p: my win chance at my next roll (ROUNDS 2: the one after), h: Hard's score there }.
     // pl.a: a build, 'end', a card play, a robber move, or 'roll' (= roll without a knight first)
     function playRound(world, me, w, pl, dice) {
       let s = cloneW(world);
-      const n = s.players.length, a = pl.a, roll = a.t === 'roll', trade = a.t === 'swap' || a.t === 'keep';
+      const n = s.players.length, a = pl.a, roll = a.t === 'roll', trade = a.t === 'swap' || a.t === 'keep', extra = s.phase === 'build'; // extra: my build after someone else's turn (5-6 players)
       if (trade) { // a.q gives a.give to a.p for a.get (or nobody does); then the turn goes on
         s.phase = 'main'; s.offer = null;
         if (a.t === 'swap') { const A = s.players[a.q].res, C = s.players[a.p].res; if (!canPay(A, a.give) || !canPay(C, a.get)) return null; for (let r = 0; r < 5; r++) { A[r] += a.get[r] - a.give[r]; C[r] += a.give[r] - a.get[r]; } }
       }
       for (const t of pl.tr) { s = tryApply(s, me, t); if (!s) return null; }
-      if (a.t !== 'end' && !roll && !trade) { s = tryApply(s, me, a); if (!s) return null; }
+      if ((a.t !== 'end' || extra) && !roll && !trade) { s = tryApply(s, me, a); if (!s) return null; }
       if (s.phase === 'discard' || s.turn !== me) finishTurn(s, s.turn, w); // I discarded: the player who rolled the 7 goes on
       if (s.phase === 'robber') tryApply(s, me, H.hardRobber(s, me));
       for (let guard = 0; s.phase === 'roads' && guard < 3; guard++) tryApply(s, me, H.hardRoads(s, me));
-      if (s.phase === 'main') { if (Q.ROLLGO && a.t !== 'end') fastBuild(s, me, w); if (s.phase === 'main') tryApply(s, me, { t: 'end' }); }
-      else if (s.phase === 'roll' && s.turn === me) fastTurn(s, me, w, dice[0], true); // a move before my own roll
+      if (s.phase === 'main') { if (Q.ROLLGO && a.t !== 'end') fastBuild(s, me, w); if (s.phase === 'main') tryApply(s, me, { t: 'end' }); if (s.phase === 'build') buildPhase(s, w); }
+      else if (s.phase === 'roll' && s.turn === me && !extra) fastTurn(s, me, w, dice[0], true); // a move before my own roll
       const rounds = Q.ROUNDS == null ? 1 : Q.ROUNDS;
       if (rounds) for (let j = 1, seen = 0; s.phase === 'roll'; j++) { if (s.turn === me && ++seen >= rounds) break; if (!fastTurn(s, s.turn, w, dice[j])) break; }
       if (s.phase === 'over') return s.winner === me ? { p: 1, h: Q.CLAMP * 2, ch: oneHot(n, 0) } : { p: 0, h: -Q.CLAMP, ch: oneHot(n, (s.winner - me + n) % n) };
@@ -648,7 +672,7 @@
     }
     function mainMove(vw, me, rng, K, B, inBuild, deadline) {
       const w = AI.weights(vw, 'hard'), P = vw.players[me];
-      const look = Q.ROLL && !inBuild && useNet(vw), cards = look && Q.ROLLDEV && !vw.devUsed;
+      const look = Q.ROLL && (!inBuild || Q.ROLLBUILD) && useNet(vw), cards = look && !inBuild && Q.ROLLDEV && !vw.devUsed;
       if (!inBuild && !cards) { const d = devStep(vw, me, w); if (d) return d; }
       const dOpp = H.distFrom(vw, o => o !== me);
       const all = H.hardCandidates(vw, me, inBuild).map(pl => ({ pl, v: H.scorePlan(vw, me, w, pl, dOpp) }));
@@ -690,18 +714,38 @@
       const l = E.setupSpots(vw).map(v => ({ v, s: AI.spotValue(vw, v, w, first ? null : have, 'hard') })).sort((a, b) => b.s - a.s).slice(0, OPENK).map(x => x.v);
       return l.includes(hard.v) ? l : l.concat(hard.v);
     }
-    function openMove(vw, me, rng, B, M) {
-      const world = sampleWorld(vw, me, B, rng), town = vw.sub === 'settle';
-      const hard = H.hardSetup(vw, me);
+    function openForms(s, me, turn, M) { // the net's chance for me, mean over all forms of the board
+      const x = NET.encode(s, me, allKnown(s), turn), forms = NET.symmetries(x.tRes.length).hex.length; let p = 0; // 12 on the base board, 4 on the big one
+      for (let f = 0; f < forms; f++) p += NET.forward(f ? NET.turned(x, f) : x, M)[0] / forms;
+      return p;
+    }
+    function openPick(vw, world, me, M) { // { best, sc: every pick's chance }
+      const hard = H.hardSetup(vw, me), town = vw.sub === 'settle';
       const acts = town ? openSpots(vw, me, hard).map(v => ({ t: 'settle', v })) : E.geo(vw).V[vw.lastV].edges.filter(e => vw.eOwner[e] < 0).map(e => ({ t: 'road', e }));
-      let best = hard, bv = -1;
+      let best = hard, bv = -1; const sc = [];
       for (const a of acts) {
         const s = tryApply(cloneW(world), me, a); if (!s) continue;
-        const x = NET.encode(s, me, allKnown(s), me); let p = 0;
-        for (let f = 0; f < 12; f++) p += NET.forward(f ? NET.turned(x, f) : x, M)[0] / 12;
+        const p = openForms(s, me, me, M);
         if (p > bv) { bv = p; best = a; }
+        sc.push({ v: p, c: { a } });
       }
-      return best;
+      return { best, sc };
+    }
+    const FINK = 4;
+    function openMove(vw, me, rng, B, M) {
+      const world = sampleWorld(vw, me, B, rng), r = openPick(vw, world, me, M), V = Q.OPENFIN && vw.sub === 'settle' && !vw.vOwner.includes(me) && useNet(vw);
+      if (V && r.sc.length > 1) {
+        let bv = -1;
+        for (const x of r.sc.slice().sort((a, b) => b.v - a.v).slice(0, FINK)) {
+          let s = tryApply(cloneW(world), me, x.c.a);
+          for (let g = 0; s && s.phase === 'setup' && g < 40; g++) { const q = E.actors(s)[0]; s = tryApply(s, q, openPick(s, s, q, M).best); }
+          if (!s || s.phase !== 'roll') continue;
+          x.end = openForms(s, me, s.turn, V);
+          if (x.end > bv) { bv = x.end; r.best = x.c.a; }
+        }
+      }
+      if (probe) probe({ open: true, sc: r.sc });
+      return r.best;
     }
     function setupChance(s, me) { // play the rest of the setup by Hard's rule, then the net's chance for me at the first roll
       for (let guard = 0; s && s.phase === 'setup' && guard < 40; guard++) { const p = E.actors(s)[0]; s = tryApply(s, p, H.hardSetup(s, p)); }
@@ -952,8 +996,9 @@
       if (T) observeLog(T, vw.log || [], vw.players.map(cntOf), me);
       const deadline = cutoff = ctx.deadline || 0;
       wName = K.w || ''; oName = K.o || ''; qSink = typeof ctx.qOut === 'function' ? ctx.qOut : null;
-      // no net for this table (5-6 players, other point goals, ...) or net switched off: v3's search and budget, as before v4
-      if (!(K.exp || []).includes('v3') && ((K.exp || []).includes('nonet') || !(NET && netModel() && NET.covers(vw, netModel())))) {
+      // no net for this table (other point goals, 5-6 players without their net, ...) or net switched off: v3's search and budget, as before v4
+      const X0 = K.exp || [], off = X0.includes('nonet') || (isBig(vw) && X0.includes('nobig'));
+      if (!X0.includes('v3') && (off || !(NET && netModel(vw) && NET.covers(vw, netModel(vw))))) {
         const k = typeof ctx.knobs === 'string' ? parseKnobs(ctx.knobs) : ctx.knobs || {};
         K = knobs(Object.assign({}, k, { exp: ['v3'].concat(k.exp || []) }));
       }
@@ -990,7 +1035,7 @@
     }
 
     return { VERSION, DEFAULT, STYLES, choose, decide, observe, withKnobs, knobs, parseKnobs, tag: k => tag(k), seatView: AD.seatView,
-      _t: { newTracker, observeLog, beliefs, sampleWorld, track, searchRound, search, playLine, knobs, withStyle, setProbe: f => { probe = f; } } };
+      _t: { newTracker, observeLog, beliefs, sampleWorld, track, searchRound, search, playRound, playLine, knobs, withStyle, setProbe: f => { probe = f; } } };
   }
 
   // v3.0 = v2's search with a net retrained on self-play league games (winner + the search's own values) and the
@@ -1017,8 +1062,15 @@
   const VERSION = 'v4.2';
   // the value net (js/expert-net.js) and its weights (js/expert-net-w.js) are optional: without them Expert plays v1's score
   const netW = () => (node ? require('./expert-net-w.js') : root.CatanExpertNetW);
-  const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW)
-    : make(root.CatanEngine, root.CatanAI, root.CatanGame, VERSION, root.CatanExpertNet, netW);
+  // the 5-6 player weights (js/expert-net-big-w.js): Node takes the file if it exists, the worker loads it when such a table comes up
+  let bigFile; // undefined = not looked yet
+  const netBig = () => {
+    if (!node) return root.CatanExpertNetBigW;
+    if (bigFile === undefined) { const f = require('path').join(__dirname, 'expert-net-big-w.js'); bigFile = require('fs').existsSync(f) ? require(f) : null; }
+    return bigFile;
+  };
+  const api = node ? make(require('./engine.js'), require('./ai.js'), require('./adapter.js'), VERSION, require('./expert-net.js'), netW, netBig)
+    : make(root.CatanEngine, root.CatanAI, root.CatanGame, VERSION, root.CatanExpertNet, netW, netBig);
   api.make = make;
   if (node) module.exports = api; else root.CatanExpert = api;
 })(typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : globalThis);
