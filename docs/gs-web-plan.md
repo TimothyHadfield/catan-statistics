@@ -172,6 +172,30 @@ interval by board above **25.5%**. A miss closes step 3a. If a 40-call variant i
 
 Plain GS gets 25%. None is above it for sure; the one that changes least did best. As planned, `s40far/c30` plays the bar.
 
+**The bar: missed** (run 52381896576, seed 1220, 4,000 games, 0 errors): **26.05%, 95% interval by board 24.8 to 27.3%**; needed a lower
+end above 25.5%. **Step 3a is closed.** No retuning, and by the plan no 2,000 games against the Expert. A small gain of up to about
+2 points is not ruled out; it isn't shown either.
+
+**Why it doesn't help more.** The value output tells who is winning, not which of two good moves is better:
+- `s40far/c30` changed 2.0 moves a game (7,901 in 4,000 games). By its own judgement each was worth 5.6 points (measured on seed
+  1891), about 3.3 after correcting for how sure of itself it is off turn: some 6 points of wins a game. The games gave +1.05
+  (-0.2 to +2.3). So most of the judged gain wasn't there. Picking the best of several noisy numbers picks the luckiest error.
+- The variant that trusted the value more (`c15`, 3.2 changes a game) was not better: 23.4% on the practice boards.
+- 10 or 40 calls: no difference shown (24.1 and 23.4%, difference -0.7, -3.4 to 2.0). More sampled dice and cards average out luck in
+  the game, not the net's own error, which is the same in every sample. That last part is reasoned, not measured.
+
+**Playable budget:** 10 calls (p95 350 ms at quarter speed). 40 calls is over the 1 s limit (1,248 ms), so it couldn't have shipped as is.
+
+**As a teacher for training (3b):**
+- The changed moves of this search: no. They aren't shown to win more, so a net trained on them would mostly learn the noise.
+- The value output as a judge of positions (a starting point for the critic in 3b): usable, once its overconfidence is corrected and
+  it is trained further on real results. GS's own moves as examples: unaffected by this result.
+- A search that could teach would have to compare moves by whole games played to the end from the same position, on runners, at far
+  more than 40 calls a move. Not tried; what it would gain is unknown.
+
+**Not verified:** `s40far/c30` wasn't timed on its own (same budget as `c15`); play against people or the Expert; our harbour spots with
+search; judging with the views of the other three seats, or at the seat's own next turn, was not tried.
+
 ## What shipping would still need
 - Tim's yes: the Expert would then be somebody else's network (Good Start Labs, Apache-2.0), with credit and licence texts for it
   and for fastCatan (MIT) on the site, and the 5.9 MB weights in our repo.
