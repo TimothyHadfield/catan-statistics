@@ -1,3 +1,4 @@
 { "parts": [
-  { "kind": "games", "name": "web-vs-original", "table": "tools/gs-web/player.js:expert:int8,gs:online*3", "games": 4000, "seed": 1210, "parts": 4 }
+  { "kind": "games", "name": "harbours-theirs", "table": "tools/gs-web/player.js:expert:int8,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2, "ports": "theirs" },
+  { "kind": "games", "name": "harbours-ours", "table": "tools/gs-web/player.js:expert:int8,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2, "ports": "ours" }
 ] }
