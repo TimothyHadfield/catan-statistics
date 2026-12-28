@@ -1,6 +1,7 @@
 // Plays our computers against Good Settler, on a GitHub Actions runner (docs/outside-match-plan.md, .github/workflows/match.yml).
 //   node tools/match/match.js --table "js/expert.js:expert:b180,gs:online*3" --games 2000 --seed 1200 [--range 0 500] [--procs 4]
-//        [--ports theirs|ours] [--trades on|off] [--deck fair|native] [--break card|robber|road|point|dev|legal] --json out.json
+//        [--target k] [--ports theirs|ours|built] [--trades on|off] [--deck fair|native] [--break card|robber|road|point|dev|legal] --json out.json
+// mix:expert:<parts> = Expert with those parts (none, or open+trade+rob+main) decided by gs:online; mix:gs:<parts> the other way round.
 // A table entry is `file:level[:knobs]` as in tests/arena.js, or gs:raw, gs:online, gs:random, or ctn:ab2, ctn:ab3p, ctn:f, ctn:random
 // (Catanatron, always on our harbour spots; `--engine ctn` mirrors a table without it); `*k` repeats it. Entry 0 is the one
 // measured. Boards, dice seeds and seat turns are numbered as in tests/arena.js, so games compare one by one.
@@ -18,7 +19,7 @@ function parse(argv) {
     const a = argv[i], v = () => argv[++i];
     if (a === '--table') o.table = v(); else if (a === '--games') o.games = +v(); else if (a === '--seed') o.seed = +v(); else if (a === '--range') o.range = [+v(), +v()];
     else if (a === '--procs') o.procs = +v(); else if (a === '--ports') o.ports = v(); else if (a === '--trades') o.trades = v() !== 'off'; else if (a === '--deck') o.fair = v() !== 'native';
-    else if (a === '--break') o.break = v() || null; else if (a === '--json') o.json = v(); else if (a === '--child') o.child = true; else if (a === '--merge') o.merge = v(); else if (a === '--md') o.md = v(); else if (a === '--name') o.name = v(); else if (a === '--engine') o.engine = v();
+    else if (a === '--break') o.break = v() || null; else if (a === '--json') o.json = v(); else if (a === '--child') o.child = true; else if (a === '--merge') o.merge = v(); else if (a === '--md') o.md = v(); else if (a === '--name') o.name = v(); else if (a === '--engine') o.engine = v(); else if (a === '--target') o.target = +v();
     else throw new Error('unknown option ' + a);
   }
   if (o.merge) return o;
@@ -27,10 +28,16 @@ function parse(argv) {
   if (o.range[0] % 4 || o.range[1] % 4) throw new Error('whole rotations only');
   if (o.entries.some(e => e.startsWith('ctn:'))) o.engine = 'ctn';
   if (o.engine === 'ctn') { o.ports = 'ours'; if (o.entries.some(e => e.startsWith('gs:'))) throw new Error('one outside engine at a time'); }
-  if (o.ports === 'ours' && o.entries.some(e => /^gs:(raw|online)/.test(e))) throw new Error('Good Settler needs its own harbour spots');
+  if (o.ports === 'ours' && o.entries.some(e => /^(gs:(raw|online)|mix:)/.test(e))) throw new Error('Good Settler needs its own harbour spots');
   return o;
 }
-const seatOfTable = s => (s.startsWith('gs:') ? { gs: s.slice(3), tag: 'good-settler/' + s.slice(3) } : s.startsWith('ctn:') ? { ctn: s.slice(4), tag: 'catanatron/' + s.slice(4) } : spec(s));
+const PARTS = ['open', 'trade', 'rob', 'main'];
+function mixOf(s) {
+  const [, base, list] = s.split(':'), parts = list === 'none' ? [] : list.split('+');
+  if (!['expert', 'gs'].includes(base) || parts.some(p => !PARTS.includes(p))) throw new Error('bad mix ' + s);
+  return Object.assign(spec('js/expert.js:expert:b180'), { mix: { base: base === 'gs' ? 'gs' : 'ai', parts: new Set(parts) }, tag: s });
+}
+const seatOfTable = s => (s.startsWith('mix:') ? mixOf(s) : s.startsWith('gs:') ? { gs: s.slice(3), tag: 'good-settler/' + s.slice(3) } : s.startsWith('ctn:') ? { ctn: s.slice(4), tag: 'catanatron/' + s.slice(4) } : spec(s));
 
 class Server { // gs_server.py or ctn_server.py as question and answer
   constructor(file) {
@@ -58,7 +65,7 @@ async function runRange(o, from, to) {
   const T = o.entries.map(seatOfTable), ctn = o.engine === 'ctn', srv = new Server(ctn ? 'ctn_server.py' : 'gs_server.py'), r = blank(), t0 = Date.now(); r.who[from] = '';
   const hi = await srv.ask({ c: 'hello' }); if (hi.err) throw new Error(hi.err);
   const play = ctn ? require('./ctn-bridge.js').playGame : playGame, link = ctn ? require('./ctn-bridge.js').boardMap(hi) : hi.offsets;
-  if (!ctn) checkMap(hi);
+  if (!ctn) checkMap(hi, o.ports);
   for (let g = from; g < to; g++) {
     const x = await play(o, T, g, srv, link);
     r.who[from] += x.error ? 'x' : x.winEntry;
@@ -70,9 +77,9 @@ async function runRange(o, from, to) {
   }
   r.seconds = (Date.now() - t0) / 1000; srv.stop(); return r;
 }
-function checkMap(hi) {
+function checkMap(hi, ports) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b); // our map must describe their board exactly
-  if (!same(hi.edges, M.edges) || !same(hi.ports, M.PORT_NODES)) throw new Error('board numbering differs from map.js');
+  if (!same(hi.edges, M.edges) || !same(hi.ports, ports === 'built' ? require('./our-ports.js').OURS : M.PORT_NODES)) throw new Error('board numbering differs from map.js');
   const { G } = require('../../js/engine.js');
   hi.hexes.forEach((h, i) => { if (!same(h.map(v => M.v[v]).sort((a, b) => a - b), G.hexVerts[M.h[i]].slice().sort((a, b) => a - b))) throw new Error('tile ' + i + ' differs from map.js'); });
 }

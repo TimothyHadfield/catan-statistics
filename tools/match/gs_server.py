@@ -31,6 +31,9 @@ class Server:
         self.g = Game(0)
         self.fresh = bytes(self.g._state)
         self.seats = {}
+        self.shadow = set()  # seats that share their moves with another player: Good Settler looks at every position all the same
+        self.acted = None  # the seat whose memory already took in the present position
+        self.looks = 0
         self.fair = True
         self.removed = None
         self.bit = False
@@ -89,6 +92,7 @@ class Server:
         self.remask()
         g.observation = self.observation
         self.seats = {int(k): v for k, v in c["seats"].items()}
+        self.shadow, self.acted, self.looks = set(c.get("shadow", [])), None, 0
         self.fair = bool(c["fair"])
         self.rng = np.random.default_rng(int(c["seed"]))
         for m in set(self.seats.values()) - {"random"}:
@@ -113,7 +117,10 @@ class Server:
         keep = mask.copy()
         mask[:] = np.packbits(np.concatenate([legal, np.zeros(320 - len(legal), bool)]), bitorder="little")
         t = time.perf_counter()
+        if self.acted == seat:
+            raise RuntimeError(f"seat {seat} asked twice in one position")
         a = int(self.agent(self.seats[seat]).act(g, seat))
+        self.acted = seat
         us = (time.perf_counter() - t) * 1e6
         mask[:] = keep
         if not legal[a]:
@@ -131,8 +138,20 @@ class Server:
             return n(c) == n(self.g) + 1
         return at(c, "player_resources", want["victim"], want["res"]) == at(self.g, "player_resources", want["victim"], want["res"]) - 1
 
+    def look(self, a):
+        """The seat to move is about to make move `a`, picked by the other player: take the position into its memory first."""
+        seat = self.g.actor
+        if seat in self.shadow and self.acted != seat:
+            agent = self.agent(self.seats[seat])
+            agent.policy(self.g.observation(seat), seat)
+            if agent.rules is not None:
+                agent.rules.observe(self.g, seat, a)
+            self.looks += 1
+        self.acted = None
+
     def step(self, c):
         for a, want in c["m"]:
+            self.look(a)
             if not want:
                 self.g.step(a)
                 continue
@@ -149,6 +168,7 @@ class Server:
         return self.reply()
 
     def patch(self, c):
+        self.acted = None
         for at, data in c["w"]:
             self.g._state[at:at + len(data)] = np.array(data, dtype=np.uint8)
         if c.get("mask", True):

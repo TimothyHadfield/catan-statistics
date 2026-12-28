@@ -29,17 +29,21 @@ function decode(b64, O) { // the mirror's 384 state bytes as plain numbers
   };
 }
 
-// o: { ports: 'ours'|'theirs', trades: bool, fair: bool, break: null|kind, breakAt }
-// T: one entry per seat of the table: { gs: 'raw'|'online'|'random' } or { ai, level }
+// o: { ports: 'ours'|'theirs'|'built' (ours, Good Settler's engine built with them: our-ports.js), trades: bool, fair: bool, break: null|kind, breakAt }
+// T: one entry per seat of the table: { gs: 'raw'|'online'|'random' } or { ai, level } or a mix of both, { ai, level, mix: { base: 'ai'|'gs', parts: Set } }:
+// `base` decides everything but `parts`, which the other one decides: open (setup), trade (offers, answers, partner), rob (tile, victim, discards),
+// main (the rest: roll, builds, cards, bank, end). Both keep their notes through every move, also the ones the other one picks.
 async function playGame(o, T, g, srv, offsets) {
   const n = NPLAYERS, rot = g % n, seed = (o.seed * 100003 + Math.floor(g / n)) >>> 0 || 1; // same numbering as tests/arena.js
   const entryAt = Array.from({ length: n }, (_, s) => (s - rot + n) % n), seatOf = j => (j + rot) % n;
-  const who = s => T[entryAt[s]], isGS = s => !!who(s).gs, anyGS = T.some(t => t.gs);
+  const who = s => T[entryAt[s]], anyGS = T.some(t => t.gs || t.mix);
+  const brain = (s, part) => { const w = who(s); return w.mix ? (w.mix.parts.has(part) ? (w.mix.base === 'gs' ? 'ai' : 'gs') : w.mix.base) : w.gs ? 'gs' : 'ai'; }, isGS = (s, part) => brain(s, part) === 'gs';
   let st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: who(i).level || 'hard' })), Object.assign({}, o.rules || {}), seed);
   if (o.ports === 'theirs') st.ports = st.ports.map((p, i) => ({ e: M.ports[i], type: p.type }));
   const rngs = Array.from({ length: n }, (_, i) => mulberry(seed * 31 + i * 7919 + 5)), memory = new Map();
   const ctx = Array.from({ length: n }, (_, i) => ({ target: seatOf(0), entry: entryAt[i], seats: entryAt.slice(), memory }));
-  const watchers = [0, 1, 2, 3].filter(i => !isGS(i) && typeof who(i).ai.observe === 'function');
+  if (o.target) ctx.forEach(c => { c.target = seatOf(o.target); });
+  const watchers = [0, 1, 2, 3].filter(i => who(i).ai && typeof who(i).ai.observe === 'function');
   const count = {}, entry = Array.from({ length: n }, () => ({ ms: 0, dec: 0, slow: 0, bite: 0, compose: 0 }));
   let m = null, checks = 0, planted = false, roadsMoved = false, moves = 0, trail = [];
 
@@ -56,8 +60,8 @@ async function playGame(o, T, g, srv, offsets) {
     for (const i of watchers) who(i).ai.observe(st, i, ctx[i]);
     if (++moves > 60000) bad('stuck');
   }
-  function choose(p) {
-    const e = entry[entryAt[p]], t0 = process.hrtime.bigint(), a = who(p).ai.choose(st, p, rngs[p], ctx[p]), d = Number(process.hrtime.bigint() - t0) / 1e6;
+  function choose(p, view) { // view: a changed copy of the state to decide from
+    const e = entry[entryAt[p]], t0 = process.hrtime.bigint(), a = who(p).ai.choose(view || st, p, rngs[p], ctx[p]), d = Number(process.hrtime.bigint() - t0) / 1e6;
     e.ms += d; e.dec++; if (d > e.slow) e.slow = d; return a;
   }
   async function actGS(p, deny) {
@@ -131,7 +135,7 @@ async function playGame(o, T, g, srv, offsets) {
     if (st.phase !== 'setup' && !over) eq('dev card used', !!st.devUsed, !!m.devUsed);
     // harbours
     const ports = all.map(p => { let b = 0; for (const t of E.portsOf(st, p)) b |= 1 << PT[t]; return b; });
-    if (o.ports === 'theirs') eq('harbours', ports, m.ports); else if (String(ports) !== String(m.ports)) w.push(put('player_ports', 0, ports));
+    if (o.ports !== 'ours') eq('harbours', ports, m.ports); else if (String(ports) !== String(m.ports)) w.push(put('player_ports', 0, ports));
     // longest road: their count skips a road that runs into a town already there; ties are settled differently
     const len = st.roadLen, title = st.longest.p < 0 ? NOBODY : st.longest.p, shown = m.longest;
     let lenOff = false;
@@ -195,8 +199,8 @@ async function playGame(o, T, g, srv, offsets) {
     await step(list); return sync({ t: 'robber' });
   }
 
-  async function offer(p, give, get) { // cards in our order; Good Settler's own draft is already built up in the mirror
-    const mine = isGS(p), can = [0, 1, 2, 3].map(q => q !== p && E.canPay(st.players[q].res, get));
+  async function offer(p, give, get, mine) { // cards in our order; mine: Good Settler's own draft, already built up in the mirror
+    const can = [0, 1, 2, 3].map(q => q !== p && E.canPay(st.players[q].res, get));
     if (mine && st.offers >= 3) { st.offers = 2; bump(count, 'capLifted'); }
     const open = mine || st.players.some((Q, q) => q !== p && sum(Q.res) >= sum(get));
     apply(p, { t: 'offer', give, get });
@@ -209,7 +213,7 @@ async function playGame(o, T, g, srv, offsets) {
     if (!anyGS) while (st.phase === 'trade' && st.offer.stage === 'ask') answer(E.actors(st)[0]); // arena order
     for (let i = 1; i < n; i++) {
       const q = (p + i) % n;
-      if (isGS(q)) {
+      if (isGS(q, 'trade')) {
         const a = await actGS(q); yes[q] = a === A.yes;
         if (can[q]) apply(q, { t: 'answer', yes: yes[q] }); else if (yes[q]) bad('accepted without the cards');
       } else if (anyGS && can[q]) answer(q);
@@ -231,7 +235,7 @@ async function playGame(o, T, g, srv, offsets) {
       return sync({ t: 'discard' });
     }
     for (const q of order) {
-      if (isGS(q)) {
+      if (isGS(q, 'rob')) {
         const cards = [0, 0, 0, 0, 0];
         for (let k = st.discard[q]; k > 0; k--) { const a = await actGS(q); cards[RT[a - A.discard]]++; await step([[a, null]]); }
         apply(q, { t: 'discard', cards });
@@ -270,10 +274,20 @@ async function playGame(o, T, g, srv, offsets) {
     if (!o.trades) d.push(...TRADES); else for (let r = 0; r < 5; r++) { if (m.give[r]) d.push(A.want + r); if (m.want[r]) d.push(A.give + r); }
     return d.filter(a => m.mask.includes(a));
   }
-  async function moveGS(p) {
-    const a = await actGS(p, denied(p));
+  const isTrade = a => (a >= A.give && a <= A.open) || a === A.cancel;
+  async function move(p) {
+    const part = st.phase === 'setup' ? 'open' : st.phase === 'robber' ? 'rob' : 'main', b = brain(p, part), t = st.phase === 'main' && o.trades ? brain(p, 'trade') : b;
+    if (b === t) return b === 'gs' ? playGS(p, await actGS(p, denied(p))) : plain(p, choose(p));
+    if (t === 'gs') { // its next move is asked for: if that is part of an offer it happens, else Expert moves, with its own offers used up
+      const a = await actGS(p, denied(p)); if (isTrade(a)) return playGS(p, a);
+      const x = choose(p, Object.assign({}, st, { offers: 3 })); if (x.t === 'offer') bad('offer from the wrong half'); return plain(p, x);
+    }
+    const x = choose(p); if (x.t === 'offer') return plain(p, x);
+    return playGS(p, await actGS(p, denied(p).concat(TRADES.filter(a => m.mask.includes(a)))));
+  }
+  async function playGS(p, a) {
     if ((a >= A.give && a < A.open) || a === A.cancel) { entry[entryAt[p]].compose++; await step([[a, null]]); return sync({ t: 'compose' }); }
-    if (a === A.open) return offer(p, RT.map(r => m.give[r]), RT.map(r => m.want[r]));
+    if (a === A.open) return offer(p, RT.map(r => m.give[r]), RT.map(r => m.want[r]), true);
     if (a >= A.robber && a < A.steal) {
       const h = M.h[a - A.robber], v = E.victims(st, p, h);
       if (v.length < 2) return robber(p, h, v.length ? v[0] : -1);
@@ -294,13 +308,13 @@ async function playGame(o, T, g, srv, offsets) {
   // ---- the game
   let error = null;
   try {
-    const seats = {}; for (let s = 0; s < n; s++) if (isGS(s)) seats[s] = who(s).gs;
-    await ask({ c: 'new', seed, res: M.h.map(h => (st.hexRes[h] < 0 ? 5 : RT[st.hexRes[h]])), num: M.h.map(h => st.hexNum[h] || 0), ports: st.ports.map(p => PT[p.type]), start: st.order[0], seats, fair: o.fair });
+    const seats = {}; for (let s = 0; s < n; s++) if (who(s).gs) seats[s] = who(s).gs; else if (who(s).mix) seats[s] = 'online';
+    await ask({ c: 'new', seed, res: M.h.map(h => (st.hexRes[h] < 0 ? 5 : RT[st.hexRes[h]])), num: M.h.map(h => st.hexNum[h] || 0), ports: st.ports.map(p => PT[p.type]), start: st.order[0], seats, shadow: [0, 1, 2, 3].filter(s => who(s).mix), fair: o.fair });
     await sync({ t: 'new' });
     while (st.phase !== 'over') {
       if (st.phase === 'discard') { await discards(); continue; }
       const p = E.actors(st)[0];
-      if (isGS(p)) await moveGS(p); else await plain(p, choose(p));
+      await move(p);
     }
   } catch (e) { if (e instanceof Mismatch || /Error/.test(e.name)) error = `game ${g} turn ${st.turns} ${st.phase}: ${e.message} | last ${trail.slice(-6).join(' ')}`; else throw e; }
   const vps = st.players.map((_, i) => E.vp(st, i)), S = E.stats(st) || [];

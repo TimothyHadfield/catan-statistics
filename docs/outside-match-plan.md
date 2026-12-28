@@ -132,6 +132,46 @@ Thinking time a move: Expert about 15 ms, GS 9-10 ms. Counts, A / B: `roadExtra`
 `roadTitle` 471 / 1,178, `endOther` 34 / 68, `endOurs` 14 / 26, `shortBank` 5 / 12, `lastRoad` 1 / 2. GS wanted a move the
 bridge withheld 0.06-0.07 times a game per seat (in C and D about 13 times, because its trade moves are the ones withheld).
 
+## Diagnosis: where the gap comes from (ninth audit, step 1)
+**Written 2026-12-28 before any of these games.** One round, no hand-made fixes; it goes before the Catanatron match.
+
+All arms: one lone seat against 3 GS with online rules and seat-fair input, seed 1200, 2,000 games each, same boards and dice seeds
+as A. Differences are paired by board (its four games = one observation, `tools/match/paired.js`), 95% intervals.
+
+**Part swaps.** Every decision of the seat belongs to one of four parts, and one part is handed to the other player:
+
+| Part | Decisions |
+|---|---|
+| `open` | the setup towns and roads |
+| `trade` | making an offer, answering one, picking the partner or cancelling |
+| `rob` | the robber's tile and victim (after a 7 or a knight) and the seat's own discards |
+| `main` | everything else: playing cards (knights too), rolling, builds, dev cards, bank and harbour trades, free roads, ending |
+
+- Expert with GS's part (`mix:expert:<part>`), compared with A. GS with Expert's part (`mix:gs:<part>`), compared with GS itself in
+  that seat, which is 25% on every board by symmetry (four equal GS replay the same game in every seat turn).
+- When building and offering are split, the offerer is asked first each time. If its own next move is not an offer, the other one
+  moves, without offers. So Expert's offerer still speaks only when its own plan is to end or needs a bank trade.
+- **Notes:** GS's memory takes in every position its seat moves from, exactly once, also when Expert picks the move (each card
+  of an offer or a discard is one position). Expert follows the public log after every move, whoever made it.
+
+**Proof of the swap code first** (400 games on seed 1200, every winner must be equal, 0 errors): Expert with no part swapped = A's
+first 400; GS with all four parts from Expert = the same 400; GS with no part swapped = four GS; Expert with all four parts from
+GS = four GS. And `tools/match/test_swap.py`: after a whole game of overridden moves GS's memory is bit for bit what it is when it
+picks those moves itself; without the extra look the test must see a difference.
+
+**Lone players against 3 GS:** v3.15 (`b32/v3` with its net), v4.0 (`b180/noopen` with its net), `ofr` and `mine` (code of commit
+`1807fea`, which holds the miner too), and the three trick bots (robber-hater aims at one GS). The first two knob sets make 26 of
+26 recorded moves of those versions.
+
+**B on our harbours:** as B, with GS's engine built on the runner with our nine harbour spots in its two harbour tables
+(`tools/match/our-ports.js`). Its network has no fixed harbour table of its own: it reads them through that list. It has still only
+ever trained on its own spots, as Expert has on ours.
+
+**Bars.** *A part matters* if both directions are clear of zero (Expert gains, GS loses) and the two sizes average at least 3
+points. *A hole in GS* = a lone share with its lower bound above 25%. What meets a bar is played again on seed 1201 (2,000 games, with
+A again for the pairs) and counts only if it meets it there too. Error bar as in the match (more than 1% voids an arm). About 5% of
+the many single intervals will miss the truth by chance; that's what the second seed is for.
+
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
 
@@ -169,12 +209,12 @@ Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 20
    `ab3p` is dropped if it needs more than 2 minutes a game.
 
 **Match** (seed 1300, no player trades, even = 25%): **CA** 1 Expert vs 3 AlphaBeta, 1,000. **CB** 1 AlphaBeta vs 3 Expert,
-1,000. Side runs that can't change the verdict: **CC** as CB with trades among the Experts, 400. **CD** as CB with AlphaBeta
-seeing the real cards, 400. Verdict and error bar as above.
+1,000. Verdict and error bar as above. (The side runs CC, trades among the Experts, and CD, AlphaBeta seeing the real cards, were
+dropped by the ninth audit before any Catanatron match game.) It waits until the diagnosis above is in.
 
 ## Running it
 Push a branch `match-run/<name>` whose `.github/match-run.json` lists the runs; `.github/workflows/match.yml` splits
-them over at most 6 jobs, no secrets, read-only token that is not left on disk, and merges them into the run summary.
+them over at most 12 jobs, no secrets, read-only token that is not left on disk, and merges them into the run summary.
 
 **Cap since 2026-12-28:** at most 16 jobs running *or waiting* over all our runs in all repos (more blocks the sites' deploys).
 Before each launch count the unfinished jobs with `gh`, allow for runs whose plan job hasn't made its jobs yet, and launch

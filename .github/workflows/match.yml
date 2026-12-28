@@ -1,6 +1,6 @@
 # Our computers against Good Settler or Catanatron (docs/outside-match-plan.md). Push a branch match-run/<name> whose
 # .github/match-run.json lists the runs. Their code and weights are pinned, fetched and run here only: no secrets, a
-# read-only token that is not left on disk, at most 6 jobs at a time.
+# read-only token that is not left on disk, at most 12 jobs at a time.
 name: match
 run-name: ${{ github.ref_name }}
 
@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 12
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
@@ -66,6 +66,7 @@ jobs:
           git init -q "$RUNNER_TEMP/gs" && cd "$RUNNER_TEMP/gs"
           git fetch -q --depth 1 https://github.com/GoodStartLabs/good-settler "$GS_COMMIT" && git checkout -q FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GS_COMMIT"
+          if [ "${{ matrix.part.run.ports }}" = built ]; then node "$GITHUB_WORKSPACE/tools/match/our-ports.js" "$RUNNER_TEMP/gs"; fi
           python -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -q ".[test]"
           mkdir -p "$RUNNER_TEMP/weights" && cd "$RUNNER_TEMP/weights"
