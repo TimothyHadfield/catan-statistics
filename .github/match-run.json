@@ -1,5 +1,9 @@
 { "runs": [
-  { "name": "c4-fair", "pytest": "fair" },
-  { "name": "c5-raw-vs-online", "table": "gs:raw,gs:online*3", "games": 600, "seed": 1100 },
-  { "name": "c5-online-vs-raw", "table": "gs:online,gs:raw*3", "games": 600, "seed": 1100 }
+  { "name": "a-expert-vs-gs", "table": "js/expert.js:expert:b180,gs:online*3", "games": 2000, "seed": 1200, "parts": 2 },
+  { "name": "b-gs-vs-expert", "table": "gs:online,js/expert.js:expert:b180*3", "games": 2000, "seed": 1200, "parts": 3 },
+  { "name": "c-expert-vs-gs-notrade", "table": "js/expert.js:expert:b180,gs:online*3", "games": 1000, "seed": 1200, "trades": "off" },
+  { "name": "d-gs-vs-expert-notrade", "table": "gs:online,js/expert.js:expert:b180*3", "games": 1000, "seed": 1200, "trades": "off", "parts": 2 },
+  { "name": "e-gs-native-deck", "table": "gs:online,js/expert.js:expert:b180*3", "games": 1000, "seed": 1200, "deck": "native", "parts": 2 },
+  { "name": "f-expert-vs-raw", "table": "js/expert.js:expert:b180,gs:raw*3", "games": 1000, "seed": 1200 },
+  { "name": "g-raw-vs-expert", "table": "gs:raw,js/expert.js:expert:b180*3", "games": 1000, "seed": 1200, "parts": 2 }
 ] }

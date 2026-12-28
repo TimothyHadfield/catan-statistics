@@ -73,6 +73,17 @@ Boards come from our generator (same rules as theirs).
    match. If they are within 2 points: 600 games of 1 raw vs 3 online and 600 of 1 online vs 3 raw; the better lone
    share plays; if that ties too, online (their rated setup).
 
+### What the checks gave (2026-12-28, Actions runs 52242451432 and 52248287712, before the match)
+All passed, 0 error games in every run without a planted fault.
+1. 1,000 of 1,000 games have the published winner (68.9% for v4.2 on these games in both).
+2. All six planted faults caught in 8 of 8 games each; the same games without a fault: 0 errors.
+3. v4.2 vs 3 Hard on their harbour spots 70.7% (67.8-73.4), on ours 68.9%: no sign of a loss for Expert.
+4. Their 20 tests pass. Their tool: 50 of 50 vs random; 29.8 / 11.5 offers and deals raw, 16.0 / 9.2 online. Bridge: 52 of
+   52 vs random; 31.3 / 11.2 raw, 16.3 / 9.3 online. Hidden-card test: 472 dev card and 1,642 hand swaps, fair input never
+   changed, native input changed at every dev card swap. (Its first run stopped on a bug in the test itself.)
+5. 1 GS vs 3 Hard: raw 67.9% (64.9-70.7), online 68.9% (66.0-71.7). 1 raw vs 3 online 25.8% (22.5-29.5), 1 online vs 3 raw
+   24.7% (21.4-28.3). Tied both times (within 2 points).
+
 ## The match (fixed now)
 Seed 1200 for all, whole seat rotations, their harbours, seat-fair input for GS, win share of the lone seat with a 95%
 Wilson interval, even = 25%.
@@ -84,6 +95,9 @@ Wilson interval, even = 25%.
 | C | as A, no player trades | 1,000 |
 | D | as B, no player trades | 1,000 |
 | E (side run) | as B, GS with its native dev-deck numbers | 1,000 |
+
+**GS plays with its online rules** (check 5 below: tied twice within 2 points, so the fallback). Added after the checks and
+before any match game, as side runs that can't change the verdict: **F** = as A and **G** = as B with raw GS, 1,000 each.
 
 Reported with each: points, thinking time a move, offers and deals a game, errors, every count above.
 
