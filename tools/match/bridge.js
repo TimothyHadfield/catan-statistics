@@ -33,7 +33,7 @@ function decode(b64, O) { // the mirror's 384 state bytes as plain numbers
 // T: one entry per seat of the table: { gs: 'raw'|'online'|'random' } or { ai, level } or a mix of both, { ai, level, mix: { base: 'ai'|'gs', parts: Set } }:
 // `base` decides everything but `parts`, which the other one decides: open (setup), trade (offers, answers, partner), rob (tile, victim, discards),
 // main (the rest: roll, builds, cards, bank, end). Both keep their notes through every move, also the ones the other one picks.
-// o.rules.vp other than 10: Good Settler is shown everyone's points moved by 10 - vp (not under 0) from the first roll on, so its 10 is the
+// o.rules.vp other than 10: Good Settler is shown everyone's points moved by 10 - vp (not under 0 or the points of its titles) from the first roll on, so its 10 is the
 // real target. T of three entries: three players, the mirror's fourth seat never moves (it is passed over and declines every offer).
 async function playGame(o, T, g, srv, offsets) {
   const n = T.length, goal = (o.rules && o.rules.vp) || 10, rot = g % n, seed = (o.seed * 100003 + Math.floor(g / n)) >>> 0 || 1; // same numbering as tests/arena.js
@@ -156,7 +156,8 @@ async function playGame(o, T, g, srv, offsets) {
     const bonus = (t, p) => (t === p ? 2 : 0), vps = four(p => E.vp(st, p), 0), pub = four(p => E.publicVP(st, p), 0);
     eq('points', vps.map((x, p) => x + off[p] - bonus(title, p)), m.vp.map((x, p) => x - bonus(shown, p)));
     eq('points shown', pub.map((x, p) => x + offPub[p] - bonus(title, p)), m.pub.map((x, p) => x - bonus(shown, p)));
-    const move = l => l.map(x => (goal === 10 || st.phase === 'setup' ? 0 : Math.max(0, x + 10 - goal) - x)), o1 = move(vps), o2 = move(pub), moved = String([o1, o2]) !== String([off, offPub]);
+    const held = p => bonus(title, p) + bonus(m.army, p); // never shown fewer than its titles bring, or losing one would go under 0
+    const move = l => l.map((x, p) => (goal === 10 || st.phase === 'setup' ? 0 : Math.max(held(p), x + 10 - goal) - x)), o1 = move(vps), o2 = move(pub), moved = String([o1, o2]) !== String([off, offPub]);
     off = o1; offPub = o2;
     if (title !== shown || moved) w.push(put('player_vp', 0, vps.map((x, p) => x + off[p])), put('player_vp_without_dev', 0, pub.map((x, p) => x + offPub[p])));
     if (over) { if (m.phase !== 3) bump(count, 'endOurs'); return; }

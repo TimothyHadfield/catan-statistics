@@ -237,7 +237,7 @@ in this bridge.
 - A clear gain is repeated on seed 1216 (4,000 games, with turn 0 again) and counts only if clear there too.
 
 **C2, 8 and 13 points.** The network knows only 10. From the first roll on, everyone's points are shown to it moved by 10 minus the
-target (+2 or -3, never under 0), so "10" is the real target; setup is shown as it is. Its own rules (no offers when somebody is
+target (+2 or -3, never under 0 or under the points of the titles a player holds), so "10" is the real target; setup is shown as it is. Its own rules (no offers when somebody is
 two from winning) then follow by themselves. 1 GS vs 3 v4.2, turn 0, 2,000 games each: 8 points seed 1213, 13 points seed 1214.
 **Bar: lower end above 25%.**
 
@@ -247,6 +247,12 @@ v4.2, turn 0, 2,001 games (three seat turns a board), seed 1215. **Bar: lower en
 **Checks before C2 and C3** (seed 78, about 100 games each): 0 errors with everything compared after every move, and GS plays
 sensibly: no games that hit the turn limit, and it still builds, buys, trades with the bank and closes deals at rates near its
 4-player ones. The same job replays the first 100 games of B on our harbours: every winner must be the same as before the change.
+
+*First check run* (52305176780): 100 of 100 old winners the same. 8 points (100 games) and three players (99): 0 errors, no turn limit,
+builds and trades as usual: **passed**. 13 points: **failed**, 8 of 100 games stopped with an error (a player shown 1 point lost a
+2-point title, which the mirror can't hold; now fixed by the rule about titles above), and 1 of 92 games hit the turn limit. It is
+run again on seed 79, 200 games, beside 200 games of four Experts at 13 points on the same boards: passed if there are 0 errors and GS's
+table hits the limit no more often than theirs, give or take 2 games.
 
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
