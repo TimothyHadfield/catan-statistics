@@ -217,6 +217,12 @@ only just), `rob` none (fails).
 - `main` is wide: builds, dev cards, knights and other cards, bank trades, and when to stop. This batch doesn't say which of
   them it is. The parts also needn't add up: a swapped part plays on positions the other player made.
 
+## Safety run on our harbours (tenth audit, A)
+**Written 2026-12-28 before any of these games.** Holes in GS were only looked for on its own harbours. So: v4.2 (`b180`), `mine`,
+`ofr`, robber-hater (aims at one GS), trade-spammer and seven-hoarder, each alone against 3 GS (online rules, fair input), GS's
+engine built with our harbours (`"ports": "built"`), seed 1212, 2,000 games each. **Bar: the upper end of every arm's 95% interval
+(the usual one per game) is under 25%.** More than 1% error games voids an arm.
+
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
 

@@ -1,17 +1,8 @@
 { "runs": [
-  { "name": "d1-ours", "engine": "ctn", "table": "js/expert.js:expert:b180,tests/hard-2026-12.js:hard*3", "games": 1000, "seed": 800 },
-  { "name": "d2-card", "job": "small", "engine": "ctn", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "card" },
-  { "name": "d2-robber", "job": "small", "engine": "ctn", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "robber" },
-  { "name": "d2-road", "job": "small", "engine": "ctn", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "road" },
-  { "name": "d2-point", "job": "small", "engine": "ctn", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "point" },
-  { "name": "d2-dev", "job": "small", "engine": "ctn", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "dev" },
-  { "name": "d2-legal", "job": "small", "engine": "ctn", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7, "break": "legal" },
-  { "name": "d2-none", "job": "small", "engine": "ctn", "table": "tests/hard-2026-12.js:hard*4", "games": 8, "seed": 7 },
-  { "name": "d3-random", "job": "small", "engine": "ctn", "table": "ctn:ab2,ctn:random*3", "games": 52, "seed": 11, "trades": "off" },
-  { "name": "d3-tests", "job": "tests", "engine": "ctn", "pytest": "ctn" },
-  { "name": "d4-fair", "job": "tests", "engine": "ctn", "pytest": "ctnfair" },
-  { "name": "d3-native", "engine": "ctn", "ctnplay": "--players AB:2,F,F,F --num 400 --accumulator tools/match/ctn_count.py" },
-  { "name": "d3-bridge", "engine": "ctn", "table": "ctn:ab2,ctn:f*3", "games": 400, "seed": 11, "trades": "off", "deck": "native" },
-  { "name": "d5-ab2", "engine": "ctn", "table": "ctn:ab2,tests/hard-2026-12.js:hard*3", "games": 400, "seed": 900, "trades": "off" },
-  { "name": "d5-ab3p", "engine": "ctn", "table": "ctn:ab3p,tests/hard-2026-12.js:hard*3", "games": 400, "seed": 900, "trades": "off" }
+  { "name": "s-v42", "ports": "built", "table": "js/expert.js:expert:b180,gs:online*3", "games": 2000, "seed": 1212 },
+  { "name": "s-mine", "ports": "built", "code": { "x-offers": "1807feae726f9e040be74592436d15c5d3879baa" }, "table": "x-offers/js/expert.js:expert:b180/mine,gs:online*3", "games": 2000, "seed": 1212 },
+  { "name": "s-ofr", "ports": "built", "code": { "x-offers": "1807feae726f9e040be74592436d15c5d3879baa" }, "table": "x-offers/js/expert.js:expert:b180/ofr,gs:online*3", "games": 2000, "seed": 1212 },
+  { "name": "s-hater", "ports": "built", "target": 1, "table": "tests/bots/robber-hater.js:hard,gs:online*3", "games": 2000, "seed": 1212 },
+  { "name": "s-spammer", "ports": "built", "table": "tests/bots/trade-spammer.js:hard,gs:online*3", "games": 2000, "seed": 1212 },
+  { "name": "s-hoarder", "ports": "built", "table": "tests/bots/seven-hoarder.js:hard,gs:online*3", "games": 2000, "seed": 1212 }
 ] }
