@@ -176,6 +176,25 @@ points. *A hole in GS* = a lone share with its lower bound above 25%. What meets
 A again for the pairs) and counts only if it meets it there too. Error bar as in the match (more than 1% voids an arm). About 5% of
 the many single intervals will miss the truth by chance; that's what the second seed is for.
 
+### Diagnosis results, seed 1200 (measured 2026-12-28, Actions run 52278094521; 2,000 games an arm, 0 errors)
+
+| Arm | Win share | Difference |
+|---|---|---|
+| Expert with GS's `main` | 16.3% (14.7-18.0) | +5.7 (3.8 to 7.6) against A |
+| Expert with GS's `open` | 14.0% (12.5-15.6) | +3.4 (1.5 to 5.3) |
+| Expert with GS's `trade` | 12.7% (11.3-14.2) | +2.1 (0.3 to 3.9) |
+| Expert with GS's `rob` | 10.8% (9.5-12.2) | +0.2 (-1.6 to 2.0) |
+| GS with Expert's `main` | 14.3% (12.9-16.0) | -10.7 (-12.2 to -9.2) against 25% |
+| GS with Expert's `open` | 21.7% (19.9-23.6) | -3.3 (-5.1 to -1.5) |
+| GS with Expert's `trade` | 20.4% (18.7-22.3) | -4.6 (-6.2 to -2.9) |
+| GS with Expert's `rob` | 25.5% (23.6-27.5) | +0.5 (-1.3 to 2.3) |
+| v3.15 | 6.5% (5.5-7.7) | -4.1 (-5.8 to -2.4) against A |
+| Robber-hater | 3.3% (2.6-4.2) | -7.3 (-8.8 to -5.8) |
+| Seven-hoarder | 0.9% (0.5-1.4) | -9.8 (-11.1 to -8.4) |
+
+Average of the two directions: `main` 8.2, `open` 3.35, `trade` 3.3 (all three meet the bar here and go to seed 1201; the last two
+only just), `rob` none (fails).
+
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
 
