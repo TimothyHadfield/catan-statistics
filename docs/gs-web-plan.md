@@ -124,4 +124,15 @@ shows that it plays the same, not how strong GS is (that is the match in `outsid
 - No randomness: the same board and dice give the same game. A real iPhone has not been tried.
 
 ## Harbours
-Running.
+Our spots need nothing but the other table, which the player already takes from the game. Cost, measured with 1 browser player vs 3
+Expert (b180), the same 1,000 boards and dice both ways, seed 1211, 4,000 games each, 0 errors (run 52285802356; intervals by board):
+
+| harbour spots | wins |
+|---|---|
+| theirs | 40.3% (38.8 to 41.9); the original had 39.0% on other boards |
+| **ours (the site's)** | **36.5% (35.0 to 38.0)** |
+| difference | -3.9 points (-5.9 to -1.8) |
+
+So it still beats the Expert clearly (even = 25%). How much of the loss is GS not knowing our spots and how much is the Expert, made
+for our spots, playing better on them was not separated. Whether GS and its original agree on our spots can't be checked:
+the original only knows its own.
