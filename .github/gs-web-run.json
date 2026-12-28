@@ -1,5 +1,7 @@
-{ "try": true, "parts": [
-  { "kind": "shadow", "name": "try-four", "table": "gs:online*4", "boards": 28, "from": 1000, "only": "f32,row,b32,b32in,b16in,b8in" },
-  { "kind": "shadow", "name": "try-one", "table": "gs:online,js/expert.js:expert:b180*3", "boards": 48, "from": 1000, "only": "f32,row,b32,b32in,b16in,b8in" },
-  { "kind": "speed", "name": "speed-trial", "passes": [{ "label": "trial-quarter", "quota": 25, "simd": "on", "games": 1 }, { "label": "trial-full", "quota": 0, "simd": "on", "games": 1 }] }
+{ "parts": [
+  { "kind": "shadow", "name": "parity-four", "table": "gs:online*4", "boards": 20, "from": 0, "only": "f32,int8,plain,shift,nomem" },
+  { "kind": "shadow", "name": "parity-one", "table": "gs:online,js/expert.js:expert:b180*3", "boards": 60, "from": 0, "only": "f32,int8,plain,shift,nomem" },
+  { "kind": "speed", "name": "speed", "passes": [
+    { "label": "quarter", "quota": 25, "simd": "on", "games": 6 }, { "label": "full", "quota": 0, "simd": "on", "games": 6 },
+    { "label": "quarter-plain-js", "quota": 25, "simd": "off", "games": 2 }, { "label": "full-plain-js", "quota": 0, "simd": "off", "games": 2 } ] }
 ] }

@@ -34,8 +34,8 @@ Commit and weights are the ones pinned in `outside-match-plan.md`. It picks its 
 | Worker and timing page | `js/gs/gs-worker.js`, `gs-speed.html` |
 | Runner jobs | `.github/workflows/gs-web.yml`, `tools/gs-web/`, `tools/match/` (trace for the side-by-side check; the browser version is the table entry `tools/gs-web/player.js:expert:int8`) |
 
-- **8-bit:** each row of a weight table is stored as whole numbers -127..127 with one scale; bias, norm and small tables stay
-  32-bit. They are turned back into 32-bit numbers when loaded, so 8-bit saves download, not thinking time.
+- **8-bit:** weight tables are stored as whole numbers -127..127 with one scale for every 16 numbers of a row (first tried: one a
+  row, see Results); bias, norm, small and input tables stay 32-bit. They are turned back into 32-bit numbers when loaded, so 8-bit saves download, not thinking time.
 - **Seat-fair:** the input is built from the seat view (own cards, public counts). Deck numbers are the seat's unseen cards, as
   in the match. Our engine marks seats that can't pay for an offer at once; the player ignores that for seats that answer later.
 - **Questions it can't say yes to:** the original is also asked about offers it can't pay, and its memory moves on. Our engine
@@ -73,3 +73,15 @@ If the 8-bit version is too slow after one speed pass: stop and report. No small
 90.1%: both caught. The 32-bit version: 100%, scores within 0.00005. The 8-bit version as first written (one scale per table
 row): 99.10%, **below the bar**. So other 8-bit formats are compared, on boards 1000 on only: a scale for every 32, 16 or 8
 numbers, and the 0.2 MB of input tables left 32-bit. The best one within about 6 MB is then measured **once**, on boards 0 on.
+
+**8-bit formats** (run 52275814809, boards 1000 on, 76 games, 16,170 choices; practice, not the bar):
+
+| scale for every | input tables | MB | same top move | largest score difference (legal moves) |
+|---|---|---|---|---|
+| row | 8-bit | 4.67 | 99.08% | 0.83 |
+| 32 | 8-bit | 5.19 | 99.23% | 0.59 |
+| 32 | 32-bit | 5.34 | 99.70% | 0.23 |
+| **16** | **32-bit** | **5.90** | **99.73%** | **0.16** |
+| 8 | 32-bit | 7.02 | 99.80% | 0.16 |
+
+Taken: 16 numbers a scale, input tables 32-bit. The 32-bit version: 100% of the same 16,170.

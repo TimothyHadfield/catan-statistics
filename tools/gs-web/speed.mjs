@@ -22,7 +22,7 @@ if (mode === 'serve') {
   const before = mem(), loaded = await p.evaluate(() => window.__load()), after = mem(), t0 = Date.now(), r = await p.evaluate(n => window.__play(n), +games), end = mem();
   const wide = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   if (shot) await p.screenshot({ path: shot });
-  let quota = null; try { const g = '/sys/fs/cgroup' + fs.readFileSync('/proc/self/cgroup', 'utf8').trim().split('::')[1]; quota = { max: fs.readFileSync(g + '/cpu.max', 'utf8').trim(), used: fs.readFileSync(g + '/cpu.stat', 'utf8').trim().split('\n').slice(0, 6).join(' ') }; } catch (e) { /* not in a quota */ }
+  let quota = null; try { const g = '/sys/fs/cgroup' + fs.readFileSync('/proc/self/cgroup', 'utf8').trim().split('::')[1]; quota = { max: fs.readFileSync(g + '/cpu.max', 'utf8').trim(), used: fs.readFileSync(g + '/cpu.stat', 'utf8').trim().split('\n').filter(l => /^(usage|nr_|throttled)/.test(l)).join(' ') }; } catch (e) { /* not in a quota */ }
   const res = { label, quota, file, engine: 'WebKit ' + b.version(), loaded, memoryMB: { before, loaded: after, afterGames: end }, seconds: (Date.now() - t0) / 1000, ...r, sidewaysScroll: wide, errors };
   fs.writeFileSync(out, JSON.stringify(res, null, 1)); console.log(JSON.stringify(res, (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v))); await b.close(); if (errors.length) process.exit(1);
 }
