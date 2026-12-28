@@ -239,7 +239,7 @@
     if (st.devUsed || lvl === 'easy' && st.phase !== 'main') return null;
     const P = st.players[p];
     const has = k => E.playable(st, p, k) > 0;
-    const myOnRobber = E.geo(st).hexVerts[st.robber].some(v => st.vOwner[v] === p);
+    const myOnRobber = (E.geo(st).hexVerts[st.robber] || []).some(v => st.vOwner[v] === p);
     if (has('K')) {
       const armyGain = P.knights + 1 >= 3 && P.knights + 1 > st.army.size && st.army.p !== p;
       if (myOnRobber || armyGain || (lvl === 'easy')) return { t: 'play', card: 'K' };
@@ -318,7 +318,7 @@
   const cnt = a => (typeof a === 'number' ? a : (a ? a.length : 0));
   const handOf = Q => (typeof Q.res === 'number' ? Q.res : sum(Q.res));
   function cloneLite(st) {
-    return {
+    const c = {
       ...st,
       players: st.players.map(Q => ({ ...Q, res: Array.isArray(Q.res) ? Q.res.slice() : Q.res, dev: Array.isArray(Q.dev) ? Q.dev.slice() : Q.dev, fresh: Array.isArray(Q.fresh) ? Q.fresh.slice() : Q.fresh })),
       vOwner: st.vOwner.slice(), vLevel: st.vLevel.slice(), eOwner: st.eOwner.slice(), bank: st.bank.slice(),
@@ -327,6 +327,8 @@
       discard: st.discard ? { ...st.discard } : st.discard,
       stats: null, hist: null, histVp: null, // look-ahead copies must not count into the real game's stats
     };
+    if (st.x) c.x = { ...st.x, trial: 1 }; // expansions: a tried move sets off no events (docs/expansions/API.md)
+    return c;
   }
   // road distance (0-3, 9 = further) from the networks of the owners in `mask` (bit per seat) to every corner, through
   // empty edges and not through others' towns; written into d from `at` on

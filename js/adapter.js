@@ -10,7 +10,7 @@
   const order = c => 'KVRPM'.indexOf(c);
 
   const game = {
-    id: 'catan', minSeats: 3, maxSeats: 6,
+    id: 'catan', minSeats: 2, maxSeats: 6,
     // options: { rules: { board, vp, friendly, balanced }, levels: ['hard', ...] } (5-6 seats get the big board)
     setup(n, options, rng, seats) {
       const o = options || {}, lv = o.levels || [];
@@ -33,9 +33,11 @@
       // the last steal this seat took part in (thief or victim): which card it was
       let steal = null;
       for (let i = st.log.length - 1; i >= 0; i--) { const e = st.log[i]; if (e.k === 'robber' && e.from >= 0 && (e.p === seat || e.from === seat)) { steal = { n: e.n, r: e.r }; break; } }
-      return { res: P.res.slice(), dev: P.dev.slice().sort((a, b) => order(a) - order(b)), fresh: P.fresh.slice().sort((a, b) => order(a) - order(b)), vpCards: P.vpCards, steal };
+      const mine = { res: P.res.slice(), dev: P.dev.slice().sort((a, b) => order(a) - order(b)), fresh: P.fresh.slice().sort((a, b) => order(a) - order(b)), vpCards: P.vpCards, steal };
+      if (st.x) { const x = E.xMine(st, seat); if (x) mine.x = x; } // what the expansions let this seat alone see
+      return mine;
     },
-    bot(ctx, seat, rng) { return AI.choose(ctx.state, seat, rng); },
+    bot(ctx, seat, rng) { return ctx.state.x ? xBot(ctx.state, seat, rng) : AI.choose(ctx.state, seat, rng); },
     isOver(st) { return st.phase === 'over'; },
   };
 
@@ -44,6 +46,7 @@
     const g = JSON.parse(JSON.stringify(pub));
     if (mine && g.players[seat]) Object.assign(g.players[seat], { res: mine.res.slice(), dev: mine.dev.slice(), fresh: mine.fresh.slice(), vpCards: mine.vpCards });
     if (mine && mine.steal) { const e = g.log.find(x => x.n === mine.steal.n); if (e) e.r = mine.steal.r; }
+    if (mine && mine.x) E.xShow(g, mine.x);
     return g;
   }
 
@@ -56,9 +59,36 @@
     const mine = new Map();
     for (const e of st.log) if (e.k === 'robber' && e.from >= 0 && (e.p === seat || e.from === seat)) mine.set(e.n, e.r);
     if (mine.size) for (const e of g.log) if (mine.has(e.n)) e.r = mine.get(e.n);
+    if (st.x) E.xShow(g, E.xMine(st, seat));
     return g;
   }
 
-  const api = { game, merge, seatView };
+  // ---- computers in expansion games (docs/expansions/API.md, section 7): the expansions' players are asked first (the
+  // last one in the order sees the others' answer), then the base computer; whatever they say is tried on a copy, and
+  // if it is refused a plain legal move is made, so a game never gets stuck. refused = for tests and debugging.
+  const refused = { n: 0, last: null };
+  function xBot(st, seat, rng) {
+    rng = rng || Math.random;
+    // the base computer can't value goods that are not cards, so it turns such offers down
+    let ask = () => (st.phase.includes('.') ? null : st.phase === 'trade' && st.offer.stage === 'ask' && (st.offer.gx || st.offer.wx) ? { t: 'answer', yes: false } : AI.choose(st, seat, rng));
+    for (const k of st.x.on) { const ai = E.X.ais[k]; if (ai && ai.choose) { const next = ask; ask = () => ai.choose(next, st, seat, rng); } }
+    let m = null, why = null;
+    try { m = ask(); } catch (e) { why = e; }
+    if (m && m.t === 'discard' && m.cards.length < st.bank.length) m = E.legal(st, seat)[0]; // it only counts the base five: give back what there is most of
+    if (m && m.t === 'offer') { const K = st.bank.length, fit = a => a.concat(Array(Math.max(0, K - a.length)).fill(0)); m = Object.assign({}, m, { give: fit(m.give), get: fit(m.get) }); }
+    if (m) { try { E.apply(JSON.parse(JSON.stringify(st)), seat, m); return m; } catch (e) { why = e; } }
+    refused.n++; refused.last = { key: st.phase, move: m, why: why && why.message };
+    return plainMove(st, seat, rng);
+  }
+  // no expansion offers a better one: build the biggest thing, else anything the phase asks for, else end the turn
+  function plainMove(st, seat, rng) {
+    const L = E.legal(st, seat), any = a => a[Math.floor(rng() * a.length) % a.length];
+    if (!L.length) throw new Error('No legal move in ' + st.phase);
+    for (const t of ['city', 'settle', 'roll', 'end']) { const a = L.filter(m => m.t === t); if (a.length) return any(a); }
+    if (st.phase === 'robber') { const a = L.filter(m => m.from >= 0 && !E.geo(st).hexVerts[m.h].some(v => st.vOwner[v] === seat)); if (a.length) return any(a); }
+    return any(L);
+  }
+
+  const api = { game, merge, seatView, refused };
   if (node) module.exports = api; else root.CatanGame = api;
 })(typeof window !== 'undefined' ? window : globalThis);
