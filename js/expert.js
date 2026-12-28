@@ -920,6 +920,7 @@
       if (!canPay(vw.players[me].res, o.get)) return { t: 'answer', yes: false };
       const d = tradeDelta(vw, me, B, rng, o.from, me, o.give, o.get);
       if (!d) return { t: 'answer', yes: false };
+      if (probe) probe({ trade: true, from: o.from, lead: leads(vw, o.from, me), d, more: (W, r, res) => { let v = vw, b = B; if (res) { v = { ...vw, players: vw.players.map((P, i) => ({ ...P, res: res[i].slice() })) }; b = beliefs(v, me, null); } return swapDelta(v, me, b, r, o.from, me, o.give, o.get, W); } }); // res: everybody's real cards
       const mine = d[0], theirs = d[(o.from - me + n) % n];
       return { t: 'answer', yes: mine > Q.TMIN && mine >= theirs * (leads(vw, o.from, me) ? Q.TLEAD : 1) };
     }
