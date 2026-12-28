@@ -1,8 +1,6 @@
 { "runs": [
-  { "name": "s-v42", "ports": "built", "table": "js/expert.js:expert:b180,gs:online*3", "games": 2000, "seed": 1212 },
-  { "name": "s-mine", "ports": "built", "code": { "x-offers": "1807feae726f9e040be74592436d15c5d3879baa" }, "table": "x-offers/js/expert.js:expert:b180/mine,gs:online*3", "games": 2000, "seed": 1212 },
-  { "name": "s-ofr", "ports": "built", "code": { "x-offers": "1807feae726f9e040be74592436d15c5d3879baa" }, "table": "x-offers/js/expert.js:expert:b180/ofr,gs:online*3", "games": 2000, "seed": 1212 },
-  { "name": "s-hater", "ports": "built", "target": 1, "table": "tests/bots/robber-hater.js:hard,gs:online*3", "games": 2000, "seed": 1212 },
-  { "name": "s-spammer", "ports": "built", "table": "tests/bots/trade-spammer.js:hard,gs:online*3", "games": 2000, "seed": 1212 },
-  { "name": "s-hoarder", "ports": "built", "table": "tests/bots/seven-hoarder.js:hard,gs:online*3", "games": 2000, "seed": 1212 }
+  { "name": "o-regress", "job": "odd", "ports": "built", "table": "gs:online,js/expert.js:expert:b180*3", "games": 100, "seed": 1200 },
+  { "name": "o-p8", "job": "odd", "ports": "built", "points": 8, "table": "gs:online,js/expert.js:expert:b180*3", "games": 100, "seed": 78 },
+  { "name": "o-p13", "job": "odd", "ports": "built", "points": 13, "table": "gs:online,js/expert.js:expert:b180*3", "games": 100, "seed": 78 },
+  { "name": "o-three", "job": "odd", "ports": "built", "table": "gs:online,js/expert.js:expert:b180*2", "games": 99, "seed": 78 }
 ] }

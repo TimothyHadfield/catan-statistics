@@ -1,6 +1,7 @@
 // One matrix job of .github/workflows/match.yml.  --plan: .github/match-run.json -> the job matrix;  else: play the part in $PART.
 // match-run.json = { "runs": [{ name, table, games, seed, parts, ports?, trades?, deck?, break? } | { name, native: "selfplay args" } | { name, pytest: true }] }
 // "code": { dir: commit } puts js/ of another commit of this repo in ./dir first; "nets": ["v4.0"] makes that version's weights loadable as knob wv40.
+// "turn": 0-11 lays their board on ours another way (map.js; the whole job), "points": 8 to 13, a table of three = an empty fourth seat.
 // Small runs with the same "job" are played one after another in one job (they must want the same engine and harbours).
 // A run with "engine": "ctn" is played against Catanatron instead (ctnplay = arguments for its own tool, pytest "ctn" or "ctnfair").
 'use strict';
@@ -11,10 +12,10 @@ if (process.argv[2] === '--plan') {
   for (const r of c.runs) {
     if (!/^[a-z0-9-]+$/.test(r.name)) throw new Error('bad name ' + r.name);
     if (r.native || r.pytest || r.ctnplay) { all.push({ id: r.name, run: r }); continue; }
-    const games = Math.ceil(r.games / 4) * 4, per = Math.ceil(games / 4 / (r.parts || 1)) * 4;
+    const n = r.table.split(',').reduce((s, x) => s + +(/\*(\d+)$/.exec(x) || [0, 1])[1], 0), games = Math.ceil(r.games / n) * n, per = Math.ceil(games / n / (r.parts || 1)) * n; // n: players
     for (let a = 0, i = 0; a < games; a += per, i++) all.push({ id: r.name + '-' + i, run: Object.assign({}, r, { games }), from: a, to: Math.min(games, a + per) });
   }
-  for (const p of all) { const j = p.run.job, x = j && out.find(q => q.id === j); if (!j) out.push(p); else if (x) x.list.push(p); else out.push({ id: j, run: { engine: p.run.engine, ports: p.run.ports }, list: [p] }); }
+  for (const p of all) { const j = p.run.job, x = j && out.find(q => q.id === j); if (!j) out.push(p); else if (x) x.list.push(p); else out.push({ id: j, run: { engine: p.run.engine, ports: p.run.ports, turn: p.run.turn }, list: [p] }); }
   fs.appendFileSync(process.env.GITHUB_OUTPUT, 'matrix=' + JSON.stringify(out) + '\n'); console.log(out.length + ' parts');
 } else {
   const part = JSON.parse(process.env.PART); let worst = 0; for (const p of part.list || [part]) worst = Math.max(worst, one(p));
@@ -38,7 +39,7 @@ function one(p) {
   else if (r.native) code = go('good-settler-selfplay', r.native.split(' ').concat(['--threads', '1']), p.id + '.log');
   else {
     const args = ['tools/match/match.js', '--name', r.name, '--table', r.table, '--games', String(r.games), '--seed', String(r.seed || 1), '--range', String(p.from), String(p.to), '--procs', String(r.procs || 4), '--json', `out/part-${p.id}.json`];
-    if (r.ports) args.push('--ports', r.ports); if (r.trades) args.push('--trades', r.trades); if (r.deck) args.push('--deck', r.deck); if (r.break) args.push('--break', r.break); if (r.engine) args.push('--engine', r.engine); if (r.target) args.push('--target', String(r.target));
+    if (r.ports) args.push('--ports', r.ports); if (r.trades) args.push('--trades', r.trades); if (r.deck) args.push('--deck', r.deck); if (r.break) args.push('--break', r.break); if (r.engine) args.push('--engine', r.engine); if (r.target) args.push('--target', String(r.target)); if (r.points) args.push('--points', String(r.points));
     code = go('node', args);
   }
   return code === null ? 1 : code;

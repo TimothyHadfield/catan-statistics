@@ -42,10 +42,11 @@ function maps() { // the 12 ways to lay their board on ours
   return out;
 }
 const all = maps(), fit = all.find(m => m.ports.every(e => E.G.portEdges.includes(e)));
-const M = fit || all[0];
+const pick = process.env.MATCH_TURN ? +process.env.MATCH_TURN : fit ? all.indexOf(fit) : 0, M = all[pick]; // MATCH_TURN 0-11: another way to lay their board on ours
+if (!M) throw new Error('MATCH_TURN 0 to 11');
 const inv = (a, n) => { const o = new Array(n).fill(-1); a.forEach((x, i) => { o[x] = i; }); return o; };
 module.exports = {
-  exact: !!fit, portsShared: Math.max(...all.map(m => m.ports.filter(e => E.G.portEdges.includes(e)).length)), turn: M.r, flip: M.flip,
+  exact: !!fit, pick, portsShared: Math.max(...all.map(m => m.ports.filter(e => E.G.portEdges.includes(e)).length)), turn: M.r, flip: M.flip,
   v: M.v, h: M.h, e: M.e, ports: M.ports,                                     // theirs -> ours
   vT: inv(M.v, 54), hT: inv(M.h, 19), eT: inv(M.e, 72),                        // ours -> theirs
   edges, nodes: nodes.length, PORT_NODES,

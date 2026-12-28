@@ -223,6 +223,31 @@ only just), `rob` none (fails).
 engine built with our harbours (`"ports": "built"`), seed 1212, 2,000 games each. **Bar: the upper end of every arm's 95% interval
 (the usual one per game) is under 25%.** More than 1% error games voids an arm.
 
+## What GS doesn't know (tenth audit, C)
+**Written 2026-12-28 before any of these games.** All on our harbours (`"ports": "built"`), online rules, fair input. Intervals and
+error bar as before. A miss keeps v4.2 there.
+
+**C1, board turns.** GS sees the board through one of 12 ways to lay its numbering on ours (6 turns, 2 mirror images; `MATCH_TURN` in
+`map.js`). The one in use (0) puts none of our nine harbours on a spot it knows; six of the others share three. Those six are only
+two kinds: our harbours repeat every third of a turn, so 1, 3, 5 share its spots number 2, 5, 8 and 6, 8, 10 share 1, 4, 7. One of
+each is played: **turn 1** (60 degrees) and **turn 6** (mirror image). 1 GS vs 3 Expert, seed 1211, 4,000 games each, and turn 0 again
+in this bridge.
+- Paired by board with the browser run on our harbours (52285802356, 36.5%). That run was the 8-bit copy, so the same pairing is also done
+  against our own turn 0. *Clear gain* = the lower end above 0 in **both** pairings.
+- A clear gain is repeated on seed 1216 (4,000 games, with turn 0 again) and counts only if clear there too.
+
+**C2, 8 and 13 points.** The network knows only 10. From the first roll on, everyone's points are shown to it moved by 10 minus the
+target (+2 or -3, never under 0), so "10" is the real target; setup is shown as it is. Its own rules (no offers when somebody is
+two from winning) then follow by themselves. 1 GS vs 3 v4.2, turn 0, 2,000 games each: 8 points seed 1213, 13 points seed 1214.
+**Bar: lower end above 25%.**
+
+**C3, three players.** Seat 4 of its engine stays empty: no pieces, no cards, passed over in setup and play, declines every offer. 1 GS vs 2
+v4.2, turn 0, 2,001 games (three seat turns a board), seed 1215. **Bar: lower end above 33.3%.**
+
+**Checks before C2 and C3** (seed 78, about 100 games each): 0 errors with everything compared after every move, and GS plays
+sensibly: no games that hit the turn limit, and it still builds, buys, trades with the bank and closes deals at rates near its
+4-player ones. The same job replays the first 100 games of B on our harbours: every winner must be the same as before the change.
+
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
 
