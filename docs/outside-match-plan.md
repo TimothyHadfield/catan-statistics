@@ -159,6 +159,10 @@ first 400; GS with all four parts from Expert = the same 400; GS with no part sw
 GS = four GS. And `tools/match/test_swap.py`: after a whole game of overridden moves GS's memory is bit for bit what it is when it
 picks those moves itself; without the extra look the test must see a difference.
 
+*Passed* (Actions run 52272072766, code `07124de`): all four pairs have the same winner in 400 of 400 games, 0 errors. The memory
+test passes; without the look 0 of 458 memories are the same. Every other arm type below ran 16 games with 0 errors, too few to
+say anything about strength.
+
 **Lone players against 3 GS:** v3.15 (`b32/v3` with its net), v4.0 (`b180/noopen` with its net), `ofr` and `mine` (code of commit
 `1807fea`, which holds the miner too), and the three trick bots (robber-hater aims at one GS). The first two knob sets make 26 of
 26 recorded moves of those versions.
