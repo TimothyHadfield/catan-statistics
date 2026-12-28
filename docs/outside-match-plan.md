@@ -110,6 +110,18 @@ out, and the verdict must also hold with every error counted against the winner.
 "No player trades" = Expert's offers are switched off through the engine's own offer counter and GS's trade moves are
 taken off its list. Expert's look-ahead may still imagine trades on later turns (small, not measured).
 
+### Results (Actions run 52254498202, 2026-12-28, code `bdcd4ef`)
+**Verdict by the rule above: Good Settler is stronger.** 0 error games in A and B.
+
+| Run | Games | Lone seat wins | 95% | Points, lone / others | Offers / deals a game |
+|---|---|---|---|---|---|
+| A: 1 Expert vs 3 GS | 2,000 | 10.6% | 9.3-12.0 | 6.34 / 7.59 | 41.3 / 8.4 |
+| B: 1 GS vs 3 Expert | 2,000 | 39.0% | 36.9-41.2 | 7.96 / 6.93 | 99.2 / 6.4 |
+
+Thinking time a move: Expert about 15 ms, GS 9-10 ms. Counts, A / B: `roadExtra` 2,571 / 2,427, `roadLen` 3,090 / 8,367,
+`roadTitle` 471 / 1,178, `endOther` 34 / 68, `endOurs` 14 / 26, `shortBank` 5 / 12, `lastRoad` 1 / 2. GS wanted a move the
+bridge withheld 0.06-0.07 times a game per seat. C-G: not in yet.
+
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
 
