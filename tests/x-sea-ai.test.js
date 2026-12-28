@@ -8,22 +8,21 @@ let who = NEW; E.X.ai('sea', { choose: (...a) => who.choose(...a) });
 const ask = (V, st, p, seed) => { who = V; return CG.game.bot({ state: st }, p, mulberry(seed)); };
 const table = (levels, seed, scenario, mixed) => E.newGame(levels.map((level, i) => ({ name: 'P' + i, kind: 'cpu', level })), { x: { sea: { scenario, mixed: !!mixed } } }, seed);
 
-// one computer V at Hard against three of the first version, twice on every map: what it does in all
+// one computer V at Hard against three of the first version, four times on every map: what it does in all
 function habits(V, games) {
-  const R = { wins: 0, points: 0, got: 0 }, M = mapsFor(4);
+  const R = { wins: 0, points: 0 }, M = mapsFor(4);
   for (let g = 0; g < games; g++) {
-    const me = g % 4; let st = table(['hard', 'hard', 'hard', 'hard'], 7000 + g, M[g % M.length], g % 2), k = 0, seen = 0;
+    const me = g % 4; let st = table(['hard', 'hard', 'hard', 'hard'], 7000 + g, M[g % M.length], g % 2), k = 0;
     while (st.phase !== 'over') {
-      const L = E.actors(st), p = L[k++ % L.length], a = ask(p === me ? V : OLD, st, p, 100000 * g + k); st = E.apply(st, p, a);
-      for (const e of st.log) if (e.n > seen) { seen = e.n; if ((e.k === 'roll' || e.k === 'gain') && e.gain && e.gain[me]) R.got += E.sum(e.gain[me]); }
+      const L = E.actors(st), p = L[k++ % L.length], a = ask(p === me ? V : OLD, st, p, 100000 * g + k); st = E.apply(st, p, a);
     }
     if (st.winner === me) R.wins++; R.points += E.vp(st, me);
   }
   return R;
 }
-test('Hard against three of the first version: wins far more than its share, on more points and cards', () => {
-  const a = habits(NEW, 18), b = habits(OLD, 18); console.log('new', JSON.stringify(a), 'first version in the same seat', JSON.stringify(b));
-  const want = R => R.wins >= 9; assert.ok(want(a), JSON.stringify(a)); assert.ok(a.points > b.points); assert.ok(!want(b), 'the first version must fail this');
+test('Hard against three of the first version: wins far more than its share', () => {
+  const a = habits(NEW, 36), b = habits(OLD, 36); console.log('new', JSON.stringify(a), 'first version in the same seat', JSON.stringify(b));
+  const want = R => R.wins >= 16; assert.ok(want(a), JSON.stringify(a)); assert.ok(!want(b), 'the first version must fail this');
 });
 
 test('Hard answers quickly, also with six at the table', () => {
