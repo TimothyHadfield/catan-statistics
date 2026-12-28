@@ -379,7 +379,8 @@
   const linked = (C, q) => { let s = 0; for (const i of C.link[q]) if (C.v[i].left > 0 || C.pool > 0) s += PIP[C.v[i].n]; return s; };
   const AHEAD = new Map(); // Pirate islands: q's way to the fortress, kept while the pieces stay the same
   function aheadH(g, q) {
-    const D = X(g), F = D.fleet; let a = q + 1, b = q + 7; const mix = L => { for (let i = 0; i < L.length; i++) { a = Math.imul(a ^ (L[i] + 2), 0x01000193); b = Math.imul(b + L[i] + 3, 0x5bd1e995) ^ (b >>> 13); } }; mix(D.ship); mix(g.eOwner); mix(g.vOwner); mix(F.line[q]);
+    const D = X(g), F = D.fleet, S = boardOf(g); if (!S.wetE) { const V = new Set(); S.wetE = g.eOwner.map((_, e) => e).filter(e => E.seaEdge(g, e)); S.wetE.forEach(e => E.geo(g).E[e].v.forEach(v => V.add(v))); S.wetV = [...V]; }
+    let a = q + 1, b = q + 7; const mix = (L, I) => { for (let i = 0; i < I.length; i++) { const x = L[I[i]]; a = Math.imul(a ^ (x + 2), 0x01000193); b = Math.imul(b + x + 3, 0x5bd1e995) ^ (b >>> 13); } }; mix(D.ship, S.wetE); mix(g.eOwner, S.wetE); mix(g.vOwner, S.wetV); mix(F.line[q], F.line[q].map((_, i) => i));
     const key = (a >>> 0) * 2097152 + (b >>> 11); let x = AHEAD.get(key); if (!x) { x = T().ahead(g, q); if (AHEAD.size > 4000) AHEAD.clear(); AHEAD.set(key, x); } return x;
   }
   const NF = 230, ISL = new Float64Array(6), DOT = new Float64Array(6), MINP = [0, 11, 9, 7, 5, 3, 1];
@@ -484,7 +485,8 @@
   function found(s, p, e) {
     if (scen(s) !== 'fog' || s.phase === 'over') return null; const geo = E.geo(s), near = [...new Set([].concat(...geo.E[e].v.map(v => geo.V[v].hexes)))].filter(h => s.hexRes[h] === HIDDEN); if (!near.length) return null;
     const o = under(s), K = Object.keys(o).filter(k => o[k] > 0).map(Number), res = s.players[p].res, keep = [s.hexRes, s.hexNum]; let v = 0, w = 0;
-    K.forEach((k, i) => { s.hexRes = keep[0].slice(); s.hexNum = keep[1].slice(); const got = five(); near.forEach((h, j) => { const r = K[(i + j) % K.length]; s.hexRes[h] = r; s.hexNum[h] = r >= 0 || r === GOLD ? 4 : 0; if (r >= 0) got[r]++; else if (r === GOLD) got[3]++; }); for (let r = 0; r < 5; r++) res[r] += got[r]; v += o[k] * judgeH(s, p); w += o[k]; for (let r = 0; r < 5; r++) res[r] -= got[r]; }); [s.hexRes, s.hexNum] = keep; return v / w;
+    const S = boardOf(s), M = S.maybe = S.maybe || {}, L = M[near] = M[near] || K.map((k, i) => { const x = { res: keep[0].slice(), num: keep[1].slice(), got: five() }; near.forEach((h, j) => { const r = K[(i + j) % K.length]; x.res[h] = r; x.num[h] = r >= 0 || r === GOLD ? 4 : 0; if (r >= 0) x.got[r]++; else if (r === GOLD) x.got[3]++; }); return x; });
+    K.forEach((k, i) => { const { got } = L[i]; s.hexRes = L[i].res; s.hexNum = L[i].num; for (let r = 0; r < 5; r++) res[r] += got[r]; v += o[k] * judgeH(s, p); w += o[k]; for (let r = 0; r < 5; r++) res[r] -= got[r]; }); [s.hexRes, s.hexNum] = keep; return v / w;
   }
   function lay(g, p, m) { // a free piece (road or ship) on a copy: { s, v, m }
     const c = clone(g), ship = m.t !== 'road'; if (ship) X(c).ship[m.e] = p; else c.eOwner[m.e] = p; E.built(c, p, ship ? 'sea.ship' : 'road', m.e); c.x.ask = []; E.updateLongest(c); const f = found(c, p, m.e); return { s: c, m, f };

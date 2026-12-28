@@ -55,7 +55,9 @@ const sea = {
   final(st, p, c) { const n = l => st.vOwner.filter((o, v) => o === p && st.vLevel[v] === l).length; c.points = E.vp(st, p); c.pRoad = st.longest.p === p ? 2 : 0; c.pArmy = st.army.p === p ? 2 : 0; c.pCards = st.players[p].vpCards; c.pTown = n(1); c.pCity = 2 * n(2); for (const r of E.pointRows(st, p)) c['p' + r[0]] = r[1]; c.leftHand = E.sum(st.players[p].res); c.leftCards = st.players[p].dev.length; },
   luck(st, rng) {
     const T = E.X.mods.sea.tools, p = Math.floor(rng() * st.n), D = st.x.sea, P = st.players[p], any = L => L[Math.floor(rng() * L.length)];
-    switch (Math.floor(rng() * 8)) {
+    switch (Math.floor(rng() * 10)) {
+      case 8: { const L = E.left(st, p, 'settle') > 0 ? E.legalSettles(st, p) : []; if (L.length && E.vp(st, p) < st.rules.vp - 3) { const v = any(L); st.vOwner[v] = p; st.vLevel[v] = 1; E.built(st, p, 'settle', v); st.x.ask = []; } break; }
+      case 9: { const up = rng() < 0.7, L = []; st.vOwner.forEach((o, v) => { if (o === p && st.vLevel[v] === (up ? 1 : 2) && E.cityOk(up ? st : Object.assign({}, st, { vLevel: st.vLevel.map(() => 1) }), p, v)) L.push(v); }); if (L.length && (!up || (E.left(st, p, 'city') > 0 && E.vp(st, p) < st.rules.vp - 2)) && (up || E.left(st, p, 'settle') > 0)) st.vLevel[any(L)] = up ? 2 : 1; break; }
       case 0: case 1: case 2: cards(st, P.res, rng); break;
       case 3: if (E.roadsLeft(st, p) > 0) { const L = E.legalRoads(st, p); if (L.length) st.eOwner[any(L)] = p; } break;
       case 4: if (E.left(st, p, 'sea.ship') > 0 && !D.fleet && !D.hid && !D.tribe && !D.cloth) { const L = T.shipEdges(st, p); if (L.length) D.ship[any(L)] = p; } break;
