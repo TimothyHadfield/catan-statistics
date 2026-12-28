@@ -41,7 +41,7 @@
     // v4.0's look-ahead: ROLL (real dice), ROLLGO, ROLLROB, ROLLDEV, ROLLDISC, SH, TRROLL: see EXP. Tables the net doesn't cover play by EXP.v3.
     const Q0 = { ROLL: 1, ROLLGO: 1, ROLLROB: 1, ROLLDEV: 1, ROLLDISC: 1, SH: 1, TRROLL: 1, TOP: 12, TOPR: 6, OPPW: 1.0, PARTNER: 1.0, GRUDGE: 0, CLAMP: 400, ROB: 'search', MEANW: 0, ROBV: 'search', STEALW: 1, // STEALW 1 since v1.1 (v1.0 = 0 let a 7-hoarder gain)
       BIGNET: 1, ROLLBUILD: 1, // 5-6 players: their own net; the extra build phase judged by the look-ahead
-      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1, OPENNET: 1, OPENPART: 0, OPENFIN: 0, MINE: 0, // OPENNET: setup by the opening net, if the weights file carries one (W.open)
+      NET: 1, NETK: 300, NETF: 'log', NETKL: 40, NETSETUP: 1, NETROAD: 1, OPENNET: 1, OPENPART: 0, OPENFIN: 0, MINE: 0, PICK: 0, OFR: 0, ANS: 0, ANSMIN: 0.005, // OPENNET: setup by the opening net, if the weights file carries one (W.open)
       NETTRADE: 1, TMIN: 0.002, TLEAD: 1.5, TOFFER: 0.004, TOPT: 6 }; // phase 4 trading brain (switch nettrade): min gain, leader factor, min offer score, offers judged // v3: setup towns and roads judged by the net // NET: share of the value net in a turn line's score (0 = v1's evalX score, v2 = 0.5); NETF 'lin': NETK per 100% win chance, 'log': NETKL per log unit
     // test-only switches for arena experiments ("robhard", "robsearch", "mean25"): change Q, show in the tag
     const EXP = { robhard: { ROB: 'hard' }, robsearch: { ROB: 'search' }, mean25: { MEANW: 0.25 }, mean0: { MEANW: 0 },
@@ -57,6 +57,9 @@
       v3: { ROLL: 0, ROLLGO: 0, ROLLROB: 0, ROLLDEV: 0, ROLLDISC: 0, SH: 0, POLICY: '', TRROLL: 0, SETR: 0, OPENNET: 0, NET: 0.5, TOP: 5, BIGNET: 0, ROLLBUILD: 0 },
       nobig: { BIGNET: 0 }, oldbuild: { ROLLBUILD: 0 }, // 5-6 players without their net = Expert up to v4.2 there; their build phase by the old formula
       mine: { MINE: 1 }, // test opponent (docs/expert-v4-plan.md, seventh audit 2): offers picked by simulating how v4.2 would answer them, up to 3 a turn, repeats allowed
+      // eighth audit: pick = my accepted offer isn't cancelled just because the partner gains more; ofr = pick + the miner's search, inside the normal
+      // limits (MAXOFF a turn, no repeats, 1:1 2:1 1:2); ans = a yes must hold on 108 fresh lines and gain ANSMIN. They combine (ofr/ans)
+      pick: { PICK: 1 }, ofr: { PICK: 1, OFR: 1 }, ans: { ANS: 1 },
       fin: { OPENFIN: 1 }, // the first town: the opening net's best 4, each with everybody's setup finished by the opening net, judged by the value net
       noopen: { OPENNET: 0 }, opentown: { OPENPART: 1 }, openroad: { OPENPART: 2 }, openfirst: { OPENPART: 3 }, // the opening net for towns only / roads only / the first town only
       // sh = every plan gets a short look, the better half a longer one, and so on; ph = every seat builds by Hard's evaluation in the lines
@@ -697,7 +700,7 @@
       }
       if (pl.a.t === 'end') {
         if (inBuild) return { t: 'end' };
-        if (useTrade(vw)) { const o = netOffer(vw, me, rng, B); if (o) return o; }
+        if (useTrade(vw)) { const see = probe && probe.offers, t0 = see && now(), o = netOffer(vw, me, rng, B); if (see) see(o, now() - t0); if (o) return o; }
         return noBuildMove(vw, me, w);
       }
       if (pl.tr.length) { const o = H.hardOffer(vw, me, w, pl); if (o) return o; return pl.tr[0]; }
@@ -921,8 +924,10 @@
       const d = tradeDelta(vw, me, B, rng, o.from, me, o.give, o.get);
       if (!d) return { t: 'answer', yes: false };
       if (probe) probe({ trade: true, from: o.from, lead: leads(vw, o.from, me), d, more: (W, r, res) => { let v = vw, b = B; if (res) { v = { ...vw, players: vw.players.map((P, i) => ({ ...P, res: res[i].slice() })) }; b = beliefs(v, me, null); } return swapDelta(v, me, b, r, o.from, me, o.give, o.get, W); } }); // res: everybody's real cards
-      const mine = d[0], theirs = d[(o.from - me + n) % n];
-      return { t: 'answer', yes: mine > Q.TMIN && mine >= theirs * (leads(vw, o.from, me) ? Q.TLEAD : 1) };
+      const says = (x, min) => x[0] > min && x[0] >= x[(o.from - me + n) % n] * (leads(vw, o.from, me) ? Q.TLEAD : 1);
+      let yes = says(d, Q.TMIN);
+      if (yes && Q.ANS) { const f = swapDelta(vw, me, B, rng, o.from, me, o.give, o.get, 108); yes = !!f && says(f, Q.ANSMIN); }
+      return { t: 'answer', yes };
     }
     function netPick(vw, me, rng, B) { // my offer was accepted: the partner who gains least; cancel if all gain more than me
       const o = vw.offer, n = vw.players.length;
@@ -933,16 +938,18 @@
         const g = d[(q - me + n) % n] * (leads(vw, q, me) ? Q.TLEAD : 1);
         if (g < bg) { bg = g; best = q; mine = d[0]; }
       }
-      if (best < 0 || mine <= Q.TMIN || (mine < bg && !Q.MINE)) return { t: 'cancel' };
+      if (best < 0 || mine <= Q.TMIN || (mine < bg && !Q.MINE && !Q.PICK)) return { t: 'cancel' };
       return { t: 'deal', with: best };
     }
     // an offer of my own: 1:1, 2:1 or 1:2, scored by my gain x the chance someone takes it (someone who, in the
     // sampled worlds, holds the cards and gains by Hard's evaluation); at most MAXOFF a turn, each offer once
     const phi = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), y = Math.exp(-x * x / 2) * 0.3989423 * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - y : y; };
     // MINE: every small offer, tried on every opponent: my gain x the chance that netAnswer (36 noisy lines) says yes
+    // OFR: the same inside Expert's own limits
     function mineOffer(vw, me, rng, B) {
-      if (vw.offers >= 3) return null;
-      const P = vw.players[me], n = vw.players.length, w = AI.weights(vw, 'hard'), worlds = []; for (let i = 0; i < 12; i++) worlds.push(sampleWorld(vw, me, B, rng));
+      if (vw.offers >= (Q.MINE ? 3 : X.MAXOFF)) return null;
+      const made = Q.MINE ? [] : vw.offered || [], sizes = [[1, 1], [2, 1], [1, 2]].concat(Q.MINE ? [[2, 2], [3, 1], [1, 3]] : []);
+      const P =vw.players[me], n = vw.players.length, w = AI.weights(vw, 'hard'), worlds = []; for (let i = 0; i < 12; i++) worlds.push(sampleWorld(vw, me, B, rng));
       const judge = (give, get, W) => {
         let ev = 0, left = 1; const l = [];
         for (let q = 0; q < n; q++) {
@@ -957,9 +964,10 @@
         return ev;
       };
       const c = [];
-      for (let g = 0; g < 5; g++) for (let r = 0; r < 5; r++) if (g !== r) for (const [kg, kr] of [[1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [1, 3]]) {
+      for (let g = 0; g < 5; g++) for (let r = 0; r < 5; r++) if (g !== r) for (const [kg, kr] of sizes) {
         if (P.res[g] < kg) continue;
         const give = zeros(), get = zeros(); give[g] = kg; get[r] = kr;
+        if (made.includes(E.offerKey(give, get))) continue;
         const h = P.res.slice(); h[g] -= kg; h[r] += kr; c.push({ give, get, pre: H.handValue(vw, me, h, w, true) });
       }
       c.sort((a, b) => b.pre - a.pre);
@@ -969,7 +977,7 @@
       return best;
     }
     function netOffer(vw, me, rng, B) {
-      if (Q.MINE) return mineOffer(vw, me, rng, B);
+      if (Q.MINE || Q.OFR) return mineOffer(vw, me, rng, B);
       if (vw.offers >= X.MAXOFF) return null;
       const P = vw.players[me], n = vw.players.length, made = vw.offered || [], w = AI.weights(vw, 'hard');
       const opps = []; for (let q = 0; q < n; q++) if (q !== me && cntOf(vw.players[q]) > 0) opps.push(q);
