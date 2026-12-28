@@ -196,8 +196,27 @@ the many single intervals will miss the truth by chance; that's what the second 
 | `ofr` | 12.7% (11.3-14.2) | +2.1 (0.3 to 3.9) |
 | B on our harbours: 1 GS vs 3 Expert | 35.0% (33.0-37.2) | -4.0 (-7.0 to -0.9) against B |
 
+| `mine` (run 52296242764) | 10.3% (9.0-11.7) | -0.4 (-2.1 to 1.4) against A |
+
 Average of the two directions: `main` 8.2, `open` 3.35, `trade` 3.3 (all three meet the bar here and go to seed 1201; the last two
 only just), `rob` none (fails).
+
+**Seed 1201** (runs 52289583488 and 52296242764; 2,000 games an arm, 0 errors; A again: 11.3%, 10.0-12.8):
+
+| Part | Expert with GS's part, against A | GS with Expert's part, against 25% | Average | Verdict over both seeds |
+|---|---|---|---|---|
+| `main` | 17.9%, +6.6 (4.6 to 8.6) | 13.8%, -11.2 (-12.7 to -9.7) | 8.9 | **matters** |
+| `trade` | 14.2%, +3.0 (1.1 to 4.9) | 19.2%, -5.8 (-7.4 to -4.3) | 4.4 | **matters** |
+| `open` | 12.8%, +1.5 (-0.6 to 3.5) | 21.1%, -3.9 (-5.7 to -2.1) | 2.7 | bar not met |
+
+- `open` misses the bar on the second seed. Both seeds point the same way, so a small effect of 2 to 3 points stays likely; it isn't
+  shown to be zero.
+- `rob`: no difference seen in either direction (one seed, intervals about 2 points each way).
+- No hole in GS: no lone player's interval comes near 25% (`ofr` is the highest, up to 14.2%).
+- `ofr` +2.1 is on one seed and just clear of zero. The plan sets no bar for it, so it wasn't repeated.
+- On our harbours GS wins 4.0 less against three Experts, one seed; it still wins clearly more than 25%.
+- `main` is wide: builds, dev cards, knights and other cards, bank trades, and when to stop. This batch doesn't say which of
+  them it is. The parts also needn't add up: a swapped part plays on positions the other player made.
 
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
