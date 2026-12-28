@@ -1,3 +1,4 @@
 { "parts": [
-  { "kind": "value", "name": "selfplay", "games": 1200, "seed": 1890 }
+  { "kind": "value", "name": "judge-far", "games": 160, "seed": 1891, "judge": "s40far" },
+  { "kind": "value", "name": "judge-near", "games": 320, "seed": 1891, "judge": "s10near" }
 ] }

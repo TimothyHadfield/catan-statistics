@@ -2,7 +2,7 @@
 // else: do the part in $PART.  gs-web-run.json = { "parts": [
 //   { kind: "shadow", name, table, boards, from?, seed?, only? }                      parity (shadow.js)
 //   { kind: "speed", name, passes: [{ label, quota (percent of one core, 0 = none), simd: "on"|"off", games, file? }] }
-//   { kind: "value", name, games, seed, from? }                                      what the value output predicts (value.js)
+//   { kind: "value", name, games, seed, from?, judge? }                                 what the value output predicts (value.js)
 //   { kind: "games", name, table, games, seed, parts, ports? } ] }                    games (tools/match/match.js)
 'use strict';
 const fs = require('fs'), path = require('path'), { spawnSync, spawn } = require('child_process');
@@ -25,7 +25,7 @@ if (process.argv[2] === '--plan') {
   const p = JSON.parse(process.env.PART); fs.mkdirSync('out', { recursive: true });
   const run = (c, a) => { const x = spawnSync(c, a, { stdio: 'inherit' }); if (x.status) process.exitCode = 1; };
   if (p.kind === 'shadow') run('node', ['tools/gs-web/shadow.js', '--table', p.table, '--boards', String(p.boards), '--from', String(p.from || 0), '--seed', String(p.seed || 1209), '--procs', '4', '--json', `out/shadow-${p.id}.json`].concat(p.only ? ['--only', p.only] : []));
-  else if (p.kind === 'value') run('node', ['tools/gs-web/value.js', '--games', String(p.games), '--seed', String(p.seed), '--from', String(p.from || 0), '--procs', '4', '--json', `out/value-${p.id}.json`]);
+  else if (p.kind === 'value') run('node', ['tools/gs-web/value.js', '--games', String(p.games), '--seed', String(p.seed), '--from', String(p.from || 0), '--procs', '4', '--json', `out/value-${p.id}.json`].concat(p.judge ? ['--judge', p.judge] : []));
   else if (p.kind === 'games') run('node', ['tools/match/match.js', '--name', p.name, '--table', p.table, '--games', String(p.games), '--seed', String(p.seed), '--range', ...p.range.map(String), '--procs', '4', '--json', `out/part-${p.id}.json`].concat(p.ports ? ['--ports', p.ports] : []));
   else {
     const srv = spawn('node', ['tools/gs-web/speed.mjs', 'serve', '8123', process.env.GSWEB_DIR], { stdio: 'inherit' }), me = [process.getuid(), process.getgid()];

@@ -88,7 +88,7 @@
         limit = Infinity; if (!n) return t.pick;
         stats.searched++; stats.rounds += n;
         let best = C[0]; for (const c of C) { c.s = c.q / n + o.prior * Math.log(c.p); if (c.s > best.s) best = c; }
-        if (ctx.look) ctx.look({ phase: vw.phase, turn: vw.turns, C, n, used, best: best.a });
+        if (ctx.look) ctx.look({ phase: vw.phase, turn: vw.turns, value: t.value, C, n, used, best: best.a });
         if (best.a !== t.pick) stats.changed++;
         return best.a;
       }

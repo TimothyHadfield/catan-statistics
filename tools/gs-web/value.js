@@ -2,6 +2,7 @@
 // with itself in all four seats; every question's value is kept with the move picked, and at the start of every turn the
 // other three seats are asked too, on a copy of their memory ("off": views it was never asked for a move from).
 //   node tools/gs-web/value.js --games 1000 --seed 1890 [--from 0] [--procs 4] [--ports ours] --json out/value-x.json    play (needs $GSWEB_DIR)
+//     --judge s40far   instead: the search judges its candidates at every question it would search, but the net's own move is played
 //   node tools/gs-web/value.js --read file.json [--md file]                                                tables
 'use strict';
 const fs = require('fs'), path = require('path'), { fork } = require('child_process');
@@ -35,6 +36,19 @@ function game(ai, g, o) {
     }
   }
   return { g, win: st.winner, vp: [0, 1, 2, 3].map(q => E.vp(st, q)), turns: st.turns, rows };
+}
+
+// the same game, played by the net alone; looks: [[seat, turn, phase, value now, [[move, share, judged win chance] ...]]]
+function judged(ai, g, o) {
+  const seed = (o.seed * 100003 + g) >>> 0 || 1; let st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: 'cpu', level: 'hard' })), {}, seed);
+  if (o.ports !== 'ours') st.ports = st.ports.map((x, i) => ({ e: M.ports[i], type: x.type }));
+  const memory = new Map(), rng = mulberry(seed), looks = []; let l = null, ms = [];
+  for (let i = 0; st.phase !== 'over'; i++) {
+    if (i > 20000) throw new Error('stuck');
+    const p = actor(st), t0 = performance.now(), a = ai.choose(st, p, rng, { memory, look: x => { l = x; looks.push([p, x.turn, x.phase, +x.value.toFixed(4), x.C.map(c => [c.a, +c.p.toFixed(4), +(c.q / x.n).toFixed(5)]), x.n, x.used]); }, trace: () => { const x = l; l = null; return x ? x.C[0].a : undefined; } });
+    ms.push(Math.round(performance.now() - t0)); st = E.apply(st, p, a); for (let q = 0; q < 4; q++) ai.observe(st, q, { memory });
+  }
+  return { g, win: st.winner, turns: st.turns, looks, ms };
 }
 
 // ------------------------------------------------------------ tables
@@ -71,15 +85,28 @@ function read(games) {
   return md;
 }
 
+function readJudged(games) {
+  const L = games.flatMap(G => G.looks.map(l => ({ g: G.g, w: G.win === l[0] ? 1 : 0, phase: l[2], v: (l[3] + 1) / 2, C: l[4], n: l[5], used: l[6] }))), ms = games.flatMap(G => G.ms).sort((a, b) => a - b), at = p => ms[Math.floor(p * (ms.length - 1))];
+  let md = `${games.length} games, ${L.length} judged questions of ${ms.length} decisions; time a decision (4 at once on a runner): mean ${mean(ms).toFixed(0)} p95 ${at(0.95)} max ${at(1)} ms\n\n`;
+  const group = k => { const m = {}; for (const l of L) (m[k(l)] = m[k(l)] || []).push(l); return Object.entries(m).sort((a, b) => b[1].length - a[1].length); };
+  md += table(['the net\'s move', 'questions', 'chance before', 'judged after', 'won', 'difference judged - before (sd)', 'AUC before', 'AUC judged'], [['all', L], ...group(l => l.phase + ': ' + nameOf(l.C[0][0]))].map(([k, l]) => { const d = l.map(x => x.C[0][2] - x.v), m = mean(d); return [k, l.length, pc(mean(l.map(x => x.v))), pc(mean(l.map(x => x.C[0][2]))), pc(mean(l.map(x => x.w))), `${(100 * m).toFixed(2)} (${(100 * Math.sqrt(mean(d.map(x => (x - m) ** 2)))).toFixed(1)})`, auc(l.map(x => x.v), l.map(x => x.w)).toFixed(3), auc(l.map(x => x.C[0][2]), l.map(x => x.w)).toFixed(3)]; }));
+  const pairs = L.flatMap(l => l.C.slice(1).map(c => ({ k: l.phase + ': ' + nameOf(c[0]) + ' instead of ' + nameOf(l.C[0][0]), r: Math.log(l.C[0][1] / c[1]), d: 100 * (c[2] - l.C[0][2]) })));
+  const row = (k, l) => { const d = l.map(x => x.d), m = mean(d); return [k, l.length, m.toFixed(2), Math.sqrt(mean(d.map(x => (x - m) ** 2))).toFixed(2), pc(l.filter(x => x.d > 0).length / l.length)]; };
+  md += table(['log(share of top / share of other)', 'pairs', 'other minus top, points', 'sd', 'other judged better %'], [[0, 0.25], [0.25, 0.5], [0.5, 1], [1, 1.5], [1.5, 2], [2, 3], [3, 9]].map(([a, b]) => row(a + '-' + b, pairs.filter(x => x.r >= a && x.r < b))));
+  const kinds = {}; for (const p of pairs) (kinds[p.k] = kinds[p.k] || []).push(p); md += table(['pair', 'pairs', 'other minus top, points', 'sd', 'other judged better %'], Object.entries(kinds).sort((a, b) => b[1].length - a[1].length).slice(0, 25).map(([k, l]) => row(k, l)));
+  md += table(['win chance asked per e-fold', 'moves changed, % of judged', 'judged gain when changed, points'], [0, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05].map(c => { const g = L.map(l => { let b = l.C[0]; const s = x => x[2] + c * Math.log(x[1]); for (const x of l.C) if (s(x) > s(b)) b = x; return b === l.C[0] ? null : 100 * (b[2] - l.C[0][2]); }).filter(x => x !== null); return [c, pc(g.length / L.length), mean(g).toFixed(2)]; }));
+  return md;
+}
+
 async function main() {
   const o = { games: 4, seed: 1890, from: 0, procs: 1, ports: 'theirs', json: null, child: false }, v = process.argv.slice(2);
   for (let i = 0; i < v.length; i++) { const k = v[i].replace(/^--/, ''); if (k === 'child') o.child = true; else o[k] = /^\d+$/.test(v[i + 1]) ? +v[++i] : v[++i]; }
-  if (o.read) { const md = read(JSON.parse(fs.readFileSync(o.read, 'utf8')).games); if (o.md) fs.appendFileSync(o.md, md); console.log(md); return; }
-  if (o.child) { const ai = require('./player.js').withKnobs('int8'), out = []; for (let g = o.from; g < o.from + o.games; g++) out.push(game(ai, g, o)); process.send(out, () => process.exit(0)); return; }
+  if (o.read) { const x = JSON.parse(fs.readFileSync(o.read, 'utf8')), md = (x.o.judge ? readJudged : read)(x.games); if (o.md) fs.appendFileSync(o.md, md); console.log(md); return; }
+  if (o.child) { const ai = require('./player.js').withKnobs('int8' + (o.judge ? '/' + o.judge : '')), out = []; for (let g = o.from; g < o.from + o.games; g++) out.push((o.judge ? judged : game)(ai, g, o)); process.send(out, () => process.exit(0)); return; }
   const per = Math.ceil(o.games / o.procs), jobs = []; for (let a = 0; a < o.games; a += per) jobs.push([o.from + a, Math.min(per, o.games - a)]);
-  const parts = await Promise.all(jobs.map(([a, n]) => new Promise((ok, no) => { const c = fork(__filename, ['--child', '--from', a, '--games', n, '--seed', o.seed, '--ports', o.ports].map(String)); let got; c.on('message', x => { got = x; }); c.on('exit', e => (got ? ok(got) : no(new Error('worker exit ' + e)))); })));
+  const parts = await Promise.all(jobs.map(([a, n]) => new Promise((ok, no) => { const c = fork(__filename, ['--child', '--from', a, '--games', n, '--seed', o.seed, '--ports', o.ports].concat(o.judge ? ['--judge', o.judge] : []).map(String)); let got; c.on('message', x => { got = x; }); c.on('exit', e => (got ? ok(got) : no(new Error('worker exit ' + e)))); })));
   const games = parts.flat(); if (o.json) { fs.mkdirSync(path.dirname(path.resolve(o.json)), { recursive: true }); fs.writeFileSync(o.json, JSON.stringify({ kind: 'gs-value', o, games })); }
-  console.log(read(games));
+  console.log((o.judge ? readJudged : read)(games));
 }
-module.exports = { game, actor, read, nameOf };
+module.exports = { game, judged, actor, read, readJudged, nameOf };
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
