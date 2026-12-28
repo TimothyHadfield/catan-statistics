@@ -19,7 +19,7 @@ function netOf(v) {
   if (v === 'nomem') return Object.assign({}, n, { run: (x, h, p) => n.run(x, new Float32Array(h.length), p) });
   throw new Error('unknown version ' + v);
 }
-const blank = () => ({ asked: 0, open: 0, top: 0, pick: 0, moves: 0, moveSame: 0, inputMax: 0, inputOff: 0, legalOff: 0, scoreMax: 0, scoreMaxLegal: 0, scoreSum: 0, valueMax: 0, misses: [], first5000: 0 });
+const blank = () => ({ asked: 0, open: 0, top: 0, pick: 0, moves: 0, moveSame: 0, inputMax: 0, inputOff: 0, legalOff: 0, scoreMax: 0, scoreMaxLegal: 0, scoreSum: 0, valueMax: 0, misses: [] });
 function add(r, x) {
   for (const k in x) if (k === 'misses') r.misses = r.misses.concat(x.misses).slice(0, 60); else if (/Max/.test(k)) r[k] = Math.max(r[k], x[k]); else r[k] += x[k];
   return r;

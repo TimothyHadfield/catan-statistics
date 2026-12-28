@@ -1,7 +1,5 @@
 { "parts": [
-  { "kind": "shadow", "name": "parity-four", "table": "gs:online*4", "boards": 20, "from": 0, "only": "f32,int8,plain,shift,nomem" },
-  { "kind": "shadow", "name": "parity-one", "table": "gs:online,js/expert.js:expert:b180*3", "boards": 60, "from": 0, "only": "f32,int8,plain,shift,nomem" },
-  { "kind": "speed", "name": "speed", "passes": [
-    { "label": "quarter", "quota": 25, "simd": "on", "games": 6 }, { "label": "full", "quota": 0, "simd": "on", "games": 6 },
-    { "label": "quarter-plain-js", "quota": 25, "simd": "off", "games": 2 }, { "label": "full-plain-js", "quota": 0, "simd": "off", "games": 2 } ] }
+  { "kind": "games", "name": "web-vs-original", "table": "tools/gs-web/player.js:expert:int8,gs:online*3", "games": 4000, "seed": 1210, "parts": 4 },
+  { "kind": "games", "name": "harbours-theirs", "table": "tools/gs-web/player.js:expert:int8,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2, "ports": "theirs" },
+  { "kind": "games", "name": "harbours-ours", "table": "tools/gs-web/player.js:expert:int8,js/expert.js:expert:b180*3", "games": 4000, "seed": 1211, "parts": 2, "ports": "ours" }
 ] }

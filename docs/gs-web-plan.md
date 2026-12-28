@@ -85,3 +85,26 @@ numbers, and the 0.2 MB of input tables left 32-bit. The best one within about 6
 | 8 | 32-bit | 7.02 | 99.80% | 0.16 |
 
 Taken: 16 numbers a scale, input tables 32-bit. The 32-bit version: 100% of the same 16,170.
+
+**Bar 1, same moves: passed by both** (run 52277507736, seed 1209, boards 0 on: 20 games of 4 GS, 60 of 1 GS vs 3 Expert, 0
+errors, 19,915 questions, 14,735 with a choice):
+
+| version | same top move | largest score difference, legal moves / all | legal moves or input different |
+|---|---|---|---|
+| 32-bit | **100%** (14,735) | 0.00004 / 0.00005 | 0 |
+| 8-bit | **99.830%** | 0.142 / 0.170 (average 0.030) | 0 |
+| 8-bit, plain JS kernel | 99.830% | 0.142 / 0.170 | 0 |
+| fault: input shifted by one | 29.6% | 43 / 54 | |
+| fault: memory not carried on | 90.7% | 8.5 / 9.2 | |
+
+**Bar 2, speed: passed** (same run; WebKit 27.2, 393 px, 8-bit, whole games on our site's harbours, a simulated phone):
+
+| | moves | mean | p95 | max | without the quota: mean / p95 / max |
+|---|---|---|---|---|---|
+| WebAssembly kernel | 1,773 | 53 ms | **120 ms** | 410 ms | 10.7 / 25 / 47 ms |
+| plain JS | 788 | 208 ms | **478 ms** | 821 ms | 47 / 109 / 185 ms |
+
+Quota checked in the run (2.5 ms in every 10 ms, 10,751 of 10,776 periods cut). Unthrottled times four is lower than or equal to
+the quota figures, so those count. Download 5.90 MB (5.59 gzipped; 32-bit 18.2 MB), 0.55 s to unpack at quarter speed, 25 MB for
+the net, about 120-160 MB more in the whole browser. The WebAssembly kernel (built by `gs-net.js` itself, no extra file) was the
+one speed pass; plain JS is the fallback and passes too.
