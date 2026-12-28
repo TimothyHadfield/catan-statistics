@@ -4,7 +4,7 @@
   'use strict';
   const LIST = {
     sea: { name: 'Islands', sub: 'Ships, new islands and gold', v: 5, ready: true, clash: ['ck', 'tb', 'ep'] },
-    ck: { name: 'Cities and Knights', sub: 'Better cities, knights and a raider ship', v: 3, ready: true, clash: ['sea', 'tb', 'ep'] },
+    ck: { name: 'Cities and Knights', sub: 'Better cities, knights and a raider ship', v: 4, ready: true, clash: ['sea', 'tb', 'ep'] },
     tb: { name: 'Variants', sub: 'Small extra rules and 5 scenarios', v: 3, ready: true, clash: ['sea', 'ck', 'ep'] },
     ep: { name: 'Explorers', sub: 'Sail out and discover the map', v: 3, ready: true, clash: ['sea', 'ck', 'tb'] },
   };
