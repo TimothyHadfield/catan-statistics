@@ -117,10 +117,20 @@ taken off its list. Expert's look-ahead may still imagine trades on later turns 
 |---|---|---|---|---|---|
 | A: 1 Expert vs 3 GS | 2,000 | 10.6% | 9.3-12.0 | 6.34 / 7.59 | 41.3 / 8.4 |
 | B: 1 GS vs 3 Expert | 2,000 | 39.0% | 36.9-41.2 | 7.96 / 6.93 | 99.2 / 6.4 |
+| C: as A, no player trades | 1,000 | 16.5% | 14.3-18.9 | 6.61 / 7.27 | none |
+| D: as B, no player trades | 1,000 | 35.5% | 32.6-38.5 | 7.67 / 6.89 | none |
+| E: as B, GS with native deck numbers | 1,000 | 41.9% | 38.9-45.0 | 8.13 / 6.91 | 98.7 / 6.4 |
+| F: 1 Expert vs 3 raw GS | 1,000 | 9.4% | 7.7-11.4 | 6.31 / 7.65 | 55.4 / 10.0 |
+| G: 1 raw GS vs 3 Expert | 1,000 | 44.1% | 41.1-47.2 | 8.20 / 6.86 | 109.5 / 6.8 |
+
+0 error games in all seven. C and D point the same way as A and B, so most of the gap is there without player trades; trading
+adds to it (Expert's share as the lone seat falls from 16.5% to 10.6%). F and G: raw GS isn't weaker here, so choosing
+its online rules did not make GS look better. E: seeing the true dev deck adds 2.9 points to B's number, within noise.
+Cards from the dice a game (A): Expert 49.9, GS 57.5 a seat; (C) 56.0 and 61.4.
 
 Thinking time a move: Expert about 15 ms, GS 9-10 ms. Counts, A / B: `roadExtra` 2,571 / 2,427, `roadLen` 3,090 / 8,367,
 `roadTitle` 471 / 1,178, `endOther` 34 / 68, `endOurs` 14 / 26, `shortBank` 5 / 12, `lastRoad` 1 / 2. GS wanted a move the
-bridge withheld 0.06-0.07 times a game per seat. C-G: not in yet.
+bridge withheld 0.06-0.07 times a game per seat (in C and D about 13 times, because its trade moves are the ones withheld).
 
 ## Second, only if this works
 Catanatron's AlphaBeta (GPL-3, runner only, none of its code here). **Written 2026-12-28 before any game against it.**
