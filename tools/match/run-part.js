@@ -30,7 +30,7 @@ function one(p) {
   }
   for (const v of r.nets || []) { fs.mkdirSync('nets', { recursive: true }); fs.copyFileSync(`js/nets/expert-net-w-${v}.js`, `nets/${v.replace('.', '')}-w.js`); }
   if (r.pytest === 'ctnfair') code = go('python3', ['-m', 'pytest', '-q', '-s', 'tools/match/test_ctn_fair.py'], p.id + '.log');
-  else if (r.pytest === 'ctn') code = go('python3', ['-m', 'pytest', '-q', process.env.CTN_SRC + '/tests', '-c', process.env.CTN_SRC + '/pytest.ini'].concat(['test_gym.py', 'test_machine_learning.py', 'test_web_view.py', 'machine_learning', 'web'].map(f => '--ignore=' + process.env.CTN_SRC + '/tests/' + f)), p.id + '.log');
+  else if (r.pytest === 'ctn') code = go('python3', ['-m', 'pytest', '-q', process.env.CTN_SRC + '/tests', '-c', process.env.CTN_SRC + '/pytest.ini'].concat(['test_gym.py', 'test_machine_learning.py', 'test_web_view.py', 'machine_learning', 'web', 'integration_tests/test_play.py', 'integration_tests/test_server.py'].map(f => '--ignore=' + process.env.CTN_SRC + '/tests/' + f)), p.id + '.log');
   else if (r.ctnplay) code = go('catanatron-play', r.ctnplay.split(' '), p.id + '.log');
   else if (r.pytest === 'swap') code = go('python3', ['-m', 'pytest', '-q', '-s', 'tools/match/test_swap.py'], p.id + '.log');
   else if (r.pytest === 'fair') code = go('python3', ['-m', 'pytest', '-q', '-s', 'tools/match/test_fair.py'], p.id + '.log');

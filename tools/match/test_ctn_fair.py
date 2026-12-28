@@ -51,8 +51,8 @@ def swap(g, seat, rng):
 
 def test_hidden_cards_stay_hidden():
     rng, swaps = random.Random(5), [0, 0]
-    for seed in range(12):
-        g = Game([C.make_player("f", c) for c in C.COLORS], seed=seed)
+    for seed in range(40):  # two quick players and two random ones: the random ones buy the dev cards
+        g = Game([C.make_player("f" if i % 2 else "random", c) for i, c in enumerate(C.COLORS)], seed=seed)
         while g.winning_color() is None and g.state.num_turns < 400:
             seat = g.state.current_player_index
             if rng.random() < 0.15 and not g.state.is_initial_build_phase and seat == g.state.current_turn_index:
