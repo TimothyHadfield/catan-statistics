@@ -29,7 +29,7 @@ function play(b, T, o) {
   let seats;
   if (o.student) { const lone = Math.floor(b / 4) % 4; seats = [0, 1, 2, 3].map(q => (b % 4 < 2 || q === lone ? ours(q) : gs(q))); }
   else { const mixed = b % 20 < 3, w = Math.floor(b / 20) % 4, two = [w, (w + 1 + Math.floor(b / 80) % 3) % 4]; seats = [0, 1, 2, 3].map(q => (mixed && two.includes(q) ? T.player('v42') : gs(q))); }
-  const stores = [], st = T.table(seats, seed, b % 2 ? 'ours' : 'theirs', q => { const c = {}; stores[q] = c; if (seats[q].trace) c.trace = t => seats[q].trace(Object.assign(t, { ctx: c })); return c; });
+  const st =T.table(seats, seed, b % 2 ? 'ours' : 'theirs', q => { const c = { memory: new Map() }; if (seats[q].trace) c.trace = t => seats[q].trace(Object.assign(t, { ctx: c })); return c; });
   return { rows, st };
 }
 const phaseOf = t => (t.sit.answering ? 'answer' : t.sit.steal ? 'steal' : t.sit.offer ? 'partner' : t.vw.phase === 'setup' ? (t.vw.sub === 'settle' ? 'town' : 'road') + (t.vw.step < t.vw.n ? 1 : 2) : t.vw.phase);

@@ -25,6 +25,8 @@ jobs:
       work: ${{ steps.plan.outputs.work }}
       check: ${{ steps.plan.outputs.check }}
       train: ${{ steps.plan.outputs.train }}
+      work2: ${{ steps.plan.outputs.work2 }}
+      again: ${{ steps.plan.outputs.again }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -147,9 +149,41 @@ jobs:
       TURN: 3
     steps: *train
 
-  check:
+  # the correction round: games of the new net, then training from its weights on everything ("work2" and "again" in own-run.json)
+  work2:
     needs: [setup, work, train1, train2, train3]
-    if: ${{ !cancelled() && needs.setup.outputs.check != '[]' && needs.setup.result == 'success' && needs.train1.result != 'failure' && needs.train2.result != 'failure' && needs.train3.result != 'failure' && needs.work.result != 'failure' }}
+    if: ${{ !cancelled() && needs.setup.outputs.work2 != '[]' && needs.setup.result == 'success' && needs.train1.result != 'failure' && needs.train2.result != 'failure' && needs.train3.result != 'failure' && needs.work.result != 'failure' }}
+    name: ${{ matrix.part.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        part: ${{ fromJSON(needs.setup.outputs.work2) }}
+    steps: *play
+
+  train4:
+    needs: [setup, work2]
+    if: ${{ !cancelled() && needs.work2.result == 'success' && needs.setup.outputs.again != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      TURN: 4
+    steps: *train
+
+  train5:
+    needs: [setup, train4]
+    if: ${{ !cancelled() && needs.train4.result == 'success' && needs.setup.outputs.again > 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      TURN: 5
+    steps: *train
+
+  check:
+    needs: [setup, work, train1, train2, train3, work2, train4, train5]
+    if: ${{ !cancelled() && needs.setup.outputs.check != '[]' && needs.setup.result == 'success' && needs.train1.result != 'failure' && needs.train2.result != 'failure' && needs.train3.result != 'failure' && needs.work.result != 'failure' && needs.work2.result != 'failure' && needs.train4.result != 'failure' && needs.train5.result != 'failure' }}
     name: ${{ matrix.part.id }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
@@ -161,7 +195,7 @@ jobs:
     steps: *play
 
   merge:
-    needs: [work, check]
+    needs: [work, work2, check]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:

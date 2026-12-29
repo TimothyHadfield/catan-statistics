@@ -1,5 +1,5 @@
 // Glue for .github/workflows/own.yml. .github/own-run.json = { name, work: [parts], train: {...}, dataFrom: [run ids], netFrom: run id,
-// check: [parts] }; a part = { id, kind: data|games|skill|ask|speed, jobs, ... }, split over its jobs here.
+// work2: [parts], again: {...} (the correction round, after train), check: [parts] }; a part = { id, kind: data|games|skill|ask|speed, jobs, ... }, split over its jobs here.
 //   node tools/own/run-part.js --plan            writes work, check and train jobs as outputs for the workflow
 //   node tools/own/run-part.js                   does the part in $PART
 //   node tools/own/run-part.js --merge parts     adds up and writes the summary
@@ -11,9 +11,9 @@ function split(list) {
   return (list || []).flatMap(p => { const J = p.jobs || 1; return Array.from({ length: J }, (_, j) => { const id = J > 1 ? `${p.id}-${j}` : p.id, q = { ...p, id, of: p.id, job: j, jobs: J }; if (p.games && p.kind !== 'data') { const per = Math.ceil(p.games / 4 / J) * 4; q.range = [Math.min(p.games, j * per), Math.min(p.games, (j + 1) * per)]; } return q; }); });
 }
 function plan() {
-  const c = JSON.parse(fs.readFileSync('.github/own-run.json', 'utf8')), work = split(c.work), check = split(c.check); if (work.length > 10 || check.length > 10) throw new Error('at most 10 jobs at once');
-  const speed = work.some(p => p.kind === 'speed'), out = { work: JSON.stringify(work), check: JSON.stringify(check), train: String(c.train ? c.train.jobs || 1 : 0) };
-  for (const k in out) { console.log(k + '=' + out[k]); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, k + '=' + out[k] + '\n'); } return speed;
+  const c = JSON.parse(fs.readFileSync('.github/own-run.json', 'utf8')), work = split(c.work), work2 = split(c.work2), check = split(c.check); if (Math.max(work.length, work2.length, check.length) > 10) throw new Error('at most 10 jobs at once');
+  const jobs = t => String(t ? t.jobs || 1 : 0), out = { work: JSON.stringify(work), work2: JSON.stringify(work2), check: JSON.stringify(check), train: jobs(c.train), again: jobs(c.again) };
+  for (const k in out) { console.log(k + '=' + out[k]); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, k + '=' + out[k] + '\n'); }
 }
 const say = s => { console.log(s); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + '\n'); };
 const newest = () => { const l = fs.existsSync('nets') ? fs.readdirSync('nets').filter(d => fs.existsSync(`nets/${d}/net.bin`)).sort() : []; if (!l.length) throw new Error('no net'); return path.resolve('nets', l[l.length - 1], 'net.bin'); };
