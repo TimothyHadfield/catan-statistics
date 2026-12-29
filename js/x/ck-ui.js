@@ -106,11 +106,7 @@
   function send(T, m) { T.S.kn = T.S.play = T.S.imp = null; if (T.mode) T.setMode(null); T.act(m); } // everything that was being aimed is over
   const head = (title, q) => `<div class="sheet-h"><span class="h">${title}</span>${q || ''}<button class="btn sm ghost" data-close>Close</button></div>`;
   const dot = (T, p) => `<i class="pc" style="background:${T.colorOf(p)}"></i>`;
-  function outlook(g) { // what an attack would do now
-    const S = K.seats(g), by = g.players.map((_, p) => K.strength(g, p)), barb = K.cityCount(g), def = E.sum(by), lose = def < barb;
-    const can = S.filter(p => K.plainCities(g, p).length), low = Math.min(...can.map(p => by[p])), top = Math.max(...S.map(p => by[p]));
-    return { by, barb, def, lose, hit: lose ? can.filter(p => by[p] === low) : [], best: !lose && top > 0 ? S.filter(p => by[p] === top) : [] };
-  }
+  const outlook = K.outlook;
   const barsSVG = (g, p) => `<svg class="ck-bars" viewBox="0 0 50 20" preserveAspectRatio="none" aria-hidden="true">${[0, 1, 2].map(k => { const l = X(g).lvl[p][k], m = X(g).metro[k], own = m && m.p === p; return [0, 1, 2, 3, 4].map(i => `<rect x="${i * 10 + .6}" y="${k * 7 + .5}" width="8" height="5" rx="1" fill="${i < l ? TRACK[k].col : '#434b66'}"${own && i === 3 ? ' stroke="#fff" stroke-width="1"' : ''}/>`).join(''); }).join('')}</svg>`;
   const lvlText = (g, p) => TRACK.map((t, k) => t.name + ' ' + X(g).lvl[p][k]).join(', ');
 
@@ -309,10 +305,13 @@
   }
 
   // ------------------------------------------------------------ the bar above the hand, the line in the other players' cards
+  function waySVG(ship) { // the raiders' way to the island: 7 steps
+    const x = i => 9 + i * 22;
+    return `<svg class="way" viewBox="0 0 182 18" aria-hidden="true"><path d="M9 11H163" stroke="#5a6484" stroke-width="2"/>${[1, 2, 3, 4, 5, 6].map(i => `<circle cx="${x(i)}" cy="11" r="3" fill="${i <= ship ? '#ff9d8a' : '#5a6484'}"/>`).join('')}<path d="M155 17V6h4v3h3V6h4v3h3V6h4v11z" fill="#d9c9a5"/><g transform="translate(${x(ship) - 10},-1)">${SHIP}</g></svg>`;
+  }
   function mine(c, T) {
     const g = c.g, D = X(g), p = c.seat; if (p < 0 || !g.players[p]) return '';
-    const o = outlook(g), n = K.nCards(g, p) + D.pts[p].length, x = i => 9 + i * 22, left = K.STEPS - D.ship;
-    const way = `<svg class="way" viewBox="0 0 182 18" aria-hidden="true"><path d="M9 11H163" stroke="#5a6484" stroke-width="2"/>${[1, 2, 3, 4, 5, 6].map(i => `<circle cx="${x(i)}" cy="11" r="3" fill="${i <= D.ship ? '#ff9d8a' : '#5a6484'}"/>`).join('')}<path d="M155 17V6h4v3h3V6h4v3h3V6h4v11z" fill="#d9c9a5"/><g transform="translate(${x(D.ship) - 10},-1)">${SHIP}</g></svg>`;
+    const o = outlook(g), n = K.nCards(g, p) + D.pts[p].length, left = K.STEPS - D.ship, way = waySVG(D.ship);
     const go = building(c) && moves(c, 'improve').length > 0, play = moves(c, 'play').length > 0 || moves(c, 'alchemy').length > 0;
     return `<div class="ck-bar"><button class="ck-b ck-ship${o.lose ? ' bad' : ''}" data-xdo="ckShip" aria-label="Raiders: ${plural(left, 'step')} away, strength ${o.barb} against ${o.def}. Your knights ${o.by[p]}">${way}<span class="t"><span>Raiders <b class="r">${o.barb}</b></span><span>Knights <b>${o.def}</b></span><span>You <b>${o.by[p]}</b></span></span></button>
       <button class="ck-b ck-tr${go ? ' go' : ''}" data-xdo="ckImprove" aria-label="Improve your cities: ${lvlText(g, p)}">${barsSVG(g, p)}<span>Improve</span></button>
@@ -448,6 +447,7 @@
       coin: { name: 'Coin', col: TRACK[2].col, icon: '<circle cx="12" cy="12" r="5" fill="#c9962a" stroke="#5f430c" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="#f0c64c" stroke="#5f430c" stroke-width="1"/><path d="M8 5l2 2L8 11 5 8z" fill="#a8780f"/>' },
       paper: { name: 'Paper', col: TRACK[0].col, icon: '<path d="M4 2h8l3 3v11H4z" fill="#fbf6e8" stroke="#4d4a3d" stroke-width="1" stroke-linejoin="round"/><path d="M12 2V6H16" fill="#d8d0b8" stroke="#4d4a3d" stroke-width="1"/><path d="M6 8h6M6 11h6M6 13h4" stroke="#5b7f94" stroke-width="1"/>' },
     },
+    draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText }, // for In-person play (tracker.html)
     over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, actions,
     seatOff: ['dev', 'knights'],
     pace: { 'ck.attack': 3600, 'ck.fall': 3600, 'ck.play': 1500, 'ck.recruit': 1200, 'ck.wall': 1100, 'ck.metro': 1900, 'ck.improve': 1200, 'ck.move': 1200, 'ck.displace': 1500, 'ck.flee': 1200, 'ck.chase': 900 },

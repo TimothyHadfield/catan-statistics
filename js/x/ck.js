@@ -138,6 +138,17 @@
     for (const p of can) if (by[p] === low) { const c = plainCities(st, p); if (c.length === 1) fall(st, p, c[0]); else left[p] = 1; }
     if (Object.keys(left).length) E.ask(st, 'ck.pillage', { left });
   }
+  function outlook(st) { // what an attack would do now
+    const S = seats(st), by = st.players.map((_, p) => strength(st, p)), barb = cityCount(st), def = E.sum(by), lose = def < barb;
+    const can = S.filter(p => plainCities(st, p).length), low = Math.min(...can.map(p => by[p])), top = Math.max(...S.map(p => by[p]));
+    return { by, barb, def, lose, hit: lose ? can.filter(p => by[p] === low) : [], best: !lose && top > 0 ? S.filter(p => by[p] === top) : [] };
+  }
+  // the event die has fallen: k < 0 = the ship, else the track that may draw. Also used by In-person play (js/tracker-ck.js)
+  function event(st, red, k) {
+    const D = X(st); D.ev = { f: k < 0 ? 'ship' : k, red };
+    E.log(st, { k: 'ck.event', p: st.turn, f: D.ev.f, red, ship: k < 0 ? D.ship + 1 : D.ship });
+    if (k < 0) { if (++D.ship >= STEPS) attack(st); } else for (const p of turnOrder(st)) { const l = D.lvl[p][k]; if (l > 0 && red <= l + 1) draw(st, p, k); }
+  }
   const turnOrder = st => { const S = seats(st), i = S.indexOf(st.turn); return i < 0 ? S : S.slice(i).concat(S.slice(0, i)); };
 
   // ------------------------------------------------------------ giving cards
@@ -385,9 +396,7 @@
     placed(st, p, v) { if (buildings(st, p).length === 2) st.vLevel[v] = 2; }, // the second one is a city; its cards were paid as for a town
     turnStart(st) { X(st).kn.forEach(k => { k.rest = 0; k.up = 0; }); },
     rolled(st, t, d) {
-      const D = X(st), f = E.die(st), red = d[1], k = f - 4; D.force = null; D.ev = { f: k < 0 ? 'ship' : k, red };
-      E.log(st, { k: 'ck.event', p: st.turn, f: D.ev.f, red, ship: k < 0 ? D.ship + 1 : D.ship });
-      if (k < 0) { if (++D.ship >= STEPS) attack(st); } else for (const p of turnOrder(st)) { const l = D.lvl[p][k]; if (l > 0 && red <= l + 1) draw(st, p, k); }
+      const f = E.die(st); X(st).force = null; event(st, d[1], f - 4);
       askToss(st, others(st, st.turn));
       E.checkWin(st); // a defender point or a point card may be the last one
     },
@@ -413,7 +422,7 @@
   const knightPiece = s => ({ limit: 2, used: (st, p) => knightsOf(st, p).filter(k => k.s === s).length });
 
   const T = { SCI, TRADE, POL, KEEP, STEPS, PAYS, COUNT, DECK, POINT, MEDICINE, CARDS, cardsOf, nCards, metroAt, plainCities, wallsOf, winsMetro, improveWhy, levelCost, wallSpots, knightAt, knightsOf, strength, cityCount,
-    recruitSpots, reach, promoteWhy, ready, openRoad, tilesBeside, turnOrder, comms, seats, others, hand, corners, buildings, sabotaged, guests, postSpots };
+    recruitSpots, reach, promoteWhy, ready, openRoad, tilesBeside, turnOrder, comms, seats, others, hand, corners, buildings, sabotaged, guests, postSpots, event, outlook };
   E.X.add('ck', {
     tools: T,
     kinds: [{ id: 'cloth', bank: 12, bankBig: 18 }, { id: 'coin', bank: 12, bankBig: 18 }, { id: 'paper', bank: 12, bankBig: 18 }],
