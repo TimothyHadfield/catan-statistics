@@ -612,6 +612,10 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .dots .dn .pc { width: 14px; height: 14px; border: 1px solid #444; }
 .dots .dn small { color: var(--muted); font-size: 11px; }
 .dots.wt { font-size: 14px; }
+/* Cities and Knights: three more columns (cloth, coin, paper) in the same box; rows keep their height */
+.dots.k8 .dr { grid-template-columns: 40px repeat(9, minmax(0, 1fr)); gap: 1px; } .dots.k8.wc .dr { grid-template-columns: 40px repeat(9, minmax(0, 1fr)) 26px; }
+.dots.k8 .dc { white-space: nowrap; } .dots.k8 .dc .ri { width: 17px; }
+.dots.k8 .dr:not(.dh) .dc:not(.cards) { font-size: .84em; line-height: 1.726; } .dots.k8.wt .dr.dt .dc { letter-spacing: -.04em; }
 @media (min-width: 900px) { .dots { font-size: 16px; } .dots .dr { padding: 2px 0; } .dots .dw { padding-bottom: 2px; } .dots.wt { font-size: 15px; } .dots .dc .ri { width: 22px; height: 22px; } .dots .dn .pc { width: 16px; height: 16px; } }
 .hands .hc .ic-card { margin: 0 3px 0 4px; }
 /* spot odds lever on the play screen while placing a town */

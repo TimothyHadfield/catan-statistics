@@ -2046,30 +2046,34 @@ function dotsHTML(c, cards) {
   const tot = [0, 0, 0, 0, 0];
   g.hexRes.forEach((r, h) => { if (r >= 0) tot[r] += E.pips(g.hexNum[h]); });
   const w = weightsFor(g, seat);
-  const pl = g.players.map(() => [0, 0, 0, 0, 0]);
+  // Cities and Knights: cloth, coin and paper get their own columns; each is as scarce as the tile it comes from
+  const cols = [0, 1, 2, 3, 4], from = cols.slice(); if (g.x && g.x.ck) E.kinds(g).forEach((k, i) => { if (/^(cloth|coin|paper)$/.test(k)) { cols.push(i); from[i] = { cloth: 2, coin: 4, paper: 0 }[k]; } });
+  const pl = g.players.map(() => E.kinds(g).map(() => 0));
   g.vOwner.forEach((o, v) => {
     if (o < 0) return;
-    G.V[v].hexes.forEach(h => { if (g.hexRes[h] >= 0) pl[o][g.hexRes[h]] += E.pips(g.hexNum[h]) * (g.x ? E.yields(g, h, v).reduce((a, b) => a + b, 0) : g.vLevel[v] === 2 ? 2 : 1); });
+    G.V[v].hexes.forEach(h => { const r = g.hexRes[h], n = E.pips(g.hexNum[h]); if (r < 0) return;
+      if (cols.length > 5) E.yields(g, h, v).forEach((y, k) => { pl[o][k] += n * y; });
+      else pl[o][r] += n * (g.x ? E.yields(g, h, v).reduce((a, b) => a + b, 0) : g.vLevel[v] === 2 ? 2 : 1); });
   });
   // same look as In-person play's table: Weighted switch, icon header, bold Table row, then a row per
   // player (colour dot + towns) with grey zeros and a bold "all"; online adds a cards-held column
-  const val = (n, r) => (w ? n * w[W.RES[r]] : n);
+  const val = (i, r) => (w ? pl[i][r] * w[W.RES[from[r]]] : pl[i][r]), more = cols.slice(5);
   const cell = (x, cls = '') => `<span class="dc${x ? '' : ' zero'}${cls}">${W.fmt(x)}</span>`;
   const towns = g.players.map(() => 0); g.vOwner.forEach(o => { if (o >= 0) towns[o]++; });
   const held = i => { const r = g.players[i].res; return Array.isArray(r) ? r.reduce((a, b) => a + b, 0) : r; };
-  const head = `<div class="dr dh"><span></span>${[0, 1, 2, 3, 4].map(r => `<span class="dc" title="${RES_NAME[r]}">${resIcon(r)}</span>`).join('')}<span class="dc lab">all</span>${cards ? '<span class="dc lab" title="cards in hand"><i class="ic-card"></i></span>' : ''}</div>`;
-  const table = `<div class="dr dt"><span class="dn">Table</span>${tot.map((n, r) => (w ? `<span class="dc">×${W.fmt(w[W.RES[r]])}</span>` : cell(n))).join('')}${cell(tot.reduce((a, b) => a + b, 0))}${cards ? '<span></span>' : ''}</div>`;
+  const head = `<div class="dr dh"><span></span>${cols.map(r => `<span class="dc" title="${RES_NAME[r]}">${resIcon(r)}</span>`).join('')}<span class="dc lab">all</span>${cards ? '<span class="dc lab" title="cards in hand"><i class="ic-card"></i></span>' : ''}</div>`;
+  const table = `<div class="dr dt"><span class="dn">Table</span>${tot.map((n, r) => (w ? `<span class="dc">×${W.fmt(w[W.RES[r]])}</span>` : cell(n))).join('')}${more.map(() => '<span></span>').join('')}${cell(tot.reduce((a, b) => a + b, 0))}${cards ? '<span></span>' : ''}</div>`;
   // what's left in the game (Tim 2026-12-03): resource cards in the bank (19 each, 24 at 5–6) and, in the
   // cards column, development cards left in the deck. Counts of cards, not dots, so the row is set apart.
-  const bk = Array.isArray(g.bank) ? g.bank.slice(0, 5) : []; // an expansion's own kinds have no column here
+  const bk = Array.isArray(g.bank) ? cols.map(r => g.bank[r]) : []; // other expansions' own kinds have no column here
   const deckLeft = typeof g.deck === 'number' ? g.deck : (g.deck || []).length, noDeck = g.x && xList(g, 'seatOff').includes('dev'); // an expansion without development cards: no count
   const bank = Array.isArray(g.bank) ? `<div class="dr db" title="Cards left in the bank${cards && !noDeck ? ' · development cards left' : ''}"><span class="dn">Bank</span>${bk.map(n => `<span class="dc${n ? '' : ' zero'}${n && n <= 3 ? ' low' : ''}">${n}</span>`).join('')}<span class="dc all">${bk.reduce((a, b) => a + b, 0)}</span>${cards ? noDeck ? '<span></span>' : `<span class="dc cards" title="Development cards left">${deckLeft}<i class="ic-dev"></i></span>` : ''}</div>` : '';
   const order = [seat, ...g.players.map((_, i) => i).filter(i => i !== seat && g.players[i].kind !== 'none')];
   const rows = order.map(i => {
-    const vs = pl[i].map(val);
+    const vs = cols.map(r => val(i, r));
     return `<div class="dr"><span class="dn" title="${esc(g.players[i].name)}"><i class="pc" style="background:${colorOf(i)}"></i><small>${towns[i]}</small></span>${vs.map(x => cell(x)).join('')}${cell(vs.reduce((a, b) => a + b, 0), ' all')}${cards ? `<span class="dc cards" aria-label="cards in hand">${held(i)}</span>` : ''}</div>`;
   }).join('');
-  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}</div>${head}${table}${rows}${bank}</div>`;
+  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}${more.length ? ' k8' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}</div>${head}${table}${rows}${bank}</div>`;
 }
 // laptop side boxes can be folded to a one-line bar (Tim 2026-12-03: "allow the table or the dice chart to be
 // minimized on the side menu"); remembered on this device
@@ -2193,7 +2197,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL('tracker.html?v=17', location.href).href); } return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL('tracker.html?v=18', location.href).href); } return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }

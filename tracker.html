@@ -14,22 +14,26 @@
     <script src="https://unpkg.com/@babel/standalone@8.0.7/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script src="js/engine.js?v=16"></script>
-    <script src="js/tracker-board.js?v=6"></script>
+    <!-- Cities and Knights: Online play's own rules and drawings, fed the In-person table by tracker-ck.js -->
+    <script src="js/x/ck.js?v=5"></script>
+    <script src="js/x/ck-ui.js?v=5"></script>
+    <script src="js/tracker-board.js?v=7"></script>
     <script src="js/weights.js?v=4"></script>
     <script src="js/advisor.js?v=2"></script>
     <!-- Advisor rings: Online play's own module (advice.js), fed the In-person board by tracker-advice.js -->
     <script src="js/advice.js?v=1"></script>
-    <script src="js/tracker-advice.js?v=1"></script>
+    <script src="js/tracker-advice.js?v=2"></script>
+    <script src="js/tracker-ck.js?v=1"></script>
     <script src="js/undo.js?v=1"></script>
     <script src="js/board-art.js?v=7"></script>
-    <script src="js/history.js?v=1"></script>
+    <script src="js/history.js?v=2"></script>
     <script src="js/winodds-model.js?v=1"></script>
     <script src="js/winodds.js?v=1"></script>
     <!-- Past games on the account (Firebase loads only when Past games opens) -->
     <script type="module" src="js/account.js?v=2"></script>
     <!-- same look as Online play: its colours, panels, buttons, switches and board art -->
     <link rel="stylesheet" href="css/table.css?v=1">
-    <link rel="stylesheet" href="css/style.css?v=23">
+    <link rel="stylesheet" href="css/style.css?v=24">
     <style>
         html, body { margin: 0; height: 100%; }
         body { overflow: hidden; -webkit-tap-highlight-color: transparent; background: #5a3820; }
@@ -164,6 +168,60 @@
             .ip .phase { padding: 9px 11px; }
             .pad .btn b { font-size: 28px; } .pad .btn small { font-size: 12px; } .pad .btn.clr { font-size: 15px; }
         }
+        /* ---- Cities and Knights (only with its switch on: .ip.ck). Phone: colours / modes, board, tools / raiders,
+           Improve, last roll / one box (Table, Odds, Dice) that never changes size / both dice and the event die.
+           Computer: the same pieces, board on the left, table and Odds | Dice boxes both shown. */
+        .ip.ck { grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: auto minmax(0, 1fr) auto auto auto; column-gap: 4px;
+                 grid-template-areas: "bar bar bar" "modes board tools" "ship ship ship" "side side side" "pad pad pad"; }
+        .ip.ck > * { margin-bottom: 6px; } .ip.ck > .ip-pad { margin-bottom: 0; }
+        .ck .ip-bar { padding: 2px 6px; gap: 6px; } .ip.ck .back-btn { width: 40px; height: 40px; }
+        .ck .ip-bar .ip-col { width: 40px; height: 40px; font-size: 16px; margin: 0 auto; } .ck .ip-bar .ip-col.ip-pt { font-size: 12px; } .ck .ip-bar .ip-col.ip-pt .ri { width: 22px; height: 22px; }
+        .ckm, .ckt { display: flex; flex-direction: column; gap: 4px; } .ckm { grid-area: modes; } .ckt { grid-area: tools; }
+        .ckm .btn, .ckt .btn { min-height: 40px; padding: 0; font-size: 11.5px; border-radius: 9px; flex-direction: column; gap: 1px; line-height: 1; } .ckm .btn { flex: 0 1 46px; }
+        .ckm .btn svg { width: 18px; height: 18px; } .ckm .btn[aria-pressed="true"] { border-color: var(--accent-warm); box-shadow: 0 0 0 1px var(--accent-warm) inset; background: var(--card-hover); }
+        .ckt .btn.std { font-size: 10px; }
+        .ip .ck-bar { grid-area: ship; margin-top: 0; justify-content: stretch; } .ip .ck-b { min-height: 46px; } .ip .ck-ship { flex: 1 1 0; padding: 3px 6px; } .ip .ck-ship .t { gap: 4px; }
+        .ck-ship .who { display: inline-flex; align-items: center; gap: 2px; } .ck-ship .who .pc { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+        .ip .ck-tr { width: 76px; border-width: 2px; align-items: stretch; text-align: center; }
+        .ck-undo { flex: none; width: 88px; flex-direction: row; align-items: center; justify-content: center; gap: 3px; padding: 3px 2px; } .ck-undo:disabled { opacity: .4; } .ck-undo > svg { width: 16px; height: 20px; flex: none; }
+        .d1 { width: 20px; height: 20px; border-radius: 4px; display: grid; place-items: center; font: 800 13px/1 system-ui, sans-serif; flex: none; } .d1.y { background: #eebc3d; color: #2a1d05; } .d1.r { background: #c8262f; color: #fff; }
+        .d1.e { background: #232838; } .d1 .ck-i { width: 15px; height: 15px; }
+        .ck-box { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; height: 156px; padding: 6px; } .ck-box .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+        .ck-rail { display: flex; flex-direction: column; gap: 4px; } .ck-rail .btn { flex: 1; min-height: 40px; padding: 0; font-size: 12px; } .ck-rail .btn[aria-pressed="true"] { background: var(--card-hover); border-color: var(--accent-warm); }
+        .ck-pt { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; font-size: 13px; font-variant-numeric: tabular-nums; }
+        .ck-pr { flex: 0 1 26px; min-height: 0; display: grid; grid-template-columns: 78px 24px 40px 26px minmax(0, 1fr); align-items: center; gap: 5px; border-top: 1px solid rgba(42,48,66,.6); line-height: 1; }
+        .ck-pr.h { flex: 0 0 15px; border-top: 0; color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .ck-pr .nm { display: flex; align-items: center; gap: 4px; min-width: 0; } .ck-pr .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; } .ck-pr .nm .pc { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+        .ck-pr b.p { text-align: center; font-size: 14px; } .ck-pr b.p.win { color: var(--good); } .ck-pr .c { text-align: center; } .ck-pr .zero { opacity: .4; } .ck-pr .ck-bars { width: 40px; height: 14px; } .ck-pr.h .ck-i { width: 12px; height: 12px; margin: 0 auto; }
+        .ck-got { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: 650; } .ck-got span { display: inline-flex; align-items: center; gap: 1px; } .ck-got .ri { width: 16px; height: 16px; } .ck-got .ck-i { width: 14px; height: 14px; } .ck-got .say { color: var(--accent-warm); font-size: 12px; }
+        .ck-strip { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; margin-bottom: 3px; font-size: 12.5px; line-height: 1.2; } .ck-strip .grow { flex: 1; min-width: 0; } .ck-strip .btn { min-width: 40px; min-height: 40px; padding: 0 6px; font-size: 12.5px; }
+        .ck-strip .btn[aria-pressed="true"] { background: var(--card-hover); border-color: var(--accent-warm); }
+        .ck-box .dots { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 12px; } .ip .ck-box .dots .dw { justify-content: flex-start; gap: 14px; align-items: center; height: 24px; padding: 0; flex: none; } .ck-box .dw .odds-lever { position: relative; } .ck-box .dw .odds-lever::after { content: ''; position: absolute; inset: -4px -5px -16px; }
+        .ip .ck-box .dots .dr { grid-template-columns: 44px repeat(9, minmax(0, 1fr)); gap: 1px; padding: 0; line-height: 1; flex: 0 1 20px; min-height: 0; } .ip .ck-box .dots .dr.dh { flex: 0 0 18px; }
+        .ip .ck-box .dots .dc .ri { width: 16px; height: 16px; } .ck-box .dots .dn { gap: 3px; } .ip .ck-box .dots .dn .pc { width: 10px; height: 10px; border-radius: 50%; } .ip .ck-box .dots .dn .nm { font-size: 11px; line-height: 1.3; }
+        .ck-dt { flex: 1; min-height: 0; display: flex; flex-direction: column; } .ck-dt > [data-chart] { flex: 1; min-height: 0; display: flex; flex-direction: column; } .ip .ck-dt .chart { flex: 1; height: auto; min-height: 0; }
+        .ck-dt { position: relative; } .ck-dt .clr { position: absolute; right: 0; bottom: 0; min-height: 40px; padding: 0 10px; font-size: 12px; color: var(--bad); } .ck-dt .ip-cap { height: 40px; display: flex; align-items: center; gap: 4px; }
+        .ck-pad { grid-template-columns: repeat(6, minmax(0, 1fr)) 3px repeat(2, minmax(0, 1fr)); gap: 5px; } .ip .ck-pad .btn { min-height: 46px; } .ip .ck-pad .btn b { font-size: 20px; }
+        .ck-pad .y { color: #f2c95a; } .ck-pad .r { color: #ff9b94; } .ck-pad .y.on { background: #eebc3d; color: #2a1d05; } .ck-pad .r.on { background: #c8262f; color: #fff; } .ck-pad .e { font-size: 10.5px; gap: 2px; } .ck-pad .e .ck-i { width: 20px; height: 20px; }
+        .ck-pad .e.on { background: #39405a; border-color: currentColor; box-shadow: 0 0 0 1px currentColor inset; }
+        .ck-sheetrow { display: flex; align-items: center; gap: 8px; min-height: 46px; border-top: 1px solid var(--line); font-size: 14px; } .ck-sheetrow .grow { flex: 1; } .ck-sheetrow .btn { min-width: 44px; min-height: 40px; padding: 0; font-size: 18px; } .ck-sheetrow b { min-width: 1.4em; text-align: center; }
+        .ck-who { display: flex; gap: 10px; margin-bottom: 10px; } .ck-who .ip-col { width: 40px; height: 40px; font-size: 15px; }
+        .ip-sheet .ck-col .btn { min-height: 44px; } .ip-sheet .ck-col .btn.ghost { min-height: 40px; } .ip-sheet .ck-col .br { min-height: 3.9em; } .ip-sheet ul { margin: 0 0 10px; padding-left: 18px; list-style: disc; } .ip-sheet li { margin: 4px 0; line-height: 1.35; font-size: 14px; }
+        .ck-switch { min-height: 40px; font-size: 14px; } .ck [data-act="close"], .ck [data-close] { min-height: 40px; }
+        @media (max-width: 1023px) { .ck-b2 { display: none; } }
+        @media (max-width: 385px) { .ip .ck-tr { width: 64px; } }
+        @media (max-width: 370px) { .ck-pr { grid-template-columns: 62px 20px 36px 20px minmax(0, 1fr); gap: 4px; } .ck-strip .btn { padding: 0 3px; } .ck-undo { width: 84px; } .ip .ck-b .t { font-size: 11px; } }
+        @media (min-width: 1024px) {
+            .ip.ck { grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; column-gap: 10px;
+                     grid-template-areas: "board bar" "board modes" "board ship" "board side" "board side2" "board pad"; }
+            .ck .ip-bar.locked { padding-right: 6px; } .ck .ip-bar .ip-col { width: 40px; height: 40px; }
+            .ckm { flex-direction: row; } .ckm .btn { flex: 1; flex-direction: row; gap: 5px; font-size: 13.5px; }
+            .ckt { grid-area: board; justify-self: end; align-self: start; width: 68px; margin: 4px; z-index: 2; } .ckt .btn { font-size: 14px; } .ckt .btn.std { font-size: 12.5px; }
+            .ck-box { height: 196px; grid-template-columns: minmax(0, 1fr); padding: 8px 10px; } .ck-box .ck-rail.t1 { display: none; } .ck-b2 { grid-area: side2; min-height: 0; } .ck-b2 .ck-box { height: 100%; max-height: 260px; grid-template-columns: minmax(0, 1fr) 50px; } .ck-b2 .ck-rail .btn { max-height: 60px; }
+            .ck-pt { font-size: 14.5px; } .ck-pr { flex-basis: 34px; grid-template-columns: 104px 28px 50px 30px minmax(0, 1fr); } .ck-pr .ck-bars { width: 50px; height: 17px; } .ck-pr b.p { font-size: 16px; } .ck-got .ri { width: 19px; height: 19px; } .ck-pr.h { font-size: 12px; }
+            .ip .ck-box .dots { font-size: 13px; } .ip .ck-box .dots .dr { flex-basis: 26px; grid-template-columns: 62px repeat(9, minmax(0, 1fr)); } .ip .ck-box .dots.wt .dr.dt .dc { font-size: 11.5px; } .ip .ck-box .dots.wt .dr.dt .dc:last-child { font-size: 13px; } .ip .ck-box .dots .dc .ri { width: 18px; height: 18px; } .ip .ck-box .dots .dn .nm { font-size: 12px; }
+            .ip .ck-pad .btn { min-height: 52px; } .ip .ck-pad .btn b { font-size: 24px; } .ip .ck-tr { width: 90px; } .ck-undo { width: 96px; }
+        }
     </style>
 </head>
 <body>
@@ -223,6 +281,74 @@ const Sheet = ({ title, onClose, children, act }) => (
     </>
 );
 
+// ---- Cities and Knights at the table (2026-12-29). Rules: js/x/ck.js through js/tracker-ck.js; drawings and names: js/x/ck-ui.js
+const TC = window.TrackerCK, CKU = window.CatanEngine.X.uis.ck, CD = CKU.draw;
+const Html = ({ as, h, ...o }) => React.createElement(as || 'span', { ...o, dangerouslySetInnerHTML: { __html: h } });
+const KindIcon = ({ k }) => (k in RIDX ? <ResIcon r={k}/> : <Html as="svg" viewBox="0 0 20 20" className="ri" aria-hidden="true" h={CKU.kinds[k].icon}/>);
+const EVENTS = [{ f: 'ship', name: 'Ship', col: '#ff9d8a', d: CD.SHIP }].concat(CD.TRACK.map((t, k) => ({ f: k, name: t.name, col: t.col, d: CD.ICON[k] })));
+const evOf = f => EVENTS.find(e => e.f === f);
+const EvIcon = ({ f }) => <Html className="contents" h={CD.ic(evOf(f).d)}/>;
+const Bars = ({ lvl, metro, c }) => <Html className="contents" h={CD.barsSVG({ x: { ck: { lvl: { [c]: lvl }, metro: (metro || [null, null, null]).map(m => m && { p: m.c }) } } }, c)}/>;
+// the landing in the site's own words (ck-ui.js attackText), with this table's names
+const landText = (L, colors) => {
+    const at = c => colors.findIndex(x => x.c === c), g = { players: colors.map(x => ({ name: x.name || COLOR_NAME[x.c] })) };
+    return CD.attackText(g, { win: L.win, barb: L.barb, def: L.def, hero: L.hero ? at(L.hero) : -1, tied: L.tied.map(at), lost: L.lost.map(q => ({ p: at(q.c) })) }, -1);
+};
+const list = N => (N.length > 1 ? N.slice(0, -1).join(', ') + ' and ' + N[N.length - 1] : N[0]);
+
+const CkHelp = ({ onClose }) => (
+    <Sheet title="Cities and Knights here" onClose={onClose} act="ck-help">
+        <b>What it does</b>
+        <ul>
+            <li><b>Every roll, 3 taps in any order:</b> yellow die, red die, event die (green gate = Science, yellow = Trade, blue = Politics). It then shows who collects what, who draws a card, and moves the raiders. ◀ next to Improve takes the roll back.</li>
+            <li><b>Raiders:</b> when they land, the point, the lost city and the sleeping knights are done for you. With more than one city, tap the one that falls.</li>
+            <li><b>Knight:</b> tap an empty corner to place one, then its buttons: strength, awake, move. Moving onto a weaker knight pushes it away.</li>
+            <li><b>Wall:</b> tap a city. <b>Town:</b> tap for a town, again for a city, again to remove. Your second starting building becomes a city by itself.</li>
+            <li><b>Improve:</b> levels, metropolis, defender points, point cards and the market stall of the picked colour. To put a metropolis on another city, tap it there.</li>
+            <li><b>Robber:</b> after the first landing, tap its tile, then its new one. Its tile pays nothing.</li>
+        </ul>
+        <b>What it doesn't do</b>
+        <ul>
+            <li>It never asks for cards in anyone's hand, so it can't check costs, the 4 card limit, or if the bank is out of a card.</li>
+            <li>Progress cards that change the board: change it here yourself.</li>
+            <li>No Advisor and no chance to win: those were learned from the base game only.</li>
+        </ul>
+    </Sheet>
+);
+
+// one colour's improvements and the points only the table can see
+const CkPlayer = ({ S, me, setMe, act, onClose }) => {
+    const { ck, colors } = S, P = TC.points(S)[me], L = TC.lvlOf(ck, me);
+    const row = (label, which) => (
+        <div className="ck-sheetrow" data-count={which}><span className="grow">{label}</span>
+            <button className="btn" onClick={() => act(TC.count(S, which, me, -1))} disabled={!ck[which][me]} aria-label={`${label}: one less`}>−</button><b>{ck[which][me] || 0}</b>
+            <button className="btn" onClick={() => act(TC.count(S, which, me, 1))} aria-label={`${label}: one more`}>+</button></div>
+    );
+    return (
+        <Sheet title={<span data-total={P.all}>{nameOf(colors, me)}: {P.all} of {TC.WIN} points</span>} onClose={onClose} act="ck-player">
+            <div className="ck-who">{colors.map(({ c, name }) => <button key={c} className="ip-col" aria-pressed={c === me} onClick={() => setMe(c)} style={{ backgroundColor: COLOR_HEX[c] }} aria-label={nameOf(colors, c)} data-who={c}>{name ? name[0].toUpperCase() : ''}</button>)}</div>
+            <div className="ck-imp">{CD.TRACK.map((t, k) => {
+                const l = L[k], m = ck.metro[k], up = l < 5 ? TC.up(S, me, k) : { why: '' };
+                const brings = l > 4 ? 'Top level' : up.ck && up.ck.metro[k] !== m ? <b style={{ color: '#ffe9a8' }}>Metropolis: 2 points, safe from raiders</b> : l === 2 ? t.third : `Card on red 1 to ${Math.min(5, l + 1) + 1}`;
+                return (
+                    <div key={k} className="ck-col" style={{ '--k': t.col }} data-track={k} data-level={l}>
+                        <div className="n"><Html className="contents" h={CD.ic(CD.ICON[k])}/>{t.name}</div>
+                        <div className="ck-lv">{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= l ? 'on' : ''}/>)}</div>
+                        <div className="nx">{l ? t.levels[l - 1] : 'None yet'}</div>
+                        <button className="btn primary" disabled={!!up.why || l > 4} onClick={() => act(up)} data-act="up">{l > 4 ? 'Top' : `+ ${t.levels[l]}`}</button>
+                        <div className="br">{up.why || brings}{m && <><br/>{m.c === me ? 'Metropolis yours' : `Metropolis: ${nameOf(colors, m.c)}`}</>}</div>
+                        <button className="btn ghost" disabled={!l} onClick={() => act(TC.down(S, me, k))} aria-label={`${t.name}: one level down`} data-act="down">−</button>
+                    </div>
+                );
+            })}</div>
+            <div className="mt-2">{row('Defender of the island', 'def')}{row('Point cards on the table', 'cards')}
+                <label className="ck-sheetrow" data-act="stall"><span className="grow">Market stall</span><span className="switch"><input type="checkbox" role="switch" checked={ck.stall === me} onChange={() => act(TC.stall(S, me))}/><span/></span></label>
+                <div className="ck-sheetrow muted small" data-rows>{P.rows.length ? 'Points: ' + P.rows.map(r => `${r[0]} ${r[1]}`).join(' · ') : 'No points yet'}</div>
+            </div>
+        </Sheet>
+    );
+};
+
 // Past games: this device's list, plus the account's when signed in (one Firestore write per finished game)
 const PastGames = ({ onClose }) => {
     const [device, setDevice] = useState(() => TH.list());
@@ -264,6 +390,20 @@ const PastGames = ({ onClose }) => {
         return (
             <Sheet title={when(g.at)} onClose={onClose} act="game">
                 <button className="btn sm ghost" onClick={() => setOpen(null)} data-act="list">‹ Past games</button>
+                {g.ck ? (<>
+                <p className="small muted mt-2">Cities and Knights. The raiders landed {g.ck.landed === 1 ? 'once' : `${g.ck.landed} times`}.</p>
+                <table data-detail="ck">
+                    <thead><tr><th>Player</th><th>Points</th><th>Tracks</th><th>Towns</th><th/></tr></thead>
+                    <tbody>{g.players.map(p => (
+                        <tr key={p.c} data-row={p.c}>
+                            <td><span className="flex items-center gap-1.5"><Dot c={p.c}/>{p.name || COLOR_NAME[p.c]}</span></td>
+                            <td>{(g.ck.points || {})[p.c]}</td>
+                            <td><span style={{ display: 'inline-block', width: 46 }}><Bars lvl={(g.ck.lvl || {})[p.c] || [0, 0, 0]} c={p.c}/></span></td>
+                            <td>{g.towns ? g.towns[p.c] : '–'}</td>
+                            <td className="won">{g.winner === p.c ? 'won' : ''}</td>
+                        </tr>
+                    ))}</tbody>
+                </table></>) :
                 <table className="mt-2" data-detail>
                     <thead><tr><th>Player</th><th>Start chance</th><th>Start dots</th><th>Towns</th><th/></tr></thead>
                     <tbody>{g.players.map(p => (
@@ -275,7 +415,7 @@ const PastGames = ({ onClose }) => {
                             <td className="won">{g.winner === p.c ? 'won' : ''}</td>
                         </tr>
                     ))}</tbody>
-                </table>
+                </table>}
                 <div className="phase mt-3"><DiceBars rolls={rolls} total={total}/></div>
             </Sheet>
         );
@@ -385,6 +525,18 @@ const [portType, setPortType] = useState('3:1'); // the harbour kind the next co
 const [autoPlaceMode, setAutoPlaceMode] = useState(false);
 const [autoPlaceStep, setAutoPlaceStep] = useState(0);
 const isLocked = stage === 'locked';
+// Cities and Knights: null = off (js/tracker-ck.js). Switched on where a game is set up.
+const [ck, setCk] = useState((saved && saved.ck) || null);
+const ckOff = useRef(null); // switched off by mistake: on again brings the same table back
+const ckOn = isLocked && !!ck;
+const [ckDie, setCkDie] = useState({y: 0, r: 0, f: null}); // what is picked for the roll being entered
+const [ckSel, setCkSel] = useState(null);   // the corner of the knight that was tapped
+const [ckAim, setCkAim] = useState(null);   // what the next tap on the board does: {move, fled?} | {metro: track} | {robber}
+const [ckNote, setCkNote] = useState('');   // why something could not be done
+const [ckSeen, setCkSeen] = useState(-1);   // the landing (its roll) that was read and closed
+const [ckTab, setCkTab] = useState('table');
+const [ckTab2, setCkTab2] = useState('odds');
+const ckIdle = () => { setCkSel(null); setCkAim(null); setCkNote(''); };
 
 const autoPlaceSequence = [
     {type: 'resource', value: 'wood', label: 'Wood', color: '#228B22'},
@@ -531,23 +683,23 @@ const boardTotals = useMemo(() => W.totals(hexes), [hexes]);
 // Mine: weights for the selected colour: what it already gets, and what is left on open corners
 const wts = useMemo(() => {
 if (!weighted) return null;
-if (!mine) return W.weights(boardTotals);
+if (!mine || ck) return W.weights(boardTotals); // Mine knows the base game's costs only
 const own = {wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0};
 settlements.forEach(s => { const v = vertices[s.vertex]; if (v && s.player === selectedPlayer) v.adjacentHexes.forEach(h => { own[h.resource] += h.pips * (s.city ? 2 : 1); }); });
 const open = W.openDots(Object.entries(vertices).map(([k, v]) => ({open: !blocked.has(k), hexes: v.adjacentHexes})));
 return W.personal(own, open, boardTotals);
-}, [boardTotals, weighted, mine, settlements, vertices, blocked, selectedPlayer]);
+}, [boardTotals, weighted, mine, settlements, vertices, blocked, selectedPlayer, !ck]);
 const wOf = r => (wts ? wts[r] : 1);
 const vertexValue = v => W.weightedSum(v.adjacentHexes, wts);
 // Advisor on: open corners show the selected colour's Advisor score instead (js/advisor.js)
 const advScore = useMemo(() => {
-if (!advisor || !isLocked || !window.CatanAdvisor) return null;
+if (!advisor || !isLocked || ck || !window.CatanAdvisor) return null; // the Advisor knows the base game only
 const A = window.CatanAdvisor;
 const inp = A.fromTracker(vertices, neighbours, settlements, roads, boardTotals);
 const sc = A.scores(Object.assign(inp, {me: selectedPlayer})).score, out = {};
 inp.keys.forEach((k, i) => { if (sc[i] != null) out[k] = sc[i]; });
 return out;
-}, [advisor, isLocked, vertices, neighbours, settlements, roads, boardTotals, selectedPlayer]);
+}, [advisor, isLocked, vertices, neighbours, settlements, roads, boardTotals, selectedPlayer, !ck]);
 // the best open corners always get their number (top 20%, at least 5: ART.oddsCut, same as Online play)
 const oddsCut = Object.entries(vertices).filter(([k]) => !blocked.has(k)).map(([k, v]) => (advScore && advScore[k] != null ? advScore[k] : vertexValue(v)));
 const oddsCutoff = ART.oddsCut(oddsCut);
@@ -555,9 +707,9 @@ const oddsCutoff = ART.oddsCut(oddsCut);
 // and roads while it is still placing them, then its next town or city, and in Road mode its best roads.
 // Same rules, same module (js/advice.js, through js/tracker-advice.js). Not while placing harbours.
 const rings = useMemo(() => {
-if (!advisor || !isLocked || placementMode === 'port' || !window.TrackerAdvice) return null;
+if (!advisor || !isLocked || ck || placementMode === 'port' || !window.TrackerAdvice) return null;
 try { return window.TrackerAdvice.advise({hexes, settlements, roads, ports, colors}, selectedPlayer, {roadMode: placementMode === 'road'}); } catch (e) { return null; }
-}, [advisor, isLocked, placementMode, hexes, settlements, roads, ports, colors, selectedPlayer]);
+}, [advisor, isLocked, placementMode, hexes, settlements, roads, ports, colors, selectedPlayer, !ck]);
 
 const lockBoard = (hexesData) => {
 setSelectedHex(null); setAutoPlaceMode(false); setAutoPlaceStep(0);
@@ -579,7 +731,8 @@ lockBoard(b.hexes);
 
 const manualBoard = () => { resetBoard(); setResumable(false); setStage('manual'); };
 // a new board is a new game (its own id in Past games); the names typed go into the recent-names list
-const startNew = fn => () => { TH.rememberNames(colors.map(x => x.name)); setGameId(newGameId()); fn(); };
+const startNew = fn => () => { TH.rememberNames(colors.map(x => x.name)); setGameId(newGameId()); if (ck) { setCk(TC.fresh()); setHistory([]); ckIdle(); } fn(); };
+const toggleCk = () => { if (ck) { ckOff.current = ck; setCk(null); } else { setCk(ckOff.current || TC.fresh()); ckIdle(); } };
 
 // start screen: tap a colour to add it (next in turn order) or take it out (its pieces go too; ◀ brings them back)
 const togglePick = c => {
@@ -587,6 +740,7 @@ const togglePick = c => {
     setColors(next);
     if (next.length < colors.length) {
         setSettlements(settlements.filter(s => s.player !== c)); setRoads(roads.filter(r => r.player !== c));
+        if (ck) setCk(TC.dropColor(ck, c));
         if (selectedPlayer === c && next.length) setSelectedPlayer(next[0].c);
     } else if (!colors.some(x => x.c === selectedPlayer)) setSelectedPlayer(c);
 };
@@ -594,7 +748,7 @@ const setName = (c, name) => setColors(colors.map(x => (x.c === c ? {...x, name:
 const recentNames = useMemo(() => TH.names(), [stage, sheet]);
 
 // everything the ◀ button can take back, and everything that is saved
-const snap = {stage, hexes, settlements, roads, ports, history, player: selectedPlayer, weighted, mine, resumable, colors, gameId};
+const snap = {stage, hexes, settlements, roads, ports, history, player: selectedPlayer, weighted, mine, resumable, colors, gameId, ...(ck ? {ck} : {})};
 const snapKey = JSON.stringify(snap);
 const [past, setPast] = useState([]);
 const prevSnap = useRef(snap);
@@ -617,6 +771,7 @@ setPast(r.stack);
 setStage(s.stage); setHexes(s.hexes); setSettlements(s.settlements); setRoads(s.roads); setPorts(s.ports);
 setHistory(s.history); setSelectedPlayer(s.player); setWeighted(s.weighted); setMine(!!s.mine);setResumable(s.resumable);
 if (s.colors) setColors(s.colors); if (s.gameId) setGameId(s.gameId);
+setCk(s.ck || null); ckIdle(); setCkDie({y: 0, r: 0, f: null}); setCkSeen(-1);
 if (s.stage !== 'manual') { setAutoPlaceMode(false); setAutoPlaceStep(0); }
 setSelectedHex(null);
 };
@@ -642,6 +797,7 @@ return t;
 // tap a corner: town; tap the town: city (Tim 2026-11-30: "you can't turn settlements into cities"); tap the
 // city: gone. A city keeps its place in the list, so the starting towns (and the chance to win) stay the same.
 const handleVertexClick = (k) => {
+if (ck) return ckCorner(k);
 const ex = settlements.find(s => s.vertex === k);
 if (!ex) return setSettlements([...settlements, {vertex: k, player: selectedPlayer}]);
 setSettlements(ex.city ? settlements.filter(s => s.vertex !== k) : settlements.map(s => (s.vertex === k ? {...s, city: true} : s)));
@@ -650,7 +806,56 @@ setSettlements(ex.city ? settlements.filter(s => s.vertex !== k) : settlements.m
 const handleEdgeClick = (e) => {
 const ek = [e.v1, e.v2].sort().join('|');
 const ex = roads.find(r => r.edge === ek);
-setRoads(ex ? roads.filter(r => r.edge !== ek) : [...roads, {edge: ek, player: selectedPlayer}]);
+const next = ex ? roads.filter(r => r.edge !== ek) : [...roads, {edge: ek, player: selectedPlayer}];
+setRoads(next); if (ck) setCk(TC.tidy({...S, roads: next}).ck);
+};
+
+// ---- Cities and Knights: every change goes through js/tracker-ck.js, all of it in one step (= one ◀)
+const S = {hexes, settlements, roads, ports, colors, history, ck};
+const ckAct = r => {
+if (!r) return false;
+if (r.why) { setCkNote(r.why); return false; }
+setCkNote(''); if (r.history) setHistory(r.history); if (r.settlements) setSettlements(r.settlements); if (r.ck) setCk(r.ck);
+return true;
+};
+const ckLast = ck ? TC.last(ck) : null;
+const ckRoll1 = ckLast && ckLast.i === history.length - 1 ? ckLast : null; // the last roll, with everything it brought
+// colours that still have to say which city fell (one that has none left to give is not asked)
+const ckFalls = ckOn && ckRoll1 && ckRoll1.land ? ckRoll1.land.left.filter(c => TC.plain(S, c).length) : [];
+const ckLand = ckOn && ckRoll1 && ckRoll1.land && (ckFalls.length || ckSeen !== ckRoll1.i) ? ckRoll1.land : null;
+const ckTap = o => { // one of the three dice; the third one records the roll
+const d = {...ckDie, ...o}; Object.keys(o).forEach(k => { if (ckDie[k] === o[k]) d[k] = k === 'f' ? null : 0; });
+if (!d.y || !d.r || d.f === null) { setCkDie(d); return; }
+setCkDie({y: 0, r: 0, f: null}); setCkSel(null); setCkSeen(-1); setCkTab('table'); setCkAim(null);
+const r = TC.roll(S, d); ckAct(r);
+if (d.y + d.r === 7 && r.ck.attacks > 0) setCkAim({robber: true});
+};
+const ckBack = () => { ckIdle(); setCkDie({y: 0, r: 0, f: null}); ckAct(TC.undo(S)); };
+const ckCorner = k => {
+const x = settlements.find(s => s.vertex === k), kn = TC.knightAt(S, k), me = selectedPlayer;
+if (ckFalls.length) { if (!ckAct(TC.pillage(S, k))) setCkNote('Tap a city of ' + list(ckFalls.map(c => nameOf(colors, c)))); return; }
+if (ckLand) setCkSeen(ckRoll1.i); // read
+if (ckAim && ckAim.metro !== undefined) { if (ckAct(TC.moveMetro(S, ckAim.metro, k))) setCkAim(null); return; }
+if (ckAim && ckAim.move && ckSel) {
+if (k === ckSel) { setCkAim(null); return; }
+const r = TC.moveKnight(S, ckSel, k, ckAim.fled); if (!ckAct(r)) return;
+if (r.pushed) { setCkSel(r.pushed); setCkAim({move: true, fled: r.foe}); } // the owner may choose another corner for it
+else { ckIdle(); if (r.foe) setCkNote(`${nameOf(colors, r.foe)} had nowhere to go: that knight is off the board`); }
+return;
+}
+if (kn) { setCkNote(''); setCkSel(ckSel === k ? null : k); return; }
+setCkSel(null);
+if (placementMode === 'wall') { ckAct(TC.wall(S, k)); return; }
+if (placementMode === 'knight') { if (ckAct(TC.addKnight(S, k, me))) setCkSel(k); return; }
+// town, city, gone; the second starting building is a city at once
+const second = !history.length && settlements.filter(s => s.player === me).length === 1;
+const next = !x ? [...settlements, {vertex: k, player: me, ...(second ? {city: true} : {})}] : x.city ? settlements.filter(s => s.vertex !== k) : settlements.map(s => (s.vertex === k ? {...s, city: true} : s));
+setCkNote(''); setSettlements(next); setCk(TC.tidy({...S, settlements: next}).ck);
+};
+const ckTile = id => { // the robber: tap its tile, then the new one
+if (ckFalls.length) return;
+if (ckAim && ckAim.robber) { if (id === TC.robberAt(S)) setCkAim(null); else if (ckAct(TC.moveRobber(S, id))) setCkAim(null); return; }
+if (id === TC.robberAt(S) && !ckAim) { if (ckLand) setCkSeen(ckRoll1.i); if (ck.attacks) { setCkSel(null); setCkAim({robber: true}); } else setCkNote('The robber sleeps until the raiders have landed once'); }
 };
 
 // Port mode: one tap on a coast edge puts a harbour of the picked kind there, on both its corners at once
@@ -777,11 +982,11 @@ const named = colors.some(x => x.name);
 
 // chance to win from the starting positions (first 2 towns + 2 roads of every playing colour), adds to 100
 const winPct = useMemo(() => {
-    if (!isLocked || !WO || !window.CatanWinModel || colors.length < 2) return null;
+    if (!isLocked || ck || !WO || !window.CatanWinModel || colors.length < 2) return null; // the model knows the base game only
     const order = colors.map(x => x.c);
     const inp = WO.fromTracker(vertices, neighbours, settlements, roads, ports, boardTotals, order);
     return inp ? WO.percents(WO.chances(inp, order), order) : null;
-}, [isLocked, vertices, neighbours, settlements, roads, ports, boardTotals, colors]);
+}, [isLocked, vertices, neighbours, settlements, roads, ports, boardTotals, colors, !ck]);
 
 // Finish: who won -> saved in Past games (this device, and the account when signed in); then a new game, same players
 const finishGame = async winner => {
@@ -792,15 +997,32 @@ const finishGame = async winner => {
             end: settlements.filter(s => s.player === c).reduce((a, s) => a + (vertices[s.vertex] ? vertices[s.vertex].points * (s.city ? 2 : 1) : 0), 0)};
     });
     // the record keeps its shape from before cities: towns as {vertex, player} (a city is still one of its colour's towns)
-    const rec = TH.makeRecord({id: gameId, colors, winner, hexes, ports, settlements: settlements.map(s => ({vertex: s.vertex, player: s.player})), roads, odds: winPct, rolls: history, dots: plain});
+    const rec = TH.makeRecord({id: gameId, colors, winner, hexes, ports, settlements: settlements.map(s => ({vertex: s.vertex, player: s.player})), roads, odds: winPct, rolls: history, dots: plain, ck: ck ? TC.summary(S) : undefined});
     TH.add(rec); TH.rememberNames(colors.map(x => x.name));
     setSheet('saving');
     const A = window.CatanAccount;
     if (A && A.wasSignedIn()) { try { await A.load(); if (A.user()) { const r = await A.saveGame(rec); if (r.ok) TH.markSynced([rec.id]); } } catch (e) {} }
     setSettlements([]); setRoads([]); setHistory([]); setGameId(newGameId()); setResumable(false); setStage('start');
+    if (ck) { setCk(TC.fresh()); ckIdle(); }
     setSheet('past');
 };
 const totals = getResourceTotals();
+
+// Cities and Knights on the board, drawn as Online play draws it (js/x/ck-ui.js), in Online play's order: robber,
+// metropolises, walls, knights. It never takes taps itself: the corners and tiles under it do.
+const ckBoard = () => {
+const B = {U, pt: k => [vertices[k].x, vertices[k].y], colorOf: c => playerColors[c]}, on = k => !!vertices[k]; let h = '';
+const ring = (k, col, r) => `<circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${r * U}" fill="none" stroke="#15110d" stroke-width="5"/><circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${r * U}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
+const rb = hexes.find(x => x.id === TC.robberAt(S)), up = ckAim && ckAim.robber;
+if (rb) h += `<g class="robber" data-robber="${rb.id}"${ck.attacks ? '' : ' opacity=".4"'} transform="translate(${rb.x - 0.52 * U},${rb.y + 0.05 * U})">${up ? `<circle cy="${0.08 * U}" r="${0.44 * U}" fill="none" stroke="#ffe08a" stroke-width="2.5" stroke-dasharray="6 4"/>` : ''}<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/></g>`;
+ck.metro.forEach((m, k) => { if (m && m.v && on(m.v)) h += CD.metroSVG(B, m.v, k); });
+ck.walls.filter(on).forEach(k => { h += CD.wallSVG(B, k); });
+if (placementMode === 'knight' && !ckAim) TC.recruitSpots(S, selectedPlayer).forEach(k => { h += `<circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${0.3 * U}" fill="none" stroke="${playerColors[selectedPlayer]}" stroke-width="3" stroke-dasharray="4 3" data-spot=""/>`; });
+ck.kn.filter(k => on(k.v)).forEach(k => { h += CD.knightSVG(B, {v: k.v, p: k.c, s: k.s, on: k.on}, k.v === ckSel); });
+ckFalls.forEach(c => TC.plain(S, c).forEach(k => { h += ring(k, '#ff9d8a', 0.52); }));
+if (ckAim && ckAim.metro !== undefined) TC.plain(S, ck.metro[ckAim.metro].c).forEach(k => { h += ring(k, '#ffe08a', 0.52); });
+return h;
+};
 
 const board = (
 <div className="ip-board" data-board>
@@ -819,6 +1041,7 @@ const isHighlight = autoPlaceMode && (
 const handleClick = () => {
     if (autoPlaceMode) handleAutoPlaceClick(hex.id);
     else if (stage === 'manual') setSelectedHex(hex.id);
+    else if (ckOn) ckTile(hex.id);
 };
 return <Hexagon key={hex.id} hex={hex} onClick={handleClick} isAutoPlaceHighlight={isHighlight} faded={stage === 'start'}/>;
 })}
@@ -856,9 +1079,9 @@ return (
 })}</g>}
 {isLocked && Object.entries(vertices).map(([k, v]) => {
 const sett = settlements.find(s => s.vertex === k);
-const live = placementMode === 'settlement';
+const live = ckOn ? ckFalls.length > 0 || (ckAim ? !ckAim.robber : !['road', 'port'].includes(placementMode)) : placementMode === 'settlement';
 return (
-<g key={k} data-vertex={k} style={{cursor: live ? 'pointer' : 'default', pointerEvents: live ? 'auto' : 'none'}} onClick={() => { if (placementMode === 'settlement') handleVertexClick(k); }}>
+<g key={k} data-vertex={k} style={{cursor: live ? 'pointer' : 'default', pointerEvents: live ? 'auto' : 'none'}} onClick={() => { if (live) handleVertexClick(k); }}>
 {sett ? (
 // town and city: Online play's shapes (js/board-art.js)
 sett.city ? <path className="bld" style={{fill: playerColors[sett.player]}} d={ART.cityD(v.x, v.y, 0.36 * U)} data-city={sett.player}/>
@@ -882,6 +1105,7 @@ return (<>
 })}
 {/* Advisor rings, drawn by the same code as Online play's (they never take taps: #board .adv) */}
 {rings && <g data-rings="" dangerouslySetInnerHTML={{__html: ART.adviceRings(rings, {U, pt: k => [vertices[k].x, vertices[k].y], ends: ek => ek.split('|').map(k => [vertices[k].x, vertices[k].y]), colorOf: c => playerColors[c]})}}/>}
+{ckOn && <g data-ck="" style={{pointerEvents: 'none'}} dangerouslySetInnerHTML={{__html: ckBoard()}}/>}
 </svg>
 {stage === 'start' && (
 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-3 overflow-y-auto">
@@ -897,6 +1121,7 @@ return (<>
 <datalist id="ip-recent">{recentNames.map(n => <option key={n} value={n}/>)}</datalist>
 {colors.length < 2 && <span className="small" style={{color: 'var(--bad)'}}>Pick at least 2</span>}
 </div>
+<label className="odds-lever ck-switch" data-act="ck">Cities and Knights<span className="switch sm"><input type="checkbox" role="switch" checked={!!ck} onChange={toggleCk}/><span/></span></label>
 <div className="flex gap-3">
 <button onClick={startNew(randomBoard)} disabled={colors.length < 2} className="btn warm big-btn px-6 text-xl" data-act="random">Random</button>
 <button onClick={startNew(manualBoard)} disabled={colors.length < 2} className="btn big-btn px-6 text-xl" data-act="manual">Manual</button>
@@ -1047,9 +1272,92 @@ const chartBox = (
 </div>
 );
 
+// ---- Cities and Knights: the page's own pieces (see the CSS note at .ip.ck)
+const CK_MODES = [['settlement', 'Town', <path key="a" d="M4 17V9l6-5 6 5v8z" fill="currentColor"/>], ['road', 'Road', <path key="a" d="M4 16L16 4" stroke="currentColor" strokeWidth="4" strokeLinecap="round"/>],
+['knight', 'Knight', <Html key="a" as="g" h={CD.SHIELD}/>], ['wall', 'Wall', <Html key="a" as="g" h={CD.WALL}/>], ['port', 'Port', <path key="a" d="M10 3v14M4 11q0 6 6 6t6-6M7 7h6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>]];
+const ckPage = () => {
+const pts = TC.points(S), o = TC.outlook(S), R = ckRoll1, who = o.hit.length ? o.hit : o.best, end = o.hit.length ? (who.length > 2 ? 'lose' : who.length > 1 ? 'lose city' : 'loses city') : who.length > 1 ? 'a card' : who.length ? '1 point' : '';
+const left = TC.STEPS - ck.ship, sel = ckSel && TC.knightAt(S, ckSel), t = R ? R.d[0] + R.d[1] : 0;
+const aim = ckAim && (ckAim.robber ? 'Tap the robber\'s new tile.' : ckAim.metro !== undefined ? `Metropolis: tap another city of ${nameOf(colors, ck.metro[ckAim.metro].c)} to move it.` : ckAim.fled ? `${nameOf(colors, ckAim.fled)}'s knight was pushed here. Tap another corner if it went elsewhere.` : 'Tap its new corner, or a weaker knight to push away.');
+const land = ckLand && landText(ckLand, colors);
+// what is being asked or was just said; always in the same place, the table under it stays
+const strip = ckLand ? (
+<div className="ck-strip" data-strip="land" role="status"><span style={{color: ckLand.win ? '#6ee7a8' : '#ff9d8a'}}><Html className="contents" h={CD.ic(ckLand.win ? CD.SHIELD : CD.SHIP)}/></span>
+<span className="grow"><b>{land[0]}</b> {land[1]}{ckFalls.length > 0 && <b style={{color: 'var(--accent-warm)'}}> {list(ckFalls.map(c => nameOf(colors, c)))}: tap the city that falls.</b>}</span>
+{!ckFalls.length && <button className="btn" onClick={() => setCkSeen(R.i)} data-act="ck-ok">OK</button>}</div>
+) : ckNote ? (
+<div className="ck-strip" data-strip="note" role="status"><span className="grow">{ckNote}.</span><button className="btn" onClick={() => setCkNote('')} data-act="ck-ok">OK</button></div>
+) : aim ? (
+<div className="ck-strip" data-strip="aim"><b className="grow">{aim}</b><button className="btn" onClick={ckIdle} data-act="ck-ok">{ckAim.move && !ckAim.fled ? 'Cancel' : 'Done'}</button></div>
+) : sel ? (
+<div className="ck-strip" data-strip="knight"><Dot c={sel.c}/>{[1, 2, 3].map(n => <button key={n} className="btn" aria-pressed={sel.s === n} aria-label={`Strength ${n}`} onClick={() => ckAct(TC.setKnight(S, ckSel, {s: n}))} data-str={n}>{n}</button>)}
+<button className="btn grow" aria-pressed={!!sel.on} onClick={() => ckAct(TC.setKnight(S, ckSel, {on: sel.on ? 0 : 1}))} data-act="wake">{sel.on ? 'Awake' : 'Asleep'}</button>
+<button className="btn" onClick={() => setCkAim({move: true})} data-act="move-kn">Move</button><button className="btn" onClick={() => { if (ckAct(TC.removeKnight(S, ckSel))) setCkSel(null); }} data-act="remove-kn">Remove</button></div>
+) : null;
+const table = (<>{strip}<div className="ck-pt" data-ptable>
+{!strip && <div className="ck-pr h"><span>Points to {TC.WIN}</span><span/><span>Tracks</span><Html h={CD.ic(CD.SHIELD)} title="Awake knights"/><span data-said>{!R ? 'Roll' : t === 7 ? (ck.attacks ? '7: robber, hand limits' : '7: robber sleeps, limits') : `Roll ${t}: takes`}</span></div>}
+{colors.map(({c}) => { const G = R && R.got[c], n = o.by[c] || 0; return (
+<div key={c} className="ck-pr" data-row={c}>
+<span className="nm"><Dot c={c}/><span>{nameOf(colors, c)}</span></span>
+<b className={`p${pts[c].all >= TC.WIN ? ' win' : ''}`} data-pts={pts[c].all}>{pts[c].all}</b>
+<Bars lvl={TC.lvlOf(ck, c)} metro={ck.metro} c={c}/>
+<span className={`c${n ? '' : ' zero'}`} data-awake={n}>{n}</span>
+<span className="ck-got" data-got={G ? TC.KINDS.filter(k => G[k]).map(k => `${G[k]} ${k}`).join(', ') : ''} data-draw={R && R.draw.includes(c) ? '1' : ''}>
+{G && TC.KINDS.filter(k => G[k]).map(k => <span key={k}>{G[k]}<KindIcon k={k}/></span>)}
+{R && R.limit && <span className="muted">{R.limit[c]} cards</span>}
+{R && R.pick.includes(c) && <span className="say">pick 1</span>}
+{R && R.draw.includes(c) && <span className="say" style={{color: CD.TRACK[R.f].col}} aria-label={`draws a ${CD.TRACK[R.f].name} card`}>+<Html className="contents" h={CD.ic(CD.CARD)}/>card</span>}
+{R && R.land && R.land.hero === c && <span className="say">+1 point</span>}{R && R.land && R.land.tied.includes(c) && <span className="say">+card</span>}
+</span>
+</div>); })}
+</div></>);
+const od = TC.odds(S), w = k => wOf(TC.FROM[k] || k); // a commodity is as scarce as the tile it comes from
+const oddsTab = (
+<div className={`dots${wts ? ' wt' : ''}`} data-summary>
+<div className="dw" data-levers>{lever('Odds', spotOdds, toggleOdds, 'odds')}{lever('Weighted', weighted, () => setWeighted(!weighted), 'weighted')}</div>
+<div className="dr dh"><span/>{TC.KINDS.map(k => <span key={k} className="dc" title={k}><KindIcon k={k}/></span>)}<span className="dc lab">all</span></div>
+<div className="dr dt" data-row="table"><span className="dn">Table</span>{TC.KINDS.map(k => <span key={k} className="dc">{k in RIDX ? (wts ? `×${f(wts[k])}` : f(totals[k])) : ''}</span>)}<span className="dc">{f(RES_LIST.reduce((a, r) => a + totals[r], 0))}</span></div>
+{colors.map(({c}) => <div key={c} className="dr" data-row={c}><span className="dn" title={nameOf(colors, c)}><Dot c={c}/><small className="nm">{nameOf(colors, c)}</small></span>{TC.KINDS.map(k => <span key={k} className={`dc${od[c][k] ? '' : ' zero'}`}>{f(od[c][k] * w(k))}</span>)}<span className="dc all">{f(TC.KINDS.reduce((a, k) => a + od[c][k] * w(k), 0))}</span></div>)}
+</div>);
+const diceTab = <div className="ck-dt"><DiceBars rolls={rolls} total={totalRolls}/><button className="btn clr" onClick={() => { resetRolls(); setCk({...ck, rolls: []}); setCkNote(''); }} disabled={!totalRolls} data-act="reset-rolls">Clear rolls</button></div>;
+const rail = (T, cur, set, cls) => <div className={`ck-rail ${cls}`}>{T.map(([k, l]) => <button key={k} className="btn" aria-pressed={cur === k} onClick={() => set(k)} data-tab={k}>{l}</button>)}</div>;
+const tab = strip ? 'table' : ckTab, tabs = {table, odds: oddsTab, dice: diceTab};
+const pad = (k, v, cls, body, label) => <button key={k + v} onClick={() => ckTap({[k]: v})} disabled={ckFalls.length > 0} aria-pressed={ckDie[k] === v} aria-label={label} className={`btn ${cls}${ckDie[k] === v ? ' on' : ''}`} style={k === 'f' ? {color: evOf(v).col} : undefined} data-die={`${k}${v}`}>{body}</button>;
+const ev = i => pad('f', EVENTS[i].f, 'e', <><EvIcon f={EVENTS[i].f}/>{EVENTS[i].name}</>, EVENTS[i].name);
+return (<>
+<div className="ip-bar ip-strip locked" data-players>{backBtn}
+{placementMode === 'port' ? portTypes.map(p => <button key={p} aria-label={p === '3:1' ? '3:1 harbour' : `${p} harbour`} aria-pressed={portType === p} onClick={() => setPortType(p)} className="ip-col ip-pt" data-port-type={p}>{p === '3:1' ? '3:1' : <ResIcon r={p}/>}</button>)
+: colors.map(({c, name}) => <button key={c} aria-label={`${c} player`} title={nameOf(colors, c)} aria-pressed={selectedPlayer === c} onClick={() => { setSelectedPlayer(c); setCkSel(null); }} className="ip-col" style={{backgroundColor: playerColors[c]}}>{name ? name[0].toUpperCase() : ''}</button>)}
+</div>
+<div className="ckm">{CK_MODES.map(([m, label, d]) => <button key={m} className="btn" aria-pressed={placementMode === m} onClick={() => { setPlacementMode(m); if (!ckFalls.length) ckIdle(); }} data-mode={m}><svg viewBox="0 0 20 20" aria-hidden="true">{d}</svg>{label}</button>)}</div>
+<div className="ckt"><button onClick={unlockBoard} className="btn" data-act="edit">Edit</button><button onClick={() => setSheet('ck-help')} className="btn" aria-label="What this page does" data-act="ck-help">?</button><button onClick={() => setSheet('finish')} className="btn" data-act="finish">Finish</button>
+{placementMode === 'port' && <button onClick={standardPorts} className="btn std" data-act="std-ports">Standard</button>}</div>
+{board}
+<div className="ck-bar"><button className={`ck-b ck-ship${o.lose ? ' bad' : ''}`} onClick={() => setSheet('ck-ship')} data-act="ck-ship" data-ship={ck.ship} aria-label={`Raiders: ${left} ${left === 1 ? 'step' : 'steps'} away, strength ${o.barb} against ${o.def}. ${who.map(c => nameOf(colors, c)).join(', ')} ${end}`}><Html className="contents" h={CD.waySVG(ck.ship)}/>
+<span className="t"><span>Raiders <b className="r">{o.barb}</b></span><span>Knights <b>{o.def}</b></span><span className="who" data-end={who.join()}>{who.map(c => <Dot key={c} c={c}/>)}{end}</span></span></button>
+<button className="ck-b ck-tr" onClick={() => setSheet('ck-player')} style={{borderColor: playerColors[selectedPlayer]}} data-act="ck-improve"><Bars lvl={TC.lvlOf(ck, selectedPlayer)} metro={ck.metro} c={selectedPlayer}/><span>Improve</span></button>
+<button className="ck-b ck-undo" onClick={ckBack} disabled={!totalRolls} aria-label={R ? `Take back the ${t}` : 'Take back the last roll'} title="Take back the last roll" data-act="undo-roll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+{R ? <><i className="d1 y">{R.d[0]}</i><i className="d1 r">{R.d[1]}</i><i className="d1 e" style={{color: evOf(R.f).col}}><EvIcon f={R.f}/></i></> : <b>{lastRoll || '–'}</b>}</button></div>
+<div className="ip-side"><div className="ck-box phase" data-side><div className="main"><div className="contents lg:hidden">{tabs[tab]}</div><div className="hidden lg:contents">{table}</div></div>{rail([['table', 'Table'], ['odds', 'Odds'], ['dice', 'Dice']], tab, k => { ckIdle(); if (ckLand && !ckFalls.length) setCkSeen(R.i); setCkTab(k); }, 't1')}</div></div>
+<div className="ck-b2"><div className="ck-box phase"><div className="main">{tabs[ckTab2]}</div>{rail([['odds', 'Odds'], ['dice', 'Dice']], ckTab2, setCkTab2, '')}</div></div>
+<div className="ip-pad pad ck-pad" data-pad>{[1, 2, 3, 4, 5, 6].map(n => pad('y', n, 'y', <b>{n}</b>, `Yellow die ${n}`))}<span/>{ev(0)}{ev(1)}{[1, 2, 3, 4, 5, 6].map(n => pad('r', n, 'r', <b>{n}</b>, `Red die ${n}`))}<span/>{ev(2)}{ev(3)}</div>
+{sheet === 'ck-help' && <CkHelp onClose={() => setSheet(null)}/>}
+{sheet === 'ck-player' && <CkPlayer S={S} me={selectedPlayer} setMe={setSelectedPlayer} onClose={() => setSheet(null)} act={r => { if (r && r.ck) { ckAct(r); if (r.pick) setCkAim({metro: r.ck.metro.findIndex((m, k) => m !== ck.metro[k])}); else if (ckAim && ckAim.metro !== undefined) setCkAim(null); } }}/>}
+{sheet === 'ck-ship' && (<><div className="sheet-back" onClick={() => setSheet(null)}/><Html as="div" className="sheet" role="dialog" aria-modal="true" data-sheet="ck-ship" onClick={e => { if (e.target.closest('[data-close]')) setSheet(null); }} h={shipSheet()}/></>)}
+</>);
+};
+// Online play's own raiders sheet, with this table's names
+const shipSheet = () => {
+const {g} = TC.engine(S), L = [...ck.rolls].reverse().find(r => r.land); let out = '';
+g.players.forEach((p, i) => { p.name = nameOf(colors, colors[i].c); });
+if (L) { const at = c => colors.findIndex(x => x.c === c), a = L.land; g.x.ck.last = {win: a.win, barb: a.barb, def: a.def, hero: a.hero ? at(a.hero) : -1, tied: a.tied.map(at), lost: a.lost.map(q => ({p: at(q.c)}))}; }
+CKU.actions.ckShip({g, seat: -1, toAct: []}, {S: {}, name: p => g.players[p].name, colorOf: p => playerColors[colors[p].c], esc: s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])), sheet: h => { out = h; }});
+return out;
+};
 
 return (
-<div className="ip tbl-surface tbl-wood-dark">
+<div className={`ip tbl-surface tbl-wood-dark${ckOn ? ' ck' : ''}`}>
+{ckOn ? ckPage() : (<>
 {playerBar}
 {editBtn}
 {builderBar}
@@ -1065,6 +1373,7 @@ return (
 ) : <div className="ip-sum solo">{chartBox}</div>}
 </div>
 <div className={stage === 'manual' ? 'max-lg:hidden contents' : 'contents'}>{dicePad}</div>
+</>)}
 {sheet === 'finish' && (
 <Sheet title="Who won?" onClose={() => setSheet(null)} act="finish">
 <div className="grid grid-cols-2 gap-2">{colors.map(({c}) => (
