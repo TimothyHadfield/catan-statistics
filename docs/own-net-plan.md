@@ -85,6 +85,15 @@ GS on the site · paid computers · other people's games · touching Easy, Mediu
 **Running on GitHub by itself:** `own-run/first5m`, run **52465675176** (github.com/TimothyHadfield/catan-statistics/actions/runs/52465675176):
 5M teacher choices -> `train1`, `train2` -> `first-check-0..3` -> `merge`. Calculated 7-12 h from 12-28 23:36 UTC (laptop clock).
 
+**Update 12-29, 08:20 UTC: spare computers are used ahead of the decision.** The table below still decides; these runs only save waiting:
+- `own-run/more25m` (52478940671): 25M more choices, boards from 6,000,000, 9 jobs; its games expire about 01-01. **So `go-on.json` must first get
+  `"dataFrom": [52465675176, 52478940671]` and lose its `work` block.**
+- `own-run/retry-m` (52480335651, seed 2002), `s-seed2` (52480360059: S, other random start) and `s-slow` (52480384458: S, `--lr 0.001`), both seed 2004:
+  all on the first 5M. s-seed2 vs first5m = how much a net varies by luck; two S nets averaged is an idea for later.
+- Waiting in `Board and Card Games/keep-busy/queue.json` until more25m is done: `s-all` and `m-all` (S 60M draws, M 45M, from nothing on all 30M, seed 2005).
+  They are also the first try of 30M choices on one runner (disk, memory).
+- Measured: `first5m`'s last teacher job was slow, so training started 08:10 UTC, not 07:40.
+
 **Read the result**
 - **The number:** the bold line "first-check: one own against three gs, ours harbours, seed 2001: X%" in the summary of job `merge`, or
   `gh run view 52465675176 -R TimothyHadfield/catan-statistics --log | Select-String "first-check: one"`. X must rest on 2,000 games. X alone decides; the
@@ -140,7 +149,7 @@ Whole test suite 391 of 391.
   Least: saying no 11%, ending the turn 20%, buying a card 33%, cities 34%. Not counted: 17,449 v4.2 offers beyond GS's own offer limits.
   Differing isn't proof that GS is right; nothing here was played out.
 
-**Seeds used:** 2000 (memory test), 2010 (step 0b), 2001 (first check), 20261227 (skill chart's own), boards 4,900,000-4,915,643 (test chunk, not trained on),
+**Seeds used:** 2000 (memory test), 2010 (step 0b), 2001 (first check), 2002 (retry-m), 2004 (s-seed2, s-slow), 2005 (s-all, m-all), 20261227 (skill chart's own), boards 4,900,000-4,915,643 (test chunk, not trained on),
 5,000,000-5,200,000 (first 5M).
 
 **12-29, running: `own-run/first5m`:** 5M choices (10 jobs) -> S learns from 30M draws = 6 passes (up to 2 jobs) -> first check, 1 student vs 3 GS, seed 2001.
