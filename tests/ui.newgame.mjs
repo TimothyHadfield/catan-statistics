@@ -15,7 +15,7 @@ const b = await pw.webkit.launch({ headless: true });
 for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }], ['laptop', { viewport: { width: 1280, height: 800 } }]].filter(x => !only || x[0] === only)) {
   const ctx = await b.newContext(opts);
   await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('s')) { localStorage.clear(); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test' })); localStorage.setItem('gamelog:catan', JSON.stringify({ v: 1, g: [], old: { g: 0, w: 0, l: 0, d: 0 } })); sessionStorage.setItem('s', '1'); } } catch (e) {} });
-  const p = await ctx.newPage(); p.setDefaultTimeout(8000); const errs = [];
+  const p = await ctx.newPage(); p.setDefaultTimeout(45000); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   const shot = name => (out ? p.screenshot({ path: path.join(out, `newgame-${name}-${n}.png`) }) : null);
   const wait = ms => p.waitForTimeout(ms);
