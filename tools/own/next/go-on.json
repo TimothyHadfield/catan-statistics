@@ -1,0 +1,17 @@
+{
+  "name": "full30m",
+  "dataFrom": [52465675176],
+  "netFrom": 52465675176,
+  "work": [
+    { "id": "teach30", "kind": "data", "from": 6000000, "choices": 25000000, "minutes": 320, "jobs": 10 }
+  ],
+  "train": { "jobs": 3, "minutes": 315, "start": true, "args": "--size S --total 60000000" },
+  "work2": [
+    { "id": "correct", "kind": "data", "student": true, "from": 8000000, "choices": 3000000, "minutes": 320, "jobs": 10 }
+  ],
+  "again": { "jobs": 2, "minutes": 315, "args": "--size S --total 20000000 --lr 0.001" },
+  "check": [
+    { "id": "bar-A", "kind": "games", "a": "own", "b": "v42", "ports": "ours", "seed": 2100, "games": 4000, "jobs": 5 },
+    { "id": "bar-B", "kind": "games", "a": "own", "b": "gs", "ports": "ours", "seed": 2101, "games": 4000, "jobs": 5 }
+  ]
+}

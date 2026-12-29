@@ -1,0 +1,8 @@
+{
+  "name": "look",
+  "netFrom": 52465675176,
+  "check": [
+    { "id": "look-v42", "kind": "games", "a": "own", "b": "v42", "ports": "ours", "seed": 2003, "games": 2000, "jobs": 3 },
+    { "id": "look-skill", "kind": "skill", "who": "own", "games": 2000, "jobs": 1 }
+  ]
+}

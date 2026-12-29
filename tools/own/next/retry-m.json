@@ -1,0 +1,8 @@
+{
+  "name": "retry-m",
+  "dataFrom": [52465675176],
+  "train": { "jobs": 3, "minutes": 315, "args": "--size M --total 30000000" },
+  "check": [
+    { "id": "retry-check", "kind": "games", "a": "own", "b": "gs", "ports": "ours", "seed": 2002, "games": 2000, "jobs": 4 }
+  ]
+}

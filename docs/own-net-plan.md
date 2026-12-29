@@ -81,6 +81,41 @@ GS on the site · paid computers · other people's games · touching Easy, Mediu
 ## PROGRESS
 - 12-28: reviewed; steps F, 0, 1, 2 given to builders.
 
+### WHERE THIS STANDS (12-29; the builder's chat has ended, nothing on the laptop is needed)
+**Running on GitHub by itself:** `own-run/first5m`, run **52465675176** (github.com/TimothyHadfield/catan-statistics/actions/runs/52465675176):
+5M teacher choices -> `train1`, `train2` -> `first-check-0..3` -> `merge`. Calculated 7-12 h from 12-28 23:36 UTC (laptop clock).
+
+**Read the result**
+- **The number:** the bold line "first-check: one own against three gs, ours harbours, seed 2001: X%" in the summary of job `merge`, or
+  `gh run view 52465675176 -R TimothyHadfield/catan-statistics --log | Select-String "first-check: one"`. X must rest on 2,000 games. X alone decides; the
+  interval is for information. Raw games: artifacts `part-first-check-0..3` (90 days).
+- **Did it learn:** summary of `train1` / `train2`, or `net.json` in artifact `net-52465675176-1` / `-2` (90 days; also `net.bin` for JS, `net.pt` to go on):
+  "same as Good Settler" next to "commonest allowed move", by kind; `done: true` = all 30M draws made. Loss must fall and not be nan (first use of bf16).
+- Free disk of a training job: the `df` line in step "Teacher games and the net so far". The 30M run needs about 17 GB unpacked, plus zips (calculated).
+- A job failed for an outside reason: `gh run rerun 52465675176 --failed`; the rest is kept.
+
+**Then, one of three.** The exact file lies ready; count unfinished jobs first (these use at most 10 at once, all our runs together 16). From the worktree:
+`Copy-Item tools/own/next/<file> .github/own-run.json`, commit that path, `git push origin own-net`, `git push origin HEAD:refs/heads/own-run/<name>`.
+
+| X | file, name | what it does |
+|---|---|---|
+| **18% or more** | `go-on.json`, `full30m` | 25M more choices (boards from 6,000,000, 10 jobs, about 5.2 h) + the first 5M -> S goes on from the first net, 60M draws, up to 3 jobs -> correction round: 3M choices with our net playing (from 8,000,000, 10 jobs), then 20M draws on everything -> **bar A** (seed 2100, 5 jobs) and **bar B** (seed 2101, 5 jobs), 4,000 games each. Read "low" in the `merge` summary: A above 30, B above 20 |
+| **15% up to 18%** | `retry-m.json`, `retry-m` | the one retry: size M on the same 5M, 30M draws, up to 3 jobs -> 2,000 games vs 3 GS, seed 2002, 4 jobs. 18% or more = `go-on.json` with `--size M` in both places and `netFrom` = the retry's run id; less = stop |
+| **under 15%** | `look.json`, `look` | **stop: no more data or training.** Only finds out why: our net vs 3 v4.2 (seed 2003, 3 jobs) and in the skill chart's setting. Look at agreement by kind first, then decide with the manager |
+
+- `dataFrom` / `netFrom` = 52465675176 in all three. **Its teacher games expire 3 days after they were made (about 12-31).** Later: take `dataFrom` out and
+  add to `work`, for the retry, `{ "id": "teach", "kind": "data", "from": 5000000, "choices": 5000000, "minutes": 320, "jobs": 10 }` (the same boards); for
+  go-on, set `"choices": 30000000`: each job stops at 320 min, so expect about 26M (calculated).
+
+**Not verified**
+- Jobs `work2`, `train4`, `train5` and `start`, `dataFrom`, `netFrom` have never run on GitHub (the correction round's data step ran on the laptop with made-up GS weights;
+  the three files pass `run-part.js --plan`).
+- Learning in bf16: only its speed was measured. Learning itself was seen once, on the laptop without bf16: 14,336 draws gave 53.7% the same as GS, commonest move 34.5%.
+- Disk and memory of a runner with 30M choices. Training speed on other runner types (one machine per size measured).
+- Speed of the net in JS on a phone; on the laptop 5.6 ms (S) and 8.4 ms (M) a question.
+- The whole test suite (391 passed) was not run again after the later changes to `tools/own` and `own.yml`.
+- Step 0b: 17,449 v4.2 offers beyond GS's offer limits aren't in the table.
+
 **How it runs.** `js/own/` = the net's inputs, player and JS engine; `tools/own/` = teacher games, training, test games; `.github/workflows/own.yml`:
 push `own-net` to a branch `own-run/<name>` with `.github/own-run.json` naming the work, the training jobs and the check games
 (format at the top of `tools/own/run-part.js`). Everything in one file chains by itself; `dataFrom` / `netFrom` = ids of earlier runs.
