@@ -1,0 +1,43 @@
+# Measuring runs of Islands + Cities and Knights: push a branch mix-run/<name> whose .github/mix-run.json is a list of
+# { name, cmd, step }: cmd runs 4 times at once with FROM = 0, step, 2*step, 3*step (+ from) in place of the word FROM.
+name: mix
+run-name: ${{ github.ref_name }}
+on:
+  push:
+    branches: ['mix-run/**']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "matrix=$(node -p 'JSON.stringify(JSON.parse(require("fs").readFileSync(".github/mix-run.json","utf8")))')" >> "$GITHUB_OUTPUT"
+  play:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    name: ${{ matrix.part.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Play
+        env:
+          CMD: ${{ matrix.part.cmd }}
+          STEP: ${{ matrix.part.step }}
+          START: ${{ matrix.part.from }}
+        run: |
+          for i in 0 1 2 3; do f=$(( ${START:-0} + i * STEP )); ( bash -c "${CMD//FROM/$f}" > "out$i.txt" 2>&1; echo "exit $?" >> "out$i.txt" ) & done; wait
+          for i in 0 1 2 3; do echo "RESULT $i"; tail -n 40 "out$i.txt"; done
+          ! grep -h '^exit [1-9]' out*.txt

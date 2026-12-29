@@ -1,0 +1,14 @@
+[
+  { "name": "hard-3medium-a", "step": 25, "from": 0, "cmd": "node tests/x-mix.test.js games 4 FROM 25 all hard,medium,medium,medium" },
+  { "name": "hard-3medium-b", "step": 25, "from": 100, "cmd": "node tests/x-mix.test.js games 4 FROM 25 all hard,medium,medium,medium" },
+  { "name": "mixed-3p", "step": 20, "from": 0, "cmd": "node tests/x-mix.test.js games 3 FROM 20" },
+  { "name": "mixed-4p", "step": 20, "from": 400, "cmd": "node tests/x-mix.test.js games 4 FROM 20" },
+  { "name": "mixed-5p", "step": 20, "from": 0, "cmd": "node tests/x-mix.test.js games 5 FROM 20" },
+  { "name": "mixed-6p", "step": 20, "from": 0, "cmd": "node tests/x-mix.test.js games 6 FROM 20" },
+  { "name": "hard-blind", "step": 40, "from": 0, "cmd": "node tests/x-mix-ab.cjs 4 FROM 40 hard now blind" },
+  { "name": "hard-plan", "step": 40, "from": 0, "cmd": "node tests/x-mix-ab.cjs 4 FROM 40 hard now plan" },
+  { "name": "hard-setup", "step": 40, "from": 0, "cmd": "node tests/x-mix-ab.cjs 4 FROM 40 hard now setup" },
+  { "name": "medium-split", "step": 80, "from": 0, "cmd": "node tests/x-mix-ab.cjs 4 FROM 80 medium split now" },
+  { "name": "medium-low", "step": 80, "from": 0, "cmd": "node tests/x-mix-ab.cjs 4 FROM 80 medium low now" },
+  { "name": "tests", "step": 1, "from": 0, "cmd": "ls tests/*.test.* | awk 'NR%4==FROM' | xargs -n1 node --test --test-reporter=tap | grep -E '^not ok|^# Subtest|^# (pass|fail)' | tail -n 150" }
+]
