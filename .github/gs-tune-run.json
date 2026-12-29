@@ -1,24 +1,24 @@
 {
   "checks": [ { "name": "checks", "kind": "test" } ],
   "compare": [
-    { "name": "avg4", "kind": "train", "jobs": 4, "minutes": 6, "round": 2, "args": "--warm 2 --seed 8 --batch 1024 --pool 16" },
-    { "name": "one", "kind": "train", "jobs": 1, "minutes": 6, "args": "--warm 2 --seed 9 --batch 1024 --pool 16" }
+    { "name": "avg4", "kind": "train", "jobs": 4, "minutes": 150, "round": 15, "args": "--warm 20 --seed 3" },
+    { "name": "one", "kind": "train", "jobs": 1, "minutes": 150, "args": "--warm 20 --seed 4" }
   ],
   "duels": [
-    { "name": "four-one-1", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2050 --tb 5" },
-    { "name": "four-one-2", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2051 --tb 5" },
-    { "name": "four-one-3", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2052 --tb 5" },
-    { "name": "four-one-4", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2053 --tb 5" },
-    { "name": "four-original", "kind": "duel", "get": { "four": "avg4*4" }, "args": "--a nets/four --b original --games 40 --seed 2054" },
-    { "name": "one-original", "kind": "duel", "get": { "one": "one*1" }, "args": "--a nets/one --b original --games 40 --seed 2055" }
+    { "name": "four-one-1", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 2500 --seed 2150" },
+    { "name": "four-one-2", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 2500 --seed 2151" },
+    { "name": "four-one-3", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 2500 --seed 2152" },
+    { "name": "four-one-4", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 2500 --seed 2153" },
+    { "name": "four-original", "kind": "duel", "get": { "four": "avg4*4" }, "args": "--a nets/four --b original --games 4000 --seed 2154" },
+    { "name": "one-original", "kind": "duel", "get": { "one": "one*1" }, "args": "--a nets/one --b original --games 4000 --seed 2155" }
   ],
   "try1": [
-    { "name": "try1", "kind": "train", "jobs": 6, "minutes": 6, "round": 2, "args": "--warm 2 --seed 8 --batch 1024 --pool 16" }
+    { "name": "try1", "kind": "train", "jobs": 6, "minutes": 300, "round": 15, "args": "--warm 20 --seed 5" }
   ],
   "try2": [
-    { "name": "try2", "kind": "train", "jobs": 6, "minutes": 6, "round": 2, "args": "--seed 9 --batch 1024 --pool 16", "resume": "try1*6" }
+    { "name": "try2", "kind": "train", "jobs": 6, "minutes": 300, "round": 15, "args": "--seed 6", "resume": "try1*6" }
   ],
   "test": [
-    { "name": "test", "kind": "match", "table": "gs:online@tuned,gs:online*3", "games": 48, "seed": 2050, "parts": 6, "get": { "tuned": "try2*6" } }
+    { "name": "test", "kind": "match", "table": "gs:online@tuned,gs:online*3", "games": 8000, "seed": 2150, "parts": 6, "get": { "tuned": "try2*6" } }
   ]
 }

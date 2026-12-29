@@ -4,6 +4,39 @@ Written 2026-12-28, before any run. Branch `gs-tune`. Step F of `own-net-plan.md
 Good Settler (GS) is only the test object: code and weights, tuned ones too, stay on the runners and in artifacts kept a few days.
 Tim's words: "I want to make an AI even better than that Ai that we can change and run our own experiments on."
 
+## WHERE THIS STANDS (2026-12-29, 07:00 UTC; the chat that built it has ended)
+**Passed (measured):** smoke run 1 (below). All 6 checks on today's code, run 52466202240: moves identical to their `Agent` in 4 of 4 games, different
+in 4 of 4 without the online rules; 40 of 40 hidden card swaps; the new win-estimate fit works on a made-up target.
+
+**Running, no laptop needed:**
+- Smoke run 2, **52465574236** (2 averaged jobs, 40 min, ends about 07:25 UTC). It will show as *failed*: its checks job had a fault in my test (too few
+  learning steps for 3 games), corrected since. Only `smoke2-0` and `smoke2-1` count, and both must be green.
+- Tiny chain A, **52466202240** (`gs-tune-run/chain-stop`): waits for smoke 2, trains 5 jobs for 6 min, then a handicapped side plays. **Right result: it
+  stops at `duels-ok`** ("4 averaged jobs under 50% against 1"), `try1` and everything after skipped. Red is the wanted colour.
+
+**Next, in this order.** Each is one push; before each, count unfinished jobs over all runs (mine 0, all others at most 10):
+1. Read A: every job before `duels-ok` green, stopped there. Read smoke 2 in the summary of A's `smoke-ok`: held-out share explained not lower after the
+   fit, choices a second, KL and the rate it chose. In smoke 2's own `log.jsonl`, `explains` must stay up after the fit instead of falling to 0 as in run 1.
+   If it falls, stop and look at that before step 4 below.
+2. Tiny chain B, the same with the handicap on the other side: it must run to the end, `verdict` green (about 1 hour):
+   `git push origin 737e9074cd09cabd4b09c558c41f0ca5253539fc:refs/heads/gs-tune-run/chain-go`
+3. If A or B shows a fault in the plumbing: fix it and repeat the tiny one.
+4. **The real chain** (sizes in `.github/gs-tune-run.json` at the head of this branch): `git push origin gs-tune:refs/heads/gs-tune-run/real1`.
+   About 17 hours if no job has to queue (calculated): 2.6 + 1 + 5.2 + 5.2 + 1 to 2, plus set-up.
+
+**Reading the real chain:** open the run's summary page. Each guard writes its numbers there, and the last one, `verdict`, prints the win rate, its 95%
+range, the errors and which bar it met:
+- lower end above 25% = tuned GS becomes the teacher; upper end under 26% = step 3 of the own network is redesigned; in between = GS stays the
+  teacher, audit. Should both be true, the lower end counts. More than 1% errors voids it.
+- `duels-ok`: 4 averaged against 1; *shown* = lower end above 50%. Red there = averaging under 50%: look at averaging first, the one try isn't spent.
+- Numbers only: `gh run download <run> -p "out-*"`. Never download `net-*` or `w-*` (their weights). `net-*` lasts 7 days, so a tuned GS that becomes the
+  teacher must be used, or run again, within that time.
+- Speed: `play_per_s` and `learn_per_s` in `out-try1-*/log.jsonl`; `total` = choices learned from. In `train.log`, the last line says how many averages never came.
+
+**NOT verified:** the guards, `resume` and handing weights from stage to stage have not run yet (A and B test them); the new fit on real games (smoke 2);
+memory and time of a 5-hour job (the longest so far is 40 min); our rule about offers never came into play in the test games, only read; training
+uses GS's own engine with its rare rule differences.
+
 ## The question
 GS plays on by itself and against a frozen copy of itself, wins count +1, losses -1. Is it better afterwards? If 60 job-hours do nothing for
 a network that is already strong and fits the game, step 3 (the same for our own network) must be redesigned before we spend hours on it.
@@ -43,9 +76,21 @@ Seeds: practice 2050-2059, bars 2150-2159, training boards from 5,000,000 up.
 4. **The test:** 1 tuned vs 3 originals, `tools/match`, our harbours, online rules, 8,000 games, seed 2150. Lower end above 25% = tuned GS becomes
    the teacher. Upper end under 26% = step 3 is redesigned. In between = GS stays the teacher, audit. More than 1% error games voids it.
 
-Reported too: decisions a second for playing and learning, and what a week of 8 jobs could learn from.
+Reported too: decisions a second for playing and learning, and what a week of 6 jobs could learn from.
 
-At most 8 of our jobs at once, 16 over all runs, counted before each launch.
+At most 6 of our jobs at once (8 until 12-29), 16 over all runs, counted before each launch.
+
+**All of it runs on GitHub** (`gs-tune-chain.yml`, since 12-29: the laptop's sleep had delayed a launch by 8 hours). Checks, then steps 2, 3 and 4
+one after the other from one push; between them a guard reads the results and stops the chain if the condition isn't met:
+
+| Before | Condition |
+|---|---|
+| step 2 | checks passed, both smoke jobs finished, 20 choices a second or more; the rate is set here by the rule above |
+| the duels | 3 of the 4 averaged jobs and the single one finished |
+| step 3 | 4 averaged jobs won 50% or more against 1 |
+| batch 2, the test | 4 of the 6 jobs of the batch before finished |
+
+The tiny chains tried first use practice seeds 2050-2059 and are not results.
 
 ## Results
 **Smoke run 1** (measured 2026-12-28, Actions run 52393389371, all jobs green)
