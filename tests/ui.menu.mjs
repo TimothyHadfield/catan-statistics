@@ -166,7 +166,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   check(shown.length > 20 && await p.evaluate(() => __catan.app.st.hexNum.filter(Boolean).join()) === shown, `${n}: Play starts at once on the board shown`);
   await p.evaluate(() => __catan.goTab('menu')); await p.waitForTimeout(200);
   const go = (await p.innerText('.mn-go')).replace(/\s+/g, ' ');
-  check(/^ ?Continue vs computer/.test(go) && await nums() === shown && !(await p.$('.mn-side')), `${n}: Continue with that game: ${go}`);
+  check(/^ ?Continue vs computer/.test(go) && await nums() === shown && /^New game$/.test((await p.innerText('.mn-side')).trim()), `${n}: Continue with that game: ${go}`);
   check(await p.evaluate(() => { const v = document.querySelector('#pageView'); return v.scrollHeight <= v.clientHeight + 1; }), `${n}: menu with Resume still fits`);
   await shot(p, `menu-resume-${n}.png`);
   await p.click('.mn-go'); await p.waitForTimeout(300);
