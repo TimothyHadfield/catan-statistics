@@ -1,7 +1,7 @@
 # Our own network (docs/own-net-plan.md). Push a branch own-run/<name> whose .github/own-run.json says what to do (tools/own/run-part.js):
 # work (teacher games, test games, speed) -> training, up to three jobs in a row -> games with the new net -> summary.
 # Good Settler's weights are pinned, fetched and used here only and go from job to job as an artifact kept for a day; none of its own
-# code runs here. No secrets; the read-only token is only used to fetch this repo's own artifacts. At most 8 jobs at a time.
+# code runs here. No secrets; the read-only token is only used to fetch this repo's own artifacts. At most 10 jobs at a time.
 name: own
 run-name: ${{ github.ref_name }}
 
@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 10
       matrix:
         part: ${{ fromJSON(needs.setup.outputs.work) }}
     steps: &play

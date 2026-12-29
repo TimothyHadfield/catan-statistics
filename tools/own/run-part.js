@@ -11,7 +11,7 @@ function split(list) {
   return (list || []).flatMap(p => { const J = p.jobs || 1; return Array.from({ length: J }, (_, j) => { const id = J > 1 ? `${p.id}-${j}` : p.id, q = { ...p, id, of: p.id, job: j, jobs: J }; if (p.games && p.kind !== 'data') { const per = Math.ceil(p.games / 4 / J) * 4; q.range = [Math.min(p.games, j * per), Math.min(p.games, (j + 1) * per)]; } return q; }); });
 }
 function plan() {
-  const c = JSON.parse(fs.readFileSync('.github/own-run.json', 'utf8')), work = split(c.work), check = split(c.check); if (work.length > 8 || check.length > 8) throw new Error('at most 8 jobs at once');
+  const c = JSON.parse(fs.readFileSync('.github/own-run.json', 'utf8')), work = split(c.work), check = split(c.check); if (work.length > 10 || check.length > 10) throw new Error('at most 10 jobs at once');
   const speed = work.some(p => p.kind === 'speed'), out = { work: JSON.stringify(work), check: JSON.stringify(check), train: String(c.train ? c.train.jobs || 1 : 0) };
   for (const k in out) { console.log(k + '=' + out[k]); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, k + '=' + out[k] + '\n'); } return speed;
 }
