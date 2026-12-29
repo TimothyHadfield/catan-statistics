@@ -196,10 +196,10 @@ All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state thi
 | `dice(g, d)` | `{ cls: ['', 'red'], html }`: a class per die (`red`, `black`) and html after the dice (a third die). Shown in the action box and in the roll; `d` = `[a, b]`. |
 | `describe(g, e, me, who)` | the log line. Asked first for **every** entry, also base ones (a `robber` entry of yours with `pirate: 1`): return nothing to leave it alone, `''` to show no line. `me` = the seat reading, `who` = "You" or the name of `e.p` |
 | `fx(c, T, e)`, `pace: { 'sea.ship': 1000 }` | sound or effect for a new log entry, also asked first for every entry: return `true` = handled; how long (ms) the table pauses after it |
-| `options: [{ id, label, sub, values, def, show }]` | rows under your switch in Settings. No `values` = a switch. `values` = `[[v, label]]` or `(n, opts) => [[v, label, ok]]` (`ok` `false` = greyed; `n` = players); `show(n, opts)` `false` = row hidden. If the choice doesn't fit any more, the first one that does is taken. It arrives as `st.rules.x.<key>[id]`. |
+| `options: [{ id, label, sub, values, def, show }]` | rows under your switch in Settings. No `values` = a switch. `values` = `[[v, label]]` or `(n, opts) => [[v, label, ok]]` (`ok` `false` = greyed; `n` = players); `show(n, opts)` `false` = row hidden. If the choice doesn't fit any more, the first one that does is taken. It arrives as `st.rules.x.<key>[id]`. Both functions get a third value, `on` = the keys that are switched on (`sea` offers fewer maps with `ck`). |
 | `off: ['board', 'balanced', 'spread', 'friendly']` | base rules that do nothing with you on: their switches are hidden and they are off in the game (list or `opts => list`) |
-| `vp(opts)` | the points to win your options ask for, or null (then the player's own setting, whose row is hidden when you answer) |
-| `rules` | html for "How to play", in our own words (string or `opts => string`) |
+| `vp(opts, on)` | the points to win your options ask for, or null (then the player's own setting, whose row is hidden when you answer). With several on, the highest answer counts |
+| `rules` | html for "How to play", in our own words (string or `(opts, on) => string`) |
 
 Any element in your html with `data-xdo="name:arg"` calls `actions[name](c, T, arg)` on tap: `actions: { swap(c, T, arg) { T.act({ t: 'ck.swap', to: +arg }); } }`. Several expansions can be on: start action names with your key.
 

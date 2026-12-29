@@ -110,14 +110,14 @@ function xOptsOf(k, n) {
   const own = (S.x && S.x.opt && S.x.opt[k]) || {}, L = (E.X.uis[k] || {}).options || [], out = {};
   L.forEach(o => { out[o.id] = own[o.id] !== undefined ? own[o.id] : o.def !== undefined ? o.def : o.values ? undefined : false; });
   L.forEach(o => {
-    if (o.show && !o.show(n, out)) { if (o.def === undefined) delete out[o.id]; else out[o.id] = o.def; return; }
+    if (o.show && !o.show(n, out, xPicked())) { if (o.def === undefined) delete out[o.id]; else out[o.id] = o.def; return; }
     if (!o.values) return;
     const V = xValues(o, n, out).filter(v => v[2] !== false);
     if (V.length && !V.some(v => v[0] === out[o.id])) out[o.id] = V[0][0]; // the choice doesn't fit any more
   });
   return out;
 }
-const xValues = (o, n, opts) => (typeof o.values === 'function' ? o.values(n, opts) : o.values);
+const xValues = (o, n, opts) => (typeof o.values === 'function' ? o.values(n, opts, xPicked()) : o.values); // the third value: what is switched on, for an option that depends on another expansion
 function xCounts(strict) { // how many players the picked expansions allow
   const on = xPicked(), base = [3, 4, 5, 6]; if (!on.length || !xLoaded(on)) return base;
   const a = on.reduce((L, k) => { const f = E.X.mods[k].players, ok = f ? f(xOptsOf(k, S.n)) : base; return L.filter(n => ok.includes(n)); }, [2, 3, 4, 5, 6]);
@@ -125,7 +125,7 @@ function xCounts(strict) { // how many players the picked expansions allow
 }
 function seatsN() { const a = xCounts(); return a.includes(S.n) ? S.n : a.reduce((b, n) => (Math.abs(n - S.n) < Math.abs(b - S.n) ? n : b)); }
 const seatOf = i => { const v = S.seats[i] || 'medium'; return v === 'expert' && xPicked().length ? 'hard' : v; }; // Expert knows only the base game
-const xOwn = (k, f) => { const v = (E.X.uis[k] || {})[f]; return typeof v === 'function' ? v(xOptsOf(k)) : v; };
+const xOwn = (k, f) => { const v = (E.X.uis[k] || {})[f]; return typeof v === 'function' ? v(xOptsOf(k), xPicked()) : v; };
 const xOff = id => { const on = xPicked(); return on.length > 0 && xLoaded(on) && on.some(k => (xOwn(k, 'off') || []).includes(id)); };
 const xVp = () => { const on = xPicked(), v = on.length && xLoaded(on) ? on.map(k => xOwn(k, 'vp')).filter(x => x != null) : []; return v.length ? Math.max(...v) : null; };
 function xRules(R) { // the rules of the next game, with the picked expansions once their files are here
@@ -146,7 +146,7 @@ function xSettings() {
     if (on.includes(k) && xLoaded([k])) {
       const opts = xOptsOf(k, n);
       (E.X.uis[k].options || []).forEach(o => {
-        if (o.show && !o.show(n, opts)) return;
+        if (o.show && !o.show(n, opts, on)) return;
         h += row(esc(o.label), o.sub, !o.values ? sw(`data-xopt="${k}:${o.id}"`, opts[o.id])
           : `<select class="inp" style="min-width:5em" data-xopt="${k}:${o.id}" aria-label="${esc(o.label)}">${xValues(o, n, opts).map(([v, l, ok], i) => `<option value="${i}" ${v === opts[o.id] ? 'selected' : ''} ${ok === false ? 'disabled' : ''}>${esc(l)}</option>`).join('')}</select>`);
       });

@@ -49,6 +49,9 @@
     constitution: ['Law book', '1 point.'],
     wedding: ['Grand feast', 'Everyone with more points gives you 2 cards.'],
   };
+  // in a game together with Islands these cards work on ships too
+  const SEA = g => !!(g && g.x && g.x.sea), AT_SEA = { roads: 'Build 2 roads or ships for free.', diplomacy: 'Remove any road or ship with an open end. Your own you may build again.', intrigue: 'Drive away an opponent\'s knight that stands at your road or ship.' };
+  const cText = (id, sea) => (sea && AT_SEA[id]) || CARDS[id][1];
   const cName = id => (CARDS[id] || [id])[0];
   const kindName = (g, r) => BASE[r] || K.PAYS.find(id => E.kindAt(g, id) === r) || 'card';
   const plural = (n, s, p) => n + ' ' + (n === 1 ? s : p || s + 's');
@@ -142,11 +145,18 @@
     D.side.forEach(v => { if (g.vLevel[v] === 1 && g.vOwner[v] >= 0) { const [x, y] = T.pt(v), U = T.U; s += `<path d="M${x - U * .06},${y - U * .24}l${U * .1},${U * .16}l${-U * .12},${U * .1}l${U * .1},${U * .18}" fill="none" stroke="${INK}" stroke-width="2"/>`; } });
     if (D.merch.p >= 0) s += stallSVG(T, D.merch.h, D.merch.p);
     D.kn.forEach(k => { s += knightSVG(T, k, !!sel && sel.v === k.v); });
+    const b = bothAt(c, T); if (b) { const [[ax, ay], [bx, by]] = T.edgeAt(b.e), q = (m, n) => (m + (n - m) * .28).toFixed(1); s += `<line x1="${q(ax, bx)}" y1="${q(ay, by)}" x2="${q(bx, ax)}" y2="${q(by, ay)}" stroke="#ffe08a" stroke-width="13" stroke-linecap="round"/>`; }
     return s;
   }
 
   // ------------------------------------------------------------ what can be tapped on the board
   const tapMoves = (L, at, key, ring, f) => uniq(L, m => m[key]).map(m => ({ at, id: m[key], ring, do: (c, T) => (f ? f(c, T, m) : send(T, m)) }));
+  // a free piece on the coast (with Islands): the edge that was tapped, until road or ship is chosen
+  const bothAt = (c, T) => (c.g.phase === 'ck.roads' && c.toAct.includes(c.seat) && T.S.both && T.S.both.n === c.g.logN ? T.S.both : null);
+  function freeTaps(L) {
+    const road = L.filter(q => q.e >= 0), ship = L.filter(q => q.s != null), on = s => road.some(q => q.e === s);
+    return tapMoves(road.filter(q => !ship.some(m => m.s === q.e)), 'e', 'e').concat(tapMoves(ship, 'e', 's', false, (c, T, m) => { if (on(m.s)) { T.S.both = { n: c.g.logN, e: m.s }; T.render(); } else send(T, m); }));
+  }
   const pickKnight = v => (c, T) => { T.S.kn = v; T.setMode(null); };
   function cardTaps(c, T, a) {
     const L = moves(c, 'play').filter(m => m.card === a.card), step = f => (cc, TT, m) => { f(m); TT.render(); };
@@ -154,7 +164,7 @@
       case 'crane': return tapMoves(L.filter(m => m.k === a.k), 'v', 'v', true);
       case 'engineering': case 'medicine': case 'intrigue': return tapMoves(L, 'v', 'v', true);
       case 'merchant': case 'tax': return tapMoves(L, 'h', 'h');
-      case 'diplomacy': return tapMoves(L, 'e', 'e');
+      case 'diplomacy': return tapMoves(L.filter(m => m.s == null), 'e', 'e').concat(tapMoves(L.filter(m => m.s != null), 'e', 's'));
       case 'smithing':
         if (a.v == null) return tapMoves(L.filter(m => m.v2 < 0), 'v', 'v', true, (cc, TT, m) => { if (L.some(q => q.v === m.v && q.v2 >= 0)) { a.v = m.v; TT.render(); } else send(TT, m); });
         return tapMoves(L.filter(m => m.v === a.v && m.v2 >= 0), 'v', 'v2', true);
@@ -174,7 +184,7 @@
       if (m === 'ck.improve' && T.S.imp) return tapMoves(moves(c, 'improve').filter(q => q.k === T.S.imp.k), 'v', 'v', true);
       if (m === 'ck.move' && sel) return tapMoves(moves(c, 'move').filter(q => q.v === sel.v), 'v', 'to').concat(tapMoves(moves(c, 'displace').filter(q => q.v === sel.v), 'v', 'to', true));
       if (m === 'ck.chase' && sel) {
-        const L = moves(c, 'chase').filter(q => q.v === sel.v);
+        const L = moves(c, 'chase').filter(q => q.v === sel.v && q.h >= 0); // (the pirate sent off the board has a button)
         return tapMoves(L, 'h', 'h', false, (cc, TT, q) => { const W = L.filter(x => x.h === q.h); if (W.length === 1) { send(TT, q); return; } TT.S.rob = W; TT.sheet(head('Rob who?') + `<div class="row wrap">${W.map((x, i) => playerBtn(cc, TT, x.from, 'ckRob:' + i)).join('')}</div>`); });
       }
       if (aiming(T)) return cardTaps(c, T, aiming(T));
@@ -184,11 +194,14 @@
     if (g.phase === 'ck.pillage' || g.phase === 'ck.desert') return tapMoves(L, 'v', 'v', true);
     if (g.phase === 'ck.flee') return tapMoves(L, 'v', 'to');
     if (g.phase === 'ck.post') return tapMoves(L.filter(q => q.v >= 0), 'v', 'v'); // the strongest one comes first in the list
-    if (g.phase === 'ck.roads') return tapMoves(L.filter(q => q.e >= 0), 'e', 'e');
+    if (g.phase === 'ck.roads') return freeTaps(L);
     return [];
   }
   // own knights that can do something now
   const busy = c => K.knightsOf(c.g, c.seat).map(k => k.v).filter(v => ['activate', 'promote', 'move', 'displace', 'chase'].some(t => moves(c, t).some(m => m.v === v)));
+
+  // who a knight on corner v would chase: with Islands it can also be the pirate
+  const foe = (c, v) => { const L = moves(c, 'chase').filter(m => m.v === v); return L.some(m => m.pirate) && !L.some(m => !m.pirate) ? 'pirate' : 'robber'; };
 
   // ------------------------------------------------------------ buttons
   function buttons(c, T, list) {
@@ -197,7 +210,7 @@
       { id: 'ck.wake', label: k.on ? 'Awake' : 'Wake', cost: k.on ? undefined : cost('activate'), sub: k.on ? '✓' : undefined, ok: has('activate', k.v), do: (cc, TT) => TT.act({ t: 'ck.activate', v: k.v }) },
       { id: 'ck.up', label: 'Stronger', cost: k.s < 3 ? cost('promote') : undefined, sub: k.s < 3 ? undefined : 'top', ok: has('promote', k.v), do: (cc, TT) => TT.act({ t: 'ck.promote', v: k.v }) },
       { id: 'ck.move', label: 'Move', sub: 'or push', ok: has('move', k.v) || has('displace', k.v) },
-      { id: 'ck.chase', label: 'Chase', sub: 'robber', ok: has('chase', k.v) },
+      { id: 'ck.chase', label: 'Chase', sub: foe(c, k.v), ok: has('chase', k.v) },
       { id: 'ck.back', label: 'Back', sub: '✕', ok: true, do: (cc, TT) => { TT.S.kn = null; TT.setMode(null); } },
     ];
     const at = list.findIndex(q => q.id === 'trade' || q.id === 'end');
@@ -213,8 +226,9 @@
     if (g.phase === 'setup') return g.sub === 'settle' && K.buildings(g, c.seat).length === 1 ? row('<span class="small muted">This second one starts as a city.</span>') : '';
     if (g.phase === 'roll') return D.force ? row(`<b>Dice set: ${D.force[0]} + ${D.force[1]}</b>`) : moves(c, 'alchemy').length ? row(`<button class="btn grow" data-xdo="ckPlay:alchemy">${cName('alchemy')}: choose the dice</button>`) : '';
     if (!BUILD.includes(g.phase)) return '';
-    if (a) return row(`<span class="grow"><b>${cName(a.card)}</b> · ${a.card === 'smithing' && a.v != null ? 'Tap a second knight.' : a.card === 'invention' && a.h != null ? 'Tap the tile to swap with.' : a.card === 'crane' ? 'Tap the city for the metropolis.' : CARDS[a.card][1]}</span>${a.card === 'smithing' && a.v != null ? '<button class="btn" data-xdo="ckOne">Only this one</button>' : ''}`);
+    if (a) return row(`<span class="grow"><b>${cName(a.card)}</b> · ${a.card === 'smithing' && a.v != null ? 'Tap a second knight.' : a.card === 'invention' && a.h != null ? 'Tap the tile to swap with.' : a.card === 'crane' ? 'Tap the city for the metropolis.' : cText(a.card, SEA(g))}</span>${a.card === 'smithing' && a.v != null ? '<button class="btn" data-xdo="ckOne">Only this one</button>' : ''}`);
     if (T.mode === 'ck.improve') return row('<span>Tap the city for the metropolis.</span>');
+    if (T.mode === 'ck.chase' && SEA(g)) return moves(c, 'chase').some(m => m.v === T.S.kn && m.h < 0) ? row('<span class="grow small muted">Tap where the pirate goes.</span><button class="btn" data-xdo="ckAway">Pirate away</button>') : '';
     const swaps = uniq(moves(c, 'offer'), m => m.to);
     return swaps.length && !T.mode && !picked(c, T) ? row(`<b>${cName('harbor')}</b>${swaps.map(m => playerBtn(c, T, m.to, 'ckSwap:' + m.to)).join('')}`) : '';
   }
@@ -247,14 +261,19 @@
       case 'ck.spy': return { title: `${nm(d.to)}'s cards`, text: 'You may take one.', buttons: [{ label: 'Look', primary: true, do: (cc, TT) => cardSheet(cc, TT) }, { label: 'Take none', do: { t: 'ck.spy', i: '' } }] };
       case 'ck.desert': return { title: `${cName('treason')}: lose a knight`, text: 'Tap the knight that goes.' };
       case 'ck.post': return { title: `Place a knight, strength ${Math.max(...L.map(m => m.s))}`, text: d.on ? 'It is awake.' : 'It is asleep.', buttons: [{ label: 'No knight', do: { t: 'ck.post', v: -1, s: 0 } }] };
-      case 'ck.roads': return { title: `Build ${plural(d.left, 'free road')}`, text: 'Tap a glowing edge.', buttons: [{ label: 'Done', do: { t: 'ck.roads', e: -1 } }] };
+      case 'ck.roads': if (SEA(g)) {
+        const what = d.only || (L.some(m => m.s != null) ? 'road or ship' : 'road'), b = bothAt(c, T), done = { label: 'Done', do: { t: 'ck.roads', e: -1 } };
+        return { title: `Build ${plural(d.left, 'free ' + what, d.only ? '' : 'free roads or ships')}`, text: b ? 'A road or a ship here?' : L.some(m => m.s != null && L.some(q => q.e === m.s)) ? 'Tap a glowing edge. On the coast you choose.' : 'Tap a glowing edge.',
+          buttons: b ? [{ label: 'Road', do: { t: 'ck.roads', e: b.e } }, { label: 'Ship', do: { t: 'ck.roads', s: b.e } }, { label: 'Back', do: (cc, TT) => { TT.S.both = null; TT.render(); } }] : [done] };
+      }
+        return { title: `Build ${plural(d.left, 'free road')}`, text: 'Tap a glowing edge.', buttons: [{ label: 'Done', do: { t: 'ck.roads', e: -1 } }] };
     }
     return null;
   }
   function waiting(c, T) {
     const g = c.g, d = E.phaseData(g), L = c.toAct.map(p => T.name(p)).join(', ');
     return { 'ck.pillage': `${L}: which city falls?`, 'ck.reward': `${L} picks a reward card`, 'ck.toss': `${L}: too many progress cards`, 'ck.aqua': `${L} picks a resource`, 'ck.flee': `${L} moves a knight away`,
-      'ck.pay': d && d.why === 'harbor' ? `${L} picks a commodity to swap` : `${L} gives cards`, 'ck.guild': `${L} looks at ${d ? T.name(d.to) : ''}'s hand`, 'ck.spy': `${L} looks at progress cards`, 'ck.desert': `${L}: which knight leaves?`, 'ck.post': `${L} places a knight`, 'ck.roads': `${L} builds free roads` }[g.phase];
+      'ck.pay': d && d.why === 'harbor' ? `${L} picks a commodity to swap` : `${L} gives cards`, 'ck.guild': `${L} looks at ${d ? T.name(d.to) : ''}'s hand`, 'ck.spy': `${L} looks at progress cards`, 'ck.desert': `${L}: which knight leaves?`, 'ck.post': `${L} places a knight`, 'ck.roads': `${L} builds free roads${SEA(g) ? ' or ships' : ''}` }[g.phase];
   }
 
   // ------------------------------------------------------------ sheets
@@ -279,16 +298,16 @@
     };
     T.sheet(`${head(card ? cName(card) : 'Improve your cities')}<div class="ck-imp">${TRACK.map(col).join('')}</div>`);
   }
-  function rowHTML(id, btn, note) { return `<div class="ck-row" style="--k:${TRACK[K.DECK[id]].col}"><div class="grow"><b>${cName(id)}</b><div class="small muted">${CARDS[id][1]}${note ? `<br><i>${note}</i>` : ''}</div></div>${btn}</div>`; }
+  function rowHTML(id, btn, note, sea) { return `<div class="ck-row" style="--k:${TRACK[K.DECK[id]].col}"><div class="grow"><b>${cName(id)}</b><div class="small muted">${cText(id, sea)}${note ? `<br><i>${note}</i>` : ''}</div></div>${btn}</div>`; }
   function cardSheet(c, T) { // own cards to look at and play; or the ones to put back, or a spied hand to take from
     const g = c.g, D = X(g), me = D.me || {}, act = c.toAct.includes(c.seat), toss = act && g.phase === 'ck.toss', spy = act && g.phase === 'ck.spy';
     const H = spy ? (me.peek && me.peek.cards) || [] : K.cardsOf(g, c.seat), can = new Set(moves(c, 'play').map(m => m.card)), ids = [...new Set(H)];
     if (moves(c, 'alchemy').length) can.add('alchemy');
     const row = id => {
       const n = H.filter(x => x === id).length, times = n > 1 ? ` ×${n}` : '';
-      if (toss || spy) return rowHTML(id, `<button class="btn primary" data-xdo="${toss ? 'ckToss' : 'ckSpy'}:${id}">${toss ? 'Put back' : 'Take'}</button>`, times);
+      if (toss || spy) return rowHTML(id, `<button class="btn primary" data-xdo="${toss ? 'ckToss' : 'ckSpy'}:${id}">${toss ? 'Put back' : 'Take'}</button>`, times, SEA(g));
       const why = can.has(id) ? '' : id === 'alchemy' ? '' : g.phase === 'main' && act ? K.CARDS[id].no : '';
-      return rowHTML(id, `<button class="btn${can.has(id) ? ' primary' : ''}" data-xdo="ckPlay:${id}" ${can.has(id) ? '' : 'disabled'}>Play${times}</button>`, why);
+      return rowHTML(id, `<button class="btn${can.has(id) ? ' primary' : ''}" data-xdo="ckPlay:${id}" ${can.has(id) ? '' : 'disabled'}>Play${times}</button>`, why, SEA(g));
     };
     const pts = toss || spy ? [] : D.pts[c.seat] || [];
     T.sheet(`${head(toss ? 'Put one back' : spy ? `${T.esc(T.name(E.phaseData(g).to))}'s progress cards` : 'Your progress cards')}${ids.map(row).join('')}${pts.map(id => rowHTML(id, '<span class="small" style="padding-right:8px">on the table</span>')).join('')}${ids.length || pts.length ? '' : `<p class="small muted">None yet. ${TRACK.map(t => t.name).join(', ')}: improve a city, then the dice bring cards.</p>`}`);
@@ -351,7 +370,7 @@
       case 'ck.move': return `${who} moved a knight`;
       case 'ck.displace': return `${who} pushed away ${e.q === me ? 'your' : of(e.q) + '\'s'} knight`;
       case 'ck.flee': return e.to < 0 ? `${who} lost a knight: nowhere to go` : `${who} moved a knight away`;
-      case 'ck.chase': return `${who} chased the robber`;
+      case 'ck.chase': return `${who} chased the ${e.pirate ? 'pirate' : 'robber'}`;
       case 'ck.fall': return `${who} lost a city to the raiders`;
       case 'ck.attack': return attackText(g, e, me).join(' ').trim();
       case 'ck.give': { const q = own(g, e), what = q && q.cards ? cardsText(g, q.cards) : plural(e.c, 'card'); return e.to < 0 ? `${who} lost ${what}` : `${who} gave ${of(e.to)} ${what}`; }
@@ -359,7 +378,7 @@
       case 'ck.desert': return `${who} lost a knight, strength ${e.s}`;
       case 'ck.post': return `${who} placed a knight, strength ${e.s}`;
       case 'ck.gain': return `${who} got ${e.c} ${kindName(g, e.r)}`;
-      case 'ck.unroad': return `${who} removed ${e.q === me ? 'your' : e.q === e.p ? 'their' : of(e.q) + '\'s'} road`;
+      case 'ck.unroad': return `${who} removed ${e.q === me ? 'your' : e.q === e.p ? 'their' : of(e.q) + '\'s'} ${e.ship ? 'ship' : 'road'}`;
       case 'ck.mono': return `${who} collected ${e.c} ${kindName(g, e.r)}`;
       case 'ck.play': return `${who} played ${cName(e.card)}${e.card === 'alchemy' ? `: ${e.y} + ${e.r}` : e.card === 'fleet' ? `: ${kindName(g, e.r)} 2:1` : e.to != null ? ` on ${of(e.to)}` : ''}`;
       case 'ck.toss': return `${who} put back a ${tr(e.deck)} card`;
@@ -402,7 +421,7 @@
   }
 
   // ------------------------------------------------------------ How to play
-  const deckText = k => `<p><b style="color:${TRACK[k].col}">${TRACK[k].name} cards</b></p><ul>${Object.keys(K.COUNT[k]).map(id => `<li><b>${cName(id)}</b>: ${CARDS[id][1]}</li>`).join('')}</ul>`;
+  const deckText = (k, sea) => `<p><b style="color:${TRACK[k].col}">${TRACK[k].name} cards</b></p><ul>${Object.keys(K.COUNT[k]).map(id => `<li><b>${cName(id)}</b>: ${cText(id, sea)}</li>`).join('')}</ul>`;
   const RULES = `<p><b>13 points win.</b> Your second start building is a city.</p>
 <p><b>Cities</b> on wood, sheep and ore give 1 resource and 1 commodity: paper, cloth or coin. On brick and wheat they give 2 as always.</p>
 <p><b>Improve.</b> Paper buys science, cloth buys trade, coin buys politics. Level 1 costs 1, level 2 costs 2, up to level 5. At level 3, science gives you a resource whenever a roll brings you nothing, trade lets you trade commodities 2:1, and politics lets knights reach strength 3. The first player at level 4 gets that track's metropolis: 2 more points, and raiders can't take that city. A player who reaches level 5 first takes it away.</p>
@@ -422,6 +441,7 @@
       T.toast(`${k.p === c.seat ? 'Your' : T.name(k.p) + '\'s'} knight: strength ${k.s}, ${k.on ? 'awake' : 'asleep'}`);
     },
     ckRob(c, T, i) { const m = (T.S.rob || [])[+i]; T.closeSheet(() => { if (m) send(T, m); }); },
+    ckAway(c, T) { const m = moves(c, 'chase').find(q => q.v === T.S.kn && q.h < 0); if (m) send(T, m); },
     ckOne(c, T) { const a = aiming(T); if (a) send(T, { t: 'ck.play', card: 'smithing', v: a.v, v2: -1 }); },
     ckDoImp(c, T, arg) {
       const [k, card] = arg.split(':'), L = (card ? moves(c, 'play').filter(m => m.card === card) : moves(c, 'improve')).filter(m => m.k === +k); if (!L.length) return;
@@ -452,6 +472,6 @@
     seatOff: ['dev', 'knights'],
     pace: { 'ck.attack': 3600, 'ck.fall': 3600, 'ck.play': 1500, 'ck.recruit': 1200, 'ck.wall': 1100, 'ck.metro': 1900, 'ck.improve': 1200, 'ck.move': 1200, 'ck.displace': 1500, 'ck.flee': 1200, 'ck.chase': 900 },
     vp: () => 13,
-    rules: `${RULES}${[0, 1, 2].map(deckText).join('')}`,
+    rules: (o, on) => { const sea = (on || []).includes('sea'); return (sea ? RULES.replace('<b>13 points win.</b>', '<b>The map says how many points win.</b>') : RULES) + [0, 1, 2].map(k => deckText(k, sea)).join(''); },
   });
 })(window);
