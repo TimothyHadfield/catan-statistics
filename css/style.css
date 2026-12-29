@@ -56,6 +56,11 @@ body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) 
 .bench-res > div + div { margin-top: 2px; }
 .bench-tbl { width: 100%; border-collapse: collapse; margin-top: 4px; }
 .bench-tbl th { font-weight: 400; color: var(--muted); text-align: right; } .bench-tbl td { padding: 0; } .bench-tbl td.num { text-align: right; width: 22%; }
+/* which game: the base game across the top, the expansions two by two under it, a pair played together across the bottom */
+#xBox .x-games { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8px; } #xBox .x-games button { padding: 7px 4px; }
+#xBox .x-games button[data-xgame=""], #xBox .x-games button[data-xgame*="+"] { grid-column: 1 / -1; }
+.x-sub { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+#xBox { margin-bottom: 6px; }
 .ng-lv { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
 /* "Allowed" helpers for this game (same look as the .seg buttons; off = struck through) */
 .ng-al { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
