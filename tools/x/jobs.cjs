@@ -13,7 +13,7 @@ function count() {
   const [cmd, need, cap] = process.argv.slice(2);
   for (;;) {
     let c = null; try { c = count(); } catch (e) { if (cmd !== 'room') throw e; }
-    if (cmd !== 'room' || (c && c.n + +need <= +(cap || 18))) { c.out.forEach(x => console.log(x.branch, x.run, x.running + ' running of ' + x.jobs)); console.log(c.n, 'unfinished jobs'); return; }
+    if (cmd !== 'room' || (c && c.n + +need <= +(cap || 18))) { c.out.forEach(x => console.log(x.branch, x.run, x.running + ' running of ' + x.jobs)); console.log(new Date().toISOString(), c.n, 'unfinished jobs'); return; }
     await new Promise(k => setTimeout(k, 60000));
   }
 })();

@@ -70,7 +70,7 @@ const sea = {
 };
 const SCEN = ['s1', 's2', 's3', 's4', 's5'], scensFor = n => SCEN.filter(id => n < 5 || id !== 's1');
 const ep = {
-  key: 'ep', ai: 'js/x/ep-ai.js', old: 'tests/ep-ai-old.js',
+  key: 'ep', ai: 'js/x/ep-ai.js', old: 'tests/ep-ai-old.js', direct: true, // direct: ck-data.cjs asks the computer itself, not through the page's adapter
   game(o) { const L = o.scen ? [o.scen] : scensFor(o.n), scenario = L[o.g % L.length], r = mulberry(o.g * 7717 + o.seed * 31 + 5); return { name: scenario, rules: { x: { ep: { scenario } } }, first: Math.floor(r() * o.n) }; },
   deal(rng, i, n) { const L = scensFor(n); return { n, rules: { x: { ep: { scenario: L[Math.floor(rng() * L.length)] } } } }; },
   tables: [4, 4, 4, 3, 3, 4, 2, 5, 4, 3, 4, 6],

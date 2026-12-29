@@ -24,6 +24,10 @@ for (let i = from; i < to; i++) {
     if (st.phase === 'roll' && st.turns !== last) { last = st.turns; st.hist = undefined; if (rng() < gift) { KIT.luck(st, rng); if (st.players.some((_, p) => E.vp(st, p) >= st.rules.vp)) break; } for (let p = 0; p < n; p++) if (rng() < keep) { NEW.feats(st, p, ((p - st.turn + n) % n) + 1, F); const r = new Float32Array(W); r[0] = i + p / 8; r[1] = p; r[2] = st.turns; r.set(F, 3); R.push(r); } }
     const L = E.actors(st), p = L[k++ % L.length]; let m = null;
     if (st.phase === 'main' && rng() < eps) { const O = E.legal(st, p).filter(a => a.t !== 'bank' && a.t !== 'end'); if (O.length) m = O[Math.floor(rng() * O.length)]; } // now and then something else
+    if (!m && KIT.direct) { // without the page's trial of every move on a copy: half the time. A refused move is asked for again the usual way
+      try { m = (who[p] ? OLD : NEW).choose(() => null, st, p, rng); if (m) { st = E.apply(st, p, m); continue; } } catch (e) { CG.refused.n++; CG.refused.last = { key: st.phase, move: m, why: e.message }; }
+      m = null;
+    }
     st = E.apply(st, p, m || CG.game.bot({ state: st }, p, rng));
   }
   if (st.phase !== 'over') continue; // won by luck alone: nothing to learn
