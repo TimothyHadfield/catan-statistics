@@ -22,6 +22,10 @@
   };
   const optsOf = o => { const s = (o && o.scenario) || 'shores'; return SC[s] ? s : null; };
   const seatsFor = id => [3, 4, 5, 6].filter(n => SC[id].sizes.includes(Math.min(n, 5) === 5 ? 6 : n));
+  // with Cities and Knights: the maps whose own rules need no development cards or goods of their own (docs/expansions/mix-log.md)
+  const ownRules = ['tribe', 'cloth', 'wonders', 'pirates'], withCk = id => !ownRules.includes(id);
+  /** The maps to choose from when the expansions in x ({ key: truthy }) are on too, and the points to win there. */
+  const scenariosWith = x => Object.keys(SC).filter(id => !(x && x.ck) || withCk(id)), goalOf = (id, x) => SC[id].goal + (x && x.ck ? 2 : 0);
   const mapFor = (id, n) => { const size = n >= 5 ? 6 : n; return MAPS[id] ? id : id === 'four' && size === 6 ? 'six6' : id + size; };
 
   // ------------------------------------------------------------ maps (docs/expansions/sea-spec.md, 3.2)
@@ -381,7 +385,8 @@
   const shipEdges = (st, p, lifted) => { const out = [], n = E.geo(st).E.length; for (let e = 0; e < n; e++) if (!shipWhy(st, p, e, lifted)) out.push(e); return out; };
 
   // where a line of ships ends: the player's own building (or a village they trade with)
-  const anchor = (st, p, v) => st.vOwner[v] === p || !!(D(st).cloth && D(st).cloth.v.some(x => x.at === v));
+  // (with Cities and Knights also at their own knight: a line from a building to it is closed)
+  const anchor = (st, p, v) => st.vOwner[v] === p || !!(D(st).cloth && D(st).cloth.v.some(x => x.at === v)) || !!(st.x.ck && st.x.ck.kn.some(k => k.v === v && k.p === p));
   const other = (st, e, v) => { const [a, b] = E.geo(st).E[e].v; return a === v ? b : a; };
   /** May this ship be picked up? A free end, or part of a ring that holds nothing together (spec 2.5). */
   function isOpen(st, p, e) {
@@ -409,6 +414,13 @@
 
   // a ship lies on edge e: everything that follows from it
   function placeShip(st, p, e) { D(st).ship[e] = p; E.built(st, p, 'sea.ship', e); E.updateLongest(st); }
+
+  // ---- for the cards of Cities and Knights
+  /** A ship p gets for free outside the free roads of the base game: e out of shipEdges(). */
+  function freeShip(st, p, e) { D(st).built.push(e); E.log(st, { k: 'sea.ship', p, e, free: 1 }); placeShip(st, p, e); }
+  /** Has a line of ships a loose end here? Whoever owns it, and also beside the pirate. */
+  const loose = (st, e) => { const p = D(st).ship[e]; return p >= 0 && E.geo(st).E[e].v.some(v => !anchor(st, p, v) && !mine(st, p, v, e).length); };
+  function takeShip(st, e) { const X = D(st); X.ship[e] = -1; X.built = X.built.filter(x => x !== e); }
 
   // ------------------------------------------------------------ hidden tiles, gold, islands
   function explore(st, p, e) {
@@ -449,6 +461,19 @@
     if (!st.rules.friendly) return off.concat(all);
     const g = E.geo(st), ok = all.filter(h => !g.hexVerts[h].some((_, i) => { const o = X.ship[E.edgeOf(g, h, i)]; return o >= 0 && o !== p && E.publicVP(st, o) <= 2; }));
     return off.concat(ok.length ? ok : all);
+  }
+
+  /** Every way p may move the pirate now: { h, from } (cloth: 1 = take cloth). */
+  const pirateMoves = (st, p) => [].concat(...pirateHexes(st, p).map(h => { const V = pirateVictims(st, p, h); return V.length ? [].concat(...V.map(from => [].concat(E.sum(st.players[from].res) ? { h, from } : [], D(st).cloth && D(st).cloth.have[from] ? { h, from, cloth: 1 } : []))) : [{ h, from: -1 }]; }));
+  function movePirate(st, p, a) {
+    const X = D(st); if (!pirateHexes(st, p).includes(a.h)) E.fail(M.sail);
+    const V = pirateVictims(st, p, a.h); let from = -1, r = -1;
+    if (V.length) { if (!V.includes(a.from)) E.fail(M.who); from = a.from; }
+    if (from >= 0 && (a.cloth ? !(X.cloth && X.cloth.have[from]) : !E.sum(st.players[from].res))) E.fail('Pick what to take');
+    X.pirate = a.h;
+    if (from >= 0 && a.cloth) { X.cloth.have[from]--; X.cloth.have[p]++; E.log(st, { k: 'sea.robcloth', p, h: a.h, from }); return -1; }
+    if (from >= 0) r = E.steal(st, from, p);
+    E.log(st, { k: 'robber', pirate: 1, p, h: a.h, from, r }); return r;
   }
 
   // ------------------------------------------------------------ scenarios with rules of their own (spec 3.8), 3-4 players
@@ -637,21 +662,8 @@
     },
     pirate: {
       in: ['robber'], free: true,
-      list(st, p) {
-        return [].concat(...pirateHexes(st, p).map(h => { const V = pirateVictims(st, p, h); return V.length ? [].concat(...V.map(from => [].concat(E.sum(st.players[from].res) ? { h, from } : [], D(st).cloth && D(st).cloth.have[from] ? { h, from, cloth: 1 } : []))) : [{ h, from: -1 }]; }));
-      },
-      apply(st, p, a) {
-        const X = D(st); if (!pirateHexes(st, p).includes(a.h)) E.fail(M.sail);
-        const V = pirateVictims(st, p, a.h); let from = -1, r = -1;
-        if (V.length) { if (!V.includes(a.from)) E.fail(M.who); from = a.from; }
-        if (from >= 0 && (a.cloth ? !(X.cloth && X.cloth.have[from]) : !E.sum(st.players[from].res))) E.fail('Pick what to take');
-        X.pirate = a.h;
-        if (from >= 0 && a.cloth) { X.cloth.have[from]--; X.cloth.have[p]++; E.log(st, { k: 'sea.robcloth', p, h: a.h, from }); } else {
-          if (from >= 0) r = E.steal(st, from, p);
-          E.log(st, { k: 'robber', pirate: 1, p, h: a.h, from, r });
-        }
-        E.robberDone(st);
-      },
+      list: pirateMoves,
+      apply(st, p, a) { movePirate(st, p, a); E.robberDone(st); },
     },
     claim: { // Great works: this one is mine
       list: (st, p) => claims(st, p).map(w => ({ w })), undo: true,
@@ -695,8 +707,9 @@
     rules(R, n) {
       const o = R.x.sea, id = optsOf(o); if (!id) E.fail('No such map');
       if (R.x.ep) E.fail('Islands and Explorers each bring their own board: pick one');
+      if (!scenariosWith(R.x).includes(id)) E.fail(SC[id].name + ' doesn\'t go with Cities and Knights: pick another map');
       if (!seatsFor(id).includes(n)) E.fail(seatsFor(id).length === 2 ? 'That map is for 3 or 4 players' : 'Islands is for 3 to 6 players');
-      R.x.sea = Object.assign({}, o, { scenario: id, mixed: !!o.mixed && !SC[id].noMix }); R.vp = SC[id].goal;
+      R.x.sea = Object.assign({}, o, { scenario: id, mixed: !!o.mixed && !SC[id].noMix }); R.vp = goalOf(id, R.x);
     },
     setup(st) { if (own(st, 'setup')) own(st, 'setup')(st); },
     placed(st, p, v, step) {
@@ -757,7 +770,7 @@
     players: opts => (optsOf(opts) ? seatsFor(optsOf(opts)) : [3, 4, 5, 6]),
     moves, phases, on, wrap,
     // for the computer player and the page
-    tools: { SC, MAPS, seatsFor, mapFor, shipWhy, shipEdges, liftWhy, isOpen, movable, shipsOf, regionAt, pirateHexes, pirateVictims, hasPirate, portSpots, villagesOf, WONDERS, claims, ahead, lineOf },
+    tools: { SC, MAPS, seatsFor, mapFor, shipWhy, shipEdges, liftWhy, isOpen, movable, shipsOf, regionAt, pirateHexes, pirateVictims, hasPirate, portSpots, villagesOf, WONDERS, claims, ahead, lineOf, scenariosWith, goalOf, loose, freeShip, takeShip, pirateMoves, movePirate },
   });
   if (node) module.exports = E.X.mods.sea;
 })(typeof window !== 'undefined' ? window : globalThis);
