@@ -33,7 +33,7 @@
       <path d="M0 82l34-22 26 16 34-26 40 28 30-16 36 20v38H0z" fill="#4c1f33"/><path d="M0 98c40-14 80-16 116-12s62 6 84 0v34H0z" fill="#2c1522"/>
       ${castle(120, 92, 1.25, '#c9b8a8', '#a3907f', '#ffc64a')}${shield(40, 88, 1.05, '#c8323f', '#f0b354')}<path d="M22 112l38-46m-4-2l7 5M58 112L20 66m4-2l-7 5" stroke="#d9d3c6" stroke-width="0"/>`,
     tb: i => `<defs>${sky(i, '#6fc3e6', '#c5ebdc', '#eef7d2')}</defs><path fill="url(#${i})" d="M0 0h200v120H0z"/><path d="M0 60c26-16 54-16 82-4s70 8 118-8v72H0z" fill="#6cae50"/><path d="M0 76c40-12 70-4 110-4s60-8 90-10v58H0z" fill="#4c9142"/>
-      <path d="M132 60c-14 8 12 14-10 22s-54 8-60 38h70c0-20 34-22 36-38s-22-12-24-22z" fill="#3b9fd1"/><path d="M86 108q8-4 16 0t16 0M112 90q7-3 14 0t14 0" fill="none" stroke="#c8f0ff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+      <path d="M150 57c-10 5 4 11-14 19s-70 14-76 44h72c2-20 42-24 40-42-1-10-18-13-22-21z" fill="#3b9fd1"/><path d="M86 108q8-4 16 0t16 0M112 90q7-3 14 0t14 0" fill="none" stroke="#c8f0ff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
       <path d="M62 92c22-22 74-22 98 0v8h-14c-6-14-20-18-35-18s-30 4-36 18H62z" fill="#a8703f"/><path d="M60 91c22-23 78-23 102 0" fill="none" stroke="#7a4b24" stroke-width="4" stroke-linecap="round"/><path d="M78 82v-9M96 76v-9M126 76v-9M144 82v-9M78 74c18-9 48-9 66 0" fill="none" stroke="#7a4b24" stroke-width="2.6"/>
       ${tree(18, 80, 1.1, '#2e7038')}${tree(32, 86, .85, '#357a3e')}${house(36, 104, 1.05, '#f3e2c4', '#d8842c')}${tree(184, 78, 1, '#2e7038')}
       <g transform="translate(176 104) rotate(-24)"><path d="M-15 0c7-9 19-9 25 0-6 9-18 9-25 0z" fill="#ffb84a"/><path d="M9 0l10-7v14z" fill="#f08f2e"/><circle cx="-8" cy="-1.6" r="1.5" fill="#3a2414"/></g>`,

@@ -226,6 +226,7 @@
     </style>
 </head>
 <body>
+    <script>{ const x = new URLSearchParams(location.search).get('x'); if (x != null) document.body.dataset.x = x || 'base'; } // the picked game's look from the first frame</script>
     <div id="root"><p style="padding:20px;">Loading... If this stays visible, check browser console (F12) for errors.</p></div>
     <script type="text/babel">
 const { useState, useMemo, useEffect, useRef } = React;
