@@ -623,7 +623,7 @@
 
   E.X.ai('sea', {
     choose(next, st, p, rng) {
-      if (NET && st.players[p].level === 'hard') { if (st.phase === 'trade' && st.offer.stage !== 'ask') return next(); const m = hard(next, lookH(st, p), p); if (m) return m; }
+      if (NET && st.players[p].level === 'hard' && !st.x.ck) { /* the net knows Islands alone */ if (st.phase === 'trade' && st.offer.stage !== 'ask') return next(); const m = hard(next, lookH(st, p), p); if (m) return m; }
       switch (st.phase) {
         case 'setup': return st.sub === 'settle' ? setupTown(next, st, p, rng) : firstPiece(st, p, rng);
         case 'sea.gold': return goldPick(st, p);
@@ -634,6 +634,7 @@
       }
       return (OWN[st.phase] || (() => next()))(st, p, rng);
     },
+    walk, rivals, bonus, canTown, // for ck-ai.js, which plays Islands and Cities and Knights together
     plansOf, look, // for tests
   });
   const OWN = { // answers in the scenarios' own phases
