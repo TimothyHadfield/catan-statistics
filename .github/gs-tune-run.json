@@ -5,10 +5,10 @@
     { "name": "one", "kind": "train", "jobs": 1, "minutes": 6, "args": "--warm 2 --seed 9 --batch 1024 --pool 16" }
   ],
   "duels": [
-    { "name": "four-one-1", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2050 --ta 5" },
-    { "name": "four-one-2", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2051 --ta 5" },
-    { "name": "four-one-3", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2052 --ta 5" },
-    { "name": "four-one-4", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2053 --ta 5" },
+    { "name": "four-one-1", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2050 --tb 5" },
+    { "name": "four-one-2", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2051 --tb 5" },
+    { "name": "four-one-3", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2052 --tb 5" },
+    { "name": "four-one-4", "kind": "duel", "get": { "four": "avg4*4", "one": "one*1" }, "args": "--a nets/four --b nets/one --games 40 --seed 2053 --tb 5" },
     { "name": "four-original", "kind": "duel", "get": { "four": "avg4*4" }, "args": "--a nets/four --b original --games 40 --seed 2054" },
     { "name": "one-original", "kind": "duel", "get": { "one": "one*1" }, "args": "--a nets/one --b original --games 40 --seed 2055" }
   ],
