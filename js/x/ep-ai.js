@@ -283,21 +283,27 @@
     return c;
   }
   function after(g, p, ...moves) { // a copy after p's moves, as if it were p's own turn; null if one isn't legal
-    const c = clone(g); c.phase = 'main'; c.turn = p; c.x.at = []; try { for (const m of moves) { if (c.phase !== 'main') return c.phase === 'over' ? c : null; E.apply(c, p, m); } } catch (e) { return null; } return c;
+    // building turns no tile over, so the tiles are shared
+    const c = clone(g); c.hexRes = g.hexRes; c.hexNum = g.hexNum; c.phase = 'main'; c.turn = p; c.x.at = []; try { for (const m of moves) { if (c.phase !== 'main') return c.phase === 'over' ? c : null; E.apply(c, p, m); } } catch (e) { return null; } return c;
   }
 
   // ------------------------------------------------------------ the table in numbers
   // what the tiles alone say, kept as long as they stay the same: water and land, dots at a corner, distances over water
-  const BOARDS = new WeakMap();
+  const BOARDS = new WeakMap(), SAME = new Map(); // by the tile lists themselves, and by what is in them (a few hundred of the last ones)
   function boardOf(g) {
     const RS = g.hexRes, N = g.hexNum; let sign = 0; for (let h = 0; h < RS.length; h++) if (RS[h] === HIDDEN) sign += 100; else if (RS[h] === FIELD && N[h]) sign++;
-    let S = BOARDS.get(RS); if (S && S.sign === sign && S.num === N) return S;
-    const geo = E.geo(g), B = E.tables(geo), t = R.tab(g), { nV, nE, W } = B, nH = RS.length, was = S && S.nE === nE ? S : null;
-    S = { sign, num: N, B, t, nV, nE, nH, sea: new Uint8Array(nE), dark: new Uint8Array(nE), road: new Uint8Array(nE), wet: new Uint8Array(nV), land: new Uint8Array(nV), nh: new Uint8Array(nV), spot: new Float64Array(nV), spec: [], darkE: [], rows: [], maybe: {}, bag: [] };
+    let S = null; const was0 = BOARDS.get(RS); if (was0 && was0.sign === sign && was0.num === N) return was0.S;
+    let key = RS.join() + '/' + N.join() + '/' + X(g).docks + '/' + g.rules.x.ep.scenario; for (const h in X(g).village) key += h + X(g).village[h].kind;
+    S = SAME.get(key); if (!S) { S = makeBoard(g, RS, N); if (SAME.size > 400) SAME.delete(SAME.keys().next().value); SAME.set(key, S); }
+    BOARDS.set(RS, { sign, num: N, S }); return S;
+  }
+  function makeBoard(g, RS, N) {
+    const geo = E.geo(g), B = E.tables(geo), t = R.tab(g), { nV, nE, W } = B, nH = RS.length;
+    const S = { B, t, nV, nE, nH, sea: new Uint8Array(nE), dark: new Uint8Array(nE), road: new Uint8Array(nE), wet: new Uint8Array(nV), land: new Uint8Array(nV), nh: new Uint8Array(nV), spot: new Float64Array(nV), spec: [], darkE: [], rows: [], maybe: {}, bag: [] };
     const sea = h => RS[h] === SEA || RS[h] === SHOAL || RS[h] === R.GUILD;
     for (let v = 0; v < nV; v++) for (let j = v * W; j < v * W + W; j++) { const h = B.hexes[j]; if (h < 0) break; const r = RS[h]; if (r === HIDDEN) S.nh[v]++; else if (!sea(h)) S.land[v] = 1; if (r >= 0) S.spot[v] += PIP[N[h]]; else if (r === FIELD) S.spot[v] += 1.1 * PIP[N[h]]; if (r === FIELD || r === VILLAGE) (S.spec[v] = S.spec[v] || []).push(h); }
     for (let e = 0; e < nE; e++) { const L = geo.E[e].hexes; let w = L.length === 1, l = false; for (const h of L) if (sea(h)) w = true; else if (RS[h] !== HIDDEN) l = true; if (w) { S.sea[e] = 1; S.wet[B.ends[2 * e]] = S.wet[B.ends[2 * e + 1]] = 1; } S.road[e] = l && !L.some(h => RS[h] === HIDDEN) ? 1 : 0; for (const h of t.touch[e]) if (RS[h] === HIDDEN) S.dark[e]++; if (w && S.dark[e]) S.darkE.push(e); }
-    BOARDS.set(RS, S); return S;
+    return S;
   }
   const BQ = new Int16Array(600);
   // steps over water from edge e to every edge (d), corner (V), and to an edge touching a tile (T); 99 = no way. Edges next to unexplored tiles are ends
