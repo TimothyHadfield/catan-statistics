@@ -591,8 +591,11 @@
     return b;
   }
   function turnH(g, p) {
-    const inBuild = g.phase === 'build'; if (inBuild) g.real = g.turn; const { v0, v, x, now } = planH(g, p, inBuild);
-    if (x && v > v0 + H.EPS) { if (x.tr.length) return (v < 40 && offerH(g, p, now, x.cost)) || x.tr[0]; return x.m; }
+    const inBuild = g.phase === 'build', at = stamp(g, p); if (NEXT.has(at)) return NEXT.get(at); NEXT.clear(); if (inBuild) g.real = g.turn; const { v0, v, x, now } = planH(g, p, inBuild);
+    if (x && v > v0 + H.EPS) {
+      if (!x.tr.length) return x.m; const o = v < 40 && offerH(g, p, now, x.cost); if (o) return o;
+      const c = clone(g), L = x.tr.concat(x.m); for (let i = 0; i + 1 < L.length; i++) { E.apply(c, p, L[i]); NEXT.set(stamp(c, p), L[i + 1]); } return L[0]; // swaps first, then what they pay for, without thinking again
+    }
     return (inBuild ? null : offerH(g, p, now, null)) || (inBuild || !X(g).ships.some(s => s.p === p) ? { t: 'end' } : { t: 'ep.sail' });
   }
 

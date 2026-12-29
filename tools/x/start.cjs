@@ -8,7 +8,9 @@ const [name, file, least, most, ...extra] = process.argv.slice(2), run = path.jo
   for (let free = 0; ;) {
     try { free = 18 - (await count()).n; } catch (e) { free = 0; }
     if (free >= +least) {
-      const C = JSON.parse(fs.readFileSync(file, 'utf8')), at = path.join(os.tmpdir(), `ep-start-${name}.json`); if (C.data) C.data.jobs = Math.max(1, Math.min(free, +most)); fs.writeFileSync(at, JSON.stringify(C, null, 1));
+      const C = JSON.parse(fs.readFileSync(file, 'utf8')), at = path.join(os.tmpdir(), `ep-start-${name}.json`); if (C.data) C.data.jobs = Math.max(1, Math.min(free, +most)); 
+      if (C.train && free < C.train.length) { const out = C.train.splice(free).map(t => `nets/${t.name}.json`); C.arena = (C.arena || []).filter(x => !out.some(f => x.args.includes(f))); } // few free: only the first nets, so later steps don't go over the cap either
+      fs.writeFileSync(at, JSON.stringify(C, null, 1));
       console.log(new Date().toISOString(), free, 'free', C.data ? C.data.jobs + ' data jobs' : ''); execFileSync(process.execPath, [run, 'push', name, at, ...extra], { stdio: 'inherit' }); break;
     }
     await nap(40);
