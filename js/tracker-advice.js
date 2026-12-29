@@ -47,34 +47,11 @@
 
   // the table as the engine would hold it, seen by colour `me` (a throwaway view: nothing is played on it)
   function view(state, me) {
-    const hexes = state.hexes || [], order = (state.colors || []).map(x => x.c), seat = order.indexOf(me), n = order.length;
+    const hexes = state.hexes || [], seat = (state.colors || []).findIndex(x => x.c === me), n = (state.colors || []).length;
     if (seat < 0 || n < 2 || !hexes.length) return null;
-    const geo = geometry(hexes), Gm = geo.Gm;
-    // a tile counts when it has a resource and a number (as on the page); anything else is desert
-    const num = h => (RIDX[h.resource] !== undefined && E.pips(Number(h.number)) > 0 ? Number(h.number) : 0);
-    const hexNum = hexes.map(num), hexRes = hexes.map((h, i) => (hexNum[i] ? RIDX[h.resource] : -1));
-    if (!hexNum.some(Boolean)) return null;
-    const vOwner = new Array(Gm.V.length).fill(-1), vLevel = new Array(Gm.V.length).fill(0), eOwner = new Array(Gm.E.length).fill(-1);
-    const towns = order.map(() => []), roadsOf = order.map(() => []);
-    (state.settlements || []).forEach(s => {
-      const v = geo.vOf[s.vertex], p = order.indexOf(s.player);
-      if (v === undefined || p < 0) return;
-      vOwner[v] = p; vLevel[v] = s.city === true ? 2 : 1; towns[p].push(v);
-    });
-    (state.roads || []).forEach(r => {
-      const e = geo.eOf[r.edge], p = order.indexOf(r.player);
-      if (e === undefined || p < 0) return;
-      eOwner[e] = p; roadsOf[p].push(e);
-    });
-    const ports = [], seen = new Set();
-    (state.ports || []).forEach(p => {
-      if (!p.mate) return; // a lone harbour corner from an old save has no edge to sit on
-      const e = geo.eOf[ekey(p.vertex, p.mate)];
-      if (e === undefined || seen.has(e)) return;
-      seen.add(e); ports.push({ e, type: p.type === '3:1' ? 'any' : p.type });
-    });
-    const g = { geom: Gm, rules: {}, n, players: order.map(c => ({ color: c })), hexRes, hexNum, ports, vOwner, vLevel, eOwner,
-      phase: 'main', order: [], step: 0, sub: 'settle', lastV: -1, turn: seat, longest: { p: -1, len: 0 }, roadLen: order.map(() => 0) };
+    const { g, geo, order, towns, roadsOf } = boardOf(state), { Gm } = geo, { eOwner } = g;
+    if (!g.hexNum.some(Boolean)) return null;
+    g.turn = seat;
     // my start: towns first or town-road-town-road, either way
     const myT = towns[seat].length, myR = roadsOf[seat].length;
     const bare = towns[seat].find(v => !Gm.V[v].edges.some(e => eOwner[e] === seat)); // a town of mine with no road yet
@@ -100,6 +77,37 @@
     return { g, seat, geo, order };
   }
 
+  // the board and its pieces in the engine's shape (also for js/tracker-ck.js); seats = colours in turn order
+  function boardOf(state) {
+    const hexes = state.hexes || [], order = (state.colors || []).map(x => x.c), n = order.length;
+    const geo = geometry(hexes), Gm = geo.Gm;
+    // a tile counts when it has a resource and a number (as on the page); anything else is desert
+    const num = h => (RIDX[h.resource] !== undefined && E.pips(Number(h.number)) > 0 ? Number(h.number) : 0);
+    const hexNum = hexes.map(num), hexRes = hexes.map((h, i) => (hexNum[i] ? RIDX[h.resource] : -1));
+    const vOwner = new Array(Gm.V.length).fill(-1), vLevel = new Array(Gm.V.length).fill(0), eOwner = new Array(Gm.E.length).fill(-1);
+    const towns = order.map(() => []), roadsOf = order.map(() => []);
+    (state.settlements || []).forEach(s => {
+      const v = geo.vOf[s.vertex], p = order.indexOf(s.player);
+      if (v === undefined || p < 0) return;
+      vOwner[v] = p; vLevel[v] = s.city === true ? 2 : 1; towns[p].push(v);
+    });
+    (state.roads || []).forEach(r => {
+      const e = geo.eOf[r.edge], p = order.indexOf(r.player);
+      if (e === undefined || p < 0) return;
+      eOwner[e] = p; roadsOf[p].push(e);
+    });
+    const ports = [], seen = new Set();
+    (state.ports || []).forEach(p => {
+      if (!p.mate) return; // a lone harbour corner from an old save has no edge to sit on
+      const e = geo.eOf[ekey(p.vertex, p.mate)];
+      if (e === undefined || seen.has(e)) return;
+      seen.add(e); ports.push({ e, type: p.type === '3:1' ? 'any' : p.type });
+    });
+    const g = { geom: Gm, rules: {}, n, players: order.map(c => ({ color: c })), hexRes, hexNum, ports, vOwner, vLevel, eOwner,
+      phase: 'main', order: [], step: 0, sub: 'settle', lastV: -1, turn: 0, longest: { p: -1, len: 0 }, roadLen: order.map(() => 0) };
+    return { g, geo, order, towns, roadsOf };
+  }
+
   function advise(state, me, opts) {
     const o = opts || {};
     let vw = null;
@@ -120,6 +128,6 @@
       goldEdges: Ed(raw.goldEdges), silverEdges: Ed(raw.silverEdges), goldCity: V(raw.goldCity), silverCity: V(raw.silverCity) };
   }
 
-  const api = { advise, view, geometry, NONE };
+  const api = { advise, view, boardOf, geometry, NONE };
   if (node) module.exports = api; else root.TrackerAdvice = api;
 })(typeof window !== 'undefined' ? window : globalThis);
