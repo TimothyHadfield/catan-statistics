@@ -5,7 +5,7 @@
 // Also here: the harbour rules of the page (one tap per coast edge, "Standard" harbours) and save / restore.
 (function (root) {
   'use strict';
-  const E = typeof module !== 'undefined' && module.exports ? require('./engine.js') : root.CatanEngine;
+  const node = typeof module !== 'undefined' && module.exports, E = node ? require('./engine.js') : root.CatanEngine;
   const SIZE = 40, OX = 200, OY = 80, S3 = Math.sqrt(3);
   const RES = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
   const red = n => n === 6 || n === 8;
@@ -141,7 +141,7 @@
       const s = store || getStore(); if (!s) return false;
       s.setItem(SAVE_KEY, JSON.stringify({ v: 1, stage: data.stage, hexes: data.hexes, settlements: data.settlements,
         roads: data.roads, ports: data.ports, history: data.history, player: data.player, weighted: !!data.weighted, mine: !!data.mine,
-        colors: data.colors, gameId: data.gameId }));
+        colors: data.colors, gameId: data.gameId, ...(data.ck ? { ck: data.ck } : {}) }));
       return true;
     } catch (e) { return false; }
   }
@@ -170,6 +170,8 @@
         // playing colours [{c, name}] in turn order (added 2026-11-29; older saves: null = the first four)
         ...(Array.isArray(d.colors) ? { colors: d.colors.filter(x => x && isStr(x.c)).map(x => ({ c: x.c, name: isStr(x.name) ? x.name.slice(0, 16) : '' })) } : {}),
         ...(isStr(d.gameId) && /^[A-Za-z0-9_-]{1,40}$/.test(d.gameId) ? { gameId: d.gameId } : {}),
+        // Cities and Knights (added 2026-12-29, js/tracker-ck.js); base games have no such field
+        ...(d.ck && d.ck.on === true ? { ck: (node ? require('./tracker-ck.js') : root.TrackerCK).clean(d.ck) } : {}),
       };
     } catch (e) { return null; }
   }

@@ -94,7 +94,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     const url = base.replace(/\/?$/, '/') + '?x=all';
     // 1. Settings
-    await p.goto(url + '#settings'); await p.waitForSelector('#xBox'); await p.click('label:has([data-xsw="tb"])'); await p.waitForSelector('[data-xopt="tb:events"]', { state: 'attached' });
+    await p.goto(url + '#play'); await p.waitForSelector('#xBox'); await p.click('[data-xgame="tb"]'); await p.waitForSelector('[data-xopt="tb:events"]', { state: 'attached' });
     const o = PARTS[part][0][0];
     if (o.scenario) await p.selectOption('[data-xopt="tb:scenario"]', { label: { fish: 'Fishermen', rivers: 'Rivers', caravans: 'Caravans', attack: 'Barbarian attack', traders: 'Traders' }[o.scenario] });
     for (const k of ['two', 'friendly', 'harbour', 'events']) if (o[k]) await p.click(`label:has([data-xopt="tb:${k}"])`);

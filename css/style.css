@@ -56,6 +56,11 @@ body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) 
 .bench-res > div + div { margin-top: 2px; }
 .bench-tbl { width: 100%; border-collapse: collapse; margin-top: 4px; }
 .bench-tbl th { font-weight: 400; color: var(--muted); text-align: right; } .bench-tbl td { padding: 0; } .bench-tbl td.num { text-align: right; width: 22%; }
+/* which game: the base game across the top, the expansions two by two under it, a pair played together across the bottom */
+#xBox .x-games { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8px; } #xBox .x-games button { padding: 7px 4px; }
+#xBox .x-games button[data-xgame=""], #xBox .x-games button[data-xgame*="+"] { grid-column: 1 / -1; }
+.x-sub { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+#xBox { margin-bottom: 6px; }
 .ng-lv { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
 /* "Allowed" helpers for this game (same look as the .seg buttons; off = struck through) */
 .ng-al { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
@@ -612,6 +617,10 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .dots .dn .pc { width: 14px; height: 14px; border: 1px solid #444; }
 .dots .dn small { color: var(--muted); font-size: 11px; }
 .dots.wt { font-size: 14px; }
+/* Cities and Knights: three more columns (cloth, coin, paper) in the same box; rows keep their height */
+.dots.k8 .dr { grid-template-columns: 40px repeat(9, minmax(0, 1fr)); gap: 1px; } .dots.k8.wc .dr { grid-template-columns: 40px repeat(9, minmax(0, 1fr)) 26px; }
+.dots.k8 .dc { white-space: nowrap; } .dots.k8 .dc .ri { width: 17px; }
+.dots.k8 .dr:not(.dh) .dc:not(.cards) { font-size: .84em; line-height: 1.726; } .dots.k8.wt .dr.dt .dc { letter-spacing: -.04em; }
 @media (min-width: 900px) { .dots { font-size: 16px; } .dots .dr { padding: 2px 0; } .dots .dw { padding-bottom: 2px; } .dots.wt { font-size: 15px; } .dots .dc .ri { width: 22px; height: 22px; } .dots .dn .pc { width: 16px; height: 16px; } }
 .hands .hc .ic-card { margin: 0 3px 0 4px; }
 /* spot odds lever on the play screen while placing a town */
@@ -687,7 +696,7 @@ table.str th { color: var(--muted); font-weight: 650; font-size: 12px; }
 .menu { height: 100%; max-width: 520px; margin: 0 auto; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 10px; }
 .mn-pic { min-height: 0; min-width: 0; padding: 0; background: none; border: 0; }
 .mn-board { display: block; width: 100%; height: 100%; overflow: visible; }
-.mn-main { display: flex; gap: 10px; }
+.mn-main { display: flex; flex-wrap: wrap; gap: 10px; }
 .mn-go { flex: 1; min-width: 0; min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 10px 18px; text-align: left; background: var(--accent-warm); color: #1d1405; border: 0; border-radius: var(--radius);
   box-shadow: inset 0 -4px 0 rgba(0,0,0,.2), 0 4px 10px rgba(0,0,0,.4); transition: transform .06s, box-shadow .06s; }
 .mn-go:active { transform: translateY(3px); box-shadow: inset 0 -1px 0 rgba(0,0,0,.2), 0 1px 3px rgba(0,0,0,.4); }
@@ -697,6 +706,7 @@ table.str th { color: var(--muted); font-weight: 650; font-size: 12px; }
 .mn-gs { display: block; font-size: 14.5px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
 .mn-side, .mn-tile { background: rgba(15,17,23,.9); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font-weight: 700; transition: background .12s, transform .06s; }
 .mn-side { flex: none; width: 92px; padding: 0 8px; font-size: 15px; }
+.mn-more { flex: 1 0 100%; min-height: 44px; }
 .mn-side:hover, .mn-tile:hover { background: rgba(26,30,43,.95); }
 .mn-side:active, .mn-tile:active { transform: scale(.97); }
 .mn-row { display: flex; gap: 10px; }
@@ -758,7 +768,8 @@ body[data-tab="menu"] .gear-btn { flex: none; width: 40px; height: 40px; margin-
   .page-view { padding: 24px; }
   .menu { max-width: 1120px; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: 1fr auto auto 1fr; gap: 14px 32px; }
   .mn-pic { grid-row: 1 / -1; }
-  .mn-main { grid-column: 2; grid-row: 2; flex-direction: column; gap: 14px; }
+  .mn-main { grid-column: 2; grid-row: 2; flex-flow: column; gap: 14px; }
+  .mn-more { flex: none; }
   .mn-go { flex: none; min-height: 112px; padding: 14px 24px; gap: 18px; }
   .mn-go > svg { width: 44px; height: 44px; }
   .mn-gl { font-size: 32px; }
