@@ -27,7 +27,7 @@ async function open(vp, seed, url = 'tracker.html') {
   await p.goto(base + url, { timeout: 60000 }); return p;
 }
 const shot = (p, name) => (shots ? p.screenshot({ path: path.join(shots, name + '.png') }) : null);
-const press = async (p, sel) => { await p.locator(sel).first().click(); await p.waitForTimeout(40); };
+const press = async (p, sel) => { await p.locator(sel).locator('visible=true').first().click(); await p.waitForTimeout(40); };
 const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('catan.tracker')));
 const row = (p, c) => p.$eval(`[data-ptable] [data-row="${c}"]`, r => ({ pts: +r.querySelector('[data-pts]').dataset.pts, awake: +r.querySelector('[data-awake]').dataset.awake, got: r.querySelector('[data-got]').dataset.got, draw: r.querySelector('[data-draw]').dataset.draw === '1' }));
 // a tap on the board where a finger would land: the middle of a corner or a tile
@@ -105,10 +105,10 @@ for (const [vp, tag] of [[PHONE, 'phone'], [LAPTOP, 'laptop']]) for (const n of 
   await corner(p, red[1]); a = await saved(p); same([red.slice(0, 2).map(v => !!a.settlements.find(q => q.vertex === v).city), await p.isDisabled('[data-die=y1]')], [[true, false], false], `${name}: the tapped one fell`);
   // the robber on a 7: picked up by itself, one tap puts it down
   await die('y3', 'r4', 'f0'); const to = a.hexes.find(h => h.number && !a.settlements.some(q => [0, 1, 2, 3, 4, 5].some(i => TB.cornerKey(h, i) === q.vertex))) || a.hexes.find(h => h.number);
-  const mid = await p.evaluate(h => { const svg = document.querySelector('[data-board] svg'), q = svg.createSVGPoint(); q.x = h.x; q.y = h.y; const r = q.matrixTransform((document.querySelector('[data-robber]').parentNode).getScreenCTM()); return [r.x, r.y]; }, to); await p.mouse.click(...mid); await p.waitForTimeout(80);
+  const mid = await p.evaluate(h => { const svg = document.querySelector('[data-board] svg'), q = svg.createSVGPoint(); q.x = h.x; q.y = h.y; const r = q.matrixTransform((document.querySelector('[data-robber]').parentNode).getScreenCTM()); return [r.x, r.y]; }, to); await p.mouse.click(...mid); await p.waitForFunction(id => document.querySelector('[data-robber]').dataset.robber === id, String(to.id), { timeout: 5000 }).catch(() => {});
   same(String(await p.getAttribute('[data-robber]', 'data-robber')), String(to.id), `${name}: after a 7 the robber goes where you tap`); if (await p.$('[data-strip] [data-act=ck-ok]')) await press(p, '[data-act=ck-ok]');
   // a reload keeps it all
-  const was = await saved(p), pic = await p.innerText('[data-ptable]'); await p.reload({ timeout: 60000 }); await p.waitForSelector('[data-ptable]', { timeout: 60000 }); await p.waitForTimeout(300); const now = await saved(p); same([now.ck, now.settlements, await p.innerText('[data-ptable]')], [was.ck, was.settlements, pic], `${name}: a reload changes nothing`); await fit(p, `${name} at the end`);
+  const was = await saved(p), pic = await p.innerText('[data-ptable]'); await p.reload({ timeout: 60000 }); await p.waitForSelector('[data-pad]', { timeout: 60000 }); await p.waitForTimeout(300); const now = await saved(p); same([now.ck, now.settlements, await p.innerText('[data-ptable]')], [was.ck, was.settlements, pic], `${name}: a reload changes nothing`); await fit(p, `${name} at the end`);
   // Finish: it lands in Past games with the raiders and the points
   await press(p, '[data-act=finish]'); await fit(p, `${name} Finish`); await shot(p, `${name}-finish`); await p.context().close();
 });
