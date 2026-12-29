@@ -1,6 +1,23 @@
 {
-  "name": "more25m",
-  "work": [
-    { "id": "teach30", "kind": "data", "from": 6000000, "choices": 25000000, "minutes": 320, "jobs": 9 }
+  "name": "s-seed2",
+  "dataFrom": [
+    52465675176
+  ],
+  "train": {
+    "jobs": 2,
+    "minutes": 315,
+    "args": "--size S --total 30000000 --seed 2"
+  },
+  "check": [
+    {
+      "id": "seed2-check",
+      "kind": "games",
+      "a": "own",
+      "b": "gs",
+      "ports": "ours",
+      "seed": 2004,
+      "games": 2000,
+      "jobs": 2
+    }
   ]
 }
