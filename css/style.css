@@ -56,9 +56,6 @@ body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) 
 .bench-res > div + div { margin-top: 2px; }
 .bench-tbl { width: 100%; border-collapse: collapse; margin-top: 4px; }
 .bench-tbl th { font-weight: 400; color: var(--muted); text-align: right; } .bench-tbl td { padding: 0; } .bench-tbl td.num { text-align: right; width: 22%; }
-/* which game: the base game across the top, the expansions two by two under it, a pair played together across the bottom */
-#xBox .x-games { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8px; } #xBox .x-games button { padding: 7px 4px; }
-#xBox .x-games button[data-xgame=""], #xBox .x-games button[data-xgame*="+"] { grid-column: 1 / -1; }
 .x-sub { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 #xBox { margin-bottom: 6px; }
 .ng-lv { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
@@ -218,7 +215,7 @@ body.lc-on .top { gap: 10px; }
 }
 
 /* ---------- board art ---------- */
-:is(#board, .mn-board) .frame { fill: #6b4a2b; stroke: #3a2614; stroke-width: 10; stroke-linejoin: round; filter: drop-shadow(0 6px 8px rgba(0,0,0,.55)); }
+:is(#board, .mn-board) .frame { fill: var(--frame, #6b4a2b); stroke: var(--frame-edge, #3a2614); stroke-width: 10; stroke-linejoin: round; filter: drop-shadow(0 6px 8px rgba(0,0,0,.55)); }
 :is(#board, .mn-board) .hedge { stroke: #e9dcb4; stroke-width: 2.2; stroke-linejoin: round; }
 /* piers: light planks with a dark edge so they stand out on the sea (Tim: "hard to see") */
 :is(#board, .mn-board) .pier { stroke: #f3e7c9; stroke-width: 5.5; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 1px #3a2614) drop-shadow(0 0 0.6px #3a2614); }
@@ -714,10 +711,10 @@ table.str th { color: var(--muted); font-weight: 650; font-size: 12px; }
 .mn-tile svg { width: 26px; height: 26px; color: var(--accent-warm); flex: none; }
 .mn-l { font-size: 15.5px; line-height: 1.2; }
 .gear-btn { display: none; }
-body[data-tab="menu"] .gear-btn { flex: none; width: 40px; height: 40px; margin-right: -8px; display: grid; place-items: center; background: none; border: 0; padding: 0; }
+body:is([data-tab="menu"], [data-tab="home"]) .gear-btn { flex: none; width: 40px; height: 40px; margin-right: -8px; display: grid; place-items: center; background: none; border: 0; padding: 0; }
 .gear-btn svg { width: 24px; height: 24px; }
 .gear-btn:active { transform: scale(.94); }
-@media (max-width: 360px) { body[data-tab="menu"] .ver { display: none; } body[data-tab="menu"] .gear-btn { margin-left: auto; } }
+@media (max-width: 360px) { body:is([data-tab="menu"], [data-tab="home"]) .ver { display: none; } body:is([data-tab="menu"], [data-tab="home"]) .gear-btn { margin-left: auto; } }
 /* a phone held sideways: board left, buttons right, like the laptop */
 @media (orientation: landscape) and (max-height: 500px) {
   .menu { max-width: 860px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; gap: 10px 20px; }
