@@ -103,6 +103,7 @@ Catan is a playable base game vs computer, 3–6 players, with online rooms and 
 | Hard computer rebuilt 2026-12-01 (value function) | vs old Hard: 4p 45.9 % (fair 25), 3p 52.2 % (fair 33). `docs/ai-strength.md` |
 | Online rooms (`_online` v2), `ONLINE=true` | ~507 writes / 1,120 reads per 4p game; 5–6p cost not measured |
 | In-person play (`tracker.html`) | Live; harbours one-tap, cities, roll take-back, Odds switch, Advisor rings, colours/names, win odds, Past games |
+| In-person **Cities and Knights** (switch on the start screen, off by default) | Built 2026-12-29 on branch `table-ck`: 3 taps a roll (yellow, red, event), who takes and draws, raiders, knights, walls, tracks, points of 13; no Mine, Advisor or win chance (trained on the base game) |
 | Odds / Weighted / Mine / Advisor, dots table, dice chart (tap to enlarge), Allowed helpers per game | Live |
 | **Stats sheet + time charts** (Stats button beside Dice and in the end heading) | Live 2026-12-03 (`js/stats.js`, engine `st.stats`/`st.hist`) |
 | **2026-12-03 play-screen additions** | Hand count box (red at 8+); 5–6p re-deal; road length (laptop opponent cards, your points box, Dice-sheet hands list); pieces left on build buttons (✕ none at 0); trade offer as a picture + swap animation on Accept; Bank row (cards + dev cards left); laptop side boxes fold (– / ▸, `catan.sideMin`) and the other box takes the room; opponent cards condensed (column scrolls, never under the board) |
