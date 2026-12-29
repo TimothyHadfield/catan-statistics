@@ -129,7 +129,7 @@ def test_learning_step(net):
     noise = tune.learn_value(n, b["core"], won[torch.randperm(len(won))], game)  # nothing to learn: must not end worse on held-out games
     assert noise["held_after"] >= noise["held_before"]
     n.value_head.load_state_dict(before)
-    r = tune.learn_value(n, b["core"], torch.sign(b["core"][:, 0] - b["core"][:, 0].median()), game)  # something to learn
+    r = tune.learn_value(n, b["core"], torch.sign(b["core"][:, 0] - b["core"][:, 0].median()), game, mb=32)  # something to learn; small groups, as three games in groups of 512 are only a step or two a pass
     assert r["held_after"] > r["held_before"] + 0.2
     assert torch.equal(p0, policy(n).detach())  # fitting the win estimate leaves the policy alone
     n.value_head.load_state_dict(before)

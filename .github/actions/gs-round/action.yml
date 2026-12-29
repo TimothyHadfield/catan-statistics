@@ -26,7 +26,7 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         TEAM: ${{ fromJSON(env.PART).j.name }}
         JOBS: ${{ fromJSON(env.PART).j.jobs }}
-      run: bash tools/gs-tune/fetch.sh round ${{ inputs.k }} "$TEAM" "$JOBS"
+      run: bash tools/gs-tune/fetch.sh ${{ inputs.k }} "$TEAM" "$JOBS"
     - if: fromJSON(inputs.k) <= fromJSON(env.PART).rounds
       shell: bash
       run: node tools/gs-tune/run.js --mean ${{ inputs.k }}

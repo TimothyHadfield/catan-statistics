@@ -1,12 +1,12 @@
-# Step F: does learning by playing gain anything (docs/gs-tune-plan.md)? Push a branch gs-tune-run/<name> whose .github/gs-tune-run.json
-# lists the jobs (at most 8). Good Settler's code and weights are pinned, fetched and run here only; tuned weights live in artifacts
-# kept a few days, never in the repo.
-name: gs-tune
-run-name: ${{ github.ref_name }}
+# One stage of gs-tune-chain.yml: its jobs in .github/gs-tune-run.json (at most 6). Good Settler's code and weights are pinned, fetched
+# and run here only; tuned weights live in artifacts kept a few days, never in the repo.
+name: gs-tune stage
 
 on:
-  push:
-    branches: ['gs-tune-run/**']
+  workflow_call:
+    inputs:
+      stage: { type: string, required: true }
+      lr: { type: string, default: '' }
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - id: plan
-        run: node tools/gs-tune/run.js --plan
+        run: node tools/gs-tune/run.js --plan ${{ inputs.stage }}
 
   play:
     needs: plan
@@ -51,10 +51,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Tuned weights of earlier runs
+      - name: Tuned weights of earlier stages
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/gs-tune/fetch.sh nets
+        run: node tools/gs-tune/run.js --nets
       - name: Good Settler, pinned, with our harbours
         run: |
           set -e
@@ -70,6 +70,8 @@ jobs:
           echo "GOODSETTLER_MODEL=$RUNNER_TEMP/weights" >> "$GITHUB_ENV"
           lscpu | grep -E 'Model name|^CPU\(s\)|Thread'
       - name: Play
+        env:
+          LR: ${{ inputs.lr }}
         run: node tools/gs-tune/run.js --play
       - { uses: ./.github/actions/gs-round, with: { k: 1, token: '${{ github.token }}' } }
       - { uses: ./.github/actions/gs-round, with: { k: 2, token: '${{ github.token }}' } }

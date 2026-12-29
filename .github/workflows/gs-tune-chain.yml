@@ -1,0 +1,102 @@
+# Step F (docs/gs-tune-plan.md), all of it on GitHub so that no laptop has to be awake: a push to gs-tune-run/<name> plays the stages of
+# .github/gs-tune-run.json one after the other, at most 6 jobs at once. After each stage a guard checks the plan's written condition;
+# if it isn't met the chain stops there. The conditions are in tools/gs-tune/run.js (--gate).
+name: gs-tune
+run-name: ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ['gs-tune-run/**']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  SMOKE_RUN: 52465574236
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  checks:
+    uses: ./.github/workflows/gs-tune-stage.yml
+    with: { stage: checks }
+
+  smoke-ok: # checks passed; waits for the smoke run: 20 choices a second, sets the rate
+    needs: checks
+    runs-on: ubuntu-latest
+    outputs:
+      lr: ${{ steps.gate.outputs.lr }}
+    steps:
+      - { uses: actions/checkout@v4, with: { persist-credentials: false } }
+      - { id: gate, run: node tools/gs-tune/run.js --gate smoke }
+
+  compare: # 4 averaged jobs and 1 single
+    needs: smoke-ok
+    uses: ./.github/workflows/gs-tune-stage.yml
+    with: { stage: compare, lr: '${{ needs.smoke-ok.outputs.lr }}' }
+
+  compare-ok:
+    needs: compare
+    if: ${{ !cancelled() && needs.compare.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - { uses: actions/checkout@v4, with: { persist-credentials: false } }
+      - run: node tools/gs-tune/run.js --gate compare
+
+  duels:
+    needs: compare-ok
+    if: ${{ !cancelled() && needs.compare-ok.result == 'success' }}
+    uses: ./.github/workflows/gs-tune-stage.yml
+    with: { stage: duels }
+
+  duels-ok: # averaging at 50% or more
+    needs: duels
+    if: ${{ !cancelled() && needs.duels.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - { uses: actions/checkout@v4, with: { persist-credentials: false } }
+      - run: node tools/gs-tune/run.js --gate judge
+
+  try1: # the one try, first batch
+    needs: [smoke-ok, duels-ok]
+    if: ${{ !cancelled() && needs.duels-ok.result == 'success' }}
+    uses: ./.github/workflows/gs-tune-stage.yml
+    with: { stage: try1, lr: '${{ needs.smoke-ok.outputs.lr }}' }
+
+  try1-ok:
+    needs: try1
+    if: ${{ !cancelled() && needs.try1.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - { uses: actions/checkout@v4, with: { persist-credentials: false } }
+      - run: node tools/gs-tune/run.js --gate try1
+
+  try2: # goes on from the first batch
+    needs: [smoke-ok, try1-ok]
+    if: ${{ !cancelled() && needs.try1-ok.result == 'success' }}
+    uses: ./.github/workflows/gs-tune-stage.yml
+    with: { stage: try2, lr: '${{ needs.smoke-ok.outputs.lr }}' }
+
+  try2-ok:
+    needs: try2
+    if: ${{ !cancelled() && needs.try2.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - { uses: actions/checkout@v4, with: { persist-credentials: false } }
+      - run: node tools/gs-tune/run.js --gate try2
+
+  test: # 1 tuned against 3 originals
+    needs: try2-ok
+    if: ${{ !cancelled() && needs.try2-ok.result == 'success' }}
+    uses: ./.github/workflows/gs-tune-stage.yml
+    with: { stage: test }
+
+  verdict:
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - { uses: actions/checkout@v4, with: { persist-credentials: false } }
+      - run: node tools/gs-tune/run.js --gate test
+      - uses: actions/upload-artifact@v4
+        with: { name: out-verdict, path: match-report.json, retention-days: 90 }
