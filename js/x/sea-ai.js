@@ -351,6 +351,7 @@
     for (let e = 0; e < B.nE; e++) { if (g.eOwner[e] >= 0) Z.road[g.eOwner[e]]++; if (D.ship[e] >= 0) Z.ship[D.ship[e]]++; }
     for (const pt of g.ports) { const m = PB[pt.type]; for (let i = 2 * pt.e; i < 2 * pt.e + 2; i++) { const o = g.vOwner[B.ends[i]]; if (o >= 0) Z.port[o] |= m; } }
     for (let q = 0; q < n; q++) Z.vp[q] = Z.town[q] + 2 * Z.city[q] + (g.longest.p === q ? 2 : 0) + (g.army.p === q ? 2 : 0) + D.each * D.got[q].length + (D.tribe ? D.tribe.vp[q] : 0) + (D.cloth ? D.cloth.have[q] >> 1 : 0);
+    const C = g.x.ck; if (C) { for (let q = 0; q < n; q++) Z.vp[q] += C.def[q] + C.pts[q].length + (C.merch.p === q ? 1 : 0); for (const m of C.metro) if (m) Z.vp[m.p] += 2; } // the points of Cities and Knights
   }
   const Q0 = new Int16Array(NV);
   // steps from p's pieces to every corner over empty edges, by road (ship = false) or by ship, up to `max`; 9 = further
@@ -623,7 +624,7 @@
 
   E.X.ai('sea', {
     choose(next, st, p, rng) {
-      if (NET && st.players[p].level === 'hard' && !st.x.ck) { /* the net knows Islands alone */ if (st.phase === 'trade' && st.offer.stage !== 'ask') return next(); const m = hard(next, lookH(st, p), p); if (m) return m; }
+      if (NET && st.players[p].level === 'hard') { if (st.phase === 'trade' && st.offer.stage !== 'ask') return next(); const m = hard(next, lookH(st, p), p); if (m) return m; }
       switch (st.phase) {
         case 'setup': return st.sub === 'settle' ? setupTown(next, st, p, rng) : firstPiece(st, p, rng);
         case 'sea.gold': return goldPick(st, p);

@@ -1,0 +1,32 @@
+# Islands + Cities and Knights together: log
+
+## WHERE THIS STANDS (2026-12-29)
+- Branch `mix`. Rules, page and tests are written; the computers are being measured (see Computers).
+- Rules live in `js/x/sea.js` and `js/x/ck.js`; everything that only holds for the pair is behind a check that the other one is on (`st.x.ck`, `SEA(st)`, `R.x.ck`), so each alone plays as before.
+- Who asks first: `ck` before `sea`; `next()` in `js/x/ck-ai.js` is the computer of Islands.
+
+## Maps
+Both on offers five maps, each for 3 to 6 players. Points to win: New shores 16, Across the desert 16, Four islands 15, Random islands 14, Hidden islands 14 (the map's own number + 2, sea-spec 7.2).
+Left out: the four maps with goods, cards or a winner of their own (tribe, cloth, wonders, pirates). They hand out development cards, which Cities and Knights doesn't have, or replace the robber and the way to win.
+The official booklet (Cities and Knights 2025, p. 12) likes New shores and Across the desert best and advises against Hidden islands and Four islands. Those two stay on the list with "Not the best map for Cities and Knights."
+
+## Rules
+The table with sources is sea-spec 7.2 and ck-spec 7. NOT CONFIRMED by a source, plainest choice taken:
+- Invention may swap the number of a gold tile (not 2, 12, 6 or 8, as always).
+- A knight on a corner where an own road and an own ship meet without a town may leave either way.
+- An own knight at the end of a line of ships closes it (none of it moves), also when that knight has a road to stand on too.
+- A ship laid free (Road crew, Road closed) can't be moved in the same turn, like a bought one.
+- Road closed can't take a ship out of a closed line or a ring.
+- A knight that chases the pirate may send it off the board, like the robber rule of Islands allows.
+
+## Page
+- `values`, `show`, `vp`, `rules` of the options get the list of expansions that are on as a last argument (API.md).
+- Phone: eight build buttons in one row when both are on, so the board keeps its size.
+- Laptop: these boards leave the hand 330 px, so the Improve and Progress buttons are a little narrower when both are on.
+- `node tests/x-mix-ui.mjs <url> [outDir] [phone|laptop|all] [cases|none|all] [maps|none|all]`
+
+## Tests
+- `tests/x-mix.test.js`: rules; `RULES_ONLY=1` skips the long games. `node tests/x-mix.test.js games <n> <from> <count> <map|all> <levels>` plays and prints.
+- `tests/x-mix-alone.test.js`: each expansion alone against the games recorded in `x-mix-alone.json` before the change.
+
+## Computers

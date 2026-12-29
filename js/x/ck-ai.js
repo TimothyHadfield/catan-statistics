@@ -121,7 +121,7 @@
       if (!x) continue; x *= f * (near[v] <= k ? 0.6 : 1); if (x > b1) { b2 = b1; b1 = x; } else if (x > b2) b2 = x;
     }
     if (D.pirate >= 0 && D.ship.some((o, e) => o === p && geo.E[e].hexes.includes(D.pirate))) s -= 1.5;
-    return s + b1 + 0.45 * b2;
+    return s + 0.7 * (b1 + 0.45 * b2);
   }
   const ctx = (g, p, lvl, rng) => ({ w: AI.weights(g, 'hard'), comms: COMMS(g), risk: risk(g), lvl, blind: lvl === 'easy' && rng() < 0.5, rng, noise: lvl === 'easy' ? 9 : lvl === 'medium' ? 5 : 0 });
 
@@ -330,7 +330,7 @@
   const PIP = [0, 0, 1, 2, 3, 4, 5, 0, 5, 4, 3, 2, 1], KIND2 = [7, -1, 5, -1, 6], TK = [7, 5, 6], IDS = Object.keys(WORTH), CARDAT = {}; IDS.forEach((id, i) => { CARDAT[id] = i; });
   const SHIPS = []; for (let n = 0; n <= 7; n++) { const row = []; for (let k = 0; k <= 7; k++) { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c; c = c * (n - i) / (i + 1); } row.push(s / Math.pow(2, n)); } SHIPS.push(row); } // chance of k ships in n rolls
   const Z = { town: new Int8Array(8), city: new Int8Array(8), road: new Int8Array(8), prod: new Float64Array(64), blk: new Float64Array(8), cover: new Int32Array(8), metro: new Int8Array(8), act: new Int8Array(8), ina: new Int8Array(8), ns: new Int8Array(8), n2: new Int8Array(8), n3: new Int8Array(8), vp: new Int16Array(8), port: new Uint8Array(8), wall: new Int8Array(8),
-    kn: new Int8Array(120), dist: new Int8Array(120), opp: new Int8Array(120), spot: new Float64Array(120), g1: new Float64Array(8), g2: new Float64Array(8) };
+    kn: new Int8Array(200), dist: new Int8Array(200), opp: new Int8Array(200), spot: new Float64Array(200), way: new Int8Array(260), g1: new Float64Array(8), g2: new Float64Array(8) };
   const PB = { wood: 1, brick: 2, sheep: 4, wheat: 8, ore: 16, any: 32 };
   function scan(g) {
     const n = g.players.length, D = X(g), B = E.tables(E.geo(g)), W = B.W;
@@ -352,11 +352,12 @@
     for (const v of D.walls) if (g.vOwner[v] >= 0) Z.wall[g.vOwner[v]]++;
     for (const k of D.kn) { Z.kn[k.v] = k.p; if (k.on) Z.act[k.p] += k.s; else Z.ina[k.p] += k.s; Z.ns[k.p]++; if (k.s === 2) Z.n2[k.p]++; else if (k.s === 3) Z.n3[k.p]++; }
     for (let q = 0; q < n; q++) Z.vp[q] = Z.town[q] + 2 * Z.city[q] + 2 * Z.metro[q] + (g.longest.p === q ? 2 : 0) + D.def[q] + (D.merch.p === q ? 1 : 0) + D.pts[q].length;
+    const I = SEA(g); if (I) { for (let q = 0; q < n; q++) Z.vp[q] += I.each * I.got[q].length; for (let e = 0; e < B.nE; e++) Z.way[e] = I.ship[e] >= 0 ? I.ship[e] : g.eOwner[e]; } // islands' points; ships lead to corners like roads
   }
   // road distance from p's network (0-3, 9 = further); others' pieces stop it. all = everybody but p at once, knights not counted
   const Q0 = new Int16Array(240);
   function walkOut(g, p, d, all) {
-    const B = E.tables(E.geo(g)), { W, edges, ends, nV, nE } = B, O = g.vOwner, R = g.eOwner; let k = 0; d.fill(9);
+    const B = E.tables(E.geo(g)), { W, edges, ends, nV, nE } = B, O = g.vOwner, R = SEA(g) ? Z.way : g.eOwner; let k = 0; d.fill(9);
     const own = o => (all ? o >= 0 && o !== p : o === p), open = v => (O[v] < 0 ? all || Z.kn[v] < 0 || Z.kn[v] === p : own(O[v]));
     for (let v = 0; v < nV; v++) if (own(O[v])) { d[v] = 0; Q0[k++] = v; }
     for (let e = 0; e < nE; e++) if (own(R[e])) for (let i = 2 * e; i < 2 * e + 2; i++) { const v = ends[i]; if (d[v] === 9 && open(v)) { d[v] = 0; Q0[k++] = v; } }
@@ -480,7 +481,7 @@
       case 'tax': list().map(a => ({ a, w: hurt(g, p, a.h) + 0.5 * E.victims(g, p, a.h).length - (E.geo(g).hexVerts[a.h].some(v => g.vOwner[v] === p) ? 2 : 0) })).sort((x, y) => y.w - x.w).slice(0, 5).forEach(({ a }) => as(id, a, made(g, p, id, (c, C, res) => { c.robber = a.h; E.victims(g, p, a.h).forEach((q, i) => { c.players[q].res = num(q) - 1; const L = likely(g, q, 1), k = ALLC.filter(r => L[r] > 0).sort((x, y) => L[y] - L[x]); res[k.length ? k[i % k.length] : 2]++; }); }))); break;
       case 'treason': foes.forEach(q => { const K = T.knightsOf(g, q).sort((a, b) => a.s - b.s || a.on - b.on)[0]; if (!K) return; const s = made(g, p, id, (c, C) => { C.kn = C.kn.filter(k => k.v !== K.v); }), x = postH(s, p, K.s, K.on); as(id, { to: q }, x.s || s); }); break;
       case 'intrigue': list().forEach(a => { const k = T.knightAt(g, a.v), to = T.reach(g, k.p, k.v).to; as(id, a, made(g, p, id, (c, C) => { if (to.length) T.knightAt(c, a.v).v = to[0]; else C.kn = C.kn.filter(j => j.v !== a.v); })); }); break;
-      case 'diplomacy': list().forEach(a => { const mine = g.eOwner[a.e] === p, s = made(g, p, id, c => { c.eOwner[a.e] = -1; }); as(id, a, mine ? (roadsH(s, p, 1) || { s }).s : s); }); break;
+      case 'diplomacy': list().forEach(a => { if (a.s !== undefined) { if (SEA(g).ship[a.s] !== p) as(id, a, made(g, p, id, c => { sea().takeShip(c, a.s); })); return; } const mine = g.eOwner[a.e] === p, s = made(g, p, id, c => { c.eOwner[a.e] = -1; }); as(id, a, mine ? (roadsH(s, p, 1) || { s }).s : s); }); break;
     } }
     return out;
   }
@@ -494,7 +495,7 @@
   }
 
   // ------------------------------------------------------------ the turn: move after move on copies, the best few go on
-  const keyOf = s => { const D = X(s); let k = s.robber + '|' + D.merch.h + '|' + D.fleet; for (const P of s.players) k += '|' + (Array.isArray(P.res) ? P.res.join() : P.res); k += '|'; for (let e = 0; e < s.eOwner.length; e++) if (s.eOwner[e] >= 0) k += e + ','; for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] >= 0) k += v + ':' + s.vLevel[v]; return k + D.lvl.join() + '|' + D.walls + '|' + D.kn.map(q => q.v + '.' + q.s + q.on + q.up).sort() + '|' + D.hand.map(h => (Array.isArray(h) ? h.slice().sort().join() : h)).join(';'); };
+  const keyOf = s => { const D = X(s); let k = s.robber + '|' + D.merch.h + '|' + D.fleet; for (const P of s.players) k += '|' + (Array.isArray(P.res) ? P.res.join() : P.res); k += '|'; for (let e = 0; e < s.eOwner.length; e++) if (s.eOwner[e] >= 0) k += e + ','; if (SEA(s)) SEA(s).ship.forEach((o, e) => { if (o >= 0) k += e + 's'; }); for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] >= 0) k += v + ':' + s.vLevel[v]; return k + D.lvl.join() + '|' + D.walls + '|' + D.kn.map(q => q.v + '.' + q.s + q.on + q.up).sort() + '|' + D.hand.map(h => (Array.isArray(h) ? h.slice().sort().join() : h)).join(';'); };
   function optionsH(g, p, A, inBuild, deep) {
     const P = g.players[p], L = builds(g, p, A), out = []; if (!inBuild) L.push(...cardsH(g, p, A), ...knightsH(g, p));
     for (const x of L) {
@@ -594,16 +595,16 @@
       case 'ck.spy': return { t, i: top(g.me.peek.cards, newCard) };
       case 'ck.desert': return { t, v: top(T.knightsOf(g, p), k => judge1((c, C) => { C.kn = C.kn.filter(j => j.v !== k.v); })).v };
       case 'ck.post': return Object.assign({ t }, postH(g, p, d.s, d.on).m);
-      case 'ck.roads': return { t, e: (roadsH(g, p, 1) || { e: -1 }).e };
+      case 'ck.roads': return SEA(g) ? null : { t, e: (roadsH(g, p, 1) || { e: -1 }).e };
     }
     return null;
   }
 
   function choose(next, st, p, rng) {
     const lvl = st.players[p].level || 'medium', phase = st.phase; rng = rng || Math.random;
-    if (lvl === 'hard' && NET && !SEA(st) && (phase !== 'roll' || X(st).hand[p].includes('alchemy'))) { if (phase === 'trade' && st.offer.stage !== 'ask') return next(); const g = look(st, p), m = hard(next, g, p, ctx(g, p, lvl, rng)); if (m) return m.t === 'end' && phase === 'main' && st.x.on.length > 1 ? next() : m; }
+    if (lvl === 'hard' && NET && (phase !== 'roll' || X(st).hand[p].includes('alchemy'))) { if (phase === 'trade' && st.offer.stage !== 'ask') return next(); const g = look(st, p), m = hard(next, g, p, ctx(g, p, lvl, rng)); if (m) return m.t === 'end' && phase === 'main' && st.x.on.length > 1 ? next() : m; }
     if (phase === 'robber' || (phase === 'trade' && st.offer.stage !== 'ask')) return next();
-    if (phase === 'setup') { if (lvl === 'easy' || st.sub !== 'settle' || !st.vOwner.includes(p) || (st.x.on[0] !== 'ck' && !SEA(st))) return next(); }
+    if (phase === 'setup') { if (lvl === 'easy' || (lvl === 'hard' && SEA(st)) || st.sub !== 'settle' || !st.vOwner.includes(p) || (st.x.on[0] !== 'ck' && !SEA(st))) return next(); }
     if (phase === 'roll' && (X(st).force || !X(st).hand[p].includes('alchemy'))) return next();
     const g = look(st, p), A = ctx(g, p, lvl, rng), d = E.phaseData(st), P = g.players[p], D = X(g);
     const spot = L => best(L, m => { if (m.v === -1) return value(g, p, A); const c = clone(g), kn = d.kn || { s: m.s, on: d.on, rest: 0, up: 0 }; X(c).kn.push(Object.assign({ p, v: m.to === undefined ? m.v : m.to }, kn)); E.updateLongest(c); return value(c, p, A); });
