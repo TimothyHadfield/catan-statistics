@@ -305,7 +305,7 @@
   // map (dots, distances, points; never a tile or corner number). The net was trained on the results of the computer's own games
   // (tools/x/ck-data.cjs --x sea, ck-train.cjs): its answer rises with the chance that p wins. turnH() tries whole turns, move after
   // move on copies, and plays the first move of the best one.
-  const H = { W: 4, D: 6, MAX: 40, EPS: 0.004, OFF: 0.03, ACC: 0.07, LEAD: 0.2, MAXOFF: 2, SETUP: 1, S1: 7, MOVES: 2, MS: 900, PT: 0 }; // PT: a point in hand counts this much more than the net says; MS: only for a very slow phone: after so long a move looks no further ahead
+  const H = { W: 4, D: 6, MAX: 40, EPS: 0.004, OFF: 0.03, ACC: 0.07, LEAD: 0.2, MAXOFF: 2, SETUP: 1, S1: 7, MOVES: 2, MS: 900, PT: 0.05 }; // PT: a point in hand counts this much more than the net says; MS: only for a very slow phone: after so long a move looks no further ahead
   const PIP = [0, 0, 1, 2, 3, 4, 5, 0, 5, 4, 3, 2, 1], SEA = E.TILE.SEA, MAPIDS = ['shores', 'four', 'fog', 'desert', 'world', 'tribe', 'cloth', 'wonders', 'pirates'];
   const PB = { wood: 1, brick: 2, sheep: 4, wheat: 8, ore: 16, any: 32 }, CARDS = ['K', 'V', 'R', 'P', 'M'], clip = (x, a) => Math.max(-a, Math.min(a, x));
   function lookH(st, p) {
