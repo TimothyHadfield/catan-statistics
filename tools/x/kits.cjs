@@ -68,4 +68,35 @@ const sea = {
     E.updateLongest(st);
   },
 };
-module.exports = { kits: { ck, sea }, MAPS, mapsFor };
+const SCEN = ['s1', 's2', 's3', 's4', 's5'], scensFor = n => SCEN.filter(id => n < 5 || id !== 's1');
+const ep = {
+  key: 'ep', ai: 'js/x/ep-ai.js', old: 'tests/ep-ai-old.js',
+  game(o) { const L = o.scen ? [o.scen] : scensFor(o.n), scenario = L[o.g % L.length], r = mulberry(o.g * 7717 + o.seed * 31 + 5); return { name: scenario, rules: { x: { ep: { scenario } } }, first: Math.floor(r() * o.n) }; },
+  deal(rng, i, n) { const L = scensFor(n); return { n, rules: { x: { ep: { scenario: L[Math.floor(rng() * L.length)] } } } }; },
+  tables: [4, 4, 4, 3, 3, 4, 2, 5, 4, 3, 4, 6],
+  note(e, up) {
+    if (e.setup || e.p === undefined) return;
+    if (e.k === 'roll' || e.k === 'gain') { if (e.gain) e.gain.forEach((x, q) => up(q, 'got', E.sum(x))); }
+    else if (e.k === 'ep.lair') { e.who.forEach(q => up(q, 'lairIn')); up(e.hero, 'hero'); }
+    else if (e.k === 'ep.deliver') { up(e.p, 'fish', e.fish); up(e.p, 'spice', e.spice); }
+    else if (['settle', 'road', 'ep.port', 'ep.ship', 'ep.settler', 'ep.crew', 'ep.sell', 'ep.buy', 'ep.found', 'ep.land', 'ep.boost', 'ep.dump', 'ep.trade', 'ep.pickup', 'ep.step', 'ep.pirate', 'bank', 'offer'].includes(e.k)) up(e.p, e.k);
+  },
+  final(st, p, c) { const n = l => st.vOwner.filter((o, v) => o === p && st.vLevel[v] === l).length; c.points = E.vp(st, p); c.pTown = n(1); c.pPort = 2 * n(2); for (const r of E.pointRows(st, p)) c['p' + r[0]] = r[1]; c.leftHand = E.sum(st.players[p].res); c.leftGold = st.x.ep.gold[p]; },
+  luck(st, rng) {
+    const A = E.X.mods.ep.api, any = L => L[Math.floor(rng() * L.length)], real = st.players.map((P, q) => q).filter(q => st.players[q].kind !== 'none'), p = any(real), D = st.x.ep, res = st.players[p].res, my = D.ships.filter(s => s.p === p), low = E.vp(st, p) < st.rules.vp - 3, clear = e => E.seaEdge(st, e) && !A.unknown(st, e).length && A.shipsAt(st, e) < 2;
+    switch (Math.floor(rng() * 12)) {
+      case 0: case 1: cards(st, res, rng); break;
+      case 2: D.gold[p] = Math.max(0, D.gold[p] + any([-3, -2, -1, 1, 2, 3, 4])); break;
+      case 3: { const s = any(my.filter(q => !q.hold.length)); if (!s) break; const L = []; if (D.settlers[p] > 0) L.push('settler', 'settler'); if (D.crews[p] > 0) L.push('crew'); if (D.fishLeft > 0) L.push('fish'); if (!L.length) break; const c = any(L); s.hold = [c]; if (c === 'settler') D.settlers[p]--; else if (c === 'crew') D.crews[p]--; else D.fishLeft--; break; }
+      case 4: { const s = any(my), L = E.geo(st).E.map((_, e) => e).filter(clear); if (s && L.length) s.e = any(L); break; } // a ship somewhere else
+      case 5: { const L = []; for (const v of A.portsOf(st, p)) for (const e of E.geo(st).V[v].edges) if (clear(e)) L.push(e); if (my.length < 3 && L.length) D.ships.push({ id: D.nextShip++, p, e: any(L), hold: [], used: 0, boost: false, toll: false, tried: false, done: false }); else if (my.length > 1 && rng() < 0.5) { const s = any(my); s.hold.forEach(c => { if (c === 'settler') D.settlers[p]++; else if (c === 'crew') D.crews[p]++; else if (c === 'fish') D.fishLeft++; }); D.ships.splice(D.ships.indexOf(s), 1); } break; }
+      case 6: { const L = E.geo(st).V.map((_, v) => v).filter(v => E.farEnough(st, v) && A.coastal(st, v) && !A.shutAt(st, p, E.geo(st).V[v].hexes)); if (low && E.settlesLeft(st, p) > 2 - D.settlers[p] && L.length) { const v = any(L); st.vOwner[v] = p; st.vLevel[v] = 1; } break; }
+      case 7: { const up = rng() < 0.7, L = []; st.vOwner.forEach((o, v) => { if (o === p && st.vLevel[v] === (up ? 1 : 2) && A.coastal(st, v)) L.push(v); }); if (up ? low && E.citiesLeft(st, p) > 0 && L.length : L.length > 1 && E.settlesLeft(st, p) > 2 - D.settlers[p]) { const v = any(L); if (up || !D.dock[v]) st.vLevel[v] = up ? 2 : 1; } break; }
+      case 8: { const T = D.track[any(Object.keys(D.track))]; if (T && low && T.pos[p] < 6) { T.pos[p]++; T.at[p] = ++D.trackSeq; } break; }
+      case 9: { const L = Object.values(D.lairs).filter(q => !q.taken && E.sum(q.crew) < 2); if (L.length && D.crews[p] > 0) { any(L).crew[p]++; D.crews[p]--; } else cards(st, res, rng); break; }
+      case 10: { const L = Object.values(D.village).filter(q => !q.crew[p]); if (L.length) any(L).crew[p] = true; else { const Q = Object.values(D.shoal).filter(q => !q.fish); if (Q.length && D.fishLeft > 0) { any(Q).fish = true; D.fishLeft--; } } break; }
+      case 11: { const L = E.legalRoads(st, p); if (E.roadsLeft(st, p) > 0 && L.length) st.eOwner[any(L)] = p; break; }
+    }
+  },
+};
+module.exports = { kits: { ck, sea, ep }, MAPS, mapsFor, SCEN, scensFor };
