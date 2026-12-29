@@ -165,16 +165,33 @@ def fit(value, won):
     return float(1 - ((won - value) ** 2).mean() / max(1e-9, won.var())), float((value - won).mean())
 
 
-def learn_value(net, opt, b, mb, passes=4):
-    n = len(b["ret"])
-    won = torch.tensor(b["won"], dtype=torch.float32)  # the plain result: the estimate starts out wrong, so it isn't leaned on here
-    for _ in range(passes):
-        for idx in torch.randperm(n).split(mb):
-            loss = 0.5 * (net.value_head(b["core"][idx])[:, 0] - won[idx]).pow(2).mean()
+def learn_value(net, core, won, game, mb=512, lr=1e-4, most=12):
+    """Fit the win estimate alone, on plain results of whole games. Every fifth game is held out; the best state on those is kept
+    (the untouched one included), so it can't get worse by learning a few games by heart."""
+    held = game % 5 == 0
+    x, y, hx, hy = core[~held], won[~held], core[held], won[held]
+    opt = torch.optim.Adam(net.value_head.parameters(), lr=lr)
+    copy = lambda: {k: v.detach().clone() for k, v in net.value_head.state_dict().items()}
+
+    def explains():
+        with torch.no_grad():
+            v = torch.cat([net.value_head(c.float())[:, 0] for c in hx.split(8192)])
+        return fit(v.numpy(), hy.numpy())
+    first = best = explains()
+    state, bad, passes = copy(), 0, 0
+    while passes < most and bad < 3:
+        for idx in torch.randperm(len(x)).split(mb):
+            loss = 0.5 * (net.value_head(x[idx].float())[:, 0] - y[idx]).pow(2).mean()
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
-    return {"value_loss": float(loss.detach())}
+        passes += 1
+        now = explains()
+        bad += 1
+        if now[0] > best[0]:
+            best, state, bad = now, copy(), 0
+    net.value_head.load_state_dict(state)
+    return {"value_games": int(len(torch.unique(game))), "value_choices": len(core), "passes": passes, "held_before": round(first[0], 4), "held_after": round(best[0], 4), "bias_before": round(first[1], 4), "bias_after": round(best[1], 4)}
 
 
 def learn(net, opt, b, o):
@@ -276,7 +293,6 @@ def train(o):
     head = list(net.value_head.parameters())
     ids = {id(p) for p in head}
     opt = torch.optim.Adam([{"params": [p for p in net.parameters() if id(p) not in ids], "lr": o.lr}, {"params": head, "lr": o.vlr}], eps=1e-5)
-    warm_opt = torch.optim.Adam(head, lr=3e-4)
     if o.resume and os.path.exists(os.path.join(o.resume, "opt.pt")):
         opt.load_state_dict(torch.load(os.path.join(o.resume, "opt.pt"), weights_only=True))
 
@@ -289,13 +305,26 @@ def train(o):
     pool = Pool({"L": Player(net, o.temp, True), "F": Player(first, 0.0)}, table, o.pool, o.seed * 100 + o.job)
     team, t0, it, total = Team(net, o), time.time(), 0, 0
     log = open(os.path.join(o.out, "log.jsonl"), "a")
+    def write(row):
+        log.write(json.dumps(row) + "\n"); log.flush()
+        print(json.dumps(row), flush=True)
+    stock, games = [], 0  # what the win estimate is fitted on
     while True:
         elapsed = time.time() - t0
         if elapsed >= o.minutes * 60:
             break
         warm = elapsed < o.warm * 60
+        if stock and not warm:
+            write(learn_value(net, *(torch.cat(c) for c in zip(*stock))))
+            stock = []
+            for t in pool.tables:  # games under way: their estimates so far, by the new one
+                for s in range(4):
+                    if t.steps[s]:
+                        with torch.no_grad():
+                            v = net.value_head(torch.from_numpy(np.stack([x[7] for x in t.steps[s]])))[:, 0].numpy()
+                        t.steps[s] = [x[:5] + (v[i], x[6], None) for i, x in enumerate(t.steps[s])]
         pool.keep_core = warm
-        a, d0, done, n, mixed, wins, stuck = time.time(), pool.decisions, [], 0, 0, 0, 0
+        a, d0, done, n, mixed, wins, stuck, owner = time.time(), pool.decisions, [], 0, 0, 0, 0, []
         net.eval()
         while n < o.batch and time.time() - t0 < o.minutes * 60:
             for t in pool.step():
@@ -304,29 +333,28 @@ def train(o):
                 if "F" in t.kinds:
                     mixed += 1
                     wins += w is not None and t.kinds[w] == "L"
+                games += 1
                 for s in range(4):
                     if t.kinds[s] == "L" and t.steps[s]:
-                        if warm and t.steps[s][0][7] is None:
-                            continue
-                        steps = t.steps[s]
-                        if not warm:
-                            steps = [x[:7] + (None,) for x in steps]
-                        done.append((steps, 1.0 if w == s else -1.0))
-                        n += sum(1 for x in steps if x[6])
+                        done.append((t.steps[s], 1.0 if w == s else -1.0))
+                        real = sum(1 for x in t.steps[s] if x[6])
+                        n += real
+                        owner += [games] * real
         played, mid = pool.decisions - d0, time.time()
         if n < o.batch:
             break  # out of time: a part batch isn't learned from
         b = batch_of(done, o.lam)
         ev, bias = fit(b["value"], b["won"])
-        r = learn_value(net, warm_opt, b, o.mb) if warm else learn(net, opt, b, o)
+        if warm:
+            stock.append((b["core"].half(), torch.tensor(b["won"], dtype=torch.float32), torch.tensor(owner)))
+        r = {} if warm else learn(net, opt, b, o)
         it += 1
         total += 0 if warm else r["learned"]
         end = time.time()
         row = {"it": it, "warm": warm, "min": round((end - t0) / 60, 1), "seats": len(done), "choices": n, "played": played, "play_s": round(mid - a, 1), "learn_s": round(end - mid, 1),
-               "play_per_s": round(played / (mid - a), 1), "learn_per_s": round(r.get("learned", 0) / (end - mid), 1), "mixed": mixed, "mixed_win": round(wins / max(1, mixed), 4), "stuck": stuck,
+               "play_per_s": round(played / (mid - a), 1), "learn_per_s": round(r.get("learned", 0) / max(0.01, end - mid), 1), "mixed": mixed, "mixed_win": round(wins / max(1, mixed), 4), "stuck": stuck,
                "explains": round(ev, 4), "bias": round(bias, 4), "averaged": team.used, "total": total, **{k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items()}}
-        log.write(json.dumps(row) + "\n"); log.flush()
-        print(json.dumps(row), flush=True)
+        write(row)
         if not all(torch.isfinite(p).all() for p in net.parameters()):
             raise RuntimeError("weights are not finite")
         team.tick(time.time() - t0)
@@ -374,7 +402,7 @@ def main(argv):
     p.add_argument("--job", type=int, default=0); p.add_argument("--jobs", type=int, default=1)
     p.add_argument("--minutes", type=float, default=30); p.add_argument("--warm", type=float, default=0); p.add_argument("--round", type=float, default=15)
     p.add_argument("--batch", type=int, default=16384); p.add_argument("--mb", type=int, default=512)
-    p.add_argument("--temp", type=float, default=1.0); p.add_argument("--lr", type=float, default=1e-5); p.add_argument("--vlr", type=float, default=1e-4)
+    p.add_argument("--temp", type=float, default=0.5); p.add_argument("--lr", type=float, default=1e-5); p.add_argument("--vlr", type=float, default=1e-5)
     p.add_argument("--clip", type=float, default=0.1); p.add_argument("--vf", type=float, default=0.5); p.add_argument("--lam", type=float, default=0.95); p.add_argument("--max-kl", type=float, default=0.02)
     o = p.parse_args(argv)
     {"train": train, "duel": duel}[o.cmd](o)

@@ -1,8 +1,4 @@
 { "jobs": [
   { "name": "checks", "kind": "test" },
-  { "name": "smoke", "kind": "train", "jobs": 2, "minutes": 40, "round": 10, "args": "--warm 12 --seed 1" },
-  { "name": "draw1", "kind": "duel", "args": "--a original --b original --ta 1 --tb 0 --games 1000 --seed 2050" },
-  { "name": "draw05", "kind": "duel", "args": "--a original --b original --ta 0.5 --tb 0 --games 1000 --seed 2050" },
-  { "name": "same", "kind": "match", "table": "gs:online,js/expert.js:expert:b180*3", "games": 40, "seed": 2050 },
-  { "name": "named", "kind": "match", "table": "gs:online@orig,js/expert.js:expert:b180*3", "games": 40, "seed": 2050 }
+  { "name": "smoke2", "kind": "train", "jobs": 2, "minutes": 40, "round": 10, "args": "--warm 20 --seed 2" }
 ] }

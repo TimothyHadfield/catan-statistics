@@ -17,7 +17,7 @@ a network that is already strong and fits the game, step 3 (the same for our own
 | The learner's moves | Drawn from its odds at temperature 1, or 0.5 if drawing costs it too much (smoke run decides, rule below) |
 | Learning | Clipped PPO (0.1), one pass over each decision with a real choice, rate 1e-5, groups of 512, 16,384 a round. Forced moves only feed the memory |
 | Memory | The stored state is an input; no learning back through time (as in their `finetune.py`) |
-| Win estimate first | For the first minutes only the last two layers of the win estimate learn, on plain results; the policy can't move. Then both, rate 1e-4 for them |
+| Win estimate first | The first minutes only play. Then the last two layers of the win estimate are fitted on those results, judged on held-out games; the policy can't move. Then everything learns |
 | Guard | A batch is left early when the policy has moved 3x too far (KL 0.02) |
 | Averaging | Every 15 minutes a job shares its weights; when the mean is back it adds (mean minus what it sent) and never stands still. The end waits for the last mean. Each job keeps its own optimizer notes, saved for the next batch |
 
@@ -48,4 +48,15 @@ Reported too: decisions a second for playing and learning, and what a week of 8 
 At most 8 of our jobs at once, 16 over all runs, counted before each launch.
 
 ## Results
-Nothing yet.
+**Smoke run 1** (measured 2026-12-28, Actions run 52393389371, all jobs green)
+- Checks: 6 of 6 passed. Whole games (400 to 547 moves) identical to their own `Agent`; 40 of 40 card swaps invisible to the seat, all 40 visible in the
+  engine's own view. A second-named copy in `tools/match` gave the same winner in 40 of 40. Two holes: our rule about offers never came into play in
+  those games, so it is only checked by reading, and no fault was planted for the online rules (added for run 2).
+- **Temperature 0.5.** Drawing at 1 won 43.5% (40.4 to 46.6) against its own best move, under the 45% of the rule; at 0.5 it won 48.2% (45.1 to 51.3).
+- Averaging: 4 of 4 rounds used by both jobs, nothing lost.
+- Speed a job, by which machine it got: playing 510 to 780 decisions a second, learning 180 to 245, together 110 to 150 choices learned a second.
+- Rate stays 1e-5: the policy moved 0.0009 (KL) a round.
+- **Fault found: fitting the win estimate made it worse.** On new games GS's own estimate explained about 13 to 16% of the results; after a few rounds of my
+  fitting it was around 0, because each round learned its 50 games by heart. Changed before anything else is run: all games of the first
+  minutes are kept, the fit runs once on them, every fifth game is held out, and the best state on those is kept (GS's own
+  included). After that the estimate learns at the same rate as the rest (1e-5, not 1e-4).

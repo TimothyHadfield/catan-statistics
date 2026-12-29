@@ -18,9 +18,9 @@ def net():
     return load_model(os.environ["GOODSETTLER_MODEL"]).eval()
 
 
-def by_agent(net, seed, games_mask=True):
+def by_agent(net, seed, games_mask=True, rules="online"):
     """The same setting through their own Agent, one table at a time: the moves it makes."""
-    t, agent, moves = tune.Table(seed, "LLLL"), Agent(net, rules="online"), []
+    t, agent, moves = tune.Table(seed, "LLLL"), Agent(net, rules=rules), []
     t.rules = None  # their Agent brings its own rules
     g, plain = t.g, t.g.legal_mask
     while not g.done and len(moves) < 3000:
@@ -57,11 +57,13 @@ def by_pool(net, seeds):
 
 def test_same_moves_as_their_agent(net):
     seeds = [2050_00001, 2050_00002, 2050_00003, 2050_00004]
-    log, bare = by_pool(net, seeds), 0
+    log, bare, raw = by_pool(net, seeds), 0, 0
     for s in seeds:
         assert log[s] == by_agent(net, s), s
         bare += log[s] == by_agent(net, s, games_mask=False)
-    print("games of", [len(log[s]) for s in seeds], "moves; the same without our offer rule in", bare, "of 4")
+        raw += log[s] == by_agent(net, s, rules=None)
+    print("games of", [len(log[s]) for s in seeds], "moves; the same without our offer rule in", bare, "of 4, without its online rules in", raw)
+    assert raw < 4  # the planted fault: left-out rules must show (our offer rule never bit in these games)
     assert len(set(map(len, log.values()))) > 1
 
 
@@ -123,11 +125,14 @@ def test_learning_step(net):
         temp, mb, clip, vf, max_kl = 0.7, 256, 0.1, 0.5, 0.02
     policy = lambda m: m(b["obs"][:200], b["hidden"][:200])[0]
     p0 = policy(n).detach()
-    tune.learn_value(n, torch.optim.Adam(n.value_head.parameters(), lr=3e-4), b, 256)
+    game, won, before = torch.arange(len(b["won"])) // 40, torch.tensor(b["won"], dtype=torch.float32), {k: v.clone() for k, v in n.value_head.state_dict().items()}
+    noise = tune.learn_value(n, b["core"], won[torch.randperm(len(won))], game)  # nothing to learn: must not end worse on held-out games
+    assert noise["held_after"] >= noise["held_before"]
+    n.value_head.load_state_dict(before)
+    r = tune.learn_value(n, b["core"], torch.sign(b["core"][:, 0] - b["core"][:, 0].median()), game)  # something to learn
+    assert r["held_after"] > r["held_before"] + 0.2
     assert torch.equal(p0, policy(n).detach())  # fitting the win estimate leaves the policy alone
-    with torch.no_grad():
-        ev0 = tune.fit(value.detach().numpy(), b["won"])[0]
-        assert tune.fit(n.value_head(b["core"])[:, 0].numpy(), b["won"])[0] > ev0
+    n.value_head.load_state_dict(before)
     # a made-up reward for one kind of move makes that move likelier: the sign of the update is right
     end = b["action"] == 181
     b["adv"] = end.float()
