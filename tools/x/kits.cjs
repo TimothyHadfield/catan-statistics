@@ -1,0 +1,71 @@
+// What the tools ck-arena, ck-data, ck-train, ck-embed and ck-trick need to know about each expansion (--x ck, the default, or --x sea).
+//   ai / old   today's computer and its frozen first version
+//   game(o)    the rules and the first seat of an arena game: o = { g: board number, n, mixed, scen: wanted map or null, seed }; name = what the wins are split by
+//   deal(rng, i, n) the same for a game to learn from: { n, rules, first }
+//   note(e, up)  counts one log line, final(st, p, c) the things to count at the end, luck(st, rng) = see ck-data.cjs --gift
+'use strict';
+const path = require('path'), ROOT = path.join(__dirname, '../..'), E = require(path.join(ROOT, 'js/engine.js')), { mulberry } = require(path.join(ROOT, 'tests/x-base-kit.cjs'));
+const cards = (st, res, rng) => { const any = L => L[Math.floor(rng() * L.length)], lose = rng() < 0.5; for (let c = 1 + Math.floor(rng() * 3); c > 0; c--) { const L = res.map((_, r) => r).filter(r => (lose ? res[r] : st.bank[r]) > 0); if (!L.length) break; const r = any(L); res[r] += lose ? -1 : 1; st.bank[r] -= lose ? -1 : 1; } };
+
+const ck = {
+  key: 'ck', ai: 'js/x/ck-ai.js', old: 'tests/ck-ai-old.js',
+  game: o => ({ rules: { vp: 13, x: { ck: {} } }, first: o.g % o.n }),
+  deal(rng, i, n) { return { n, rules: { vp: 13, x: { ck: {} } } }; },
+  tables: [4, 4, 4, 3, 3, 4, 3, 5, 4, 3, 4, 6],
+  note(e, up) {
+    if (e.k === 'ck.improve') { up(e.p, 'improve'); if (e.lvl === 3 || e.lvl === 4 || e.lvl === 5) { up(e.p, 'lvl' + e.lvl); } }
+    else if (e.k === 'ck.play') up(e.p, 'play.' + e.card);
+    else if (e.k === 'ck.attack') { e.by.forEach((x, q) => up(q, 'atkStr', x)); e.by.forEach((x, q) => up(q, e.win ? 'atkHeld' : 'atkLost')); if (e.win) up(e.hero, 'hero'); }
+    else if (e.k === 'ck.metro') { up(e.p, 'metro'); up(e.from, 'metroLost'); }
+    else if (e.k === 'ck.displace') { up(e.p, 'displace'); up(e.q, 'pushed'); }
+    else if (e.k === 'roll' || e.k === 'gain') { if (e.gain) e.gain.forEach((x, q) => { up(q, 'got', E.sum(x)); up(q, 'gotComm', x[5] + x[6] + x[7]); }); }
+    else if (['settle', 'city', 'road', 'ck.recruit', 'ck.promote', 'ck.activate', 'ck.chase', 'ck.move', 'ck.fall', 'ck.toss', 'ck.wall', 'ck.draw', 'bank', 'offer'].includes(e.k)) up(e.p, e.k);
+  },
+  final(st, p, c) { const T = E.X.mods.ck.tools, D = st.x.ck; c.points = E.vp(st, p); c.pMetro = 2 * D.metro.filter(m => m && m.p === p).length; c.pDef = D.def[p]; c.pRoad = st.longest.p === p ? 2 : 0; c.pMerch = D.merch.p === p ? 1 : 0; c.pCards = D.pts[p].length; c.pTown = T.corners(st, p, 1).length; c.pCity = 2 * T.corners(st, p, 2).length; c.leftHand = E.sum(st.players[p].res); c.leftCards = D.hand[p].length; },
+  luck(st, rng) {
+    const T = E.X.mods.ck.tools, p = Math.floor(rng() * st.n), D = st.x.ck, res = st.players[p].res, any = L => L[Math.floor(rng() * L.length)], mine = D.kn.filter(k => k.p === p);
+    switch (Math.floor(rng() * 8)) {
+      case 0: case 1: cards(st, res, rng); break;
+      case 2: case 3: { const k = any(mine); if (k) k.on = k.on ? 0 : 1; break; }
+      case 4: if (mine.length && rng() < 0.5) { const k = any(mine); D.kn = D.kn.filter(j => j !== k); } else if (mine.filter(k => k.s === 1).length < 2) { const L = []; st.eOwner.forEach((o, e) => { if (o === p) for (const v of E.geo(st).E[e].v) if (st.vOwner[v] < 0 && !D.kn.some(k => k.v === v)) L.push(v); }); if (L.length) D.kn.push({ p, v: any(L), s: 1, on: rng() < 0.5 ? 1 : 0, rest: 0, up: 0 }); } break;
+      case 5: if (E.roadsLeft(st, p) > 0) { const L = E.legalRoads(st, p); if (L.length) st.eOwner[any(L)] = p; } break;
+      case 6: { const k = Math.floor(rng() * 3); if (D.lvl[p][k] < 3) D.lvl[p][k]++; break; }
+      case 7: if (rng() < 0.5) { if (E.vp(st, p) < 11) D.def[p]++; } else { const L = T.corners(st, p, 2).filter(v => !D.walls.includes(v)); if (L.length && T.wallsOf(st, p) < 3) D.walls.push(any(L)); } break;
+    }
+    E.updateLongest(st);
+  },
+};
+
+const MAPS = ['shores', 'four', 'fog', 'desert', 'world', 'tribe', 'cloth', 'wonders', 'pirates'], mapsFor = n => MAPS.filter(id => n < 5 || !['tribe', 'cloth', 'wonders', 'pirates'].includes(id));
+const sea = {
+  key: 'sea', ai: 'js/x/sea-ai.js', old: 'tests/sea-ai-old.js',
+  // every map in turn, each second time with its tiles shuffled
+  game(o) { const L = o.scen ? [o.scen] : mapsFor(o.n), scenario = L[o.g % L.length], r = mulberry(o.g * 7717 + o.seed * 31 + 5); return { name: scenario, rules: { x: { sea: { scenario, mixed: r() < 0.5 } } }, first: Math.floor(r() * o.n) }; },
+  deal(rng, i, n) { const L = mapsFor(n); return { n, rules: { x: { sea: { scenario: L[Math.floor(rng() * L.length)], mixed: rng() < 0.5 } } } }; },
+  tables: [4, 4, 4, 3, 3, 4, 3, 5, 4, 3, 4, 6],
+  note(e, up) {
+    if (e.k === 'play') up(e.p, 'play.' + e.card);
+    else if (e.k === 'roll' || e.k === 'gain') { if (e.gain) e.gain.forEach((x, q) => up(q, 'got', E.sum(x))); }
+    else if (e.k === 'sea.raid') { up(e.p, e.c > 0 ? 'raidWon' : e.c < 0 ? 'raidLost' : 'raidTie'); }
+    else if (e.k === 'sea.attack') up(e.p, e.w > e.d ? 'fortWon' : 'fortLost');
+    else if (e.k === 'robber') { if (e.pirate && e.h >= 0) up(e.p, 'pirateTo'); }
+    else if (e.k === 'sea.found') { up(e.p, 'found'); }
+    else if (['settle', 'city', 'road', 'sea.ship', 'sea.move', 'sea.gold', 'sea.island', 'sea.token', 'sea.card', 'sea.harbour', 'sea.link', 'sea.cloth', 'sea.claim', 'sea.wonder', 'sea.fort', 'sea.robcloth', 'buy', 'bank', 'offer'].includes(e.k)) up(e.p, e.k);
+  },
+  final(st, p, c) { const n = l => st.vOwner.filter((o, v) => o === p && st.vLevel[v] === l).length; c.points = E.vp(st, p); c.pRoad = st.longest.p === p ? 2 : 0; c.pArmy = st.army.p === p ? 2 : 0; c.pCards = st.players[p].vpCards; c.pTown = n(1); c.pCity = 2 * n(2); for (const r of E.pointRows(st, p)) c['p' + r[0]] = r[1]; c.leftHand = E.sum(st.players[p].res); c.leftCards = st.players[p].dev.length; },
+  luck(st, rng) {
+    const T = E.X.mods.sea.tools, p = Math.floor(rng() * st.n), D = st.x.sea, P = st.players[p], any = L => L[Math.floor(rng() * L.length)];
+    switch (Math.floor(rng() * 10)) {
+      case 8: { const L = E.left(st, p, 'settle') > 0 ? E.legalSettles(st, p) : []; if (L.length && E.vp(st, p) < st.rules.vp - 3) { const v = any(L); st.vOwner[v] = p; st.vLevel[v] = 1; E.built(st, p, 'settle', v); st.x.ask = []; } break; }
+      case 9: { const up = rng() < 0.7, L = []; st.vOwner.forEach((o, v) => { if (o === p && st.vLevel[v] === (up ? 1 : 2) && E.cityOk(up ? st : Object.assign({}, st, { vLevel: st.vLevel.map(() => 1) }), p, v)) L.push(v); }); if (L.length && (!up || (E.left(st, p, 'city') > 0 && E.vp(st, p) < st.rules.vp - 2)) && (up || E.left(st, p, 'settle') > 0)) st.vLevel[any(L)] = up ? 2 : 1; break; }
+      case 0: case 1: case 2: cards(st, P.res, rng); break;
+      case 3: if (E.roadsLeft(st, p) > 0) { const L = E.legalRoads(st, p); if (L.length) st.eOwner[any(L)] = p; } break;
+      case 4: if (E.left(st, p, 'sea.ship') > 0 && !D.fleet && !D.hid && !D.tribe && !D.cloth) { const L = T.shipEdges(st, p); if (L.length) D.ship[any(L)] = p; } break;
+      case 5: if (st.deck.length) { const c = st.deck.pop(); P.dev.push(c); if (c === 'V') P.vpCards++; } break;
+      case 6: if (D.wonder && D.wonder.of[p] && D.wonder.lvl[p] < 3 && rng() < 0.5) D.wonder.lvl[p]++; else if (D.cloth && D.cloth.pool > 0) { D.cloth.pool--; D.cloth.have[p]++; } else if (D.fleet) { D.fleet.war[p] = Math.max(0, Math.min(D.fleet.line[p].length, D.fleet.war[p] + (rng() < 0.5 ? 1 : -1))); } else cards(st, P.res, rng); break;
+      case 7: { const L = E.robberHexes(st, p); if (st.robber >= 0 && L.length) st.robber = any(L); break; } // the robber somewhere else
+    }
+    E.updateLongest(st);
+  },
+};
+module.exports = { kits: { ck, sea }, MAPS, mapsFor };

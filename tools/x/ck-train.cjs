@@ -1,9 +1,9 @@
-// Cities and Knights: trains the net of the Hard computer on the games of ck-data.cjs. No packages needed.
-//   node tools/x/ck-train.cjs --out net.json --h 48,16 [--epochs 8] [--lr 0.002] [--l2 0.00001] [--from old.json] [--soft 0.0] data/*.bin
+// Trains the net of an expansion's Hard computer on the games of ck-data.cjs. No packages needed.
+//   node tools/x/ck-train.cjs [--x ck|sea] --out net.json --h 48,16 [--epochs 8] [--lr 0.002] [--l2 0.00001] [--from old.json] [--soft 0.0] data/*.bin
 // Every tenth game is kept apart to see how well the net judges games it never saw (logloss, lower is better).
 'use strict';
 const fs = require('fs'), arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
-const NF = +arg('nf', 237), W = NF + 3, files = process.argv.slice(2).filter(f => f.endsWith('.bin')), epochs = +arg('epochs', 8), lr0 = +arg('lr', 0.002), l2 = +arg('l2', 1e-5), B = 256;
+const NF = require('../../' + require('./kits.cjs').kits[arg('x', 'ck')].ai).NF, W = NF + 3, files = process.argv.slice(2).filter(f => f.endsWith('.bin')), epochs = +arg('epochs', 8), lr0 = +arg('lr', 0.002), l2 = +arg('l2', 1e-5), B = 256;
 const size = files.reduce((a, f) => a + Math.floor(fs.statSync(f).size / 4 / W), 0), max = +arg('max', 1e9), D = new Float32Array(Math.min(size, max) * W); let N = 0;
 const starts = new Set(); for (const f of files) { const fd = fs.openSync(f, 'r'), rows = Math.min(Math.floor(fs.statSync(f).size / 4 / W), D.length / W - N); let done = 0; while (done < rows) { const k = Math.min(rows - done, 50000), b = Buffer.from(D.buffer, (N + done) * W * 4, k * W * 4); fs.readSync(fd, b, 0, b.length, done * W * 4); done += k; } fs.closeSync(fd); starts.add(N); N += rows; }
 const train = [], test = []; for (let i = 0; i < N; i++) (Math.floor(D[i * W]) % 10 === 0 ? test : train).push(i);
