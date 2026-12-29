@@ -1,0 +1,4 @@
+{ "x": "sea",
+  "arena": [
+    { "name": "hoard", "args": "--seed 813 --stats --a tools/x/ck-trick.cjs --ap habit=hoard --b js/x/sea-ai.js", "games": 2000, "jobs": 1 },
+    { "name": "pirate", "args": "--seed 814 --stats --a tools/x/ck-trick.cjs --ap habit=pirate --b js/x/sea-ai.js", "games": 2000, "jobs": 1 } ] }

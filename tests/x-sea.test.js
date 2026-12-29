@@ -328,7 +328,10 @@ test('computers finish games on every map with legal moves of their own, by sail
 });
 test('the computer counts the island bonus and the value of finding land', () => {
   const st = table('shores', 4, [2, 2, 2, 2, 2]), v = land(st, 0, 2), P = () => E.X.ais.sea.plansOf(E.X.ais.sea.look(st, 0)).find(x => x.kind === 'settle' && x.v === v), a = P(); X(st).got[0] = [2]; const b = P();
-  assert.strictEqual(a.pts, 3); assert.strictEqual(b.pts, 1); assert.ok(a.gain > b.gain + 1.5); X(st).got[0] = []; st.players[0].level = 'hard'; cards(st, 0, [1, 1, 1, 1, 0]); assert.deepStrictEqual(CG.game.bot({ state: st }, 0, K.mulberry(1)), { t: 'settle', v });
+  assert.strictEqual(a.pts, 3); assert.strictEqual(b.pts, 1); assert.ok(a.gain > b.gain + 1.5);
+  // Hard settles the island at once, on a table where everybody has its first towns (it judges the whole table, so a board without towns means nothing to it)
+  let q = K.start({ rules: rules('shores'), n: 4, seed: 1, levels: Array(4).fill('hard') }); const r = K.mulberry(1); while (q.phase === 'setup' || q.phase === 'sea.gold') { const p = E.actors(q)[0]; q = E.apply(q, p, CG.game.bot({ state: q }, p, r)); }
+  q.phase = 'main'; q.turn = 0; q.players.forEach((_, p) => cards(q, p, p ? [1, 0, 1, 1, 0] : [1, 1, 1, 1, 0])); const w = land(q, 0, 2); assert.deepStrictEqual(CG.game.bot({ state: q }, 0, K.mulberry(1)), { t: 'settle', v: w });
 });
 test('the computer reads nothing its seat could not know', () => {
   for (const id of IDS) for (const level of ['hard', 'medium', 'easy']) {

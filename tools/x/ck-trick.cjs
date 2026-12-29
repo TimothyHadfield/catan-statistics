@@ -1,13 +1,16 @@
-// Cities and Knights trick bots (test only): a Hard computer with one habit, to see whether the habit beats three Hards.
+// Trick bots for an expansion (test only): a Hard computer with one habit, to see whether the habit beats three Hards.
 //   node tools/x/ck-arena.cjs --a tools/x/ck-trick.cjs --ap habit=spam --b js/x/ck-ai.js --games 2000
-// habit: spam  = makes all 3 offers every turn, 1-for-1 (else 2-for-1), whatever helps it at all, and always takes the deal
-//        hater = the robber (a 7, or a knight chasing it) always goes to the next seat's best tile and robs it; pushes that seat's knights away when it can
-//        hoard = pays for nothing and never trades with the bank while it holds fewer than 8 cards
-// base:  the player it is apart from the habit: js/x/ck-ai.js (today's Hard) or tests/ck-ai-old.js (the first version)
+//   node tools/x/ck-arena.cjs --x sea --a tools/x/ck-trick.cjs --ap habit=pirate --b js/x/sea-ai.js --games 2000
+// habit: spam   = makes all 3 offers every turn, 1-for-1 (else 2-for-1), whatever helps it at all, and always takes the deal
+//        hater  = the robber (a 7, or a knight) always goes to the next seat's best tile and robs it; in ck it pushes that seat's knights away when it can
+//        hoard  = pays for nothing and never trades with the bank while it holds fewer than 8 cards
+//        pirate = Islands: the pirate always goes where it holds the most of the next seat's ships and robs it, a knight every turn it can
+// base:  the player it is apart from the habit: today's Hard of the expansion, or in ck also tests/ck-ai-old.js (the first version)
 'use strict';
 const path = require('path'), ROOT = path.join(__dirname, '../..'), E = require(path.join(ROOT, 'js/engine.js')), AI = require(path.join(ROOT, 'js/ai.js'));
+const xi = process.argv.indexOf('--x'), KIT = require('./kits.cjs').kits[xi < 0 ? 'ck' : process.argv[xi + 1]];
 let habit = 'spam', base = null;
-const PAID = new Set(['road', 'settle', 'city', 'bank', 'ck.improve', 'ck.wall', 'ck.recruit', 'ck.activate', 'ck.promote']);
+const PAID = new Set(['road', 'settle', 'city', 'bank', 'buy', 'ck.improve', 'ck.wall', 'ck.recruit', 'ck.activate', 'ck.promote', 'sea.ship', 'sea.wonder']);
 
 function worth(g, p, lvl, rng) { return base.judgeH ? base.judgeH(g, p) : base.value(g, p, base.ctx(g, p, lvl, rng)); }
 function spamOffer(st, p, rng) {
@@ -29,23 +32,30 @@ function spite(st, p, t, L) { // the robber move that hurts seat t most and me l
   for (const m of L) { if (!G.hexVerts[m.h].some(v => st.vOwner[v] === t)) continue; const s = 0.01 + hurt(m.h) + (m.from === t ? 100 : 0); if (s > bs) { bs = s; best = m; } }
   return best;
 }
+const held = (st, t, h) => { let c = 0; if (h >= 0) for (let i = 0; i < 6; i++) if (st.x.sea.ship[E.edgeOf(E.geo(st), h, i)] === t) c++; return c; }; // t's ships beside tile h
 function choose(next, st, p, rng) {
-  const mine = st.phase === 'main' && st.turn === p;
+  const mine = st.phase === 'main' && st.turn === p, t = (p + 1) % st.n, D = st.x.sea, knight = () => (D && !st.devUsed && E.can(st, p, 'play') === true && E.playable(st, p, 'K') > 0 ? { t: 'play', card: 'K' } : null);
   if (habit === 'spam') {
     if (mine) { const o = spamOffer(st, p, rng); if (o) return o; }
     if (st.phase === 'trade' && st.offer.from === p && st.offer.stage !== 'ask') { const yes = st.offer.resp.map((x, i) => (x ? i : -1)).filter(i => i >= 0 && i !== p); return yes.length ? { t: 'deal', with: yes.sort((a, b) => E.publicVP(st, a) - E.publicVP(st, b))[0] } : { t: 'cancel' }; }
   } else if (habit === 'hater') {
-    const t = (p + 1) % st.n;
-    if (st.phase === 'robber' && st.turn === p) { const m = spite(st, p, t, E.legal(st, p)); if (m) return m; }
+    if (st.phase === 'robber' && st.turn === p) { const m = spite(st, p, t, E.legal(st, p).filter(x => x.t === 'robber')); if (m) return m; }
+    if (st.phase === 'sea.take') { const m = E.legal(st, p).find(x => x.from === t); if (m) return m; }
     if (mine) {
       const L = E.legal(st, p), on = st.robber >= 0 && E.geo(st).hexVerts[st.robber].some(v => st.vOwner[v] === t);
-      const m = (!on && spite(st, p, t, L.filter(x => x.t === 'ck.chase'))) || L.find(x => x.t === 'ck.displace' && st.x.ck.kn.some(k => k.v === x.to && k.p === t)); if (m) return m;
+      const m = D ? !on && knight() : (!on && spite(st, p, t, L.filter(x => x.t === 'ck.chase'))) || L.find(x => x.t === 'ck.displace' && st.x.ck.kn.some(k => k.v === x.to && k.p === t)); if (m) return m;
     }
+  } else if (habit === 'pirate') {
+    if (st.phase === 'robber' && st.turn === p) {
+      let best = null, bs = 0; for (const m of E.legal(st, p)) if (m.t === 'sea.pirate' && m.h >= 0) { const c = held(st, t, m.h), s = c + (c && m.from === t ? 10 : 0) - 0.5 * held(st, p, m.h); if (c && s > bs) { bs = s; best = m; } }
+      if (best) return best;
+    }
+    if (mine && !held(st, t, D.pirate)) { const m = knight(); if (m) return m; }
   }
   const m = base.choose(next, st, p, rng);
   if (habit === 'hoard' && m && (st.phase === 'main' || st.phase === 'build') && PAID.has(m.t) && E.sum(st.players[p].res) < 8) return { t: 'end' };
   return m;
 }
 function setBase(file) { const f = require.resolve(path.join(ROOT, file)); delete require.cache[f]; base = require(f); delete require.cache[f]; }
-setBase('js/x/ck-ai.js');
-module.exports = { choose, tune(o) { if (o.base) setBase(o.base); if (o.habit) { if (!['spam', 'hater', 'hoard'].includes(o.habit)) throw new Error('no such habit'); habit = o.habit; } } };
+setBase(KIT.ai);
+module.exports = { choose, tune(o) { if (o.base) setBase(o.base); if (o.net && base.tune) base.tune({ net: o.net }); if (o.habit) { if (!['spam', 'hater', 'hoard'].concat(KIT.key === 'sea' ? 'pirate' : []).includes(o.habit)) throw new Error('no such habit'); habit = o.habit; } } };
