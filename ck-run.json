@@ -1,0 +1,22 @@
+{
+ "x": "ep",
+ "data": {
+  "jobs": 1,
+  "games": 48000,
+  "args": "--mix 0 --keep 0.25 --eps 0.1 --gift 0.3 --seed 21"
+ },
+ "train": [
+  {
+   "name": "g0b",
+   "args": "--h 128,32 --epochs 8 --lr 0.0015 --td 0.3"
+  }
+ ],
+ "arena": [
+  {
+   "name": "g0b",
+   "args": "--seed 201 --stats --ap net=nets/g0b.json",
+   "games": 1440,
+   "jobs": 1
+  }
+ ]
+}
