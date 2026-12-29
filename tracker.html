@@ -77,7 +77,7 @@
         .ip .dots .dn .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: 12px; }
         .ip .dots .dc.win { font-weight: 700; color: var(--accent-warm); }
         .ip .dots .dc .q { margin-left: 2px; width: 16px; height: 16px; font-size: 10.5px; }
-        .ip-sheet .pg { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 4px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-size: 14px; }
+        .ip-sheet .pg { display: flex; flex-direction: row; max-width: none; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 4px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-size: 14px; }
         .ip-sheet .pg .when { color: var(--muted); font-size: 12.5px; margin-left: auto; white-space: nowrap; }
         .ip-sheet .pc { display: inline-block; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.55); flex: none; }
         .ip-sheet .dots-row { display: flex; gap: 3px; }
@@ -207,7 +207,7 @@
         .ck-sheetrow { display: flex; align-items: center; gap: 8px; min-height: 46px; border-top: 1px solid var(--line); font-size: 14px; } .ck-sheetrow .grow { flex: 1; } .ck-sheetrow .btn { min-width: 44px; min-height: 40px; padding: 0; font-size: 18px; } .ck-sheetrow b { min-width: 1.4em; text-align: center; }
         .ck-who { display: flex; gap: 10px; margin-bottom: 10px; } .ck-who .ip-col { width: 40px; height: 40px; font-size: 15px; }
         .ip-sheet .ck-col .btn { min-height: 44px; } .ip-sheet .ck-col .btn.ghost { min-height: 40px; } .ip-sheet .ck-col .br { min-height: 3.9em; } .ip-sheet ul { margin: 0 0 10px; padding-left: 18px; list-style: disc; } .ip-sheet li { margin: 4px 0; line-height: 1.35; font-size: 14px; }
-        .ck-switch { min-height: 40px; font-size: 14px; } .ck [data-act="close"], .ck [data-close] { min-height: 40px; }
+        .ck-switch { min-height: 40px; font-size: 14px; padding: 0 12px; gap: 9px; color: var(--text); background: rgba(16,18,27,.92); border: 1px solid var(--line); border-radius: 10px; } .ck [data-act="close"], .ck [data-close] { min-height: 40px; }
         @media (max-width: 1023px) { .ck-b2 { display: none; } }
         @media (max-width: 385px) { .ip .ck-tr { width: 64px; } }
         @media (max-width: 370px) { .ck-pr { grid-template-columns: 62px 20px 36px 20px minmax(0, 1fr); gap: 4px; } .ck-strip .btn { padding: 0 3px; } .ck-undo { width: 84px; } .ip .ck-b .t { font-size: 11px; } }

@@ -34,6 +34,7 @@ const row = (p, c) => p.$eval(`[data-ptable] [data-row="${c}"]`, r => ({ pts: +r
 const corner = async (p, k) => { const [x, y] = await p.$eval(`[data-vertex="${k}"]`, g => { const c = g.querySelector('circle') || g, r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await p.mouse.click(x, y); await p.waitForTimeout(60); };
 // everything shown: inside the screen, not cut off, 40 px or more to tap, no two buttons on each other
 async function fit(p, what) {
+  await p.waitForTimeout(300); // a button just pressed is still a little smaller
   const bad = await p.evaluate(() => {
     const out = [], W = innerWidth, H = innerHeight, B = [];
     if (document.documentElement.scrollWidth > W + 1) out.push('scrolls sideways'); if (document.documentElement.scrollHeight > H + 1) out.push(`page scrolls: ${document.documentElement.scrollHeight} > ${H}`);
