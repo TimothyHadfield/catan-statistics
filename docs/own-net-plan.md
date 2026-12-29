@@ -80,3 +80,34 @@ GS on the site · paid computers · other people's games · touching Easy, Mediu
 
 ## PROGRESS
 - 12-28: reviewed; steps F, 0, 1, 2 given to builders.
+
+**How it runs.** `js/own/` = the net's inputs, player and JS engine; `tools/own/` = teacher games, training, test games; `.github/workflows/own.yml`:
+push `own-net` to a branch `own-run/<name>` with `.github/own-run.json` naming the work, the training jobs and the check games
+(format at the top of `tools/own/run-part.js`). Everything in one file chains by itself; `dataFrom` / `netFrom` = ids of earlier runs.
+Tests: `node --test tests/own.test.js`; each has been seen failing on a planted fault except "3 and 6 players".
+
+**12-28, net built (measured, laptop).** S = 611,952 weights, M = 1,283,456. PyTorch and JS on 5,000 positions with all 12 kinds of question:
+largest difference 0.0000008 (S and M, both JS kernels; bar 0.0001); the planted fault gives 0.32 and fails. Hidden cards swapped: same input.
+Whole test suite 391 of 391.
+
+**12-28, run `own-run/try1` (52393469012, measured).**
+- Training speed, 4-core job: S 1,652 decisions/s (Intel, bf16; 1,271 without), M 910 (AMD, bf16; 560 without). One machine each,
+  machines differ. S is over 1,500, so size S goes on as planned.
+- Teacher games: 135 choices/s a job = 0.49M a job-hour (the reviewer guessed 1.1M). So 5M = 10 job-hours, 30M = 62 (calculated).
+  391 questions a game, 77% with a choice. Packed 47 bytes a question; raw 382.
+- **Memory test: GS wiped vs 3 GS 24.6% (22.8 to 26.5), 2,000 games. Over 23%: memory isn't needed.**
+- **Step 0a, one GS vs three Hard, same boards as the skill chart:** wins 64.3% ±2.1, v4.2 65.7% ±2.1, v4.1 71.2%. So against Hard it is no better than ours;
+  its lead only shows against strong players. Card efficiency 71.9% (v4.2 76.3%). It offers 4.5 trades a game (v4.2 29.8) but closes nearly
+  as many (6.0 against 6.5), and gets 1.03 cards for each it gives (v4.2 1.13). Longest road 41.5% (35.6), largest army 52.4% (62.1), first
+  card bought in round 5.5 (3.8), first city in round 7.9 (8.4), 3.96 kinds of resource at the start (4.23), 2.38 towns at the end (2.07).
+- **Step 0b, GS asked at v4.2's positions (400 games, 185,301 choices):** it would do something else in 43.2%, and gives v4.2's move a 55.4% share. Differs most:
+  offering a trade 97%, tile for the robber 59%, roads 62%, discards 61%, second opening town 66%, first 52%, saying yes to a trade 52%.
+  Least: saying no 11%, ending the turn 20%, buying a card 33%, cities 34%. Not counted: 17,449 v4.2 offers beyond GS's own offer limits.
+  Differing isn't proof that GS is right; nothing here was played out.
+
+**Seeds used:** 2000 (memory test), 2010 (step 0b), 2001 (first check), 20261227 (skill chart's own), boards 4,900,000-4,915,643 (test chunk, not trained on),
+5,000,000-5,200,000 (first 5M).
+
+**12-29, running: `own-run/first5m`:** 5M choices (10 jobs) -> S learns from 30M draws = 6 passes (up to 2 jobs) -> first check, 1 student vs 3 GS, seed 2001.
+Next, by the check: 18% or more = 25M more choices and the correction round (`"student": true` on a data part), then bars A and B; 15-18% = one
+retry with M (memory is ruled out by the memory test); under 15% = stop and look.
