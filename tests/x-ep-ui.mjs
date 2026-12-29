@@ -108,7 +108,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     const url = base.replace(/\/?$/, '/') + '?x=all', fresh = async () => { await p.reload(); await p.waitForFunction(() => window.CatanEngine.X.uis.ep && document.querySelector('#startBtn')); await p.waitForTimeout(150); };
     // 1. Settings
-    await p.goto(url + '#settings'); await p.waitForSelector('#xBox'); await p.click('label:has([data-xsw="ep"])'); await p.waitForSelector('[data-xopt="ep:scenario"]', { state: 'attached' });
+    await p.goto(url + '#play'); await p.waitForSelector('#xBox'); await p.click('[data-xgame="ep"]'); await p.waitForSelector('[data-xopt="ep:scenario"]', { state: 'attached' });
     await p.selectOption('[data-xopt="ep:scenario"]', { label: NAME[sc] }); await p.evaluate(() => document.querySelector('#xBox').scrollIntoView({ block: 'center' })); await shot(p, `${sc}-${n}-settings`);
     const line = await p.evaluate(() => document.querySelector('.set-row:has([data-xopt="ep:scenario"]) .sub').textContent);
     check(line.length > 10 && (sc === 's1') === line.includes('2 to 4 players'), `${n} ${sc}: one line about it: ${line}`);

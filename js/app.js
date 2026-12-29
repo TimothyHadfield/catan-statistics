@@ -86,7 +86,7 @@ const XL = window.CatanXList || {}, XALL = /[?&]x=all\b/.test(location.search); 
 const xOffered = () => E.X.keysOf(Object.fromEntries(Object.keys(XL).map(k => [k, XL[k].ready || XALL])));
 const xPicked = () => (S.x && S.x.on ? xOffered().filter(k => S.x.on[k]) : []);
 const xLoaded = keys => keys.every(k => E.X.mods[k] && E.X.ais[k] && E.X.uis[k]);
-const xNames = keys => keys.map(k => (XL[k] || {}).name || k).join(', ');
+const xNames = keys => keys.map(k => (XL[k] || {}).name || k).join(' + ');
 const xSorry = keys => toast('Couldn\'t load ' + xNames(keys));
 const xLoading = {};
 async function xLoad(k) {
@@ -137,44 +137,38 @@ function xRules(R) { // the rules of the next game, with the picked expansions o
   if (xVp() != null) R.vp = xVp();
   return R;
 }
-const xLine = () => (xOffered().length ? `<div class="small muted" style="margin-top:6px">Expansions: ${esc(xNames(xPicked()) || 'none')} · <button class="link" data-tab-go="settings" data-to="xBox">change</button></div>` : '');
-function xSettings() {
-  const L = xOffered(); if (!L.length) return '';
+// Which game to play (Tim 2026-12-29: "I'd like a better seperation between the expansions"): the base game and each
+// expansion stand side by side at the top of the New game box, one picked at a time, its own choices right under it.
+// Two that work together (neither lists the other under clash) are a game of their own.
+function xGames() {
+  const L = xOffered(), fits = (a, b) => !(XL[a].clash || []).includes(b) && !(XL[b].clash || []).includes(a), out = [[]].concat(L.map(k => [k]));
+  L.forEach((a, i) => L.slice(i + 1).forEach(b => { if (fits(a, b)) out.push([a, b]); }));
+  return out;
+}
+const xGameName = keys => (keys.length ? keys.map(k => XL[k].name).join(' + ') : 'Base game');
+function xPicker() {
+  if (!xOffered().length) return '';
   const on = xPicked(), n = seatsN(), sw = (at, v) => `<label class="switch"><input type="checkbox" ${at} ${v ? 'checked' : ''}><span></span></label>`;
   const row = (name, sub, ctl) => `<div class="set-row"><span class="grow">${name}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>${ctl}</div>`;
-  const rows = L.map(k => {
-    let h = row(esc(XL[k].name) + ' ' + why('x:' + k), XL[k].sub, sw(`data-xsw="${k}"`, on.includes(k)));
-    if (on.includes(k) && xLoaded([k])) {
-      const opts = xOptsOf(k, n);
-      (E.X.uis[k].options || []).forEach(o => {
-        if (o.show && !o.show(n, opts)) return;
-        h += row(esc(o.label), o.sub, !o.values ? sw(`data-xopt="${k}:${o.id}"`, opts[o.id])
-          : `<select class="inp" style="min-width:5em" data-xopt="${k}:${o.id}" aria-label="${esc(o.label)}">${xValues(o, n, opts).map(([v, l, ok], i) => `<option value="${i}" ${v === opts[o.id] ? 'selected' : ''} ${ok === false ? 'disabled' : ''}>${esc(l)}</option>`).join('')}</select>`);
-      });
-    }
-    return h;
+  const opts = on.filter(k => xLoaded([k])).map(k => {
+    const now = xOptsOf(k, n);
+    return (E.X.uis[k].options || []).map(o => (o.show && !o.show(n, now) ? '' : row(esc(o.label), o.sub, !o.values ? sw(`data-xopt="${k}:${o.id}"`, now[o.id])
+      : `<select class="inp" style="min-width:5em" data-xopt="${k}:${o.id}" aria-label="${esc(o.label)}">${xValues(o, n, now).map(([v, l, ok], i) => `<option value="${i}" ${v === now[o.id] ? 'selected' : ''} ${ok === false ? 'disabled' : ''}>${esc(l)}</option>`).join('')}</select>`))).join('');
   }).join('');
-  return `
-    <div class="phase" id="xBox"><div class="head"><span class="h">Expansions</span></div>
-      ${rows}
-      <div class="small muted" style="margin-top:6px">For new games. No Expert or Advisor in them.</div>
-    </div>`;
+  return `<div id="xBox"><div class="seg x-games" aria-label="Game">${xGames().map(g => `<button data-xgame="${g.join('+')}" aria-pressed="${g.join() === on.join()}">${esc(xGameName(g))}</button>`).join('')}</div>
+    ${on.map(k => `<div class="small muted x-sub">${esc(XL[k].sub)} ${why('x:' + k)}</div>`).join('')}${opts}</div>`;
 }
-function bindXSettings() {
-  document.querySelectorAll('[data-xsw]').forEach(sw => sw.addEventListener('change', () => {
-    const k = sw.dataset.xsw, on = Object.assign({}, S.x && S.x.on); app.xTried = null;
-    if (!sw.checked) delete on[k];
-    else { Object.keys(on).forEach(j => { if ((XL[k].clash || []).includes(j) || ((XL[j] || {}).clash || []).includes(k)) delete on[j]; }); on[k] = true; }
-    setSetting('x', { on, opt: Object.assign({}, S.x && S.x.opt) }); xTry(xPicked());
-  }));
+function bindXPicker(on) {
+  const save = x => { S.x = x; saveSettings(); render(); }; // not a step for the back arrow: that leaves the box
+  on('[data-xgame]', b => { app.xTried = null; save({ on: Object.fromEntries(b.dataset.xgame.split('+').filter(Boolean).map(k => [k, true])), opt: Object.assign({}, S.x && S.x.opt) }); });
   document.querySelectorAll('[data-xopt]').forEach(el => el.addEventListener('change', () => {
     const [k, id] = el.dataset.xopt.split(':'), o = E.X.uis[k].options.find(q => q.id === id), opt = Object.assign({}, S.x.opt);
     opt[k] = Object.assign({}, opt[k], { [id]: o.values ? xValues(o, seatsN(), xOptsOf(k))[+el.value][0] : el.checked });
-    setSetting('x', { on: S.x.on, opt });
+    save({ on: S.x.on, opt });
   }));
 }
 const xRulesHTML = keys => (xLoaded(keys) ? keys : []).map(k => `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div><div class="why">${xOwn(k, 'rules') || ''}</div>`).join('');
-const xRulesSheet = k => needX([k]).then(ok => { if (ok) openSheet(`<div class="sheet-h"><span class="h">${esc(xNames([k]))}</span><button class="btn sm ghost" data-close>Close</button></div><div class="why">${xOwn(k, 'rules') || ''}</div>`); else xSorry([k]); });
+const xRulesSheet = k => needX([k]).then(ok => { if (ok) openSheet(`<div class="sheet-h"><span class="h">${esc(xNames([k]))}</span><button class="btn sm ghost" data-close>Close</button></div><div class="why">${xOwn(k, 'rules') || ''}<p>No Expert or Advisor in expansion games.</p></div>`); else xSorry([k]); });
 // ---- saved and online games
 const xSaved = sv => !!(sv && sv.x && sv.phase && sv.phase !== 'over' && sv.v === 1 && !xLoaded(sv.x.on)); // its files aren't here yet
 function xResume(sv) {
@@ -1462,7 +1456,7 @@ function newGamePanel() {
   const rows = Array.from({ length: n }, (_, i) => `<div class="seat"><i style="background:${colorOf(i)}"></i><span>${E.COLORS[i].name}</span>${seatChoice(i)}</div>`).join('');
   return `<div class="phase">
     <div class="head"><span class="h">New game</span>${why('game')}<button class="btn primary sm" id="startBtn" style="min-width:96px" ${app.netBusy ? 'disabled' : ''}>${net ? 'Make room' : 'Start'}</button></div>
-    ${PF ? PF.challengeHTML() : ''}
+    ${xPicker()}${PF ? PF.challengeHTML() : ''}
     <div class="seg" id="nPl" aria-label="Players">${xCounts().map(k => `<button aria-pressed="${k === n}" data-n="${k}" aria-label="${k} players">${k}<span class="pl"> players</span></button>`).join('')}</div>
     <div style="margin-top:6px">${rows}</div>
     ${xOff('board') ? '<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board"><button aria-pressed="true" data-board="big" aria-label="Deal a new random board">Random board <span class="reroll" aria-hidden="true">↻</span></button></div>'
@@ -1471,7 +1465,7 @@ function newGamePanel() {
       : `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board">${[['random', bal ? 'Balanced board' : 'Random board'], ['beginner', 'Beginner board']].map(([k, l]) => `<button aria-pressed="${S.board === k}" data-board="${k}"${k === 'random' && S.board === k ? ' aria-label="Deal a new random board"' : ''}>${l}${k === 'random' && S.board === k ? ' <span class="reroll" aria-hidden="true">↻</span>' : ''}</button>`).join('')}</div>`}
     <div class="ng-al"><span class="small muted">Allowed ${why('assists')}</span>${ASSISTS.filter(([k]) => k !== 'advisor' || !xPicked().length).map(([k, l]) => `<button class="chip" data-assist="${k}" aria-pressed="${!(S.assists && S.assists[k] === false)}">${l}</button>`).join('')}</div>
     <div class="ng-lv">${levers()}</div>
-    ${houseLine() ? `<div class="small muted" style="margin-top:6px">House rules: ${houseLine()} · <button class="link" data-tab-go="settings">change</button></div>` : ''}${xLine()}
+    ${houseLine() ? `<div class="small muted" style="margin-top:6px">House rules: ${houseLine()} · <button class="link" data-tab-go="settings">change</button></div>` : ''}
   </div>`;
 }
 // Online section: join a friend's room on top; the New game box under it makes a room ("Online friend" seats)
@@ -1689,11 +1683,11 @@ const vsBase = rv => (rv.hard.wins != null ? rv.hard.wins : rv.even.wins); // th
 const tone = rv => toneOf(rv.wins - vsBase(rv));
 const benchK = deal => deal - (Math.ceil(deal / BN.N) - 1) * BN.N; // game number in its series (1-10)
 // every game that can be picked up again: the one on the table, benchmarks set aside, the game vs computer, kept games.
-// The first is the menu's Continue. key names a game; name tells it apart in the list of the others.
+// The first is the menu's Continue. key names a game.
 function resumables() {
   if (app.net && app.net.status !== 'none') return [{ go: 'cur', key: 'net', sub: `Online · room ${app.net.code || ''}` }];
   const out = [], turn = st => ` · turn ${st.turns + 1}`;
-  const game = (go, st) => ({ go, id: gameId(st), key: 'g:' + gameId(st), sub: 'vs computer' + turn(st), name: (st.x ? xNames(st.x.on) : 'vs computer') + turn(st) });
+  const game = (go, st) => ({ go, id: gameId(st), key: 'g:' + gameId(st), sub: (st.x ? xNames(st.x.on) : 'vs computer') + turn(st) });
   const cur = app.st && app.st.phase !== 'over';
   if (cur) out.push(app.bench ? { go: 'cur', key: 'b:' + app.bench.level, sub: `Benchmark ${benchK(app.bench.deal)}/${BN.N}${turn(app.st)}` } : game('cur', app.st));
   if (BN) benchResumable().forEach(b => {
@@ -1733,7 +1727,7 @@ function setupLine() {
   return on.length ? xNames(on) + ' · ' + line : line;
 }
 const goAttr = r => `data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r.lv}"` : ''}${r.id ? ` data-id="${esc(r.id)}"` : ''}`;
-const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinished games</span><button class="btn sm ghost" data-close>Close</button></div>${resumables().slice(1).map((r, i) => `<button class="btn block"${i ? ' style="margin-top:8px"' : ''} ${goAttr(r)}>${esc(r.name || r.sub)}</button>`).join('')}`, sh => {
+const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinished games</span><button class="btn sm ghost" data-close>Close</button></div>${resumables().slice(1).map((r, i) => `<button class="btn block"${i ? ' style="margin-top:8px"' : ''} ${goAttr(r)}>${esc(r.sub)}</button>`).join('')}`, sh => {
   sh.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => closeSheet(false, () => onMenu(b))));
 });
 function menuHTML() {
@@ -1742,7 +1736,7 @@ function menuHTML() {
   const go = r ? goAttr(r) : 'data-menu="start"';
   // beside it: change the setup, or a new game (the unfinished ones stay saved); under it: the other unfinished games
   const side = net ? '' : !r ? '<button class="mn-side" data-menu="setup">Change</button>' : '<button class="mn-side" data-menu="new">New game</button>';
-  const others = !more.length ? '' : more.length === 1 ? `<button class="mn-side mn-more" ${goAttr(more[0])}>Continue ${esc(more[0].name || more[0].sub)}</button>` : `<button class="mn-side mn-more" data-menu="games">${more.length} more unfinished games</button>`;
+  const others = !more.length ? '' : more.length === 1 ? `<button class="mn-side mn-more" ${goAttr(more[0])}>Continue ${esc(more[0].sub)}</button>` : `<button class="mn-side mn-more" data-menu="games">${more.length} more unfinished games</button>`;
   return `<div class="menu">
     <button class="mn-pic" ${go} tabindex="-1" aria-hidden="true">${boardPic(menuGame(r))}</button>
     <div class="mn-main"><button class="mn-go" ${go}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">${r ? 'Continue' : 'Play'}</span><span class="mn-gs">${esc(r ? r.sub : setupLine())}</span></span></button>${side}${others}</div>
@@ -2173,7 +2167,7 @@ function settingsPanel() {
       ${xOff('spread') ? '' : `<div class="set-row"><span class="grow">Spread resources<span class="sub">No 3 or more of one resource touching.</span></span><label class="switch"><input type="checkbox" data-sw="spread" ${S.spread ? 'checked' : ''}><span></span></label></div>`}
       ${xVp() != null ? '' : `<div class="set-row"><span class="grow">Points to win<span class="sub">10 is standard; fewer is a shorter game.</span></span><select class="inp" id="vpSel" aria-label="Points to win">${[8, 9, 10, 11, 12, 13].map(k => `<option value="${k}" ${S.vp === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>`}
       <div class="small muted" style="margin-top:6px">New games use these. Computers play by them too.</div>
-    </div>${xSettings()}
+    </div>
     <div class="phase"><div class="head"><span class="h">Sound &amp; effects</span></div><div id="fxSet"></div></div>
     <div class="phase"><div class="head"><span class="h">How strong are the computers?</span></div>${strengthTable()}<div class="small muted" style="margin-top:6px">Computer-only games in node, seats rotated. A fair share is 33% at a 3-player table, 25% at 4.</div></div>
   </div>`;
@@ -2295,7 +2289,7 @@ function renderMain() {
   $('#panel').innerHTML = app.coverFor >= 0 ? `<div class="phase cover"><div class="h">Pass to ${esc(c.g.players[app.coverFor].name)}</div><button class="btn primary block" id="readyBtn" style="margin-top:10px">I'm ${esc(c.g.players[app.coverFor].name)}</button></div>` : ending ? finaleHTML(c) : panelHTML(c);
   if (app.coverFor < 0) $('#panel').insertAdjacentHTML('beforeend', sideHTML(c));
   if (c.online && !ending) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">Room ${esc(app.net.code)}</span><button class="btn sm ghost" id="leaveBtn">Leave</button></div>`);
-  else if (!over) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">${app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : ''}</span><button class="btn sm ghost" id="quitBtn">Quit game</button></div>`);
+  else if (!over) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">${app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : c.g.x ? esc(xNames(c.g.x.on)) : ''}</span><button class="btn sm ghost" id="quitBtn">Quit game</button></div>`);
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));
   bindPanel();
   fxStep(c); // after the panel and seats are drawn: the dice sit over the new panel, cards fly to the new seats
@@ -2325,11 +2319,11 @@ function renderSettings() {
   $('#oddsAllSw').addEventListener('change', e => setSetting('oddsAll', e.target.checked));
   document.querySelectorAll('[data-sw]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.sw, sw.checked)));
   if ($('#vpSel')) $('#vpSel').addEventListener('change', e => setSetting('vp', +e.target.value));
-  bindXSettings();
   $('#lcSel').addEventListener('change', e => setSetting('liveChart', e.target.value));
 }
 function bindPanel() {
   const on = (sel, f) => document.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
+  bindXPicker(on);
   on('#nPl [data-n]', b => { S.n = +b.dataset.n; saveSettings(); render(); });
   on('[data-tab-go]', b => { goTab(b.dataset.tabGo, true); const at = b.dataset.to && $('#' + b.dataset.to); if (at) at.scrollIntoView({ block: 'center' }); });
   on('[data-assist]', b => { const k = b.dataset.assist; S.assists = Object.assign({}, S.assists); if (S.assists[k] === false) delete S.assists[k]; else S.assists[k] = false; saveSettings(); render(); });
