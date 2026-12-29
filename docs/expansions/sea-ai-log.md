@@ -1,8 +1,8 @@
 # Islands Hard: net + whole-turn search (branch `sea-ai`)
 
-## WHERE THIS STANDS (2026-12-29, 07:10 UTC)
+## WHERE THIS STANDS (2026-12-29, 08:50 UTC): SHIPPED, live check passed (main 55fd0a5)
 
-**The computer is finished; two checks are not: the 6-player and trick-bot games.** Training has stopped by the rule (round 3 vs its parent: 24.2% and 25.6%, lower bounds under 25%). All numbers below are from GitHub Actions, one new Hard against old Hards (`tests/sea-ai-old.js`), 95% intervals, on seeds not used for any choice, with the final version.
+**All bars passed.** After the merge: 44 unit test files, Islands page tests 180 (phone) and 179 (laptop) passed, 0 failed; menu, expert and benchmark page tests passed. Training has stopped by the rule (round 3 vs its parent: 24.2% and 25.6%, lower bounds under 25%). All numbers below are from GitHub Actions, one new Hard against old Hards (`tests/sea-ai-old.js`), 95% intervals, on seeds not used for any choice, with the final version.
 
 | Bar | Result | |
 |---|---|---|
@@ -10,27 +10,17 @@
 | no map proven worse (4 players, share 25%) | shores 59, four 66, fog 63, desert 54, world 68, tribe 71, cloth 74, wonders 75, pirates 77; lowest lower bound 49% (desert) | passed |
 | 3 players (share 33%) | 69.6% (67.3-71.8), 1,620 games | above share on every map |
 | 5 players (share 20%) | 52.4% (49.9-54.9), 1,500 games | above share on all 5 maps |
-| 6 players (share 17%) | run `sea-v3q`, 52469367309 | **running** |
-| trick bots against three new Hards (nobody above 25%) | spam and hater: same run 52469367309; hoard and pirate: **not started** (no room under the 16-job cap) | **open** |
+| 6 players (share 17%) | 51.0% (48.5-53.5), refused 0 | passed |
+| trick bots against three new Hards (nobody above 25%) | spam 23.9% (22.1-25.8), hater 19.4%, hoard 8.5%, pirate 20.7% (19.0-22.5) | passed |
 | time, headless Chromium slowed 6 times, p95 of a move under 1.5 s | 4 players 0.72 s, 6 players 0.73 s, one game per map. Not slowed: p95 42 ms, max 391 ms | passed |
 | Easy and Medium identical | 5,528 moves, all nine maps, net embedded | passed |
 | nothing hidden is read | test in `x-sea.test.js`, net embedded | passed |
 
 Rare long tail on the 6-times-slowed processor: a move up to 7.2 s and a seat's whole turn up to 18 s (4 players), measured before the time limit `MS: 900` went in; with it (6 players) up to 4.7 s and 12 s. The limit only stops the look-ahead, so it caps no other work.
 
-### Left before merging and shipping
-1. Read the running games: `node tools/x/ck-run.cjs wait sea-v3q`
-2. Count unfinished jobs over all runs (cap 16); with room for 2: `node tools/x/ck-run.cjs push sea-v3r tools/x/sea-last.json`, then `node tools/x/ck-run.cjs wait sea-v3r`
-3. Good if 6 players is above 17% and no trick bot's lower bound is above 25%.
-4. Merge. **One conflict, in `index.html`**: keep main's lines, but `js/engine.js?v=16` and `js/x/list.js?v=7`. `js/engine.js` merges by itself. After it: `node --test tests/x-sea.test.js`, `tests/x-sea-ai.test.js`, `tests/x-ck.test.js`, `tests/engine.test.js`.
-5. `git push origin --delete ck-run/sea-v3q ck-run/sea-v3r`
-
 ### Not verified
-- The merge result itself (only that `index.html` is the one conflict).
 - A real iPhone. Time on it is reasoned from the slowed laptop.
 - 3 refused moves in 3,600 four-player games: which seat made them was not looked up. Two earlier ones came from the old computer in the cloth map. The page then plays a legal move, so no game gets stuck.
-- The page test ran complete at laptop size (179 pass, 0 fail). At phone size every check passed, in an earlier run that later died on a page-load timeout in the laptop part, and before `PT` went from 0 to 0.05.
-- The unit tests outside `x-*` ran before that same `PT` change (all passed; they don't load this file).
 
 ## What it is
 230 numbers about the table (no tile or corner numbers) -> two nets of 128,32 neurons, averaged (rounds 2 and 3) -> beam search over the whole turn. One computer for all nine maps and 3-6 players.
