@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Look-ahead timing</title>
+<!-- Times whole rounds of the look-ahead in this browser: the computers' turns between two turns of seat 0, which plays as plain v5.1.
+     Started by tools/look/bench.mjs, which calls bench({ workers, slow, seed, from, rounds, worlds, limit }). -->
+<script src="../../js/engine.js"></script><script src="../../js/ai.js"></script><script src="../../js/adapter.js"></script>
+<script src="../../js/weights.js"></script><script src="../../js/expert-net.js"></script><script src="../../js/expert-net-w.js"></script><script src="../../js/expert.js"></script>
+<script src="../../js/own/own-encode.js"></script><script src="../../js/own/own-net.js"></script><script src="../../js/own/own-fast-code.js"></script><script src="../../js/own/own-fast.js"></script>
+<script src="../../js/own/own-player.js"></script><script src="../../js/own/own-deep.js"></script><script src="../../js/own/own-look.js"></script><script src="../../js/own/own-expert.js"></script>
+<script src="../../js/nets/expert-net-w-v5.0.js"></script>
+<script>
+const E = CatanEngine, D = CatanOwnDeep, X = CatanOwnExpert, LIMITS = X.LIMITS['v5.1'], mulberry = a => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+async function bench(o) {
+  const buf = X.buffer(CatanExpertNets['v5.0']), net = o.slow ? CatanOwnNet.load(buf, { simd: true }) : CatanOwnFast.best(buf), forms = [];
+  const crew = await Promise.all(Array.from({ length: o.workers }, () => new Promise((ok, no) => { const w = new Worker('../../js/own/look-worker.js'); w.onerror = e => no(new Error('worker ' + e.message)); w.onmessage = e => { if (e.data.error) no(new Error(e.data.error)); else { forms.push(e.data.form); ok(w); } }; w.postMessage({ weights: 'v5.0', slow: !!o.slow }); })));
+  const plan = { top: 4, min: 0.02, sure: 0.9, worlds: o.worlds || 32, rounds: 2, c: 0.01, z: 0, halve: true };
+  const ai = CatanOwnLook.make(net, CatanOwnLook.pool(crew), { plans: { all: plan }, limits: LIMITS, everyone: LIMITS, looks: 12 }), plain = CatanOwnPlayer.make(CatanOwnPlayer.brain(net), { quick: true, limits: LIMITS });
+  const out = [], ctx = [0, 1, 2, 3].map(() => ({ memory: new Map() })); let st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: 'cpu', level: 'expert' })), {}, o.seed), R = null, n = 0;
+  // a round = from the end of seat 0's turn (or setup step) until seat 0 is on turn again
+  const mine = s => (s.phase === 'setup' ? s.order[s.step] : s.turn) === 0;
+  for (let i = 0; st.phase !== 'over'; i++) {
+    const p = D.actor(st);
+    if (mine(st)) { if (R) { R.ms = Math.round(performance.now() - R.t); delete R.t; if (R.moves) out.push(R); R = null; if (out.length >= o.rounds) break; } }
+    else if (!R && n++ >= (o.from || 0)) R = { turn: st.turns, setup: st.phase === 'setup', t: performance.now(), moves: 0, looks: 0, questions: 0, pause: 0, over: 0, kinds: {}, most: 0 };
+    let a; const last = st.log.length ? st.log[st.log.length - 1].k : '';
+    if (p !== 0 && R) {
+      const t = performance.now(), q = ai.stats.calls; a = await ai.choose(st, p, mulberry(o.seed * 1000 + i), { memory: ctx[p].memory, look: x => { R.looks++; const k = R.kinds[x.kind] || (R.kinds[x.kind] = [0, 0]); k[0]++; k[1] += x.calls; } });
+      const ms = performance.now() - t, pause = 260 + (last === 'roll' ? 350 : 0); R.moves++; R.questions += ai.stats.calls - q; R.pause += pause; R.over += Math.max(ms, pause); R.most = Math.max(R.most, Math.round(ms)); // pause = js/app.js scheduleBots at Fast; over = thinking and pause at the same time
+    } else a = plain.choose(st, p, null, ctx[p]);
+    st = E.apply(st, p, a); for (let s = 0; s < 4; s++) ai.observe(st, s, ctx[s]);
+  }
+  for (const w of crew) w.terminate(); for (const r of out) r.over = Math.round(r.over);
+  return { form: forms[0], workers: o.workers, seed: o.seed, cores: navigator.hardwareConcurrency, rounds: out };
+}
+// one question alone, best of so many tries
+function question(slow, n) { const buf = X.buffer(CatanExpertNets['v5.0']), net = slow ? CatanOwnNet.load(buf, { simd: true }) : CatanOwnFast.best(buf), st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: 'cpu' })), {}, 5), x = CatanOwnEncode.encode(st, 0, { draft: { give: [0, 0, 0, 0, 0], want: [0, 0, 0, 0, 0], n: 0 } }, CatanOwnEncode.freshNotes(4)); let b = 1e9; for (let i = 0; i < n; i++) { const t = performance.now(); for (let j = 0; j < 10; j++) net.run(x, E.geo(st), 4); b = Math.min(b, (performance.now() - t) / 10); } return +b.toFixed(3); }
+</script>

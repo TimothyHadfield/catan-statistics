@@ -100,11 +100,17 @@
 
   // the choice itself: p = the network's shares of the answers (its own pick first), get(i, k) = how answer i did in world k.
   // tools/own/leak.js scores settings with this same function.
-  function rank(p, plan, get) {
-    const n = plan.worlds, q = p.map(() => []), stages = plan.halve ? [n >> 2, n >> 1, n] : [n]; let alive = p.map((_, i) => i);
+  function rank(p, plan, get) { const it = ranking(p, plan); let s = it.next(); while (!s.done) s = it.next(s.value.map(([i, k]) => get(i, k))); return s.value; }
+  // the same in steps, so that own-look.js can play the worlds at the same time: yields [answer, world] pairs, takes their results
+  // in that order. undefined = no time left for it: the choice is then made from the worlds every answer was played in (none: the network's own).
+  function* ranking(p, plan) {
+    let n = plan.worlds; const q = p.map(() => []), stages = plan.halve ? [n >> 2, n >> 1, n] : [n]; let alive = p.map((_, i) => i);
     const mean = (i, m) => { let s = 0; for (let k = 0; k < m; k++) s += q[i][k]; return s / m + plan.c * Math.log(p[i]); };
-    for (const m of stages) {
-      for (let k = q[0].length; k < m; k++) for (const i of alive) q[i].push(get(i, k));
+    for (let m of stages) {
+      const ask = []; for (let k = q[0].length; k < m; k++) for (const i of alive) ask.push([i, k]);
+      const got = yield ask; let late = false;
+      for (let at = 0; at < got.length; at += alive.length) { if (alive.some((_, j) => got[at + j] === undefined)) { late = true; continue; } alive.forEach((i, j) => q[i].push(got[at + j])); }
+      if (late) { m = n = q[0].length; if (!n) return { best: 0, q, late }; }
       alive.sort((i, j) => mean(j, m) - mean(i, m)); if (m === n) break;
       const keep = new Set(alive.slice(0, Math.max(2, Math.ceil(alive.length / 2)))); keep.add(0); alive = alive.filter(i => keep.has(i)); // the network's own answer always stays for the comparison
     }
@@ -165,6 +171,6 @@
     const observe = (st, me, ctx) => { follow(st, me, ctx); };
     return { choose, observe, playout, look, stats, counter, options: o };
   }
-  const api = { make, kindOf, classOf, candidates, shares, start, world, actor, follow, rank, PLAN };
+  const api = { make, kindOf, classOf, candidates, shares, start, world, actor, follow, rank, ranking, PLAN };
   if (node) module.exports = api; else root.CatanOwnDeep = api;
 })(typeof window !== 'undefined' ? window : globalThis);
