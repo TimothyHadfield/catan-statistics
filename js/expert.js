@@ -990,6 +990,10 @@
     // ---------------------------------------------------------------- entry points
     // decide from a seat view (or, for the peeking test computer only, a full state)
     function decide(vw, me, rng, ctx) {
+      rng = rng || Math.random;
+      return vw.rules.trade ? AI.trading(vw, me, rng, 'expert', v => decideOwn(v, me, rng, ctx)) : decideOwn(vw, me, rng, ctx); // the house rule "Trading"
+    }
+    function decideOwn(vw, me, rng, ctx) {
       rng = rng || Math.random; ctx = ctx || {};
       let K = knobs(ctx.knobs);
       const T = K.count ? trackerFor(ctx, me, vw.players.length) : null;

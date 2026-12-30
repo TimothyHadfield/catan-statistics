@@ -1,5 +1,5 @@
 // Two phones, one online room, against the real free Firebase project (th-board-games):
-//   node tests/ui.online.mjs <baseUrl> [outDir]
+//   node tests/ui.online.mjs <baseUrl> [outDir]      (TRADE=ask|open|none: with that Trading house rule)
 // Host makes a 3-player room (host, an "Online friend" seat, one computer), the friend joins by
 // code, both play a whole game. Each side's moves come from the Medium computer looking only at
 // that phone's own screen (public table + own hand), sent through the same act() the buttons use.
@@ -15,7 +15,7 @@ const errors = [];
 const browser = await pw.webkit.launch({ headless: true });
 async function open(tag, name) {
   const ctx = await browser.newContext({ ...pw.devices['iPhone 15'] });
-  await ctx.addInitScript((nm) => { try { if (!localStorage.getItem('catan.settings')) localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test', n: 3, seats: ['human', 'online', 'medium'], netName: nm })); } catch (e) {} }, name);
+  await ctx.addInitScript(([nm, trade]) => { try { if (!localStorage.getItem('catan.settings')) localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test', n: 3, seats: ['human', 'online', 'medium'], netName: nm, ...(trade ? { trade } : {}) })); } catch (e) {} }, [name, process.env.TRADE || '']);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => { if (!/firestore\.googleapis\.com.*channel/.test(e.message)) errors.push(tag + ' pageerror: ' + e.message); });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(tag + ' console: ' + m.text()); });
@@ -41,7 +41,7 @@ try {
   await host.click('#netStart');
   // both phones play: a timer in each page moves for that phone's seat when it is its turn
   const driver = () => {
-    const C = window.__catan; window.__drv = { moves: 0, leaks: [], over: false };
+    const C = window.__catan; window.__drv = { asks: 0, prices: 0, moves: 0, leaks: [], over: false };
     setInterval(() => {
       const c = C.current(); if (!c || !c.online) return;
       const g = c.g, me = c.seat;
@@ -52,7 +52,7 @@ try {
       const view = JSON.parse(JSON.stringify(g));
       view.players.forEach((P) => { if (typeof P.res === 'number') P.res = [P.res, 0, 0, 0, 0]; });
       let a; try { a = window.CatanAI.choose(view, me, Math.random); } catch (e) { window.__drv.err = String(e); return; }
-      window.__drv.moves++; C.act(a);
+      window.__drv.moves++; if (a.t === 'ask') window.__drv.asks++; if (a.want) window.__drv.prices++; C.act(a);
     }, 250);
   };
   await host.evaluate(driver); await friend.evaluate(driver);
@@ -69,7 +69,7 @@ try {
   if (!(h.over && f.over)) errors.push('game did not finish on both phones');
   await host.screenshot({ path: path.join(out, 'online-over-host.png') });
   await friend.screenshot({ path: path.join(out, 'online-over-friend.png') });
-  console.log(JSON.stringify({ code, hostMoves: h.moves, friendMoves: f.moves, over: h.over && f.over, minutes: +((Date.now() - t0) / 60000).toFixed(1) }));
+  console.log(JSON.stringify({ code, hostMoves: h.moves, friendMoves: f.moves, asks: [h.asks, f.asks], prices: [h.prices, f.prices], over: h.over && f.over, minutes: +((Date.now() - t0) / 60000).toFixed(1) }));
   await friend.click('#leaveBtn').catch(() => {});
   await host.click('#leaveBtn').catch(() => {});
   await host.waitForTimeout(1500);
