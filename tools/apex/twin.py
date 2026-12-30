@@ -19,8 +19,9 @@ different, worst, stops, ends = collections.Counter(), {}, collections.Counter()
 questions = same_answers = twin_answers = whole = hidden = forced = 0
 off, off_hidden, offers = 0.0, 0.0, collections.Counter()
 changed = collections.Counter()
+parted = []
 for name in sorted(glob.glob(sys.argv[1] + "/rec/*.jsonl")):
-    twin, rows, moves = None, {}, 0
+    twin, rows, moves, last, since = None, {}, 0, {}, {}
     for line in open(name):
         x = json.loads(line)
         # its engine also puts the forced steps of a trade (a "no" of who can't pay, taking back an offer nobody wants), ours leaves them out
@@ -60,8 +61,16 @@ for name in sorted(glob.glob(sys.argv[1] + "/rec/*.jsonl")):
             if set(q["legal"]) != set(twin.legal):
                 different["legal"] += 1
                 worst.setdefault("legal", (name, seen["turn"], seen["phase"], sorted(set(q["legal"]) ^ set(twin.legal))))
+            # where the counts of the others' cards first part: the count before, the moves since, both counts now
+            now = [[[round(v, 4) for v in s["expected"]] for s in pos["players"]] for pos in (seen, q["position"])]
+            gap = max(abs(u - v) for s, t in zip(*now) for u, v in zip(s, t))
+            if gap > 0.02 and last.get(me, (9, None))[0] < 0.002 and len(parted) < 40:
+                parted.append({"game": os.path.basename(name), "me": me, "before": last[me][1], "moves": since[me], "theirs": now[0], "ours": now[1], "cards": [s["cards"] for s in seen["players"]], "bank": seen["bank"]})
+            last[me], since[me] = (gap, now[0]), []
             rows.setdefault(me, []).append((q, q | {"position": seen, "legal": twin.legal}, x["a"]))
         elif "m" in x:
+            for l in since.values():
+                l.append((x["p"], x["m"], x.get("c")))
             if twin.seat != x["p"]:
                 stops[f"another seat to move: {x['m'].split()[0]} in {twin.position()['phase']}"] += 1
                 worst.setdefault("seat", (name, x, twin.seat, twin.position()["phase"], twin.legal[:6]))
@@ -103,7 +112,7 @@ for k, v in worst.items():
     print("EXAMPLE", k, json.dumps(v)[:900])
 if os.environ.get("GITHUB_STEP_SUMMARY"):
     open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(text) + "\n")
-json.dump({"text": text, "examples": {k: v for k, v in worst.items()}}, open(sys.argv[1] + "/twin.json", "w"))
+json.dump({"text": text, "examples": worst, "parted": parted}, open(sys.argv[1] + "/twin.json", "w"))
 
 # which offers does its table allow?
 print("may_offer |", longroad.Game.may_offer.__doc__, "| question |", longroad.Game.question.__doc__)

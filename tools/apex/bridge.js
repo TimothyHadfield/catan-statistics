@@ -100,7 +100,7 @@ function question(vw, me, m, opt) {
   const players = vw.players.map((P, p) => {
     const list = l => vw.vOwner.flatMap((o, v) => (o === p && vw.vLevel[v] === l ? [own(v)] : [])).sort((a, b) => a - b), my = p === me, play = vw.stats ? vw.stats[p].play : { K: P.knights };
     return { points: my ? E.vp(vw, p) : E.publicVP(vw, p), cards: cards(P), hand: my ? P.res.slice() : null, expected: m.est[p].slice(), development: dev(P), development_hand: my ? held : null, bought: my ? young : null,
-      playable: my ? held.map((c, i) => (i === 1 || used ? 0 : c - young[i])) : null, played: KINDS.map(k => play[k] || 0),
+      playable: my ? held.map((c, i) => (i === 1 ? 0 : c - young[i])) : null, played: KINDS.map(k => play[k] || 0),
       settlements: list(1), cities: list(2), roads: vw.eOwner.flatMap((o, e) => (o === p ? [MAP.eT[e]] : [])).sort((a, b) => a - b), road_length: E.longestRoad(vw, p), rates: [0, 1, 2, 3, 4].map(r => E.rate(vw, p, r)), to_discard: (vw.discard && vw.discard[p]) || 0 };
   });
   const of = vw.phase === 'trade' ? vw.offer : null, port = {}; for (const p of vw.ports) port[p.e] = p.type;
