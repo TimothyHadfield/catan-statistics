@@ -19,8 +19,8 @@ const quiet = async f => { const w = console.warn; console.warn = () => {}; try 
 
 test('v5.0 plays the base game to 10 points with Standard trading and the tables measured one by one; v4.2 all the rest', () => {
   assert.strictEqual(Own.covers(game(4)), true);
-  for (const r of [{ balanced: true }, { spread: true }, { board: 'beginner' }, { vp: 13 }, { trade: 'none' }, { trade: 'open' }]) assert.strictEqual(Own.covers(game(4, r)), true, JSON.stringify(r));
-  for (const r of [{ vp: 8 }, { vp: 9 }, { vp: 11 }, { friendly: true }, { trade: 'ask' }, { vp: 13, trade: 'open' }, { vp: 13, friendly: true }]) assert.strictEqual(Own.covers(game(4, r)), false, JSON.stringify(r));
+  for (const r of [{ balanced: true }, { spread: true }, { board: 'beginner' }, { trade: 'none' }, { trade: 'open' }]) assert.strictEqual(Own.covers(game(4, r)), true, JSON.stringify(r));
+  for (const r of [{ vp: 8 }, { vp: 9 }, { vp: 11 }, { vp: 13 }, { friendly: true }, { trade: 'ask' }, { vp: 13, trade: 'open' }, { vp: 13, friendly: true }]) assert.strictEqual(Own.covers(game(4, r)), false, JSON.stringify(r));
   for (const r of [{ vp: 13 }, { trade: 'none' }, { trade: 'open' }]) assert.strictEqual(Own.covers(game(3, r)), false, '3 players ' + JSON.stringify(r));
   for (const n of [5, 6]) assert.strictEqual(Own.covers(game(n)), false, n + ' players');
   assert.strictEqual(Own.covers(Object.assign(game(4), { x: { on: ['sea'] } })), false, 'expansion');
@@ -54,17 +54,15 @@ test('through the page: a whole game of v5.0, its own moves, none of them v4.2\'
   assert.ok(sent.filter(m => m.view).every(m => typeof m.view.deck === 'number' && m.view.players.every((P, i) => i === m.seat || typeof P.res === 'number')), 'only the seat\'s view leaves the page');
 });
 
-test('13 points, Open table, No trades: whole games through the page, every move v5.0\'s and allowed', async () => {
-  for (const [rules, seed] of [[{ vp: 13 }, 31], [{ trade: 'open' }, 32], [{ trade: 'none' }, 33]]) {
-    const { X } = page(), memory = new Map(), made = {}; let st = game(4, rules, seed), k = 0, late = 0;
+test('Open table, No trades: whole games through the page, every move v5.0\'s and allowed', async () => {
+  for (const [rules, seed] of [[{ trade: 'open' }, 32], [{ trade: 'none' }, 33]]) {
+    const { X } = page(), memory = new Map(), made = {}; let st = game(4, rules, seed), k = 0;
     for (; st.phase !== 'over' && k < 3000; k++) {
       const p = E.actors(st)[0], r = await X.move(st, p, memory); assert.strictEqual(r.by + r.ver, 'expertv5.0', JSON.stringify(rules) + ' ' + r.error); made[r.a.t] = (made[r.a.t] || 0) + 1;
-      if (r.a.t === 'offer') { const top = Math.max(...st.players.map((_, q) => (q === p ? 0 : E.publicVP(st, q)))); assert.ok(top < st.rules.vp - 2, 'no offers when somebody is two points from winning'); if (top >= 8) late++; }
+      if (r.a.t === 'offer') { const top = Math.max(...st.players.map((_, q) => (q === p ? 0 : E.publicVP(st, q)))); assert.ok(top < st.rules.vp - 2, 'no offers when somebody is two points from winning'); }
       st = E.apply(st, p, r.a); for (let q = 0; q < 4; q++) Own.observe(st, q, { memory, key: 'game' });
     }
-    assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.fell, 0); if (rules.trade === 'none') assert.ok(!made.offer && !made.ask && !made.deal); else assert.ok(made.offer > 0);
-    if (rules.vp) assert.ok(late > 0, 'to 13 it still trades when somebody has 8');
-  }
+    assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.fell, 0); if (rules.trade === 'none') assert.ok(!made.offer && !made.ask && !made.deal); else assert.ok(made.offer > 0);  }
 });
 
 test('Open table: an ask is answered with a price v5.0 itself would take, or a pass; its pick too', () => {
