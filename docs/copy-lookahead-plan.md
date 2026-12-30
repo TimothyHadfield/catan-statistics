@@ -67,6 +67,9 @@ made later without looking again.
 - **At T = 0.01 the biggest share is exactly the move `t32p` plays**, since `t32p` ranks by score + 0.01 x log(share). Larger T trusts it less. Moves dropped early (8 or 16 worlds) are pulled towards the
   average according to their fewer worlds.
 - T is picked from 0.01, 0.02, 0.04 **without new games**: on the leak map's decisions (64 worlds each), target from one half of the worlds, scored on the other half.
+- **Rule for T, written before the leak map was opened (`tools/own/soft.js`, commit 5856315):** at 32 worlds, the largest T whose biggest share,
+  played, is worth at least 90% of the best T's win points a seat and game. 16 worlds are enough if they cost less than 2 points at that T (lower
+  bound, paired). The value of a move drawn from the target is printed too, but decides nothing.
 
 **The win output** learns from half the real result, half the look-ahead's estimate (the scores averaged with the target's shares). Real results are honest but nearly all noise for one decision. The estimate
 is calm, but it is the network's own opinion two turns later, and picking the best of 4 makes it a bit too high. So never the estimate alone.
