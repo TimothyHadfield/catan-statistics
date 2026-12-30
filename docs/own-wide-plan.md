@@ -92,7 +92,7 @@ decks have no GS labels: they belong to the learning-to-win stage. Whether the o
 | table | GS, best way to show it | our net s-all, unmodified | GS as teacher |
 |---|---|---|---|
 | 3 players | 41.8 (39.7-44.0) | **44.3** (42.1-46.5) | yes |
-| 13 points | 41.1 (38.9-43.2) shifted; capped 37.3 | 39.4 (37.2-41.5) | yes, shifted; 1.8% of games hit the turn limit |
+| 13 points | 41.1 (38.9-43.2) shifted; capped 37.3; real points 35.3 | 39.4 (37.2-41.5) | yes, shifted; 1.8% of games hit the turn limit |
 | no trades | 30.8 (28.8-32.8) | 30.5 (28.5-32.5) | yes |
 | open trading | 34.1 (32.0-36.2); without its own limit 34.0 | **37.4** (35.3-39.5) | yes, but it rarely wants a third offer |
 | 8 points | 25.4 (23.5-27.4) shifted; real points 21.0 | 22.7 (20.9-24.5) | **no** |
@@ -119,6 +119,8 @@ decks have no GS labels: they belong to the learning-to-win stage. Whether the o
 ## The small end-to-end run: with and without wild tables, at equal cost
 Both start from s-all, learn from 3M decisions, and cost the same teacher games (1.8M choices besides the standard ones).
 - **with:** 40% standard, 40% site (3 players, 13 points, no trades, open), 20% wild (4 players). **without:** 40% standard, 60% site.
+- Both without the aids (own-aids-plan.md), so that only the tables differ. The new games carry the aids' numbers (`.z`) all the same, for later.
+- The three kinds of files are spread evenly over the training (`mixed` in train.py). Without that, 3M decisions would have had 20% wild only on average (measured: sd 7 points).
 - Exams: (a) standard, against GS's scores on held-out games and 2,000 games against 3 GS; (b) tables neither met: 3 players without trades, and the wild
   mixes kept out. The start net plays the same boards. 2,000 games tell apart about 4 points between two arms: a check of the pipeline and a hint, no verdict.
 
@@ -141,6 +143,10 @@ Tests: `node --test tests/own.test.js tests/own-wide.test.js`.
   choices, kept until 2027-01-29 (the originals, 52465675176 and 52478940671, go on 2027-01-01). `wide-teacher2` **52718472510** (no trades, open; seeds 3004, 3005).
   `wide-teacher3`: our net at 8 and 13 points (seeds 3002, 3003), our net against GS with 3 players, wild tables (seed 3006), and `terms` (seed 3015).
   `wide-teacher3` **52728409960** is the first half of that; the rest (p3-raw-gs, to13-own-v42, wild3-gs-v42, terms) goes into `wide-teacher4`.
+- 12-30: `own-aids` (51837a8) merged as 9141173 before any new games were made; 31 of 31 own tests pass. Fake training with old standard files (no `.z`) and new
+  ones together works. The small run is in the keep-busy queue (`keep-busy/queue.json` of the Board and Card Games folder, at most 18 jobs over all runs):
+  `wide-data` (games of the site and wild), `wide-exam` (tables only to test on), `wide-start` (the start net on the exam boards), then `wide-with` and
+  `wide-without` with `dataFrom` = 52465675176, wide-data, wide-exam. They start when the data is there; add them with the run ids if they aren't in the queue.
 - First results (2,000 games each, 1 against v4.2 unless said): 3 players GS 41.8%, our net unmodified **44.3%** (42.1-46.5), grown 42.2% (even
   33.3). No trades GS 30.8%, ours **30.5%** (28.5-32.5), v4.2 vs 3 GS 20.4%. Open, GS without a limit 34.0%. **8 points: GS 21.0% shown the real
   points, 25.4% (23.5-27.4) shifted: not a teacher there.**

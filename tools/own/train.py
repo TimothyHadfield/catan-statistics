@@ -86,11 +86,18 @@ def read(base, S, want):  # want: 'train' or 'held'; S = the input fields the ne
 def by_players(parts): return [Rows([p for p in parts if p[4] == n]) for n in range(2, 7) if any(p[4] == n and len(p[0]) for p in parts)]
 
 
-def stream(fs, L, rng, window, batch):  # endless batches: a few files at a time, mixed; the next lot is read meanwhile
+def mixed(fs, rng, wide):  # the files in chance order; with shares, standard, other and wild ones evenly spread, so that a short training gets its shares too
+    order = [fs[k] for k in rng.permutation(len(fs))]
+    if not wide: return order
+    by = {}; [by.setdefault(wide.get(f, 0), []).append(f) for f in order]
+    return [f for _, f in sorted(((i + rng.random()) / len(l), f) for l in by.values() for i, f in enumerate(l))]
+
+
+def stream(fs, L, rng, window, batch, wide=None):  # endless batches: a few files at a time, mixed; the next lot is read meanwhile
     box = {}
     def lots():
         while True:
-            order = [fs[k] for k in rng.permutation(len(fs))]; parts, n = [], 0
+            order = mixed(fs, rng, wide); parts, n = [], 0
             for f in order:
                 parts.append(read(f, L, 'train')); n += len(parts[-1][0])
                 if n >= window: yield by_players(parts); parts, n = [], 0
@@ -239,7 +246,7 @@ def main():
             t = np.round(w * k)
             if best is None or off(t) < off(best) - 0.01: best = t
         order = [f for f in learn for _ in range(int(best[wide.get(f, 0)]))]; say('learned from: ' + ', '.join(f'{n} tables {100 * s:.0f}% ({int(z)} decisions, read {int(t)} times)' for n, s, z, t in zip(('standard', 'other', 'wild'), best * size / (best * size).sum(), size, best)))
-    for b in stream(order, L, rng, o.window, o.batch):
+    for b in stream(order, L, rng, o.window, o.batch, wide if o.shares else None):
         if step >= steps or time.time() - t0 > o.minutes * 60: break
         lr = o.lr * (step / warm if step < warm else 0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * (step - warm) / max(1, steps - warm))))
         for g in opt.param_groups: g['lr'] = lr
