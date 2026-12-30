@@ -1,40 +1,36 @@
 {
- "name": "aids-wins",
+ "name": "aids-cheat",
  "netFrom": 52555582770,
  "work": [
   {
-   "id": "wins-own",
-   "kind": "wins",
-   "a": "own",
-   "b": "own",
-   "seed": 4000,
-   "games": 4000
-  },
-  {
-   "id": "wins-gs",
-   "kind": "wins",
-   "a": "own",
-   "b": "gs",
-   "seed": 4001,
-   "games": 3000
-  },
-  {
-   "id": "sure-own",
+   "id": "v42-hands",
    "kind": "games",
-   "a": "own-sure",
-   "b": "own",
+   "a": "cheat-v42:hands",
+   "b": "v42",
    "ports": "ours",
-   "seed": 4002,
-   "games": 8000
+   "seed": 4003,
+   "games": 4000,
+   "jobs": 2
   },
   {
-   "id": "cheat-own",
+   "id": "v42-cards",
    "kind": "games",
-   "a": "cheat-own",
-   "b": "own",
+   "a": "cheat-v42:cards",
+   "b": "v42",
    "ports": "ours",
-   "seed": 4002,
-   "games": 8000
+   "seed": 4003,
+   "games": 4000,
+   "jobs": 2
+  },
+  {
+   "id": "v42-both",
+   "kind": "games",
+   "a": "cheat-v42:both",
+   "b": "v42",
+   "ports": "ours",
+   "seed": 4003,
+   "games": 4000,
+   "jobs": 2
   }
  ]
 }
