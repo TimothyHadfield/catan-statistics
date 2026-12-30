@@ -124,7 +124,41 @@ Both start from s-all, learn from 3M decisions, and cost the same teacher games 
 - Exams: (a) standard, against GS's scores on held-out games and 2,000 games against 3 GS; (b) tables neither met: 3 players without trades, and the wild
   mixes kept out. The start net plays the same boards. 2,000 games tell apart about 4 points between two arms: a check of the pipeline and a hint, no verdict.
 
-## PROPOSED BIG RUN (nothing started; the lead reviews first)
+## v5.0 AS IT IS on more tables (gate, ordered 12-30; no training)
+v5.0 (run 52555582770) already holds up at tables it never learned. So it is measured there through the site's own worker; a table that passes can go
+live without a new net. Code: branch `v5-tables` (af592c3, from main 5951369), not for main before the verdict. 4 players only.
+- **Tables:** 13 points with Standard trading; Open table; No trades. Not in it: 8 points (22.7%, stays v4.2), "Ask or offer", mixes such as 13 + Open.
+- **Bars, fixed before the first game** (4,000 games each, 95% interval; vs Hard 2,000 each):
+  1. one v5.0 vs 3 v4.2: lower end above 25%. 2. one v4.2 vs 3 v5.0: upper end below 25%.
+  3. one v5.0 vs 3 Hard: not more than 3 points below one v4.2 vs 3 Hard on the same boards (point estimate; interval reported).
+  4. no fallbacks and no refused moves (`tests/site-expert.js` stops the run at the first). 5. At 13 points: at most 2% of games to the turn limit, in every
+  arm with v5.0; move time p95 at most 1.5 s on WebKit at 393 px.
+  **A table that misses one keeps v4.2.** The 2,000-game results above are the hint, not part of the gate.
+- **Hard = `js/ai.js:hard`**, the site's own, for all three: the frozen `tests/hard-2026-12.js` doesn't know the trade rules.
+- **Seeds** (arena's own, never used before):
+
+| table | v5.0 vs 3 v4.2 | v4.2 vs 3 v5.0 | v5.0 vs 3 Hard | v4.2 vs 3 Hard |
+|---|---|---|---|---|
+| 13 points | 3101 | 3102 | 3103 | 3103 |
+| Open table | 3111 | 3112 | 3113 | 3113 |
+| No trades | 3121 | 3122 | 3123 | 3123 |
+
+- **Cost: about 17 job-hours** (13 points 8, Open 6.5, No trades 2.5-3), so all three tables stay in (limit 45). From the laptop's time a game per arm, scaled with
+  v5.0's own gates at the standard table (4,000 games = 1.6 and 1.7 job-hours). Runs `arena-run/w13-*`, `wopen-*`, `wnone-*`, each at most 3 jobs, by the keep-busy queue.
+- **What the site's worker does with asks at an Open table** (v5.0 never learned them). Bare v5.0 would say yes or no to an ask; the engine refuses "yes" ("Pick
+  what you want for it"), so v4.2 would play that move. So v5.0 now sits behind the same trading layer every computer has (`js/ai.js` `trading`, v4.2 too): it is never shown an ask. It
+  is asked "would you take exactly this offer?", one card for one first, then two for one; **the first yes is its price, no yes = a pass**. When it asked itself, it
+  takes the cheapest answer it would say yes to. The layer also makes the asks for it: a second offer, or the end of a turn, can become an ask.
+  *Measured* (8 games, 2 v5.0 and 2 v4.2, laptop): it answers 65% of asks with a price (131 of 141 of them one card for each card asked for or two for one), v4.2 46%; 0.7 asks a turn of its own;
+  of its answered asks it takes 14%, v4.2 19%. All legal, 0 fallbacks. So it can answer sensibly; the Open table stays in the gate.
+- **Rule fixes for these tables:** "no offers when somebody is two points from winning" and "don't trade with someone at three" counted from 10; now from the target.
+  Without trades it is told it has no offers. *Measured:* at the standard table 683 moves in 3 games are identical to main's code, notes too.
+- **Move times on the page** (WebKit 393 px, a whole game vs 3 v5.0 each, laptop busy): 13 points p95 69 ms, Open 63 ms, No trades 73 ms; every move v5.0's, no errors.
+
+## PROPOSED BIG RUN: ON HOLD (12-30)
+The auditor calls it the weakest use of the computers, since the untrained net already holds up at these tables. Don't start it without the lead's word.
+Correction: with the aids' numbers the teacher makes 0.30-0.35M choices a job-hour, not 0.49M, so the games cost about 36 job-hours and **all of it 81 (one side) to 90 (both)**.
+
 Why small: six times more standard games moved the net from 26.1 to 26.25% (30M against 5M). So the new games go to new tables, not to more of the same.
 
 1. **Teacher games, 12M choices:** `3-10-standard*4,4-13-standard-shift*3,4-10-none*3,4-10-open*2` (10M) and `4-wild-shift` (2M; only if the small run's `with` side is
