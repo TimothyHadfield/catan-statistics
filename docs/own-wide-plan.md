@@ -124,6 +124,18 @@ Both start from s-all, learn from 3M decisions, and cost the same teacher games 
 - Exams: (a) standard, against GS's scores on held-out games and 2,000 games against 3 GS; (b) tables neither met: 3 players without trades, and the wild
   mixes kept out. The start net plays the same boards. 2,000 games tell apart about 4 points between two arms: a check of the pipeline and a hint, no verdict.
 
+### Result (12-30; `wide-start` 52759638704, `wide-with` 52769049099, `wide-without` 52769084223)
+| exam, 2,000 games each | start (s-all) | with wild | without wild | with - without, same boards | with - start | without - start |
+|---|---|---|---|---|---|---|
+| standard vs 3 GS (even 25) | 24.95 | 24.45 | 22.4 | +2.1 (-0.2 to 4.3) | -0.5 (-2.7 to 1.7) | **-2.6 (-4.7 to -0.4)** |
+| wild tables kept out, vs v4.2 (even 25) | 31.35 | 32.4 | 32.45 | -0.1 (-2.4 to 2.3) | +1.1 (-1.4 to 3.5) | +1.1 (-1.1 to 3.3) |
+| 3 players without trades, never seen, vs v4.2 (even 33.3) | 38.2 | 38.3 | 37.4 | +0.9 (-1.4 to 3.1) | +0.1 (-2.3 to 2.4) | -0.8 (-3.3 to 1.7) |
+
+- Same choice as GS on held-out games, with / without wild: wild never seen **83.2 / 81.0%** (150,833 choices), 3 players without trades 83.6 / 83.7%, standard 86.1 / 85.8%.
+- **Read:** 3M more decisions copied from GS gave no measurable gain at the unseen tables over the start net, and the side without wild tables may have lost a little at the standard one.
+  Wild tables make the net copy GS better on wild boards but not win more. If this kind of training comes back, put wild tables in: nothing lost by it. No verdict: one training a side,
+  and nine comparisons. It supports the hold on the big run.
+
 ## v5.0 AS IT IS on more tables (gate, ordered 12-30; no training)
 v5.0 (run 52555582770) already holds up at tables it never learned. So it is measured there through the site's own worker; a table that passes can go
 live without a new net. Code: branch `v5-tables` (af592c3, from main 5951369), not for main before the verdict. 4 players only.
