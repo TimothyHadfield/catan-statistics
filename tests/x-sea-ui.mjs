@@ -229,12 +229,12 @@ async function play(p, stop, seen, n = 9000) {
 for (const size of sizes === 'all' ? ['phone', 'laptop'] : [sizes]) {
   if (only === 'all' || only.split(',').includes('settings')) {
     const o = await open(size, 'shores', 4, null), { p } = o; await shot(o, 'new'); check(/Islands/.test(await text(p)), `${size}: the new game names it`);
-    await p.click('[data-to="xBox"]'); await p.waitForTimeout(300); await shot(o, 'settings'); const sel = '[data-xopt="sea:scenario"]', names = await p.$$eval(sel + ' option', L => L.map(q => q.textContent));
+    await p.waitForSelector('[data-xopt="sea:scenario"]'); await shot(o, 'settings'); const sel = '[data-xopt="sea:scenario"]', names = await p.$$eval(sel + ' option', L => L.map(q => q.textContent));
     check(names.length === Object.keys(SC).length, `${size}: ${names.length} of ${Object.keys(SC).length} maps to pick: ${names.join(', ')}`);
     for (let i = 0; i < names.length; i++) { await p.selectOption(sel, String(i)); await p.waitForTimeout(60); const row = await p.evaluate(s => document.querySelector(s).closest('.sw-row, .row, label, div').parentElement.innerText, sel); check(!(await fits(p)).side && /To \d+ points/.test(row), `${size}: ${names[i]} has its line`); const small = !K.seatsFor(Object.keys(SC).find(id => SC[id].name === names[i])).includes(5); if (small) check(/3 or 4 players/.test(row), `${size}: ${names[i]} says it is for 3 or 4`); }
     await p.selectOption(sel, '0'); await p.click('[data-why="x:sea"]'); await p.waitForTimeout(500); await shot(o, 'rules'); check(/Pirate/.test(await p.innerText('#sheet')) && !(await fits(p)).side, `${size}: How to play opens`);
     check(!o.errs.length, `${size}: settings, no errors ${o.errs}`); await o.ctx.close();
-    const six = await open(size, 'shores', 6, null); await six.p.click('[data-to="xBox"]'); const off = await six.p.$$eval(sel + ' option', L => L.filter(q => q.disabled).map(q => q.textContent)); check(off.length === Object.keys(SC).filter(id => !K.seatsFor(id).includes(6)).length && off.every(q => /3-4 players/.test(q)), `${size}: with 6 players these can't be picked: ${off.join(', ')}`); await six.ctx.close();
+    const six = await open(size, 'shores', 6, null); await six.p.waitForSelector('[data-xopt="sea:scenario"]'); const off = await six.p.$$eval(sel + ' option', L => L.filter(q => q.disabled).map(q => q.textContent)); check(off.length === Object.keys(SC).filter(id => !K.seatsFor(id).includes(6)).length && off.every(q => /3-4 players/.test(q)), `${size}: with 6 players these can't be picked: ${off.join(', ')}`); await six.ctx.close();
   }
   for (const id of only === 'all' ? Object.keys(CASES) : only.split(',').filter(k => CASES[k])) {
     const o = await CASES[id](size); check(!o.errs.length, `${size}: case ${id}, no errors ${o.errs.slice(0, 3)}`); await o.ctx.close();

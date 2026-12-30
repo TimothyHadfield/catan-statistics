@@ -34,7 +34,8 @@
     L.n = st.logN || 0; L.was = now;
   }
 
-  const ruleName = R => [R.vp && R.vp !== 10 ? `To ${R.vp}` : '', R.board === 'beginner' && !R.big ? 'Beginner board' : '', R.balanced ? 'Balanced' : '', R.spread ? 'Spread' : '', R.friendly ? 'Friendly robber' : ''].filter(Boolean).join(', ') || 'Standard';
+  const TRADE = { none: 'No trades', ask: 'Ask or offer', open: 'Open table' }; // the house rule "Trading"; Standard is not written down
+  const ruleName = R => [R.vp && R.vp !== 10 ? `To ${R.vp}` : '', R.board === 'beginner' && !R.big ? 'Beginner board' : '', R.balanced ? 'Balanced' : '', R.spread ? 'Spread' : '', R.friendly ? 'Friendly robber' : '', TRADE[R.trade] || ''].filter(Boolean).join(', ') || 'Standard';
 
   /** What is known at the start: players, your place in the turn order, the computers' levels, the rules. */
   function start(g, seat) {
@@ -54,6 +55,6 @@
   }
 
   const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1000 }, { id: 'medium', name: 'Medium', rating: 1200 }, { id: 'hard', name: 'Hard', rating: 1400 }, { id: 'expert', name: 'Expert', rating: 1600 }];
-  const api = { LOG, LEVELS, track, start, details, ruleName };
+  const api = { LOG, LEVELS, track, start, details, ruleName, TRADE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CatanLog = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -94,9 +94,9 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     const { ctx, p, errs, asked } = await open({ x: { on: { sea: true, ck: true }, opt: {} } });
     await ctx.route(/js\/x\/list\.js/, r => r.fulfill(js(read('../js/x/list.js').replace(/ready: true/g, 'ready: false'))));
     await p.goto(base + '#play'); await p.waitForSelector('#startBtn');
-    const txt = await p.evaluate(() => document.body.innerText); check(!/Expansion|Islands/.test(txt), `${n}: nothing ready, the new game says nothing about expansions`);
+    const txt = await p.evaluate(() => document.body.innerText); check(!/Expansion|Islands|Base game/.test(txt), `${n}: nothing ready, the new game says nothing about expansions`);
     await shot(p, `x-${n}-new-none.png`);
-    await p.goto(base + '#settings'); await p.waitForTimeout(200); check(!(await p.$('#xBox')), `${n}: nothing ready, no Expansions box in Settings`); await shot(p, `x-${n}-settings-none.png`);
+    await p.goto(base + '#settings'); await p.waitForTimeout(200); check(!(await p.$('[data-xgame], [data-xopt]')), `${n}: nothing about expansions in Settings`); await shot(p, `x-${n}-settings-none.png`);
     await p.goto(base + '#play'); await p.click('#startBtn'); await p.waitForTimeout(300);
     check(await p.evaluate(() => { const s = window.__catan.app.st; return !!s && !('x' in s) && !('x' in s.rules); }), `${n}: Start makes a plain base game`);
     check(asked.every(u => u.startsWith('list.js')) && !errs.length, `${n}: only the list was loaded, no errors ${asked} ${errs}`);
@@ -106,8 +106,8 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   {
     const want = Object.entries(require('../js/x/list.js')).filter(([, d]) => d.ready).map(([k]) => k).sort().join();
     const { ctx, p, errs, asked } = await open({});
-    await p.goto(base + '#settings'); await p.waitForTimeout(200);
-    const got = await p.evaluate(() => [...document.querySelectorAll('[data-xsw]')].map(e => e.dataset.xsw).sort().join()); check(got === want, `${n}: Settings offers the ready ones only: ${got || 'none'}`);
+    await p.goto(base + '#home'); await p.waitForSelector('[data-xgame]');
+    const got = await p.evaluate(() => [...document.querySelectorAll('[data-xgame]')].map(e => e.dataset.xgame).filter(k => k && !k.includes('+')).sort().join()); check(got === want && !!(await p.$('[data-xgame=""]')), `${n}: the first screen offers the ready ones and the Base game: ${got || 'none'}`);
     await p.goto(base + '#play'); await p.click('#startBtn'); await p.waitForTimeout(300);
     check(await p.evaluate(() => { const s = window.__catan.app.st; return !!s && !('x' in s); }) && asked.every(u => u.startsWith('list.js')) && !errs.length, `${n}: nothing switched on, a plain base game and no expansion file ${asked} ${errs}`);
     await ctx.close();
@@ -115,8 +115,8 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   // 1b. every one listed (?x=all), as they stand
   {
     const { ctx, p } = await open({});
-    await p.goto(base.replace(/\/?$/, '/') + '?x=all#settings'); await p.waitForSelector('#xBox'); await p.evaluate(() => document.querySelector('#xBox').scrollIntoView({ block: 'center' }));
-    check((await p.$$('[data-xsw]')).length === 4 && !(await overflow(p)), `${n}: ?x=all lists the four`); await shot(p, `x-${n}-settings-all.png`);
+    await p.goto(base.replace(/\/?$/, '/') + '?x=all#home'); await p.waitForSelector('[data-xgame]');
+    check((await p.$$('[data-xgame]:not([data-xgame=""]):not([data-xgame*="+"])')).length === 4 && !(await overflow(p)), `${n}: ?x=all lists the four`); await shot(p, `x-${n}-settings-all.png`);
     await ctx.close();
   }
   // 1c. online: a friend who never switched it on joins a room that has it; a host makes one
@@ -133,19 +133,19 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   {
     const { ctx, p, errs, asked } = await open({ friendly: true, seats: ['human', 'expert', 'medium', 'easy'] }, true);
     await p.goto(base + '#play'); await p.waitForSelector('#startBtn');
-    check(/Expansions: none/.test(await p.innerText('#panel')) && asked.every(u => u.startsWith('list')), `${n}: the new game says "Expansions: none", nothing loaded yet`);
+    check(await p.evaluate(() => document.body.dataset.x === 'base') && asked.every(u => u.startsWith('list')), `${n}: Base game picked, nothing loaded yet`);
     await shot(p, `x-${n}-new-off.png`);
-    await p.click('[data-to="xBox"]'); await p.waitForTimeout(200);
-    check(await p.evaluate(() => { const r = document.querySelector('#xBox').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 60; }), `${n}: "change" shows the Expansions box`);
-    await p.click('label:has([data-xsw="demo"])'); await p.waitForSelector('[data-xopt="demo:vp"]');
-    check((await p.$$('[data-xopt]')).length === 3 && !(await overflow(p)), `${n}: its options show under the switch`);
-    check(!(await p.$('#vpSel')) && !(await p.$('[data-sw="balanced"]')) && !!(await p.$('[data-sw="friendly"]')), `${n}: rows that mean nothing now are gone`);
+    await p.evaluate(() => __catan.goTab('home')); await p.click('[data-xgame="demo"]'); await p.click('[data-menu="setup"]'); await p.waitForSelector('#xBox');
+    check(await p.evaluate(() => { const r = document.querySelector('#xBox').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 60; }), `${n}: the picked game's line is on screen`);
+    await p.waitForSelector('[data-xopt="demo:vp"]');
+    check((await p.$$('[data-xopt]')).length === 3 && !(await overflow(p)), `${n}: its options show under it`);
+    await p.evaluate(() => __catan.goTab('settings')); await p.waitForTimeout(150); check(!(await p.$('#vpSel')) && !(await p.$('[data-sw="balanced"]')) && !!(await p.$('[data-sw="friendly"]')), `${n}: rows that mean nothing now are gone`); await p.evaluate(() => __catan.goTab('play')); await p.waitForTimeout(150);
     check(await p.evaluate(() => { const t = document.querySelector('[data-xopt="demo:vp"]'); return t.options[2].disabled === false; }), `${n}: choices fit the players`);
     await shot(p, `x-${n}-settings-on.png`);
     await p.click('[data-why="x:demo"]'); await p.waitForTimeout(300); check(/Boats run on sea edges/.test(await p.innerText('#sheet')), `${n}: ? opens its rules`); await p.click('#sheet [data-close]'); await p.waitForTimeout(400);
     await p.selectOption('[data-xopt="demo:vp"]', '0');
     await p.goto(base + '#play'); await p.reload(); await p.waitForSelector('#startBtn'); await p.waitForFunction(() => window.CatanEngine.X.uis.demo); await p.waitForTimeout(300);
-    const txt = await p.innerText('#panel'); check(/Expansions: Demo/.test(txt) && !/Expert/.test(txt) && !/Advisor/.test(txt), `${n}: named in the new game, no Expert, no Advisor`);
+    const txt = await p.innerText('#panel'); check(await p.evaluate(() => !!document.querySelector('[data-xopt="demo:vp"]')) && !/Expert/.test(txt) && !/Advisor/.test(txt), `${n}: named in the new game, no Expert, no Advisor`);
     check((await p.$$('#nPl button')).length === 5, `${n}: 2 to 6 players as the demo says`); await shot(p, `x-${n}-new-on.png`);
     const seen = {}, ran = {}, add = async () => { const r = await p.evaluate(() => window.__xui); for (const k in r) ran[k] = (ran[k] || 0) + r[k]; };
     for (let game = 0; game < 3; game++) {

@@ -39,13 +39,14 @@
     return { settlements: s, roads: r };
   }
 
-  function makeRecord({ id, at, colors, winner, hexes, ports, settlements, roads, odds, rolls, dots }) {
+  function makeRecord({ id, at, colors, winner, hexes, ports, settlements, roads, odds, rolls, dots, ck }) {
     const towns = {};
     colors.forEach(({ c }) => { towns[c] = settlements.filter(x => x.player === c).length; });
     return {
       id: id || newId(at), at: at || Date.now(), players: colors.map(({ c, name }) => ({ c, name: cleanName(name) })), winner,
       board: { hexes: hexes.map(h => ({ resource: h.resource, number: h.number, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10 })), ports: ports.map(p => ({ vertex: p.vertex, type: p.type })) },
       start: startOf(settlements, roads, colors), odds: odds || null, rolls: rolls.slice(), dots: dots || {}, towns,
+      ...(ck ? { ck } : {}), // Cities and Knights: {points: {colour: n}, lvl: {colour: [3 levels]}, landed} (js/tracker-ck.js summary)
     };
   }
   function newId(at) { return (at || Date.now()).toString(36) + Math.random().toString(36).slice(2, 8); }
