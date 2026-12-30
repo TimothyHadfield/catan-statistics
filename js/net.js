@@ -1,7 +1,7 @@
 // Online rooms. Nothing touches the network until a room is made or joined.
 import { createOnline, findPlayers } from './online.js?v=f6b7aa0c';
 
-window.CatanNet = createOnline({ game: window.CatanGame.game, gameId: 'catan', botDelayMs: 700 });
+window.CatanNet = createOnline({ game: window.StandIn.wrap(window.CatanGame.game), gameId: 'catan', botDelayMs: 700 });
 window.dispatchEvent(new Event('catannet'));
 
 // "Find players": lists waiting rooms beside Join. "Make a room and wait" needs an open seat,
