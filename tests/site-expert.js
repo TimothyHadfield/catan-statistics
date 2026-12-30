@@ -33,4 +33,9 @@ function choose(st, seat, rng, ctx) {
   Own.keep(memory, key, seat, d.notes); count.own++; return d.a;
 }
 function observe(st, seat, ctx) { if (Own.covers(st)) Own.observe(st, seat, { memory: ctx.memory, key: 'g' }); else XP.observe(st, seat, { memory: ctx.memory, key: 'g' }); }
-module.exports = { choose, observe, startWorker, count, tag: () => Own.tag() + '/site', seatView: AD.seatView };
+/** An older version at an arena table: "tests/site-expert.js:expert:v5.0". */
+function withKnobs(ver) {
+  if (!ver) return module.exports; if (!Own.has(ver)) throw new Error('no version ' + ver);
+  return Object.assign({}, module.exports, { choose: (st, seat, rng, ctx) => choose(st, seat, rng, Object.assign({}, ctx, { knobs: { ver } })), tag: () => Own.tag(ver) + '/site' });
+}
+module.exports = { choose, observe, startWorker, count, withKnobs, tag: () => Own.tag() + '/site', seatView: AD.seatView };
