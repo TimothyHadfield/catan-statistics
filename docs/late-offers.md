@@ -1,6 +1,6 @@
 # Offers near the end: Expert v5.1 (branch `late-offers`, from main 79075a9, 2026-12-30)
 
-**Not merged. Ships only if `deep-run/offers3` (run 52782626296, against three v4.2, paired) ends with its lower bound above 0.**
+**Not merged. The condition was: `deep-run/offers3` (run 52782626296, against three v4.2, paired) ends with its lower bound above 0. Met: +0.57 points (0.14 to 1.01).**
 
 **What changes:** v5.0 made no more offers once somebody else had 8 points. v5.1 is the same network without that one limit. Still two offers a turn, and not the
 same offer again within 4 turns. A person with 8 or more points can refuse as always.
