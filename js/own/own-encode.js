@@ -101,8 +101,9 @@
   const sigOf = d => d.give.join() + '>' + d.want.join();
   // may this draft be put on the table now? Two offers a turn, nobody at 8 points, the same offer not again within 4 turns
   function openOk(vw, me, m) {
-    if (m.made >= OFFERS) return false;
-    for (let q = 0; q < vw.n; q++) if (q !== me && E.publicVP(vw, q) >= NEAR) return false;
+    const [most, near] = m.limits || [OFFERS, NEAR]; // m.limits: another limit for one player (docs/own-deep-plan.md)
+    if (m.made >= most) return false;
+    for (let q = 0; q < vw.n; q++) if (q !== me && E.publicVP(vw, q) >= near) return false;
     const last = m.sig[sigOf(m.draft)]; return !(last !== undefined && vw.turns - last <= REPEAT);
   }
 

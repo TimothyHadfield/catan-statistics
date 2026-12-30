@@ -1,29 +1,38 @@
 // One player against three of another (docs/own-net-plan.md: the first check, the memory test, bars A and B).
 //   node tools/own/games.js --a own:net.bin --b gs --ports ours --seed 2001 --games 2000 [--range 0 500] [--procs 4] --json out.json
+//   [--minutes 300: hands out no more boards after that time] [--step 4: games a piece]
 // Players as in tools/own/teacher.js. Boards, dice and seat turns are numbered as in tools/match/match.js: board floor(g/4) of the
-// seed is played four times, a's seat moving on each time.
+// seed is played four times, a's seat moving on each time. Saved every minute.
 'use strict';
 const fs = require('fs'), path = require('path');
 const pool = require('./pool.js'), { wilson } = require('../../tests/arena.js');
 
+// what a look-ahead player counted in this piece only
+const since = (x, y) => (typeof x === 'number' ? x - (y || 0) : Array.isArray(x) ? x.map((v, i) => v - ((y || [])[i] || 0)) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, since(v, (y || {})[k])])));
 function play(m) {
-  const T = require('./teacher.js'), E = require('../../js/engine.js'), a = T.player(m.a), b = T.player(m.b), rows = [];
+  const T = require('./teacher.js'), E = require('../../js/engine.js'), a = T.player(m.a), b = T.player(m.b), rows = [], was = a.stats && JSON.parse(JSON.stringify(a.stats)), t0 = Date.now();
   for (let g = m.from; g < m.to; g++) {
     const seat = g % 4, st = T.table([0, 1, 2, 3].map(q => (q === seat ? a : b)), (m.seed * 100003 + Math.floor(g / 4)) >>> 0, m.ports), s = st.stats[seat];
     rows.push([g, st.winner === seat ? 1 : 0, st.winner, E.vp(st, seat), st.turns, s.deal, s.offer, E.sum(s.got), s.spent]);
   }
+  if (was) rows[0].push({ ...since(a.stats, was), most: a.stats.most, seconds: (Date.now() - t0) / 1000 });
   return rows;
 }
 // wins, 95% interval (Wilson, as the bars were always read) and the margin when a board's four games count as one draw
 function sum(rows) {
   const n = rows.length, w = rows.reduce((x, r) => x + r[1], 0), by = {}, avg = i => +(rows.reduce((x, r) => x + r[i], 0) / n).toFixed(2); for (const r of rows) { const k = Math.floor(r[0] / 4); (by[k] = by[k] || [0, 0]); by[k][0] += r[1]; by[k][1]++; }
   const B = Object.values(by), m = w / n, se = Math.sqrt(B.reduce((x, [a, c]) => x + (a - m * c) ** 2, 0)) / n, pc = x => +(100 * x).toFixed(2), [lo, hi] = wilson(w, n);
-  return { games: n, wins: w, winRate: pc(m), low: pc(lo), high: pc(hi), marginByBoard: pc(1.96 * se), bySeat: [0, 1, 2, 3].map(q => { const l = rows.filter(r => r[0] % 4 === q); return pc(l.reduce((x, r) => x + r[1], 0) / Math.max(1, l.length)); }), points: avg(3), turns: avg(4), deals: avg(5), offers: avg(6), cardsGot: avg(7), cardsSpent: avg(8) };
+  const out = { games: n, wins: w, winRate: pc(m), low: pc(lo), high: pc(hi), marginByBoard: pc(1.96 * se), bySeat: [0, 1, 2, 3].map(q => { const l = rows.filter(r => r[0] % 4 === q); return pc(l.reduce((x, r) => x + r[1], 0) / Math.max(1, l.length)); }), points: avg(3), turns: avg(4), deals: avg(5), offers: avg(6), cardsGot: avg(7), cardsSpent: avg(8) };
+  const L = rows.filter(r => r[9]).map(r => r[9]); if (L.length) { const add = k => L.reduce((x, r) => x + r[k], 0), K = {}; for (const r of L) for (const k in r.kinds) K[k] = (K[k] || [0, 0, 0]).map((v, i) => v + r.kinds[k][i]);
+    out.look = { questionsAGame: +(add('calls') / n).toFixed(0), secondsAGame: +(add('seconds') / n).toFixed(1), mostInAMove: Math.max(...L.map(r => r.most)), kinds: Object.fromEntries(Object.entries(K).map(([k, [a, c, q]]) => [k, { aGame: +(a / n).toFixed(2), changed: pc(c / a), questions: Math.round(q / a) }])) }; }
+  return out;
 }
 async function main(o) {
-  const todo = []; for (let g = o.range[0]; g < o.range[1]; g += 8) todo.push({ a: o.a, b: o.b, ports: o.ports, seed: o.seed, from: g, to: Math.min(o.range[1], g + 8) });
-  const t0 = Date.now(), rows = (await pool.run(__filename, todo, o.procs)).flat(), out = { kind: 'games', id: o.id, a: o.a, b: o.b, ports: o.ports, seed: o.seed, minutes: +((Date.now() - t0) / 60000).toFixed(1), rows };
-  if (o.json) { fs.mkdirSync(path.dirname(path.resolve(o.json)), { recursive: true }); fs.writeFileSync(o.json, JSON.stringify(out)); } console.log(JSON.stringify({ ...sum(rows), minutes: out.minutes })); return out;
+  const todo = [], step = o.step || 8; for (let g = o.range[0]; g < o.range[1]; g += step) todo.push({ a: o.a, b: o.b, ports: o.ports, seed: o.seed, from: g, to: Math.min(o.range[1], g + step) });
+  const t0 = Date.now(), part = []; let last = t0; if (o.json) fs.mkdirSync(path.dirname(path.resolve(o.json)), { recursive: true });
+  const save = rows => { const out = { kind: 'games', id: o.id, a: o.a, b: o.b, ports: o.ports, seed: o.seed, minutes: +((Date.now() - t0) / 60000).toFixed(1), rows }; if (o.json) fs.writeFileSync(o.json, JSON.stringify(out)); return out; };
+  const each = r => { part.push(...r); if (Date.now() - last > 60000) { last = Date.now(); save(part); } };
+  const rows = (await pool.run(__filename, todo, o.procs, { minutes: o.minutes, each })).filter(Boolean).flat(), out = save(rows); if (rows.length) console.log(JSON.stringify({ ...sum(rows), minutes: out.minutes })); return out;
 }
 module.exports = { sum, main };
 if (require.main === module) {

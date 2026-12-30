@@ -1,0 +1,77 @@
+// Played-out look-ahead (docs/own-deep-plan.md): fair, repeatable, leaves the table alone, and picks what wins. Stand-in nets: quick
+// random answers that depend on the whole input, so any difference in what a seat sees would show. FAULT=<name> plants a fault that
+// the test named beside it must catch (node --test tests/own-deep.test.js with FAULT set must fail).
+'use strict';
+const test = require('node:test'), assert = require('node:assert');
+const E = require('../js/engine.js'), AD = require('../js/adapter.js'), N = require('../js/own/own-encode.js'), P = require('../js/own/own-player.js'), D = require('../js/own/own-deep.js'), T = require('../tools/own/teacher.js'), L = require('../tools/own/leak.js'), { mulberry } = require('./arena.js');
+const FAULT = process.env.FAULT || '';
+const newGame = seed => E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: 'cpu', level: 'expert' })), {}, seed);
+// answers from a hash of the input; leans towards building and ending turns, so games end
+const quick = () => ({ run: (x, g, n) => { let h = 7; for (let i = 0; i < x.length; i++) h = Math.imul(h ^ x[i], 16777619) + i | 0; const r = mulberry(h), A = N.idsOf({ n, ...FAKE }), l = Float32Array.from({ length: A.count }, () => r() * 2); for (let a = 0; a < A.road; a++) l[a] += 3; l[A.buy] += 1; for (let a = A.give; a < A.open; a++) l[a] -= 1; return { logits: l, value: r() }; } });
+const FAKE = {}; // idsOf reads the usual board from the engine
+
+function swapHidden(st, p, rng) { // what seat p can't see: the others' hands and cards, the deck, the coming dice
+  const k = JSON.parse(JSON.stringify(st)), o = [0, 1, 2, 3].filter(q => q !== p), pool = o.flatMap(q => k.players[q].res.flatMap((c, r) => Array(c).fill(r))), dev = o.flatMap(q => k.players[q].dev).concat(k.deck);
+  const mix = l => { for (let j = l.length - 1; j > 0; j--) { const z = Math.floor(rng() * (j + 1)); [l[j], l[z]] = [l[z], l[j]]; } }; mix(pool); mix(dev);
+  for (const q of o) { const Q = k.players[q], s = E.sum(Q.res), d = Q.dev.length, f = Q.fresh.length; Q.res = [0, 0, 0, 0, 0]; pool.splice(0, s).forEach(r => { Q.res[r]++; }); Q.dev = dev.splice(0, d); Q.vpCards = Q.dev.filter(c => c === 'V').length; Q.fresh = Q.dev.slice(0, f); }
+  k.deck = dev; for (const e of k.log) if (e.k === 'robber' && e.p !== p && e.from !== p && e.from >= 0) e.r = (e.r + 1 + Math.floor(rng() * 4)) % 5;
+  k.seed = Math.floor(rng() * 1e9); return k;
+}
+const plan = { top: 3, min: 0, sure: 1.1, worlds: 2, rounds: 1, c: 0, z: 0 }, ALL = Object.fromEntries(['town1', 'town2', 'openroad1', 'openroad2', 'offer', 'offer cards', 'build', 'end', 'bank', 'dev', 'before roll', 'answer', 'tile', 'victim', 'discard', 'freeroad', 'partner', 'cancel'].map(k => [k, plan]));
+
+test('no peeking: other hands, cards, deck and dice swapped, the same picks and the same scores; and the table is left alone', () => {
+  const net = quick(), base = P.make(P.brain(net), { quick: true }), seen = {}, rng = mulberry(3); let changed = 0, looked = 0;
+  for (let g = 0; g < 2; g++) {
+    let st = newGame(500 + g); const ctx = [0, 1, 2, 3].map(() => ({ memory: new Map() })), other = [0, 1, 2, 3].map(() => ({ memory: new Map() })), ai = D.make(net, { plans: ALL });
+    for (let i = 0; st.phase !== 'over' && i < 420; i++) {
+      const p = T.actor(st);
+      if (st.phase === 'setup' || st.phase === 'trade' || rng() < 0.12) {
+        const k = swapHidden(st, p, rng); if (st.phase === 'trade' && st.offer.stage === 'ask') { const f = st.offer.from, d = q => (q - f + 4) % 4; k.offer.resp = k.offer.resp.map((r, q) => (d(q) > d(p) ? (r === null ? false : null) : r)); } // who can still pay is hidden too
+        if (JSON.stringify(k.players) !== JSON.stringify(st.players)) changed++;
+        const ask = (s, c) => { const got = [], was = JSON.stringify(s), m = new Map([...c.memory].map(([a, b]) => [a, JSON.parse(JSON.stringify(b))])), a = ai.choose(FAULT === 'peek' ? { ...AD.seatView(s, p), players: s.players } : s, p, mulberry(i), { memory: m, look: x => { got.push([x.kind, x.best, x.C, x.q]); seen[x.kind] = (seen[x.kind] || 0) + 1; } }); if (FAULT === 'touch') E.apply(s, p, a); assert.strictEqual(JSON.stringify(s), was, 'the table was changed by thinking'); return { a, got }; };
+        const x = ask(st, ctx[p]), y = ask(k, other[p]); assert.deepStrictEqual(y, x, 'game ' + g + ' move ' + i + ' ' + st.phase); looked += x.got.length;
+      }
+      st = E.apply(st, p, base.choose(st, p, null, ctx[p])); { const m = ctx[p].memory.get('own:' + p); other[p].memory.set('own:' + p, JSON.parse(JSON.stringify(m))); }
+      for (let q = 0; q < 4; q++) { ai.observe(st, q, ctx[q]); ai.observe(swapHidden(st, q, rng), q, other[q]); }
+    }
+  }
+  assert.ok(changed > 60 && looked > 100, changed + ' ' + looked); for (const k of ['town1', 'town2', 'build', 'offer', 'answer', 'tile', 'end']) assert.ok(seen[k], 'never asked: ' + k);
+});
+
+test('made-up tables: nothing of the real hidden cards, all that is known, and card counts that add up', () => {
+  const net = quick(), base = P.make(P.brain(net), { quick: true }), ai = D.make(net); let st = newGame(77), same = 0, hands = 0, decks = 0, equalDecks = 0; const ctx = [0, 1, 2, 3].map(() => ({ memory: new Map() })), rng = mulberry(9);
+  for (let i = 0; st.phase !== 'over' && i < 700; i++) {
+    const p = T.actor(st);
+    if (i > 40 && i % 9 === 0) {
+      const S = D.start(st, p, ctx[p]); for (let k = 0; k < 4; k++) {
+        const w = FAULT === 'leak' ? JSON.parse(JSON.stringify({ ...st, log: [] })) : JSON.parse(D.world(S, rng)); assert.deepStrictEqual(w.players[p].res, st.players[p].res); assert.strictEqual(w.deck.length, st.deck.length); assert.deepStrictEqual(w.log, []);
+        for (let r = 0; r < 5; r++) assert.strictEqual(w.bank[r] + w.players.reduce((a, Q) => a + Q.res[r], 0), 19);
+        for (let q = 0; q < 4; q++) { assert.strictEqual(E.sum(w.players[q].res), E.sum(st.players[q].res)); assert.strictEqual(w.players[q].dev.length, st.players[q].dev.length); if (q !== p) assert.ok(E.vp(w, q) < 10 || E.vp(st, q) >= 10); }
+        assert.deepStrictEqual([...w.deck, ...w.players.flatMap(Q => Q.dev)].sort(), [...st.deck, ...st.players.flatMap(Q => Q.dev)].sort()); // the public count of cards left
+        assert.notStrictEqual(w.seed, st.seed); if (st.deck.length > 8) { decks++; if (w.deck.join() === st.deck.join()) equalDecks++; } const big = [0, 1, 2, 3].filter(q => q !== p && E.sum(st.players[q].res) > 4); hands += big.length; for (const q of big) if (w.players[q].res.join() === st.players[q].res.join()) same++;
+      }
+    }
+    st = E.apply(st, p, base.choose(st, p, null, ctx[p])); for (let q = 0; q < 4; q++) ai.observe(st, q, ctx[q]);
+  }
+  assert.ok(decks > 50 && equalDecks < decks * 0.05, `decks equal ${equalDecks} of ${decks}`); assert.ok(hands > 30 && same < hands, `hands equal ${same} of ${hands}`);
+});
+
+test('a question with one answer left out, and a whole table read without the seat copy: the same games', () => {
+  const net = quick(), a = P.make(P.brain(net)), b = P.make(P.brain(net), { quick: true, whole: FAULT !== 'whole' || undefined });
+  for (let g = 0; g < 3; g++) { let st = newGame(900 + g); const ca = [0, 1, 2, 3].map(() => ({ memory: new Map() })), cb = [0, 1, 2, 3].map(() => ({ memory: new Map() }));
+    for (let i = 0; st.phase !== 'over' && i < 900; i++) { const p = T.actor(st), x = a.choose(st, p, null, ca[p]), k = JSON.parse(JSON.stringify(st)); k.log = []; if (FAULT === 'whole') k.players[p].res = k.players[p].res.slice().reverse(); const y = b.choose(k, p, null, cb[p]); assert.deepStrictEqual(y, x, g + ' ' + i); st = E.apply(st, p, x); for (let q = 0; q < 4; q++) { a.observe(st, q, ca[q]); b.observe(st, q, cb[q]); } } }
+});
+
+test('it finds a better answer than the net: a net that ends its turn instead of building', () => {
+  // in this net's games whoever builds wins; its value counts its points, its answers never build unless they must
+  const net = { run: (x, g, n) => { const A = N.idsOf({ n }), l = new Float32Array(A.count), at = N.SCHEMA.table.findIndex(f => f[0] === 'vp'); l[A.end] = 2; l[A.city] = 0; for (let a = 0; a < A.road; a++) l[a] = 1.5; for (let a = A.give; a <= A.open; a++) l[a] = -5; l[A.no] = 3; return { logits: l, value: x[at] / 15 }; } };
+  const S = { plans: { end: { top: 6, min: 0, sure: 1.1, worlds: 4, rounds: 1, c: FAULT === 'worse' ? -50 : 0, z: 0 } } }, ai = D.make(net, S), base = P.make(P.brain(net), { quick: true }); let st = newGame(41), built = 0, could = 0; const ctx = [0, 1, 2, 3].map(() => ({ memory: new Map() }));
+  for (let i = 0; st.phase !== 'over' && i < 600; i++) { const p = T.actor(st), can = st.phase === 'main' && (E.canPay(st.players[p].res, E.COST.city) || (E.canPay(st.players[p].res, E.COST.settle) && E.legalSettles(st, p).length)); const a = ai.choose(st, p, mulberry(i), ctx[p]); if (can) { could++; if (a.t === 'city' || a.t === 'settle') built++; } st = E.apply(st, p, can && a.t === 'end' ? a : base.choose(st, p, null, { memory: new Map(ctx[p].memory) })); for (let q = 0; q < 4; q++) ai.observe(st, q, ctx[q]); }
+  assert.ok(could > 3 && built >= could * 0.9, `built ${built} of ${could}`);
+});
+
+test('the leak report: noise gives no loss, a real mistake gives its size', () => {
+  const rng = mulberry(5), make = gap => Array.from({ length: 300 }, (_, g) => ({ g, turns: 60, count: { end: 40 }, decs: [{ s: 'end', kind: 'end', a: [1, 2, 3], p: [0.5, 0.3, 0.2], cls: ['end', 'buy', 'road'], n: 128, ms: 1, calls: 1, win: [0, gap, 0].map(d => Uint8Array.from({ length: 128 }, () => (rng() < 0.25 + d ? 1 : 0))), val: [0, gap, 0].map(d => L.MARKS.map(() => Uint8Array.from({ length: 128 }, () => Math.round(200 * Math.min(1, Math.max(0, 0.25 + d + (rng() - 0.5) * 0.3)))))) }] }));
+  const none = L.table(make(0), 1, 0, 0, 0)[0], real = L.table(make(FAULT === 'report' ? 0 : 0.1), 1, 0, 0, 0)[0];
+  assert.ok(Math.abs(none.loss) < 1, 'noise: ' + none.loss); assert.ok(Math.abs(real.loss - 10) < 1.2 && real.lo > 7, 'mistake: ' + real.loss); assert.ok(Math.abs(real.game - 100) < 12);
+});

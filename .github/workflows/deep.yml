@@ -1,0 +1,87 @@
+# Leak finder and played-out look-ahead for our own network (docs/own-deep-plan.md). Push a branch deep-run/<name> whose
+# .github/deep-run.json says what to do (tools/own/deep-part.js). Only our own code and weights. No secrets; the read-only token is
+# only used to fetch this repo's own network. Every job stops handing out work by itself and keeps what it has.
+name: deep
+run-name: ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ['deep-run/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      net: ${{ steps.plan.outputs.net }}
+      from: ${{ steps.plan.outputs.from }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: plan
+        run: node tools/own/deep-part.js --plan
+      - name: Our tests
+        run: node --test tests/own.test.js tests/own-deep.test.js
+
+  part:
+    needs: setup
+    name: ${{ matrix.part.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.setup.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: The network
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ needs.setup.outputs.from }} -R "$GITHUB_REPOSITORY" -n ${{ needs.setup.outputs.net }} -D net
+      - name: The C++ version, and does it give the same numbers
+        run: |
+          bash tools/own/native/build.sh
+          node tools/own/native/native.js --check net/net.bin --positions 2000
+      - name: Run
+        env:
+          PART: ${{ toJSON(matrix.part) }}
+          OWN_NATIVE: '1'
+        run: node tools/own/deep-part.js
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: part-${{ matrix.part.id }}
+          path: out/
+          retention-days: 90
+
+  merge:
+    needs: part
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+      - run: node --max-old-space-size=12000 tools/own/deep-part.js --merge parts

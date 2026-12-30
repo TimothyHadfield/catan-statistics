@@ -2,6 +2,7 @@
 // the runner by tools/gs-web/convert.py, never in the repo).
 //   player('gs')           Good Settler through js/own/own-player.js, so it is asked the same questions as our net (its js/gs port, 8-bit)
 //   player('gs-wiped')     the same with an empty memory at every question
+//   player('own@NAME:FILE') our network with the settings NAME of the JSON file $OWN_PLAYERS: { NAME: { limits, plans } } (js/own/own-deep.js)
 //   player('own:FILE')     our network from a weights file          player('v42'), player('hard'), player('js/x.js:level:knobs')
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -35,13 +36,19 @@ function teacher(net, wiped) {
   } };
 }
 let gsNet = null; const gs = () => gsNet || (gsNet = GNet.load(bytes(path.join(process.env.GSWEB_DIR || '', 'gs-int8.bin'))));
-const own = f => Net.load(bytes(f));
+// $OWN_NATIVE = 1: the C++ version, if it was built (tools/own/native, runners only)
+const nets = {}, own = f => nets[f] || (nets[f] = process.env.OWN_NATIVE ? require('./native/native.js').load(bytes(f)) : Net.load(bytes(f)));
+function deep(name) { // own@NAME:FILE
+  const [, k, f] = name.match(/^own@([\w-]+):(.*)$/), o = JSON.parse(fs.readFileSync(process.env.OWN_PLAYERS, 'utf8'))[k]; if (!o) throw new Error('no settings ' + k);
+  return { ...(o.plans ? require('../../js/own/own-deep.js').make(own(f), o) : Player.make(Player.brain(own(f)), { quick: true, limits: o.limits })), level: 'expert' };
+}
 
 const made = {};
 function player(name) {
   if (made[name]) return made[name];
   let p;
   if (name === 'gs' || name === 'gs-wiped') p = { ...Player.make(teacher(gs(), name === 'gs-wiped')), level: 'expert' };
+  else if (name.startsWith('own@')) p = deep(name);
   else if (name.startsWith('own:')) p = { ...Player.make(Player.brain(own(name.slice(4)))), level: 'expert' };
   else { const s = spec(name === 'v42' ? 'js/expert.js:expert:b180' : name === 'hard' ? 'js/ai.js:hard' : name); p = { choose: s.ai.choose, observe: s.ai.observe, level: s.level }; }
   return (made[name] = p);
