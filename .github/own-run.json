@@ -1,12 +1,40 @@
 {
-  "name": "wide-teacher2",
-  "netFrom": 52555582770,
-  "work": [
-    { "id": "none-gs-v42", "kind": "games", "trade": "none", "a": "gs", "b": "v42", "ports": "ours", "seed": 3004, "games": 2000 },
-    { "id": "none-v42-gs", "kind": "games", "trade": "none", "a": "v42", "b": "gs", "ports": "ours", "seed": 3004, "games": 2000 },
-    { "id": "none-raw-v42", "kind": "games", "trade": "none", "a": "own-raw", "b": "v42", "ports": "ours", "seed": 3004, "games": 2000 },
-    { "id": "open-gs-v42", "kind": "games", "trade": "open", "a": "gs", "b": "v42", "ports": "ours", "seed": 3005, "games": 2000 },
-    { "id": "open-gsfree-v42", "kind": "games", "trade": "open", "a": "gs/free", "b": "v42", "ports": "ours", "seed": 3005, "games": 2000 },
-    { "id": "open-raw-v42", "kind": "games", "trade": "open", "a": "own-raw", "b": "v42", "ports": "ours", "seed": 3005, "games": 2000 }
-  ]
+ "name": "aids-wins",
+ "netFrom": 52555582770,
+ "work": [
+  {
+   "id": "wins-own",
+   "kind": "wins",
+   "a": "own",
+   "b": "own",
+   "seed": 4000,
+   "games": 4000
+  },
+  {
+   "id": "wins-gs",
+   "kind": "wins",
+   "a": "own",
+   "b": "gs",
+   "seed": 4001,
+   "games": 3000
+  },
+  {
+   "id": "sure-own",
+   "kind": "games",
+   "a": "own-sure",
+   "b": "own",
+   "ports": "ours",
+   "seed": 4002,
+   "games": 8000
+  },
+  {
+   "id": "cheat-own",
+   "kind": "games",
+   "a": "cheat-own",
+   "b": "own",
+   "ports": "ours",
+   "seed": 4002,
+   "games": 8000
+  }
+ ]
 }
