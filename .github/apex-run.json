@@ -1,1 +1,4 @@
-{ "name": "probe", "parts": [{ "id": "probe", "kind": "probe" }] }
+{ "name": "tiny1", "parts": [
+  { "id": "twin-own-3apex", "kind": "twin", "a": "own", "b": "apex", "net": 52465675176, "ports": "theirs", "seed": 2029, "games": 40, "rec": 40 },
+  { "id": "twin-apex-3v42", "kind": "twin", "a": "apex", "b": "v42", "ports": "theirs", "seed": 2028, "games": 40, "rec": 40 }
+] }
