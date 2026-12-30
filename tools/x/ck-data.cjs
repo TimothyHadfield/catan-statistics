@@ -13,8 +13,9 @@ let who = []; E.X.ai(KIT.key, { choose: (next, st, p, rng) => (who[p] ? OLD : NE
 const F = new Float64Array(NF), t0 = Date.now(), out = fs.openSync(arg('out'), 'w'); let rows = 0, wins = [0, 0], seats = [0, 0], turns = 0;
 // --gift 0.05: now and then somebody gets or loses something by pure luck (cards, a road, a knight, a level, a wall, a point), so
 // the net learns what a thing is worth by itself, not only that good players have it
-const gift = +arg('gift', 0);
-for (let i = from; i < to; i++) {
+const gift = +arg('gift', 0), bad = [];
+for (let i = from; i < to; i++) try { play(i); } catch (e) { bad.push({ i, why: e.message }); console.log('BAD GAME', i, e.stack); } // one broken game is left out, counted and reported; many = the job fails (below)
+function play(i) {
   const rng = mulberry((seed * 100003 + i) * 7919), n = +arg('n', 0) || KIT.tables[i % 12];
   who = Array.from({ length: n }, () => rng() < mix); if (who.every(Boolean) && mix < 1) who[Math.floor(rng() * n)] = false;
   const first = Math.floor(rng() * n), G = KIT.deal(rng, i, n);
@@ -30,10 +31,12 @@ for (let i = from; i < to; i++) {
     }
     st = E.apply(st, p, m || CG.game.bot({ state: st }, p, rng));
   }
-  if (st.phase !== 'over') continue; // won by luck alone: nothing to learn
+  if (st.phase !== 'over') return; // won by luck alone: nothing to learn
   for (const r of R) { r[1] = r[1] === st.winner ? 1 : 0; r[2] = (st.turns - r[2]) / n; } rows += R.length; turns += st.turns;
   who.forEach((o, p) => { seats[o ? 1 : 0]++; if (p === st.winner) wins[o ? 1 : 0]++; });
   if (R.length) fs.writeSync(out, Buffer.concat(R.map(r => Buffer.from(r.buffer))));
 }
 fs.closeSync(out);
-console.log(JSON.stringify({ games: to - from, rows, turns: turns / (to - from), newWins: wins[0] / (seats[0] || 1), oldWins: wins[1] / (seats[1] || 1), s: (Date.now() - t0) / 1000, refused: CG.refused.n, last: CG.refused.last }));
+fs.writeFileSync(arg('out') + '.json', JSON.stringify({ games: to - from, rows, refused: CG.refused.n, bad }));
+if (bad.length) { console.log(`::warning::${bad.length} of ${to - from} games broke: ${bad[0].i} ${bad[0].why}`); if (bad.length > Math.max(3, 0.02 * (to - from))) process.exitCode = 1; }
+console.log(JSON.stringify({ games: to - from, bad: bad.length, rows, turns: turns / (to - from), newWins: wins[0] / (seats[0] || 1), oldWins: wins[1] / (seats[1] || 1), s: (Date.now() - t0) / 1000, refused: CG.refused.n, last: CG.refused.last }));

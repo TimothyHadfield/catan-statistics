@@ -32,7 +32,8 @@ async function main() {
   }
   if (cmd === 'arena') { const [i, j] = a1.split('-').map(Number), x = C.arena[i], k = (x.jobs || 1) * CPUS, n = +(words(x.args)[words(x.args).indexOf('--n') + 1]) || 4, per = Math.ceil(x.games / k / n) * n; await Promise.all(Array.from({ length: CPUS }, (_, c) => { const s = j * CPUS + c; return go('tools/x/ck-arena.cjs', ['--range', String(s * per), String((s + 1) * per), '--out', `out/${x.name}~${s}.json`, ...X, ...words(x.args)]); })); return; }
   if (cmd === 'report') {
-    fs.mkdirSync('res', { recursive: true }); let t = ''; const F = fs.readdirSync('res').filter(f => f.includes('~'));
+    fs.mkdirSync('res', { recursive: true }); let t = ''; const F = fs.readdirSync('res').filter(f => f.includes('~')), D = fs.readdirSync('res').filter(f => f.endsWith('.bin.json')).map(f => JSON.parse(fs.readFileSync('res/' + f, 'utf8')));
+    if (D.length) { const n = k => D.reduce((a, x) => a + x[k], 0), bad = [].concat(...D.map(x => x.bad)); t += `== games to learn from: ${n('games')} (${D.length} parts), ${n('rows')} positions, refused ${n('refused')}, broken and left out ${bad.length}${bad.length ? ': ' + bad.slice(0, 5).map(b => b.i + ' ' + b.why).join('; ') : ''}\n\n`; }
     for (const x of C.arena || []) { const L = F.filter(f => f.startsWith(x.name + '~')).map(f => 'res/' + f); if (L.length) t += `== ${x.name}: ${words(x.args).join(' ')}\n` + execFileSync(process.execPath, ['tools/x/ck-arena.cjs', '--merge', ...L], { encoding: 'utf8' }) + '\n'; }
     fs.writeFileSync('res/report.txt', t); fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + t + '\n```\n'); console.log(t);
   }
