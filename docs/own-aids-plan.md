@@ -120,6 +120,9 @@ Long training, the site, asking for exact joint hands (decided by test 2), aids 
 - Both pairs are also reported apart: two trainings are the real weak spot. No leave-one-out nets.
 - 12-30: first start (`aids-arena`, run 52782137409) stopped before any game: the twins were made with the code before own-wide's wild tables, and today's code refuses that
   in-between input. Started again as `aids-arena2` from the very code they were trained with (7eb8f49 plus the lines that fetch and add up). Same seeds, unused; rule unchanged.
+- 12-30, **RESULT** (`aids-arena2`, run 52823488463): **pooled 25.19% (24.72 to 25.67), 32,000 games** (by board ±0.41). Pair 1 25.35% (24.68 to 26.03), pair 2 25.04%
+  (24.37 to 25.71), 16,000 each. **In between, by either interval: the inputs stay in the code, no more tests, and the next training decides nothing on them.**
+  If they help at all in play, it is by under 0.7 points. No game hit the turn limit.
 - 12-30, **time of the sure-win search** (busy laptop, 4,746 positions, half with hands made big): half under 0.1 ms, 95% under 7 ms, but 9 s once. The player now stops
   after 2,000 steps (at most 0.6 s there), which finds 86 of 88 wins of played positions. The games above ran without that stop.
 - **For own-wide:** new games made with `data.js` from this branch carry the numbers (`.z`: next, win, dev), and `train.py --aids next,win,dev` learns from standard, other
