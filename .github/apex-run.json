@@ -1,4 +1,7 @@
-{ "name": "main-ab", "parts": [
-  { "id": "a-own-3apex", "kind": "games", "jobs": 2, "a": "own", "b": "apex", "net": 52465675176, "ports": "theirs", "seed": 2020, "games": 2000 },
-  { "id": "b-apex-3own", "kind": "games", "jobs": 2, "a": "apex", "b": "own", "net": 52465675176, "ports": "theirs", "seed": 2021, "games": 2000 }
+{ "name": "main-cd", "parts": [
+  { "id": "c-apex-3v42", "kind": "games", "jobs": 2, "a": "apex", "b": "v42", "ports": "theirs", "seed": 2022, "games": 2000 },
+  { "id": "ref-own-3v42", "kind": "games", "a": "own", "b": "v42", "net": 52465675176, "ports": "theirs", "seed": 2022, "games": 2000 },
+  { "id": "d-gs-3apex", "kind": "games", "jobs": 2, "a": "gs", "b": "apex", "ports": "theirs", "seed": 2023, "games": 2000 },
+  { "id": "a-notrade-own-3apex", "kind": "games", "a": "own", "b": "apex", "net": 52465675176, "ports": "theirs", "trades": "off", "seed": 2020, "games": 1000 },
+  { "id": "b-notrade-apex-3own", "kind": "games", "a": "apex", "b": "own", "net": 52465675176, "ports": "theirs", "trades": "off", "seed": 2021, "games": 1000 }
 ] }
