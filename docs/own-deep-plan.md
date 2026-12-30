@@ -59,3 +59,6 @@ Training, the site, GS in any part.
 
 ## PROGRESS
 - 12-30: plan written.
+- 12-30: code built (`js/own/own-deep.js`, `tools/own/leak.js`, `deep-part.js`, `native/`, workflow `deep.yml` on branches `deep-run/**`). `tests/own-deep.test.js` 5 of 5 on the laptop, and each of the six planted faults (`FAULT=peek|touch|leak|whole|worse|report`) fails a test.
+- 12-30: `deep-run/smoke1` waits in the keep-busy queue (3 jobs, seeds 5020-5022): does the C++ version build and agree, how fast is a runner. NOT known until it has run.
+- Next, sized by smoke1: `leak1` (seed 5000, 8 jobs) and `offers1` (seed 5001, 3 jobs; 3 offers a turn, no "someone near winning" limit, both). Then practice games (seeds 5023-5049) for the kinds of decision that leak, then the bars (5050-5099).
