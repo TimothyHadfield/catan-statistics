@@ -1,12 +1,12 @@
 // Glue for .github/workflows/deep.yml (docs/own-deep-plan.md). .github/deep-run.json = { name, netFrom: run id, net: artifact name,
 //   players: { NAME: { limits: [3, 8], plans: { town1: {...} } } }, parts: [ part, ... ] }
 //   part = { id, kind: 'leak', seed, games, jobs, minutes, worlds, scale } or { id, kind: 'games', a: 'own@NAME', b: 'own@plain', seed, games, jobs, minutes, step }
-//   node tools/own/deep-part.js --plan | (nothing: does the part in $PART) | --merge parts
+//   node tools/own/deep-part.js --plan | (nothing: does the part in $PART) | --merge parts [parts of another run ...]
 'use strict';
 const fs = require('fs'), path = require('path'); const CORES = require('os').cpus().length, CFG = '.github/deep-run.json';
 const say = s => { console.log(s); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + '\n'); };
 function split(parts) {
-  return parts.flatMap(p => { const J = p.jobs || 1, per = Math.ceil(p.games / 4 / J) * 4; return Array.from({ length: J }, (_, j) => ({ ...p, id: J > 1 ? `${p.id}-${j}` : p.id, of: p.id, range: [Math.min(p.games, j * per), Math.min(p.games, (j + 1) * per)] })).filter(q => q.range[1] > q.range[0]); });
+  return parts.flatMap(p => { const J = p.jobs || 1, per = Math.ceil(p.games / 4 / J) * 4; return Array.from({ length: J }, (_, j) => ({ ...p, id: J > 1 ? `${p.id}-${j}` : p.id, of: p.id, range: [Math.min(p.games, j * per), Math.min(p.games, (j + 1) * per)] })).filter(q => q.range[1] > q.range[0]).map(q => ({ ...q, range: q.range.map(x => x + (p.from || 0)) })); }); // from = first game: one map or test in several runs
 }
 function plan() {
   const c = JSON.parse(fs.readFileSync(CFG, 'utf8')), l = split(c.parts); if (l.length > 16) throw new Error('at most 16 jobs');
@@ -20,10 +20,10 @@ async function part() {
   if (p.kind === 'games') return require('./games.js').main({ ...p, id: p.of, a: name(p.a), b: name(p.b), ports: 'ours', procs: CORES, json: `out/part-${p.id}.json` });
   throw new Error('kind ' + p.kind);
 }
-function merge(dir) {
-  const L = require('./leak.js'), G = require('./games.js'), by = {}, leaks = []; for (const d of fs.readdirSync(dir)) for (const f of fs.readdirSync(path.join(dir, d))) { const q = path.join(dir, d, f); if (f.endsWith('.jsonl')) leaks.push(q); else { const x = JSON.parse(fs.readFileSync(q, 'utf8')); (by[x.id] = by[x.id] || []).push(x); } }
-  if (leaks.length) say(L.report(L.read(dir)));
+function merge(dirs) { // the parts of one run, or of several runs of the same map or test
+  const L = require('./leak.js'), G = require('./games.js'), by = {}, leaks = []; for (const dir of dirs) for (const d of fs.readdirSync(dir)) for (const f of fs.readdirSync(path.join(dir, d))) { const q = path.join(dir, d, f); if (f.endsWith('.jsonl')) leaks.push(q); else { const x = JSON.parse(fs.readFileSync(q, 'utf8')); (by[x.id] = by[x.id] || []).push(x); } }
+  if (leaks.length) say(L.report(L.read(leaks), fs.existsSync(CFG) ? JSON.parse(fs.readFileSync(CFG, 'utf8')).practice : null));
   const short = x => x.replace(/:.*/, '');
   for (const id of Object.keys(by).sort()) { const l = by[id], rows = l.flatMap(y => y.rows), x = l[0]; if (new Set(rows.map(y => y[0])).size !== rows.length) throw new Error('games twice'); const r = G.sum(rows); say(`**${id}: one ${short(x.a)} against three ${short(x.b)}, seed ${x.seed}: ${r.winRate}% (${r.low} to ${r.high}; by board ${(r.winRate - r.marginByBoard).toFixed(2)} to ${(r.winRate + r.marginByBoard).toFixed(2)}), ${r.games} games**\n\n\`${JSON.stringify(r)}\`\n`); }
 }
-if (process.argv[2] === '--plan') plan(); else if (process.argv[2] === '--merge') merge(process.argv[3]); else part().catch(e => { console.error(e); process.exit(1); });
+if (process.argv[2] === '--plan') plan(); else if (process.argv[2] === '--merge') merge(process.argv.slice(3)); else part().catch(e => { console.error(e); process.exit(1); });

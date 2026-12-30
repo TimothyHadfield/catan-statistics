@@ -96,6 +96,21 @@
     return l[0];
   }
 
+  // the choice itself: p = the network's shares of the answers (its own pick first), get(i, k) = how answer i did in world k.
+  // tools/own/leak.js scores settings with this same function.
+  function rank(p, plan, get) {
+    const n = plan.worlds, q = p.map(() => []), stages = plan.halve ? [n >> 2, n >> 1, n] : [n]; let alive = p.map((_, i) => i);
+    const mean = (i, m) => { let s = 0; for (let k = 0; k < m; k++) s += q[i][k]; return s / m + plan.c * Math.log(p[i]); };
+    for (const m of stages) {
+      for (let k = q[0].length; k < m; k++) for (const i of alive) q[i].push(get(i, k));
+      alive.sort((i, j) => mean(j, m) - mean(i, m)); if (m === n) break;
+      const keep = new Set(alive.slice(0, Math.max(2, Math.ceil(alive.length / 2)))); keep.add(0); alive = alive.filter(i => keep.has(i)); // the network's own answer always stays for the comparison
+    }
+    let b = alive[0];
+    if (b !== 0 && plan.z) { let m = 0, s = 0; for (let k = 0; k < n; k++) m += q[b][k] - q[0][k]; m /= n; for (let k = 0; k < n; k++) s += (q[b][k] - q[0][k] - m) ** 2; if (mean(b, n) - mean(0, n) < plan.z * Math.sqrt(s / Math.max(1, n - 1) / n)) b = 0; }
+    return { best: b, q };
+  }
+
   function make(net, options) {
     const o = Object.assign({ plans: {}, limits: null }, options), counter = { calls: 0 };
     const counted = { run(x, g, n) { counter.calls++; return net.run(x, g, n); } }, mind = P.brain(counted), base = P.make(mind, { quick: true, limits: o.limits }), inner = P.make(mind, { quick: true, whole: true });
@@ -105,38 +120,31 @@
     // answers everything. marks = [1, 2, 4]: my win output at the start of my 1st, 2nd, 4th next turn; end = go on to the end of the
     // game. Returns { v: a number per mark, win: 1, 0 or -1 (not played to the end) }; after the end of the game a mark holds the result.
     function playout(w, S, forced, marks, end) {
-      const s = JSON.parse(w), me = S.me, notes = JSON.parse(S.notes), ctx = notes.map((m, q) => ({ memory: new Map([['own:' + q, m]]) })), v = [], turn0 = s.turns, last = marks.length ? marks[marks.length - 1] : 0; let at = 0, mine = 0, seen = -1;
+      const s = JSON.parse(w), me = S.me, notes = JSON.parse(S.notes), ctx = notes.map((m, q) => ({ memory: new Map([['own:' + q, m]]) })), v = [], at_ = [], c0 = counter.calls, turn0 = s.turns, last = marks.length ? marks[marks.length - 1] : 0; let at = 0, mine = 0, seen = -1;
       ctx[me].trace = t => { if (at >= forced.length) return undefined; const a = forced[at++]; if (!t.ok.includes(a)) throw new Error('forced answer not allowed: ' + a); return a; };
       for (let i = 0; s.phase !== 'over'; i++) {
         if (i > 20000) throw new Error('stuck');
         if (s.phase === 'roll' && s.turn === me && s.turns > turn0 && s.turns !== seen || s.phase === 'roll' && S.vw.phase === 'setup' && s.turn === me && s.turns !== seen) {
-          seen = s.turns; mine++; if (marks.includes(mine)) v.push(mind.ask(s, me, { draft: EMPTY }, notes[me]).value); if (!end && mine >= last) return { v, win: -1 };
+          seen = s.turns; mine++; if (marks.includes(mine)) { v.push(mind.ask(s, me, { draft: EMPTY }, notes[me]).value); at_.push(counter.calls - c0); } if (!end && mine >= last) return { v, win: -1, at: at_ };
         }
         const p = actor(s), a = inner.choose(s, p, null, ctx[p]); if (p === me) ctx[me].trace = null;
         try { E.apply(s, p, a); } catch (e) { if (a.t !== 'deal') throw e; stats.broken++; E.apply(s, p, { t: 'cancel' }); } // a made-up hand that can't keep a promise: no deal
         for (let q = 0; q < s.n; q++) N.follow(s, q, notes[q]); s.log = [];
       }
-      const win = s.winner === me ? 1 : 0; while (v.length < marks.length) v.push(win); return { v, win };
+      const win = s.winner === me ? 1 : 0; while (v.length < marks.length) { v.push(win); at_.push(counter.calls - c0); } return { v, win, at: at_ }; // at = questions used up to each mark
     }
 
-    // the best of the candidates C for question t; picks = my answers given so far in this choice
+    // the best of the candidates C; picks = my answers given so far in this choice
     function look(S, picks, C, plan, rng) {
-      const W = [], q = C.map(() => []), stages = plan.halve ? [plan.worlds >> 2, plan.worlds >> 1, plan.worlds] : [plan.worlds]; let alive = C.map((_, i) => i);
-      const mean = (i, n) => { let m = 0; for (let k = 0; k < n; k++) m += q[i][k]; return m / n + plan.c * Math.log(C[i].p); };
-      for (const n of stages) {
-        for (let k = q[alive[0]].length; k < n; k++) { if (!W[k]) W[k] = world(S, rng); for (const i of alive) { const r = playout(W[k], S, picks.concat([C[i].a]), plan.rounds ? [plan.rounds] : [], !plan.rounds); q[i].push(plan.rounds ? r.v[0] : r.win); } }
-        const sorted = alive.slice().sort((i, j) => mean(j, n) - mean(i, n)); if (n === plan.worlds) { alive = sorted; break; }
-        const keep = new Set(sorted.slice(0, Math.max(2, Math.ceil(alive.length / 2)))); keep.add(0); alive = alive.filter(i => keep.has(i)); // the network's own answer always stays for the comparison
-      }
-      const n = plan.worlds; let b = alive[0];
-      if (b !== 0 && plan.z) { let m = 0, s = 0; for (let k = 0; k < n; k++) m += q[b][k] - q[0][k]; m /= n; for (let k = 0; k < n; k++) s += (q[b][k] - q[0][k] - m) ** 2; if (mean(b, n) - mean(0, n) < plan.z * Math.sqrt(s / Math.max(1, n - 1) / n)) b = 0; }
-      return { best: b, q };
+      const W = [];
+      return rank(C.map(c => c.p), plan, (i, k) => { if (!W[k]) W[k] = world(S, rng); const r = playout(W[k], S, picks.concat([C[i].a]), plan.rounds ? [plan.rounds] : [], !plan.rounds); return plan.rounds ? r.v[0] : r.win; });
     }
 
     function choose(st, me, rng, ctx) {
       ctx = ctx || {}; if (o.limits) P.notesOf(ctx, me, st.n).limits = o.limits; const S = start(st, me, ctx), picks = [], before = counter.calls; stats.choices++;
       const trace = t => {
-        stats.questions++; const kind = kindOf(t), plan = o.plans[kind]; let pick = t.pick;
+        stats.questions++; const kind = kindOf(t), plan = o.plans[kind] || o.plans.all; // all = every kind not named
+        let pick = t.pick;
         if (plan) {
           const f = Object.assign({}, PLAN, plan), C = candidates(t, f.top, f.min);
           if (C.length > 1 && C[0].p < f.sure) {
@@ -153,6 +161,6 @@
     const observe = (st, me, ctx) => { follow(st, me, ctx); };
     return { choose, observe, playout, look, stats, counter, options: o };
   }
-  const api = { make, kindOf, classOf, candidates, shares, start, world, actor, follow, PLAN };
+  const api = { make, kindOf, classOf, candidates, shares, start, world, actor, follow, rank, PLAN };
   if (node) module.exports = api; else root.CatanOwnDeep = api;
 })(typeof window !== 'undefined' ? window : globalThis);

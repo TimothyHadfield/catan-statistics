@@ -70,8 +70,12 @@ test('it finds a better answer than the net: a net that ends its turn instead of
   assert.ok(could > 3 && built >= could * 0.9, `built ${built} of ${could}`);
 });
 
-test('the leak report: noise gives no loss, a real mistake gives its size', () => {
-  const rng = mulberry(5), make = gap => Array.from({ length: 300 }, (_, g) => ({ g, turns: 60, count: { end: 40 }, decs: [{ s: 'end', kind: 'end', a: [1, 2, 3], p: [0.5, 0.3, 0.2], cls: ['end', 'buy', 'road'], n: 128, ms: 1, calls: 1, win: [0, gap, 0].map(d => Uint8Array.from({ length: 128 }, () => (rng() < 0.25 + d ? 1 : 0))), val: [0, gap, 0].map(d => L.MARKS.map(() => Uint8Array.from({ length: 128 }, () => Math.round(200 * Math.min(1, Math.max(0, 0.25 + d + (rng() - 0.5) * 0.3)))))) }] }));
-  const none = L.table(make(0), 1, 0, 0, 0)[0], real = L.table(make(FAULT === 'report' ? 0 : 0.1), 1, 0, 0, 0)[0];
-  assert.ok(Math.abs(none.loss) < 1, 'noise: ' + none.loss); assert.ok(Math.abs(real.loss - 10) < 1.2 && real.lo > 7, 'mistake: ' + real.loss); assert.ok(Math.abs(real.game - 100) < 12);
+test('the leak report: noise gives no loss, a real mistake gives its size, by the win output and by real wins', () => {
+  const rng = mulberry(5), make = gap => Array.from({ length: 300 }, (_, g) => ({ g, turns: 60, count: { end: 40 }, decs: [{ s: 'end', kind: 'end', a: [1, 2, 3], p: [0.5, 0.3, 0.2], cls: ['end', 'buy', 'road'], n: 128, ms: 1, calls: 1, upTo: [1, 2, 3, 4, 6], win: [0, gap, 0].map(d => Uint8Array.from({ length: 128 }, () => (rng() < 0.25 + d ? 1 : 0))), val: [0, gap, 0].map(d => L.MARKS.map(() => Uint8Array.from({ length: 128 }, () => Math.round(200 * Math.min(1, Math.max(0, 0.25 + d + (rng() - 0.5) * 0.3)))))) }] }));
+  for (const by of [3, -1]) { const none = L.table(make(0), 1, by)[0], real = L.table(make(FAULT === 'report' ? 0 : 0.1), 1, by)[0], w = by < 0 ? 1 : 0.3;
+    assert.ok(Math.abs(none.loss) < 1, 'noise: ' + none.loss); assert.ok(real.hi - real.lo < 3 * w, 'interval ' + real.lo + ' to ' + real.hi); assert.ok(Math.abs(real.loss - 10) < 1.2 && real.lo > 7, 'mistake: ' + real.loss); assert.ok(Math.abs(real.game - 100) < 12); }
+  // moves drawn 50/30/20% with 0, 10 and 0 points: their spread is 10 x root(0.3 x 0.7) = 4.58 points; noise alone: 0
+  const s0 = L.spread(make(0))[0], s1 = L.spread(make(FAULT === 'report' ? 0 : 0.1))[0]; assert.ok(Math.abs(s0.sq) < 0.1, 'spread of noise ' + s0.sq); assert.ok(Math.abs(s1.rms - 4.58) < 0.4, 'spread ' + s1.rms);
+  // the settings of the look-ahead, scored on worlds they didn't use
+  const f = { all: { top: 4, min: 0.02, sure: 0.9, worlds: 16, rounds: 2 } }, t0 = L.settings(make(0), { a: f })[0], t1 = L.settings(make(FAULT === 'report' ? 0 : 0.1), { a: f })[0]; assert.ok(Math.abs(t0.sum) < 5 && t0.lo < 0 && t0.hi > 0, 'settings, noise ' + t0.sum); assert.ok(t1.sum > 80 && t1.sum < 105, 'settings ' + t1.sum);
 });

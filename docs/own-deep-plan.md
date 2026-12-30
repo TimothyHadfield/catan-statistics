@@ -57,6 +57,41 @@ Own workflow `deep.yml`, branches `deep-run/<name>`, config `.github/deep-run.js
 ## Not planned
 Training, the site, GS in any part.
 
+## NEW ORDER (12-30, after the process-auditor; written before any game of it; where it differs from A and B above, this counts)
+Why: the learning-to-win pilot does not start before look-ahead is tested. HexN, 2 players (outside result): self-play from a copied network +0.04
+(-0.74 to +0.82), search at play time +6.3 points (5.2 to 7.5) with 6 moves, 64 worlds, 8 turns.
+
+**1. Look-ahead test, teacher setting (no phone limit), 1 with against 3 without (even 25%).** It doesn't wait for the leak map.
+- **Where it looks:** every kind of question with a real choice: openings (towns and roads), a normal turn (build, dev cards, bank, offers and their
+  cards, end turn, before the roll), answers to offers, robber tile and victim, discards, free roads. Why all: HexN searched every move, no kind is
+  known to be useless, and leaving kinds out after a look at practice results would be more settings than allowed. Never when only one answer is
+  worth trying: at most 4 answers with a share of 2% or more, no look when the network gives its own answer 90% or more.
+- **Three settings, no others:** `t16` = 4 moves x 16 worlds, stopped at my 2nd next turn, judged by our win output (the auditor's start); `t16p` = the
+  same, and a move half as likely must be 0.7 points better (c = 0.01 per e-fold; reason: the noise per pair is 0.09, so 16 worlds leave 2.3 points of
+  noise and the best of 4 would often be luck); `t32p` = the same preference, 32 worlds, the worse half dropped at 8 and at 16 worlds.
+- **Practice (seed 5023, at most 6 job-hours: 2 jobs x 150 min, and 48 games of at most 20 min to prove the player and the speed).** Practice games of
+  1 against 3 would give 200 games a setting (+-6 points), useless for choosing. So: decisions from self-play, each answer played on in 64 worlds,
+  each setting chooses from one half, scored on the other half by the win output at my 4th next turn; real wins stand beside it.
+  **The setting with the highest total a seat and game goes to the test**, whatever the total is. Kinds are not dropped.
+- **Test: 2,000 games, seed 5050, run once** (2 runs of 1,000 games, at most 4 jobs each, read together). Interval = Wilson, 95%, as all bars here;
+  the interval by board stands beside it. **Lower bound above 25% = pass. Upper bound under 27% = look-ahead is dropped for this network. Neither =
+  exactly 2,000 more on seed 5051, the 4,000 read together: lower bound above 25% = pass, otherwise not. No other extension.** Not read before a
+  2,000 is complete. This is a gate for the next plan; a player that would ship still needs the 4,000-game bar.
+- Reported too: questions and seconds a decision, by kind, so we know if any form fits a phone (50 questions a decision) or only openings.
+- Expected cost: about 45 looks a game x 4 moves x 16 worlds x 45 questions = 130,000 questions a game, at 1.1 ms: 20 job-hours for 2,000 games.
+
+**2. Leak report, after the look-ahead test.** The main number changes, before any game of it: chosen by the win output at my 2nd next turn on one half
+of the worlds, **scored by the win output at my 4th next turn on the other half**; the same choices scored by real wins stand beside it. Reason: with
+real wins the sum over the kinds would be known to +-14 points a seat and game (auditor). Its weakness: if the win output is wrong about a kind of
+position, so is this number; the slope table (real wins against the output's difference) shows that.
+- **Spread between plausible moves** (`spread` in `tools/own/leak.js`): p_j = the network's shares of the moves tried, made to add up to 1; x_j = win
+  chance of move j, in points; m = sum p_j x_j. Per decision sum p_j (x_j - m)(x'_j - m'), with x and x' from two separate halves of the worlds, so
+  noise adds nothing on average. The spread is the root of its mean over decisions: how far a move drawn from the network lies from its average.
+- A kind can be judged only if half its interval is under 0.5 points a game. If the size can't give that, the plan says so and the map is cut down.
+- Runs of 2 jobs, read together (`deep-part.js --merge A B ...`, `from` = first game).
+
+**3. Offers:** only "no limit when someone has 8" (`n10`), 40,000 games; 3 a turn can't change anything (below).
+
 ## PROGRESS
 - 12-30: plan written.
 - 12-30: code built (`js/own/own-deep.js`, `tools/own/leak.js`, `deep-part.js`, `native/`, workflow `deep.yml` on branches `deep-run/**`). `tests/own-deep.test.js` 5 of 5 on the laptop, and each of the six planted faults (`FAULT=peek|touch|leak|whole|worse|report`) fails a test.
