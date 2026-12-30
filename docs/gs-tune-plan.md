@@ -4,7 +4,14 @@ Written 2026-12-28, before any run. Branch `gs-tune`. Step F of `own-net-plan.md
 Good Settler (GS) is only the test object: code and weights, tuned ones too, stay on the runners and in artifacts kept a few days.
 Tim's words: "I want to make an AI even better than that Ai that we can change and run our own experiments on."
 
-## WHERE THIS STANDS (2026-12-29, 07:00 UTC; the chat that built it has ended)
+## RESULT OF THE REAL CHAIN (12-30): STOPPED AT ITS FIRST GATE, NOTHING RUNS
+`real1` (52478548800) trained 2.5 h, then stopped at `duels-ok` on 12-29 11:58 UTC, as it was built to. Two seats each, even = 50%:
+- 4 averaged jobs against 1 job: **50.0% (49.0 to 50.9), 10,000 games**: averaging is not better.
+- 4 averaged against untuned GS: 50.9% (49.3 to 52.4), 4,000 games. 1 job against untuned GS: 50.3% (48.8 to 51.9), 4,000 games. Neither is shown better.
+- So the long tries and the 8,000-game test never ran, and the question "does it gain anything" is open: 2.5 h may simply be too short. Nets are in the run's
+  artifacts (kept a few days). Next: `process-auditor` on step 3 with these numbers, before any new run here.
+
+## WHERE THIS STANDS (2026-12-29, 07:00 UTC; before the result above)
 **UPDATE 12-29, 08:10 UTC: steps 1-3 below are done and passed. THE REAL CHAIN RUNS: `gs-tune-run/real1`, run 52478548800, about 17 h (expected 12-30 about
 01:00 UTC).** Smoke 2: both training jobs green, held-out share explained 0.128 -> 0.192 and 0.066 -> 0.191 and stayed 0.13-0.24, KL 0.0015, 61 and 150 choices
 learned a second. A stopped at `duels-ok`; B ran to the end with a verdict. Only "Reading the real chain" is still to do.
