@@ -55,7 +55,7 @@ const fits = p => p.evaluate(() => {
     const cut = L.filter(q => { const k = box(q); return k.left < -1 || k.right > innerWidth + 1 || k.top < 0 || k.bottom > innerHeight + 1; }).map(name); if (cut.length) out.cut = cut;
     const under = L.filter(q => { const k = box(q), at = document.elementFromPoint(k.left + k.width / 2, k.top + k.height / 2); return !at || !(q.contains(at) || at.contains(q)); }).map(name); if (under.length) out.covered = under;
     const min = innerWidth < 900 ? 40 : 32 /* a mouse */, low = L.filter(q => { const k = box(q); return (k.height < min || k.width < min) && q.matches('[data-xdo],[data-xb],[data-build]'); }).map(q => name(q) + ' ' + Math.round(box(q).width) + 'x' + Math.round(box(q).height)); if (low.length) out.small = low;
-    const wide = L.filter(q => !q.matches('[data-why]') && q.scrollWidth > q.clientWidth + 1 && getComputedStyle(q).display !== 'inline').map(name); if (wide.length) out.wide = wide;
+    const wide = L.filter(q => !q.matches('[data-why], [data-feed]' /* the last-move line ends in dots on purpose */) && q.scrollWidth > q.clientWidth + 1 && getComputedStyle(q).display !== 'inline').map(name); if (wide.length) out.wide = wide;
     const on = []; document.querySelectorAll('.sea-seat').forEach(t => { const x = box(t); if (!x.width) return; document.querySelectorAll('.ck-b, .ck-seat > *, .aw, #mine .res, #mine button').forEach(a => { const y = box(a); if (y.width && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 3 && y.top < x.bottom - 3) on.push(a.className + ' ' + (a.innerText || '').slice(0, 12)); }); }); if (on.length) out.tagOver = [...new Set(on)];
   }
   return out;
