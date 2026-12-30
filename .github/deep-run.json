@@ -1,15 +1,44 @@
 {
-  "name": "smoke1",
+  "name": "limit1",
   "netFrom": 52555582770,
   "net": "net-52555582770-3",
   "players": {
     "plain": {},
-    "o3": { "limits": [3, 8] },
-    "open8": { "plans": { "town1": { "top": 8, "min": 0.005, "sure": 1.1, "worlds": 32, "rounds": 2 }, "town2": { "top": 8, "min": 0.005, "sure": 1.1, "worlds": 32, "rounds": 2 } } }
+    "t32p12": {
+      "looks": 12,
+      "plans": {
+        "all": {
+          "top": 4,
+          "min": 0.02,
+          "sure": 0.9,
+          "worlds": 32,
+          "rounds": 2,
+          "c": 0.01,
+          "halve": true
+        }
+      }
+    }
   },
   "parts": [
-    { "id": "leak-try", "kind": "leak", "seed": 5020, "games": 400, "minutes": 15, "worlds": 0.25, "scale": 1 },
-    { "id": "o3-try", "kind": "games", "a": "own@o3", "b": "own@plain", "seed": 5021, "games": 400, "minutes": 10 },
-    { "id": "open8-try", "kind": "games", "a": "own@open8", "b": "own@plain", "seed": 5022, "games": 400, "minutes": 15, "step": 4 }
+    {
+      "id": "peek-limit",
+      "kind": "peek",
+      "a": "own@t32p12",
+      "seed": 5026,
+      "games": 24,
+      "jobs": 1,
+      "minutes": 60
+    },
+    {
+      "id": "limit-practice",
+      "kind": "games",
+      "a": "own@t32p12",
+      "b": "own@plain",
+      "seed": 5030,
+      "games": 240,
+      "jobs": 2,
+      "minutes": 120,
+      "step": 2
+    }
   ]
 }
