@@ -27,6 +27,11 @@ function sum(rows) {
     out.look = { questionsAGame: +(add('calls') / n).toFixed(0), secondsAGame: +(add('seconds') / n).toFixed(1), mostInAMove: Math.max(...L.map(r => r.most)), kinds: Object.fromEntries(Object.entries(K).map(([k, [a, c, q]]) => [k, { aGame: +(a / n).toFixed(2), changed: pc(c / a), questions: Math.round(q / a) }])) }; }
   return out;
 }
+// a against b beside x against b on the same boards and seats: the difference in win points, interval by board (four games = one draw)
+function paired(rows, base) {
+  const w = new Map(base.map(r => [r[0], r[1]])), by = {}; let n = 0, d = 0; for (const r of rows) if (w.has(r[0])) { const x = r[1] - w.get(r[0]), k = Math.floor(r[0] / 4); (by[k] = by[k] || [0, 0]); by[k][0] += x; by[k][1]++; n++; d += x; }
+  const m = d / n, se = Math.sqrt(Object.values(by).reduce((a, [x, c]) => a + (x - m * c) ** 2, 0)) / n, pc = x => +(100 * x).toFixed(2); return { games: n, difference: pc(m), low: pc(m - 1.96 * se), high: pc(m + 1.96 * se) };
+}
 async function main(o) {
   const todo = [], step = o.step || 8; for (let g = o.range[0]; g < o.range[1]; g += step) todo.push({ a: o.a, b: o.b, ports: o.ports, seed: o.seed, from: g, to: Math.min(o.range[1], g + step) });
   const t0 = Date.now(), part = []; let last = t0; if (o.json) fs.mkdirSync(path.dirname(path.resolve(o.json)), { recursive: true });
@@ -34,7 +39,7 @@ async function main(o) {
   const each = r => { part.push(...r); if (Date.now() - last > 60000) { last = Date.now(); save(part); } };
   const rows = (await pool.run(__filename, todo, o.procs, { minutes: o.minutes, each })).filter(Boolean).flat(), out = save(rows); if (rows.length) console.log(JSON.stringify({ ...sum(rows), minutes: out.minutes })); return out;
 }
-module.exports = { sum, main };
+module.exports = { sum, paired, main };
 if (require.main === module) {
   if (pool.child()) pool.serve(play);
   else { const o = { a: '', b: '', ports: 'ours', seed: 2000, games: 8, range: null, procs: 2, json: null }, v = process.argv.slice(2); for (let i = 0; i < v.length; i++) { const k = v[i].slice(2); if (k === 'range') o.range = [+v[++i], +v[++i]]; else o[k] = /^\d+$/.test(v[i + 1]) ? +v[++i] : v[++i]; } o.range = o.range || [0, o.games]; main(o).catch(e => { console.error(e); process.exit(1); }); }

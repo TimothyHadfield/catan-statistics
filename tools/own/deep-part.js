@@ -1,6 +1,7 @@
 // Glue for .github/workflows/deep.yml (docs/own-deep-plan.md). .github/deep-run.json = { name, netFrom: run id, net: artifact name,
 //   players: { NAME: { limits: [3, 8], plans: { town1: {...} } } }, parts: [ part, ... ] }
 //   part = { id, kind: 'leak', seed, games, jobs, minutes, worlds, scale } or { id, kind: 'games', a: 'own@NAME', b: 'own@plain', seed, games, jobs, minutes, step }
+//     or { id, kind: 'peek', a: 'own@NAME', seed, games } (tools/own/peek.js). b = 'gs' or 'v42' too: GS's weights are fetched by the workflow
 //   node tools/own/deep-part.js --plan | (nothing: does the part in $PART) | --merge parts [parts of another run ...]
 'use strict';
 const fs = require('fs'), path = require('path'); const CORES = require('os').cpus().length, CFG = '.github/deep-run.json';
@@ -11,19 +12,22 @@ function split(parts) {
 function plan() {
   const c = JSON.parse(fs.readFileSync(CFG, 'utf8')), l = split(c.parts); if (l.length > 16) throw new Error('at most 16 jobs');
   for (const p of c.parts) { if (!(p.minutes > 0 && p.minutes <= 325)) throw new Error('minutes: 1 to 325'); for (const x of [p.a, p.b]) if (x && x.startsWith('own@') && !(c.players || {})[x.slice(4)]) throw new Error('no settings ' + x); }
-  const out = 'parts=' + JSON.stringify(l); console.log(out); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, out + '\nnet=' + c.net + '\nfrom=' + c.netFrom + '\n');
+  const out = 'parts=' + JSON.stringify(l); console.log(out); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, out + '\nnet=' + c.net + '\nfrom=' + c.netFrom + '\ngs=' + c.parts.some(p => p.a === 'gs' || p.b === 'gs') + '\n');
 }
 async function part() {
   const p = JSON.parse(process.env.PART), net = path.resolve('net/net.bin'), name = x => (x && x.startsWith('own') ? `${x}:${net}` : x); fs.mkdirSync('out', { recursive: true });
   fs.writeFileSync('players.json', JSON.stringify(JSON.parse(fs.readFileSync(CFG, 'utf8')).players || {})); process.env.OWN_PLAYERS = path.resolve('players.json');
   if (p.kind === 'leak') return require('./leak.js').main({ ...p, net, procs: CORES, out: `out/${p.id}.jsonl` });
   if (p.kind === 'games') return require('./games.js').main({ ...p, id: p.of, a: name(p.a), b: name(p.b), ports: 'ours', procs: CORES, json: `out/part-${p.id}.json` });
+  if (p.kind === 'peek') return require('./peek.js').main({ ...p, id: p.of, name: name(p.a), procs: CORES, json: `out/part-${p.id}.json` });
   throw new Error('kind ' + p.kind);
 }
 function merge(dirs) { // the parts of one run, or of several runs of the same map or test
   const L = require('./leak.js'), G = require('./games.js'), by = {}, leaks = []; for (const dir of dirs) for (const d of fs.readdirSync(dir)) for (const f of fs.readdirSync(path.join(dir, d))) { const q = path.join(dir, d, f); if (f.endsWith('.jsonl')) leaks.push(q); else { const x = JSON.parse(fs.readFileSync(q, 'utf8')); (by[x.id] = by[x.id] || []).push(x); } }
   if (leaks.length) say(L.report(L.read(leaks), fs.existsSync(CFG) ? JSON.parse(fs.readFileSync(CFG, 'utf8')).practice : null));
   const short = x => x.replace(/:.*/, '');
+  for (const id of Object.keys(by)) if (by[id][0].kind === 'peek') { by[id].forEach(x => say(require('./peek.js').text(x))); delete by[id]; }
   for (const id of Object.keys(by).sort()) { const l = by[id], rows = l.flatMap(y => y.rows), x = l[0]; if (new Set(rows.map(y => y[0])).size !== rows.length) throw new Error('games twice'); const r = G.sum(rows); say(`**${id}: one ${short(x.a)} against three ${short(x.b)}, seed ${x.seed}: ${r.winRate}% (${r.low} to ${r.high}; by board ${(r.winRate - r.marginByBoard).toFixed(2)} to ${(r.winRate + r.marginByBoard).toFixed(2)}), ${r.games} games**\n\n\`${JSON.stringify(r)}\`\n`); }
+  const all = Object.values(by); for (const l of all) if (l[0].a.startsWith('own@') && !l[0].a.startsWith('own@plain')) { const p = all.find(y => y[0].a.startsWith('own@plain') && y[0].b === l[0].b && y[0].seed === l[0].seed && y !== l); if (p) { const r = G.paired(l.flatMap(y => y.rows), p.flatMap(y => y.rows)); say(`**${short(l[0].a)} minus ${short(p[0].a)} against three ${short(l[0].b)}, same boards and seats, seed ${l[0].seed}: ${r.difference} win points (${r.low} to ${r.high}), ${r.games} games**\n`); } }
 }
 if (process.argv[2] === '--plan') plan(); else if (process.argv[2] === '--merge') merge(process.argv.slice(3)); else part().catch(e => { console.error(e); process.exit(1); });

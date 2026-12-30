@@ -60,11 +60,12 @@ function actor(st) {
   const from = st.phase === 'trade' ? st.offer.from : st.turn; for (let i = 0; i < st.n; i++) if (l.includes((from + i) % st.n)) return (from + i) % st.n;
   return l[0];
 }
+const searchSeed = (seed, i) => (seed ^ 0x5bd1e995) * 31 + i * 7919 + 5; // the players' own random numbers
 // one game: seats = four players; each has its own store, so nobody reads another seat's notes.  ctx(q) = more for seat q's ctx
 function table(seats, seed, ports, extra, each) {
   let st = E.newGame(seats.map((p, i) => ({ name: 'P' + i, kind: 'cpu', level: p.level })), {}, seed);
   if (ports === 'theirs') st.ports = st.ports.map((x, i) => ({ e: M.ports[i], type: x.type }));
-  const rng = seats.map((_, i) => mulberry((seed ^ 0x5bd1e995) * 31 + i * 7919 + 5)), ctx = seats.map((_, q) => ({ memory: new Map(), key: 'g', ...(extra ? extra(q) : {}) }));
+  const rng = seats.map((_, i) => mulberry(searchSeed(seed, i))), ctx = seats.map((_, q) => ({ memory: new Map(), key: 'g', ...(extra ? extra(q) : {}) }));
   for (let i = 0; st.phase !== 'over'; i++) {
     if (i > 30000) throw new Error('stuck: board ' + seed);
     const p = actor(st), a = seats[p].choose(st, p, rng[p], ctx[p]);
@@ -74,4 +75,4 @@ function table(seats, seed, ports, extra, each) {
   }
   return st;
 }
-module.exports = { player, teacher, table, actor, moveMap, theirSit, bytes, gs, own };
+module.exports = { player, teacher, table, searchSeed, actor, moveMap, theirSit, bytes, gs, own };

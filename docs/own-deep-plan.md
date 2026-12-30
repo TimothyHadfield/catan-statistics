@@ -80,6 +80,24 @@ Why: the learning-to-win pilot does not start before look-ahead is tested. HexN,
 - Reported too: questions and seconds a decision, by kind, so we know if any form fits a phone (50 questions a decision) or only openings.
 - Expected cost: about 45 looks a game x 4 moves x 16 worlds x 45 questions = 130,000 questions a game, at 1.1 ms: 20 job-hours for 2,000 games.
 
+**1b. Does it see hidden information? Checked in the arena's own games before the test counts** (`tools/own/peek.js`, seed 5024, 24 games, about 1,000
+decisions with a look, at least 500 needed). At every move of the look-ahead player the REAL table is changed in all it can't know: other hands and
+cards, deck order, the seed of dice and deck, who can pay an offer, stolen cards in the log; once dealt from what is publicly possible, once simply
+mixed. Its notes come from changed tables too, all game long. Asked again with the same search numbers. **Clean = the same move and the same score
+of every answer, every time.** Streams: game and made-up tables use the same generator, so also: no made-up seed within 5,000 numbers of the real
+one, and the made-up dice and next card agree with the real ones no more often than chance (z under 4). Planted faults that must be caught in the
+same job: the made-up table is the real one; it gets the real seed. **Not clean = the test does not count, nothing else runs.** The test itself
+(2,000 games, seed 5050) is not changed by the 48 practice games.
+
+**1c. Other opponents** (approved by the coordinator 12-30; the look-ahead foresees copies of itself exactly, others not). Same setting as the test.
+1 look-ahead vs 3 v4.2 (seed 5052) and vs 3 Good Settler (seed 5053), 2,000 games each, and plain (the same network without look-ahead) in the same
+seats on the same boards. **The number: look-ahead minus plain, in win points, interval 95% by board (four games = one draw).** Lower bound above 0
+against BOTH = the gain is real beyond copies of itself, and the next plan may rest on it. Against one only, or neither = it may not. Run once, no
+extension. Known before: plain vs 3 v4.2 about 36.5%, vs 3 GS 26.25%. Good Settler's weights only on the runners, own-net's way. Runs of at most 3
+jobs. Not read before a comparison is complete. Expected, for 4 x 16: 22-28 job-hours with look-ahead, 2 without. Over 40 = ask the coordinator first.
+
+**1d. Where the gain comes from:** questions and seconds a decision by kind, how often each kind changed the network's pick, from the test's games.
+
 **2. Leak report, after the look-ahead test.** The main number changes, before any game of it: chosen by the win output at my 2nd next turn on one half
 of the worlds, **scored by the win output at my 4th next turn on the other half**; the same choices scored by real wins stand beside it. Reason: with
 real wins the sum over the kinds would be known to +-14 points a seat and game (auditor). Its weakness: if the win output is wrong about a kind of

@@ -79,3 +79,9 @@ test('the leak report: noise gives no loss, a real mistake gives its size, by th
   // the settings of the look-ahead, scored on worlds they didn't use
   const f = { all: { top: 4, min: 0.02, sure: 0.9, worlds: 16, rounds: 2 } }, t0 = L.settings(make(0), { a: f })[0], t1 = L.settings(make(FAULT === 'report' ? 0 : 0.1), { a: f })[0]; assert.ok(Math.abs(t0.sum) < 5 && t0.lo < 0 && t0.hi > 0, 'settings, noise ' + t0.sum); assert.ok(t1.sum > 80 && t1.sum < 105, 'settings ' + t1.sum);
 });
+
+test('look-ahead minus plain on the same boards: 0 for the same player, the right size for a better one, only games both have', () => {
+  const { paired } = require('../tools/own/games.js'), rng = mulberry(8), base = [], more = []; for (let g = 0; g < 4000; g++) { const w = rng() < 0.3 ? 1 : 0; base.push([g, w]); more.push([g, w || rng() < (FAULT === 'paired' ? 0 : 0.1) ? 1 : 0]); }
+  const same = paired(base, base), up = paired(more.slice(0, 3000), base.slice(1000)); assert.deepStrictEqual([same.games, same.difference, same.low], [4000, 0, 0]);
+  assert.strictEqual(up.games, 2000); assert.ok(Math.abs(up.difference - 7) < 2 && up.low > 4 && up.high < 10, JSON.stringify(up)); // 10% of the 70% lost games = 7 points
+});

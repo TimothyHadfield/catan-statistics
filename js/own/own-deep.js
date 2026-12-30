@@ -112,7 +112,7 @@
   }
 
   function make(net, options) {
-    const o = Object.assign({ plans: {}, limits: null }, options), counter = { calls: 0 };
+    const o = Object.assign({ plans: {}, limits: null, world }, options), counter = { calls: 0 };
     const counted = { run(x, g, n) { counter.calls++; return net.run(x, g, n); } }, mind = P.brain(counted), base = P.make(mind, { quick: true, limits: o.limits }), inner = P.make(mind, { quick: true, whole: true });
     const stats = { choices: 0, questions: 0, looked: 0, changed: 0, calls: 0, most: 0, broken: 0, kinds: {} };
 
@@ -136,8 +136,8 @@
 
     // the best of the candidates C; picks = my answers given so far in this choice
     function look(S, picks, C, plan, rng) {
-      const W = [];
-      return rank(C.map(c => c.p), plan, (i, k) => { if (!W[k]) W[k] = world(S, rng); const r = playout(W[k], S, picks.concat([C[i].a]), plan.rounds ? [plan.rounds] : [], !plan.rounds); return plan.rounds ? r.v[0] : r.win; });
+      const W = [], r = rank(C.map(c => c.p), plan, (i, k) => { if (!W[k]) W[k] = o.world(S, rng); const r = playout(W[k], S, picks.concat([C[i].a]), plan.rounds ? [plan.rounds] : [], !plan.rounds); return plan.rounds ? r.v[0] : r.win; });
+      r.W = W; return r;
     }
 
     function choose(st, me, rng, ctx) {
@@ -150,7 +150,7 @@
           if (C.length > 1 && C[0].p < f.sure) {
             const c0 = counter.calls, r = look(S, picks, C, f, rng), k = stats.kinds[kind] || (stats.kinds[kind] = [0, 0, 0]);
             pick = C[r.best].a; stats.looked++; k[0]++; k[2] += counter.calls - c0; if (r.best) { stats.changed++; k[1]++; }
-            if (ctx.look) ctx.look({ kind, C, q: r.q, best: pick, turn: t.vw.turns });
+            if (ctx.look) ctx.look({ kind, C, q: r.q, W: r.W, best: pick, turn: t.vw.turns });
           }
         }
         if (ctx.trace) { const u = ctx.trace(Object.assign({}, t, { pick })); if (u !== undefined) pick = u; }
