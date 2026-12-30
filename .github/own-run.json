@@ -1,51 +1,9 @@
 {
- "name": "aids-twins",
- "netFrom": 52555582770,
- "dataFrom": [
-  52737625148
- ],
- "work": [
-  {
-   "id": "base-1",
-   "kind": "twin",
-   "side": "base",
-   "pair": 1,
-   "args": "--size S --total 1.2e7 --lr 1e-3 --minutes 330 --seed 1 --aids none"
-  },
-  {
-   "id": "nwd-1",
-   "kind": "twin",
-   "side": "next,win,dev",
-   "pair": 1,
-   "args": "--size S --total 1.2e7 --lr 1e-3 --minutes 330 --seed 1 --aids next,win,dev"
-  },
-  {
-   "id": "all-1",
-   "kind": "twin",
-   "side": "all",
-   "pair": 1,
-   "args": "--size S --total 1.2e7 --lr 1e-3 --minutes 330 --seed 1 --aids next,win,dev,turns,long,race"
-  },
-  {
-   "id": "base-2",
-   "kind": "twin",
-   "side": "base",
-   "pair": 2,
-   "args": "--size S --total 1.2e7 --lr 1e-3 --minutes 330 --seed 2 --aids none"
-  },
-  {
-   "id": "nwd-2",
-   "kind": "twin",
-   "side": "next,win,dev",
-   "pair": 2,
-   "args": "--size S --total 1.2e7 --lr 1e-3 --minutes 330 --seed 2 --aids next,win,dev"
-  },
-  {
-   "id": "all-2",
-   "kind": "twin",
-   "side": "all",
-   "pair": 2,
-   "args": "--size S --total 1.2e7 --lr 1e-3 --minutes 330 --seed 2 --aids next,win,dev,turns,long,race"
-  }
- ]
+  "name": "aids-arena",
+  "twinFrom": 52743906923,
+  "work": [
+    { "id": "arena-1", "kind": "games", "a": "own@nwd-1", "b": "own@base-1", "ports": "ours", "seed": 4010, "games": 16000, "jobs": 2 },
+    { "id": "arena-2", "kind": "games", "a": "own@nwd-2", "b": "own@base-2", "ports": "ours", "seed": 4011, "games": 16000, "jobs": 2 }
+  ],
+  "pool": [["arena-1", "arena-2"]]
 }

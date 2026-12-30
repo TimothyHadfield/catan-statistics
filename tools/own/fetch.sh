@@ -8,4 +8,6 @@ get() { # run pattern folder; no such artifact is fine
   if [ "$n" -gt 0 ]; then mkdir -p "$3"; gh run download "$1" -R "$GITHUB_REPOSITORY" -p "$2*" -D "$3"; fi
 }
 if [ "$1" = data ]; then for r in $GITHUB_RUN_ID $(cfg dataFrom); do get "$r" data- "data/$r"; done; du -sh data
-else get "$GITHUB_RUN_ID" net- nets; if [ ! -d nets ]; then for r in $(cfg netFrom); do get "$r" net- nets; done; fi; ls nets 2>/dev/null || true; fi
+else for r in $(cfg twinFrom); do get "$r" part- nets; done # nets of a twins run: nets/part-<id>/<id>.bin, played as own@<id>
+  if [ -d nets ]; then ls nets; exit 0; fi
+  get "$GITHUB_RUN_ID" net- nets; if [ ! -d nets ]; then for r in $(cfg netFrom); do get "$r" net- nets; done; fi; ls nets 2>/dev/null || true; fi

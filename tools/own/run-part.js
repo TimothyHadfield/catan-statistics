@@ -17,10 +17,13 @@ function plan() {
 }
 const say = s => { console.log(s); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + '\n'); };
 const newest = () => { const l = fs.existsSync('nets') ? fs.readdirSync('nets').filter(d => fs.existsSync(`nets/${d}/net.bin`)).sort() : []; if (!l.length) throw new Error('no net'); return path.resolve('nets', l[l.length - 1], 'net.bin'); };
+const twin = id => { // a net of a twins run ("twinFrom" in own-run.json), named own@<id>
+  const f = path.resolve('nets', 'part-' + id, id + '.bin'), b = fs.readFileSync(f), a = require('../../js/own/own-net.js').load(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)).aids; say(`${id}: ${b.length} bytes, sha256 ${require('crypto').createHash('sha256').update(b).digest('hex').slice(0, 12)}, extra inputs ${a ? JSON.stringify(a.groups || a.on || a.seat.length) : 'none'}`); return f;
+};
 const node = (args, out) => new Promise((ok, no) => { const p = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] }); let s = ''; p.stdout.on('data', d => { s += d; }); p.on('exit', c => (c ? no(new Error(args[0] + ' exit ' + c)) : ok(s))); });
 
 async function part() {
-  const p = JSON.parse(process.env.PART), json = `out/part-${p.id}.json`, net = x => (['own', 'own-raw', 'own-sure', 'cheat-own'].includes(x) ? x + ':' + newest() : x); fs.mkdirSync('out', { recursive: true });
+  const p = JSON.parse(process.env.PART), json = `out/part-${p.id}.json`, net = x => (['own', 'own-raw', 'own-sure', 'cheat-own'].includes(x) ? x + ':' + newest() : /^own@/.test(x || '') ? 'own:' + twin(x.slice(4)) : x); fs.mkdirSync('out', { recursive: true });
   if (p.kind === 'games') { await require('./games.js').main({ ...p, id: p.of, a: net(p.a), b: net(p.b), procs: CORES, json }); return; }
   if (p.kind === 'wins') { await require('./wins.js').main({ ...p, id: p.of, a: net(p.a), b: net(p.b), procs: CORES, json }); return; }
   if (p.kind === 'replay') { execFileSync('bash', ['tools/own/fetch.sh', 'data'], { stdio: 'inherit' }); await require('./replay.js').main({ ...p, id: p.of, data: 'data', out: 'out', boards: p.boards || 0, procs: CORES, json: `part/part-${p.id}.json` }); return; }
@@ -61,6 +64,10 @@ function merge(dir) {
     if (x.kind === 'skill') say(`**${x.id}: ${short(x.who)} against three Hard, the chart's boards**\n\n` + S.table(l.flatMap(y => y.rows), short(x.who)));
     if (x.kind === 'terms') say(`**${x.id}: Good Settler and prices, seed ${x.seed}**\n\n` + Q.table(l.reduce(Q.add, {})));
     if (x.kind === 'ask') { const r = l.reduce(A.add, A.blank()); say(`**${x.id}: Good Settler at v4.2's positions, seed ${x.seed}**\n\n` + A.table(r, l.reduce((a, y) => a + y.games, 0))); }
+  }
+  for (const ids of JSON.parse(fs.readFileSync('.github/own-run.json', 'utf8')).pool || []) { // "pool": [[ids]] = games parts (other seeds, so other boards) added up; every one must be whole
+    const l = ids.map(id => by['games ' + id].flatMap(y => y.rows)), n = by['games ' + ids[0]][0].n, r = G.sum(l.flatMap((rows, k) => rows.map(y => [y[0] + k * 1e6 * n, ...y.slice(1)])), n);
+    say(`**${ids.join(' + ')} together: ${r.winRate}% (${r.low} to ${r.high}; even ${r.even}), ${r.games} games (${l.map(x => x.length).join(' + ')}), margin by board ${r.marginByBoard}**\n`);
   }
 }
 if (process.argv[2] === '--plan') plan(); else if (process.argv[2] === '--merge') merge(process.argv[3]); else part().catch(e => { console.error(e); process.exit(1); });
