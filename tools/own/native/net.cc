@@ -7,11 +7,24 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
+#ifdef __AVX512F__
 typedef float V __attribute__((vector_size(64), aligned(4)));
 typedef int32_t I __attribute__((vector_size(64), aligned(4)));
 static inline V ld(const float *p) { return *(const V *)p; }
 static inline void st(float *p, V v) { *(V *)p = v; }
 static inline V one(float x) { V v; for (int i = 0; i < 16; i++) v[i] = x; return v; }
+#else // no 512-bit registers (AMD 7763): two of 8, or g++ keeps going through memory (measured: 9.3 ms a question, slower than JS)
+#define HALVES 1
+typedef float F8 __attribute__((vector_size(32), aligned(4)));
+typedef int32_t I8 __attribute__((vector_size(32), aligned(4)));
+struct V { F8 a, b; float operator[](int i) const { return i < 8 ? a[i] : b[i - 8]; } };
+static inline V ld(const float *p) { return {*(const F8 *)p, *(const F8 *)(p + 8)}; }
+static inline void st(float *p, V v) { *(F8 *)p = v.a; *(F8 *)(p + 8) = v.b; }
+static inline V one(float x) { const F8 v = {x, x, x, x, x, x, x, x}; return {v, v}; }
+static inline V operator*(V v, float x) { return {v.a * x, v.b * x}; }
+static inline V operator-(V v, float x) { return {v.a - x, v.b - x}; }
+static inline V &operator+=(V &v, V w) { v.a += w.a; v.b += w.b; return v; }
+#endif
 static inline int pad(int n) { return (n + 15) & ~15; }
 static float ZERO[2048];
 
@@ -31,12 +44,17 @@ static void mul(const float *a, int rows, int in, const float *w, int P, const f
     for (; t < rows; t++) { const float *a0 = a + t * sa; V c0 = ld(b); for (int i = 0; i < in; i++) c0 += ld(w + i * 16) * a0[i]; st(out + t * so, c0); }
   }
 }
-static inline V vexp(V x) { // for x <= 0
-  const V low = one(-87.0f); x = x > low ? x : low; const I n = __builtin_convertvector(x * 1.44269504f - 0.5f, I); const V f = __builtin_convertvector(n, V);
-  const V r = x - f * 0.693359375f + f * 2.12194440e-4f;
-  V y = r * 1.3888889e-3f + 8.3333333e-3f; y = y * r + 4.1666667e-2f; y = y * r + 1.6666667e-1f; y = y * r + 0.5f; y = y * r + 1.0f; y = y * r + 1.0f;
-  return (V)(((I)y) + (n << 23));
+template <class T, class N> static inline T expT(T x) { // for x <= 0
+  const T low = T{} - 87.0f; x = x > low ? x : low; const N n = __builtin_convertvector(x * 1.44269504f - 0.5f, N); const T f = __builtin_convertvector(n, T);
+  const T r = x - f * 0.693359375f + f * 2.12194440e-4f;
+  T y = r * 1.3888889e-3f + 8.3333333e-3f; y = y * r + 4.1666667e-2f; y = y * r + 1.6666667e-1f; y = y * r + 0.5f; y = y * r + 1.0f; y = y * r + 1.0f;
+  return (T)(((N)y) + (n << 23));
 }
+#ifdef HALVES
+static inline V vexp(V x) { return {expT<F8, I8>(x.a), expT<F8, I8>(x.b)}; }
+#else
+static inline V vexp(V x) { return expT<V, I>(x); }
+#endif
 
 struct Net {
   int D, H, L, EW, GW, W, FF, DH, nT, nS, nMisc, nV, nH, nE, n, NT, NP; std::vector<float> all, room; std::vector<float *> own; std::vector<int32_t> offT, offS, ends, hexv; std::vector<uint8_t> pair;
