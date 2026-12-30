@@ -1,0 +1,10 @@
+{
+  "games": "2000",
+  "table": "js/expert.js:expert,js/ai.js:hard*3",
+  "jobs": "1",
+  "seed": "3123",
+  "target": "0",
+  "rules": {
+    "trade": "none"
+  }
+}
