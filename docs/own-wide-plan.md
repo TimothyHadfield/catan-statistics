@@ -203,6 +203,7 @@ decides between the names v5.1 and v5.0.
   **The Open gate tests [2, 8]**, so the Open table ships with [2, 8], whatever the other tables use, and the page shows there which version really plays.
 - **Leave `v5-tables` as it is until both Open runs have started:** the queue starts them from that branch. The ship goes on a new branch `open-ship` from the new main. A trial merge has
   small conflicts in `own-encode.js`, `own-expert.js` and `own-expert.test.js`. "Two points from winning" (`goalOf`) isn't needed with only 10-point tables: leave it out.
+- **File versions (lead, 12-30):** main b563c7c has `app.js?v=85` and `net.js?v=7`; v5.1 takes 86 or higher, so `open-ship` and `look-live` go above whatever v5.1 lands on.
 - Then: file versions up, `node --test` on the own, trade and version tests, moves at the Open table identical to 2b8d07e's, page checks at 393 px and laptop width.
 - **Late offers at the Open table** (ordered by the lead, rule fixed before the first game): `arena-run/wopen-late`, one v5.1 [2, 99] vs 3 v5.0 [2, 8], 16,000 games, seed **3131**,
   about 7 job-hours, from branch `open-ship`. **If the Open gates pass AND its lower end is above 25%, Open ships as v5.1, one name on every v5 table. Otherwise it ships with [2, 8] and the label v5.0.**
