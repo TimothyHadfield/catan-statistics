@@ -1,0 +1,6 @@
+{
+  "games": 4000,
+  "table": "tests/bots/trade-spammer.js:hard,tests/site-expert.js:expert*3",
+  "jobs": 1,
+  "seed": 5082
+}
