@@ -174,6 +174,19 @@ live without a new net. Code: branch `v5-tables` (af592c3, from main 5951369), n
 | Open table (52799875520, 52800112793) | 67.35% (65.3-69.4) | 66.7% (64.6-68.7) | +0.65 (-2.1 to 3.4) | 0 | met |
 | No trades (52804618004, 52805737579) | 55.7% (53.5-57.9) | 59.6% (57.4-61.7) | **-3.9 (-6.7 to -1.1)** | 0 | **missed** |
 
+**THE OPEN TABLE PASSES ITS GATE: all five bars, each run read once, complete.**
+
+| bar at the Open table | result | |
+|---|---|---|
+| 1. one v5.0 vs 3 v4.2, 4,000 games, lower end above 25% (52832040004, seed 3111) | **38.02% (36.53-39.54)** | met |
+| 2. one v4.2 vs 3 v5.0, 4,000 games, upper end below 25% (52832728828, seed 3112) | **13.40% (12.38-14.49)** | met |
+| 3. vs 3 Hard, at most 3 points below v4.2, same boards | +0.65 (-2.1 to 3.4) | met |
+| 4. no fallbacks, no refused moves | 0 (the runs stop at the first) | met |
+| 5. move time p95 at most 1.5 s, WebKit 393 px | 63 ms, one game | met |
+
+Bar 3 was judged on the middle value; its interval reaches down to -2.1, still inside the 3 points. Tested with [2, 8]. **Not shipped:** waits for v5.1 on main and for `wopen-late`, which
+decides between the names v5.1 and v5.0.
+
 - **13 points and No trades keep v4.2.** Their head-to-heads were dropped (`wnone-v5-v42` 52815743739 cancelled just after it started): they can't change that. On `v5-tables` only the
   Open table is left for v5.0 (list `MORE` in `js/own/own-expert.js`). No bar moved, no re-run.
 - **Pattern, measured:** against three Hards v5.0 isn't better than v4.2 at any table, though it beats v4.2 itself. Without trades it's still 3.9 behind with no offers on either side,
