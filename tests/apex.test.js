@@ -28,6 +28,8 @@ test('places: the turned board of Longroad lies on ours, and its harbours are th
 });
 
 test('the table here plays the same games as tools/own/teacher.js', () => {
+  const chancy = { choose: (st, p, rng) => { const l = E.legal(st, p).filter(a => a.t !== 'cancel'); return rng() < 0.2 && l.length ? l[Math.floor(rng() * l.length)] : Hard.choose(st, p, rng); }, level: 'hard' };
+  { const a = T.table([chancy, hard, hard, chancy], 5, 'theirs'), b = G.table([chancy, hard, hard, chancy], 5, { ports: 'theirs' }); assert.deepStrictEqual(b, a); }
   for (const seed of [3, 4]) for (const ports of ['ours', 'theirs']) { const a = T.table([hard, hard, hard, hard], seed, ports), b = G.table([hard, hard, hard, hard], seed, { ports }); assert.deepStrictEqual(b, a); }
 });
 

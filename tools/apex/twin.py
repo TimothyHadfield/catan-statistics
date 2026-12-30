@@ -16,13 +16,17 @@ def bot(questions):
 
 
 different, worst, stops, ends = collections.Counter(), {}, collections.Counter(), collections.Counter()
-questions = same_answers = twin_answers = whole = hidden = 0
+questions = same_answers = twin_answers = whole = hidden = forced = 0
 off, off_hidden, offers = 0.0, 0.0, collections.Counter()
 changed = collections.Counter()
 for name in sorted(glob.glob(sys.argv[1] + "/rec/*.jsonl")):
     twin, rows, moves = None, {}, 0
     for line in open(name):
         x = json.loads(line)
+        # its engine also puts the forced steps of a trade (a "no" of who can't pay, taking back an offer nobody wants), ours leaves them out
+        while twin and "start" not in x and not twin.over and twin.legal in (["reject"], ["cancel"]) and [x.get("m")] != twin.legal:
+            twin.play(twin.legal[0])
+            forced += 1
         if "start" in x:
             twin = longroad.Game.from_question(x["start"], 1)
         elif "ask" in x:
@@ -87,7 +91,7 @@ text = [
     f"- games: {dict(ends)}; stopped early: {dict(stops)}",
     f"- fields that differ (number of questions): {dict(different)}",
     f"- expected: off by {off / max(1, questions):.5f} cards a question over all four hands; {off_hidden / max(1, hidden):.4f} a hand where something is uncertain ({hidden} hands)",
-    f"- offers: {dict(offers)}",
+    f"- offers: {dict(offers)}; {forced} forced steps of trades played in its engine only",
     f"- asked again in a fresh program: {same_answers} of {questions} answers the same as in the game; asked with Longroad's own question instead of ours: {twin_answers} of {questions} the same, different by phase {dict(changed)}",
 ]
 print("\n".join(text))
