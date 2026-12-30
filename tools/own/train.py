@@ -5,7 +5,7 @@
 #   python tools/own/train.py --speed 20 --size S --x FILE.x --info info.json     decisions a second in different settings
 #        --init OLD.pt starts from weights that may be from before the input grew; --shares 40,40,20 = how much is learned from standard tables, other
 #        tables of the site and wild ones (data.js --tables), by reading some files more often (docs/own-wide-plan.md). Files made with
-#        data.js --exam are never learned from: all of their games are held out
+#        data.js --exam are never learned from; --leave data-site-2 leaves out files with that in their path. Exam files are never learned from: all of their games are held out
 # Loss = cross-entropy against Good Settler's shares over the moves it allows + 0.25 x log-loss of the real result.
 # Held out: 1 of 25 blocks of 40 boards (whole games). Kept: running average of the weights (that one is exported and tested).
 import argparse, glob, json, math, os, sys, threading, time
@@ -192,10 +192,10 @@ def speed(o):
 def main():
     ap = argparse.ArgumentParser(); A = ap.add_argument
     A('--data', nargs='*', default=[]); A('--size', default='S'); A('--total', type=float, default=1e7); A('--minutes', type=float, default=300); A('--out', default='out/net'); A('--resume'); A('--init'); A('--test'); A('--speed', type=float, default=0); A('--x'); A('--info')
-    A('--batch', type=int, default=512); A('--lr', type=float, default=2e-3); A('--wd', type=float, default=0.02); A('--window', type=int, default=3000000); A('--seed', type=int, default=1); A('--compile', type=int, default=0); A('--bf16', type=int, default=-1); A('--threads', type=int, default=0); A('--ema', type=float, default=0.999); A('--shares', default='')
+    A('--batch', type=int, default=512); A('--lr', type=float, default=2e-3); A('--wd', type=float, default=0.02); A('--window', type=int, default=3000000); A('--seed', type=int, default=1); A('--compile', type=int, default=0); A('--bf16', type=int, default=-1); A('--threads', type=int, default=0); A('--ema', type=float, default=0.999); A('--shares', default=''); A('--leave', default='')
     o = ap.parse_args(); torch.set_num_threads(o.threads or os.cpu_count())
     if o.speed: return speed(o)
-    fs = files(o.data); heads = [json.load(open(f + '.json')) for f in fs]
+    fs = [f for f in files(o.data) if not any(k in f for k in o.leave.split(',') if k)]; heads = [json.load(open(f + '.json')) for f in fs]
     full = [f for f, h in zip(fs, heads) if h['choices']]; heads = [h for h in heads if h['choices']]; fs = full
     info = max((h['info'] for h in heads), key=lambda i: (len(i['schema']['table']), i['seats'] == 4)); L = info['schema']; wide = {f: (2 if 'wild' in h['tables'] else 1) + (2 if h.get('exam') else 0) for f, h in zip(fs, heads) if h.get('tables')}
     learn = [f for f in fs if wide.get(f, 0) < 3]; common = count_common(learn, L)

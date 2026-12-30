@@ -88,6 +88,23 @@ decks have no GS labels: they belong to the learning-to-win stage. Whether the o
   own games and results instead (below).
 - Ghost seat: at 3 players our browser port of GS sees an empty fourth seat, as the bridge did. Its 41.1% there is the check (39 to 43 expected).
 
+### The teacher table (measured 12-30, 2,000 games an arm, one against v4.2; even 25%, with 3 players 33.3%)
+| table | GS, best way to show it | our net s-all, unmodified | GS as teacher |
+|---|---|---|---|
+| 3 players | 41.8 (39.7-44.0) | **44.3** (42.1-46.5) | yes |
+| 13 points | 41.1 (38.9-43.2) shifted; capped 37.3 | 39.4 (37.2-41.5) | yes, shifted; 1.8% of games hit the turn limit |
+| no trades | 30.8 (28.8-32.8) | 30.5 (28.5-32.5) | yes |
+| open trading | 34.1 (32.0-36.2); without its own limit 34.0 | **37.4** (35.3-39.5) | yes, but it rarely wants a third offer |
+| 8 points | 25.4 (23.5-27.4) shifted; real points 21.0 | 22.7 (20.9-24.5) | **no** |
+| wild, 4 players | 28.6 (26.6-30.6) | 30.6 (28.6-32.6), grown | weakly |
+| wild, 3 players | 34.4 (32.3-36.5) | not run | **no** |
+
+- Others: v4.2 against GS 23.9% with 3 players, 20.4% without trades. Our net against 2 GS with 3 players: **35.5% (33.4-37.6)**, so level or better already.
+- "Grown" (new numbers read as 4 players, 10 points) isn't better than the leftovers: 42.2 against 44.3 with 3 players.
+- By setting (`wild-split.js`; a few hundred games each, so rough): our net is weak at 5-9 points (24-25%) and without trades (24.7%), strong at 10-13 (34-35%). GS is weakest on lopsided land (25.7%).
+- **Asks (run `terms`):** GS likes two of a kind better than one 91% of the time, separates kinds clearly (says yes to some single-card prices and not to others 63%),
+  so its yes-odds can label the answer to an ask and the choice between answers. When to ask still needs played games.
+
 ## Bars for the wide net (4,000 games each; 4,002 with 3 players; our harbours; 95% interval)
 | setup | ours vs v4.2 | ours vs GS | GS vs ours |
 |---|---|---|---|
@@ -98,6 +115,12 @@ decks have no GS labels: they belong to the learning-to-win stage. Whether the o
 | **standard, nothing lost** | low above 30 | **low above 23.5, and not worse than the start net on the same boards (paired, lower bound above -2)** | - |
 
 "GS" = the strongest way found to show it that table. A setup that misses keeps v4.2 on the site.
+
+## The small end-to-end run: with and without wild tables, at equal cost
+Both start from s-all, learn from 3M decisions, and cost the same teacher games (1.8M choices besides the standard ones).
+- **with:** 40% standard, 40% site (3 players, 13 points, no trades, open), 20% wild (4 players). **without:** 40% standard, 60% site.
+- Exams: (a) standard, against GS's scores on held-out games and 2,000 games against 3 GS; (b) tables neither met: 3 players without trades, and the wild
+  mixes kept out. The start net plays the same boards. 2,000 games tell apart about 4 points between two arms: a check of the pipeline and a hint, no verdict.
 
 ## Seeds (none overlap those of own-net-plan.md: 2000-2199, boards 4.9M to 8.2M)
 Practice 3000-3099 · bars 3100-3199 · teacher boards from 10,000,000 (engine seed 3,000,000,000 + board) · small test boards 9,900,000-9,999,999.
