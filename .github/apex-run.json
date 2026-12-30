@@ -1,4 +1,6 @@
-{ "name": "tiny1", "parts": [
-  { "id": "twin-own-3apex", "kind": "twin", "a": "own", "b": "apex", "net": 52465675176, "ports": "theirs", "seed": 2029, "games": 40, "rec": 40 },
-  { "id": "twin-apex-3v42", "kind": "twin", "a": "apex", "b": "v42", "ports": "theirs", "seed": 2028, "games": 40, "rec": 40 }
+{ "name": "strength1", "parts": [
+  { "id": "home-apex-3race", "kind": "home", "a": "apex", "b": "race", "sets": 500, "seed": 2027 },
+  { "id": "home-race-3apex", "kind": "home", "a": "race", "b": "apex", "sets": 500, "seed": 2027 },
+  { "id": "ours-apex-3race", "kind": "games", "a": "apex", "b": "race", "ports": "theirs", "seed": 2027, "games": 2000 },
+  { "id": "ours-race-3apex", "kind": "games", "a": "race", "b": "apex", "ports": "theirs", "seed": 2027, "games": 2000 }
 ] }
