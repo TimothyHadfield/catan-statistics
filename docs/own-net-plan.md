@@ -93,6 +93,7 @@ GS on the site · paid computers · other people's games · touching Easy, Mediu
 - So about level with the teacher already; size M is no better. None is shown to be better than GS (all intervals hold 25%).
 - **Checked that it isn't GS under our name:** `js/own/` has no GS code; GS against itself would give exactly one win in each board's four games, these vary
   (margin by board 1.79 points, as for unlike players); held-out agreement 85.7% overall (commonest move 33.3%), weakest: robber tile 75%, offers 75%, roads 78%.
+- Runs: `full30m` 52701388044, `look` 52701419583, `look-m` 52701434664. Read each as below (the bold lines of job `merge`).
 - Started 12-30 to use idle computers: `look` (first5m's net) and `look-m` (retry-m's net) vs 3 v4.2, seed 2003, 2,000 games, and the skill chart's setting.
 - `go-on.json` was edited as the Update below says. Teacher games expire 12-31 / 01-01: `again` must have fetched them before that.
 - `s-all` (52555582770) and `m-all` (52555685310): all 30M from nothing, still training 12-30 07:00 UTC.
