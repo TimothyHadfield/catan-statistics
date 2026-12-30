@@ -32,7 +32,7 @@ Later, not here: 5-6 players (30 tiles), expansions, play styles.
 ## What changed in the net
 - **Input version 2.** New fields only at the end, so old weights still fit, with zeros for the new part.
   Table: `goal` (points to win, a switch each), `need` (points still missing), `trade` (the rule), `made` (own offers this turn at an open
-  table), `asking`. Seat: `need`, `back` (5). S grows from 611,952 to 625,072 weights.
+  table), `asking`. Seat: `need`, `back` (5). S grew from 611,952 weights (637,552 with the wild inputs below).
 - **An old net at a new table:** the `seats` row for 3 and the `target` numbers other than 10 were never trained and hold leftovers of the
   random start. When the input grows they are set to what 4 players and 10 points give (`grow` in own-net.js, `adapt` in model.py).
   At the standard table every bit of the output stays the same (test). `own-raw` leaves the leftovers in = "our net unmodified".
@@ -45,6 +45,34 @@ Later, not here: 5-6 players (30 tiles), expansions, play styles.
 - **Can GS label asks?** It has no such move. It does score exact offers, so its yes-odds for "these cards at that price" could rank prices
   for (b) and (c). Run `terms` measures whether those odds rise with the price and tell kinds apart. (a) has no label either way: when
   to ask instead of offering must come from played games.
+
+## Wild tables (Tim, 12-30)
+"I think versitility should be extreamly versitile, using extreams that maybe no game will ever have. Things like having no ports, or all sheep
+ports, or 4 rock next to each other, or 2 players or 6 players or random stuff like that that still make the game the same but changes it
+enough where it's unique in some way."
+
+`tools/own/wild.js` deals them; `node tools/own/wild.js` prints how often each thing comes. It only puts other data into a new game: engine.js
+isn't touched and the site can't deal one.
+- **Varied:** 2-6 players (big board and extra building step for 5-6) · harbours usual / none / all one kind / any number, spot (some inland) and
+  kind · land mixed / clumped / lopsided, 0-6 deserts · numbers usual / anywhere / 6s and 8s together / drawn freely · 5-15 points · trade
+  standard with 1-3 offers a turn, none, open · friendly robber · deck make-up · 11-24 cards of a kind in the bank.
+- **Always:** every kind of land at least once; robber on a desert, or on the poorest tile if there is none. Never varied: costs, pieces, dice,
+  titles, 7-card limit.
+- **Stuck tables (measured, Hard against itself):** 4 of 300 hit the turn limit, all to 15 points with 4+ players. So 14-15 only for 2-3 players
+  (then 0 of 200). A wild game that still hits the limit isn't written down.
+- **Kept out of training on purpose** (`HELD`): no harbours + clumped land; one kind of harbour + reds together; under 8 points + friendly robber.
+
+**What the net could not see before, now inputs (zero effect until trained):** friendly robber (a site rule!), extra building step (it had no
+moves there at all), offers a turn, bank size, deck make-up, deck past 25 cards, knights past 14, points past 14, whose town or road for the 5th
+and 6th seat (they looked like seats 1 and 2; now they start as "an opponent" and can be told apart). S has 637,552 weights now.
+**Still not seen:** more than 19 cards left of a kind in the bank look like 19; under a 1-3 offer rule, that others are held to the same limit
+is only implied; who starts is seen, the turn limit isn't.
+**Zero inputs for later, nothing trained:** a personality code (`style0-3`, 0-16 each) and memory per opponent: robbed me, I robbed it, refused
+my offers, took them, closed a deal with me. The memory is already counted in the notes, but shown as 0 unless `notes.tell` is set.
+
+**Teacher:** GS can be shown wild tables only with 3-4 players, at most 9 harbours and the usual cards (`gs` mode). 2, 5 and 6 players and odd
+decks have no GS labels: they belong to the learning-to-win stage. Whether the others do too depends on the wild arms below.
+**Split to test, not assumed:** 40% standard, 40% site tables, 20% wild (`--shares 40,40,20`).
 
 ## The teacher is measured first
 1 against the others, our harbours, 2,000 games an arm (2,001 with 3 players). All on GitHub.
@@ -77,7 +105,8 @@ Practice 3000-3099 · bars 3100-3199 · teacher boards from 10,000,000 (engine s
 ## Running it
 As in own-net-plan.md: push `own-wide` with `.github/own-run.json` to `own-run/<name>`. New in a part: `"n": 3`, `"vp": 8`, `"trade": "none"` (games),
 `"tables": "3-10-standard*3,4-8-standard-shift"` (data; players-points-trade-how GS is shown it * how often), kind `keep` (teacher games of
-older runs kept longer), kind `terms`. Training: `--init` takes old weights, `--wide 0.6` = share learned from the other tables.
+older runs kept longer), kind `terms`. Training: `--init` takes old weights, `--shares 40,40,20` = standard, other site tables, wild. Wild: `"wild": "gs"|"held"|"any"` in a games
+part, `4-wild`, `3-wild-held` in `tables`; `"exam": 1` in a data part = games only to test on.
 Tests: `node --test tests/own.test.js tests/own-wide.test.js`.
 
 ## PROGRESS
@@ -86,5 +115,5 @@ Tests: `node --test tests/own.test.js tests/own-wide.test.js`.
   On the old code 5 of the 6 new tests fail; the bit-identity one passes there by design (its answers were recorded there) and fails when
   the new fields are given 0.0001 instead of 0.
 - Runs: `wide-teacher1` **52716285262** (3 players, 8 and 13 points; seeds 3001-3003). Its artifact `data-keep-standard` = all 30M standard teacher
-  choices, kept until 2027-01-29 (the originals, 52465675176 and 52478940671, go on 2027-01-01). `wide-teacher2` (no trades, open; seeds 3004, 3005).
-  `wide-teacher3`: our net at 8 and 13 points (seeds 3002, 3003), our net against GS, and `terms` (seed 3015).
+  choices, kept until 2027-01-29 (the originals, 52465675176 and 52478940671, go on 2027-01-01). `wide-teacher2` **52718472510** (no trades, open; seeds 3004, 3005).
+  `wide-teacher3`: our net at 8 and 13 points (seeds 3002, 3003), our net against GS with 3 players, wild tables (seed 3006), and `terms` (seed 3015).

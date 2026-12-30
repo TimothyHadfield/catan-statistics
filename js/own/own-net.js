@@ -107,21 +107,25 @@
   // At 4 players to 10 points both give exactly what the old net gave.
   function grow(file, S, raw) {
     const from = file.schema, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), out = {}; if (same(from, S)) return out;
-    for (const k of ['tile', 'corner', 'road', 'misc', 'phases']) if (!same(from[k], S[k])) throw new Error('This network was trained on another input');
+    for (const k of ['tile', 'misc', 'phases']) if (!same(from[k], S[k])) throw new Error('This network was trained on another input');
     for (const [part, name] of [['table', 't_table'], ['seat', 't_seat']]) {
       if (!same(from[part], S[part].slice(0, from[part].length))) throw new Error('This network was trained on another input');
       const t = file.get(name), w = t.shape[1], rows = S[part].reduce((a, f) => a + f[1], 0), d = new Float32Array(rows * w); d.set(t.d); out[name] = d;
       if (part === 'table' && !raw) {
         const at = {}; let r = 0; for (const f of S.table) { at[f[0]] = r; r += f[1]; }
-        for (const n of [3, 5, 6]) d.copyWithin((at.seats + n) * w, (at.seats + 4) * w, (at.seats + 5) * w);
+        for (const n of [2, 3, 5, 6]) d.copyWithin((at.seats + n) * w, (at.seats + 4) * w, (at.seats + 5) * w);
         for (let g = 0; g < 15; g++) d.copyWithin((at.target + g) * w, (at.target + 10) * w, (at.target + 11) * w);
       }
     }
+    // pieces of a fifth and sixth seat start as those of the next one
+    const longer = (name, n, like) => { const t = file.get(name), w = t.shape[1], d = new Float32Array(n * w); d.set(t.d); for (let r = t.shape[0]; r < n; r++) d.copyWithin(r * w, like(r) * w, (like(r) + 1) * w); out[name] = d; };
+    if (from.corner === 250 && S.corner === 254) for (const k of ['t_corner', 't_corner_tile']) longer(k, 254, r => (3 + r % 2) * 25 + 20); else if (from.corner !== S.corner) throw new Error('This network was trained on another input');
+    if (from.road === 35 && S.road === 49) for (const k of ['t_road', 't_road_corner']) longer(k, 49, r => 14 + r % 7); else if (from.road !== S.road) throw new Error('This network was trained on another input');
     return out;
   }
 
   function load(buffer, opts) {
-    const file = read(buffer), { d: D, heads: H, layers, e: EW, ge: GW, w: W, ff: FF } = file.cfg, DH = D / H, S = N.SCHEMA, MAXT = 100;
+    const file = read(buffer), { d: D, heads: H, layers, e: EW, ge: GW, w: W, ff: FF } = file.cfg, DH = D / H, S = N.SCHEMA, MAXT = 120;
     const grown = grow(file, S, (opts || {}).raw);
     if (DH % 8 || EW % 8 || GW % 8 || W % 8) throw new Error('sizes must be multiples of 8');
     const total = Math.ceil((buffer.byteLength / 4 * 1.2 + MAXT * (D * 12 + FF + MAXT + 8 * EW) + 80 * (EW + D) * 2 + 65536) / 16384) * 16384;
