@@ -41,6 +41,9 @@ jobs:
         run: |
           gh run download ${{ steps.plan.outputs.from }} -R "$GITHUB_REPOSITORY" -n ${{ steps.plan.outputs.net }} -D net
           for extra in "" -mno-avx512f; do EXTRA=$extra bash tools/own/native/build.sh; node tools/own/native/native.js --check net/net.bin --positions 500; done
+      - uses: actions/setup-python@v5 # its own Python: "python3 -I" below doesn't see packages in the user's folder, where pip puts them otherwise
+        with:
+          python-version: '3.12'
       - name: PyTorch
         run: python3 -m pip install -q --break-system-packages numpy torch safetensors --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - name: Our tests
