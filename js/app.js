@@ -2579,7 +2579,6 @@ const startAt = parseHash(location.hash.slice(1)) || { tab: 'home', arg: null };
 app.tab = startAt.tab; app.arg = startAt.arg;
 history.replaceState({ tab: app.tab, arg: app.arg, d: 0 }, '', hashOf(app.tab, app.arg)); trail[0] = { tab: app.tab, arg: app.arg };
 $('#gearBtn').addEventListener('click', () => goTab('settings'));
-$('.brand').addEventListener('click', () => { if (app.tab !== 'home') goTab('home'); }); // the name in the header = home
 setVB(Object.assign({}, FIT));
 render();
 if (app.st) { app.logN = app.st.logN || 0; scheduleBots(); }
