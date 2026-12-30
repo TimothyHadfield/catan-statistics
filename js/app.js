@@ -50,12 +50,24 @@ const BN = window.CatanBench, RV = window.CatanReview || null;
 const YARD = Object.assign({}, window.CatanBenchYard || {}, window.CatanBenchData ? { hard: window.CatanBenchData } : {});
 const yardOf = lv => YARD[lv] || null;
 const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
-const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
+const benchBuild = lv => (XO && BN.version(lv) === XO.VERSION ? XO.tag() : BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
-const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=3&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23';
-const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, AI, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
+// Expert v5.0 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
+const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=4&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=1';
+const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
+// which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one
+const xVer = (st, ver) => (XPC && XPC.owns(st, ver) ? XO.VERSION : ver || XP.VERSION), xPlayed = new Map();
+const xNext = n => xVer({ players: Array(n).fill({ kind: 'cpu' }), rules: gameRules() }); // the next new game
+// v5.0's notes follow every move; the last few games' are kept on this device, so a reload doesn't lose what it has counted
+function ownFollow(st) {
+  if (!XPC || !XPC.owns(st, app.bench ? BN.version(app.bench.level) : null)) return;
+  XPC.warm();
+  const key = st.gid || 'g', all = store.get('catan.own', []), was = all.find(q => q.key === key), seats = {};
+  st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') seats[i] = XO.observe(st, i, { memory: xmem, key, saved: was && was.seats }); });
+  store.set('catan.own', (st.phase === 'over' ? [] : [{ key, seats }]).concat(all.filter(q => q.key !== key)).slice(0, 4));
+}
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
 const challenge = () => !!PF && PF.isChallenge(slot());
 // a challenge game has no Weighted / Mine / Advisor / Card counting (help with the choice); the plain odds on the board stay
@@ -898,7 +910,7 @@ function logEnd(s) {
   const d = xLog(g, CL.details(g, me, s ? null : app.st.lk), me), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor', S.count && 'count'].filter(Boolean).join(',');
   const bsl = !s && !!app.bench && sl === benchSlot(app.bench.level);
   if (bsl) Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
-  else if (!s && XP && hasExpert(app.st)) d.x.build = XP.tag({}); // which Expert (version / budget / slip / style)
+  else if (!s && XP && hasExpert(app.st)) d.x.build = xVer(app.st) === XP.VERSION ? XP.tag({}) : XO.tag(); // which Expert (version / budget / slip / style)
   PF.recordResult({ mode: s ? 'online' : bsl ? 'benchmark' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: sl, help: challenge() || many ? null : help || null }) });
 }
 // local game loop: save, draw, then let computers move
@@ -907,6 +919,7 @@ function changed() {
   if (!st) return;
   if (CL) CL.track(st);
   if (XP && hasExpert(st)) st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') XP.observe(st, i, { memory: xmem, key: st.gid || 'g' }); }); // card counting follows every move
+  if (XO && hasExpert(st)) ownFollow(st);
   if (!app.bench) humans(st).forEach(i => ccLook(CG.seatView(st, i), i, st.gid)); // the "Card counting" aid too, even while off, so it can be switched on mid-game
   if (app.bench) store.set(BN.gameKey(app.bench.level), { deal: app.bench.deal, level: app.bench.level, build: app.bench.build, st, actions: app.rec });
   else store.set('catan.game', st);
@@ -941,7 +954,7 @@ function scheduleBots() {
         else if (s.players[b].level === 'expert') { // async: the worker thinks; Hard's move if it can't
           const r = XPC ? await XPC.move(s, b, xmem, app.bench ? BN.expertKnobs(app.bench.level) || undefined : undefined) : null; // a benchmark game: its own Expert version
           if (app.st !== st || app.net) return; // the game changed while it thought (undo, new game, quit): drop this move
-          a = r && r.a;
+          a = r && r.a; if (r) xPlayed.set((s.gid || 'g') + ':' + b, r.by === 'expert' ? 'E ' + r.ver : 'H');
           try { E.apply(JSON.parse(JSON.stringify(s)), b, a); } catch (e) { if (r) console.warn('Expert move refused, Hard plays it', e.message, r.error || ''); a = XPC ? XPC.hard(s, b) : AI.choose(Object.assign({}, s, { players: s.players.map((P, i) => (i === b ? Object.assign({}, P, { level: 'hard' }) : P)) }), b, Math.random); }
           if (r && r.by !== 'expert') console.warn('Expert fell back to Hard:', r.error);
         } else a = AI.choose(s, b, Math.random);
@@ -1242,6 +1255,7 @@ function ccSheet(i) {
 }
 
 // ------------------------------------------------------------ seats + hand
+const verChip = (g, i) => { const rv = app.tab === 'review' && app.rv, k = app.st && !rv ? (app.st.gid || 'g') + ':' + i : ''; return (k && xPlayed.get(k)) || 'E ' + xVer(g, rv ? BN.version(rv.lv) : app.bench ? BN.version(app.bench.level) : null); };
 function seatsHTML(c) {
   const { g, seat } = c;
   const off = g.x ? xList(g, 'seatOff') : [], cols = off.length ? ` style="grid-template-columns:repeat(${5 - ['dev', 'knights', 'road'].filter(k => off.includes(k)).length},minmax(0,1fr))"` : '';
@@ -1256,7 +1270,7 @@ function seatsHTML(c) {
     // beside the board with small labels under each number (CSS shows the labels only there)
     const won = g.phase === 'over' && g.winner === i && document.body.classList.contains('finale');
     return `<div class="opp${on ? ' on' : ''}${won ? ' won' : ''}" data-p="${i}" style="--pc:${colorOf(i)}">
-      <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}${g.phase !== 'over' && !c.review && g.rules.trade !== 'none' ? `<button class="blk${isBlocked(seat, i) ? ' on' : ''}" data-block="${i}" aria-pressed="${isBlocked(seat, i)}" aria-label="${isBlocked(seat, i) ? 'Unblock' : 'Block'} trade offers from ${esc(P.name)}" title="${isBlocked(seat, i) ? 'Trades from this player are declined. Tap to unblock' : 'Block trade offers from this player'}">⊘</button>` : ''}</div>
+      <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level === 'expert' && !app.net ? verChip(g, i) : P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}${g.phase !== 'over' && !c.review && g.rules.trade !== 'none' ? `<button class="blk${isBlocked(seat, i) ? ' on' : ''}" data-block="${i}" aria-pressed="${isBlocked(seat, i)}" aria-label="${isBlocked(seat, i) ? 'Unblock' : 'Block'} trade offers from ${esc(P.name)}" title="${isBlocked(seat, i) ? 'Trades from this player are declined. Tap to unblock' : 'Block trade offers from this player'}">⊘</button>` : ''}</div>
       <div class="opp-s"${cols}><span class="st pts" title="Points"><b class="vp">${vpOf(g, i, false)}</b><small>points</small></span><span title="Cards" class="st ct"><span class="sv"><i class="ic-card"></i><b>${P.res}</b></span><small>cards</small></span>${cell('dev', `<span title="Development cards" class="st ct"><span class="sv"><i class="ic-dev"></i><b>${P.dev}</b></span><small>dev</small></span>`)}${cell('knights', `<span title="Knights played" class="st ct kn${P.knights ? '' : ' none'}"><span class="sv">⚔<b>${P.knights}</b></span><small>knights</small></span>`)}${cell('road', `<span title="Longest consecutive road" class="st ct rd"><span class="sv"><i class="ic-road"></i><b>${(g.roadLen || [])[i] || 0}</b></span><small>road</small></span>`)}${lr ? '<span class="aw" title="Longest Road"><span class="ab">LR</span><span class="af">Longest road</span></span>' : ''}${la ? '<span class="aw" title="Largest Army"><span class="ab">LA</span><span class="af">Largest army</span></span>' : ''}</div>${g.x ? xHtml(c, u => u.seat && u.seat(c, u.T, i)) : ''}${cc ? ccRow(g, i, ccR && ccR.players[i]) : ''}
     </div>`;
   }).join('');
@@ -1536,7 +1550,7 @@ function seatChoice(i) {
     <option value="easy" ${v === 'easy' ? 'selected' : ''}>Computer · Easy</option>
     <option value="medium" ${v === 'medium' ? 'selected' : ''}>Computer · Medium</option>
     <option value="hard" ${v === 'hard' ? 'selected' : ''}>Computer · Hard</option>
-    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert</option>` : ''}</select>`;
+    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert ${xNext(seatsN())}</option>` : ''}</select>`;
 }
 const houseLine = () => [S.friendly && !xOff('friendly') && 'friendly robber', S.balanced && !xOff('balanced') && 'balanced board', S.spread && !xOff('spread') && 'spread resources', tradeNow()[0] !== 'standard' && !xOff('trade') && tradeNow()[1].toLowerCase(), S.vp !== 10 && xVp() == null && S.vp + ' points'].filter(Boolean).join(' · ');
 function newGamePanel() {
@@ -1609,15 +1623,16 @@ function startGame() {
 // catan.bench.pick. An Expert series belongs to its version: when a new Expert ships, the new version starts its own
 // series 1, and an older version's unfinished series goes on against that version (js/bench.js KEPT, Tim
 // 2026-12-20): it keeps its own level button until its 10 games are done. A version not kept shows "incomplete".
-const XP_ID = BN && XP ? BN.expertId(XP.VERSION) : null;
-const oldOpen = () => (BN && XP ? expertIdsHere().reverse().filter(id => id !== XP_ID && canPlay(id) && !!BN.open(BN.load(store, id))) : []);
-const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_ID ? [XP_ID] : []);
+// Both Experts on the site can always be picked (Tim 2026-12-30: "I want to benchmark it and see if I can tell a difference").
+const XP_IDS = BN && XP ? [XP.VERSION].concat(XO ? [XO.VERSION] : []).map(BN.expertId) : [];
+const oldOpen = () => (BN && XP ? expertIdsHere().reverse().filter(id => !XP_IDS.includes(id) && canPlay(id) && !!BN.open(BN.load(store, id))) : []);
+const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_IDS);
 const benchPick = () => { const p = store.get('catan.bench.pick', null); return benchLevels().includes(p) ? p : 'hard'; };
-const canPlay = lv => !!BN && BN.valid(lv) && BN.playable(lv, XP ? XP.VERSION : null) && (!BN.version(lv) || !!XP);
+const canPlay = lv => !!BN && BN.valid(lv) && (XP_IDS.includes(lv) || BN.playable(lv, XP ? XP.VERSION : null)) && (!BN.version(lv) || !!XP);
 // every Expert version with a series on this device, plus the one on the site (newest first)
 function expertIdsHere() {
   const keys = []; try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { /* private mode */ }
-  const ids = BN.expertIds(keys); if (XP_ID && !ids.includes(XP_ID)) ids.push(XP_ID);
+  const ids = BN.expertIds(keys); XP_IDS.forEach(id => { if (!ids.includes(id)) ids.push(id); });
   return ids.reverse();
 }
 // a series / review arg: "expert-v3.2:1" or a bare number (the level picked)

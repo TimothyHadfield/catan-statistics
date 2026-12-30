@@ -1,6 +1,7 @@
 // Expert computer on the page, headless WebKit at 393 px and 1280 px: "Computer · Expert" in the seat menu, a game
 // vs 3 Experts played to the end (your seat played by Hard's choice), every Expert move timed in its Web Worker
 // (round trip, ms), no fallbacks to Hard, the game log records the Expert build tag, and the speed-test page runs.
+// With the friendly robber on, so Expert v4.2 plays (v5.0: tests/ui.own-expert.mjs).
 //   node tests/ui.expert.mjs <baseUrl> [outDir]      (serve the folder first)
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -19,7 +20,7 @@ const b = await pw.webkit.launch({ headless: true });
 for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }], ['laptop', { viewport: { width: 1280, height: 800 } }]]) {
   const ctx = await b.newContext(opts);
   await ctx.addInitScript(() => {
-    try { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test', n: 4, seats: ['human', 'expert', 'expert', 'expert', 'medium', 'medium'] })); sessionStorage.setItem('seeded', '1'); } } catch (e) {}
+    try { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test', n: 4, friendly: true, seats: ['human', 'expert', 'expert', 'expert', 'medium', 'medium'] })); sessionStorage.setItem('seeded', '1'); } } catch (e) {}
     // time every question to the Expert worker (round trip as the page sees it, and thinking time inside it)
     const W0 = window.Worker; window.__xt = [];
     if (W0) window.Worker = function (url, o) {
@@ -34,7 +35,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); if (m.type() === 'warning' && /Expert/.test(m.text())) warns.push(m.text()); });
   await p.goto(base + '#play'); await p.waitForTimeout(1200);
   const opt = await p.evaluate(() => [...document.querySelectorAll('select[data-seat="1"] option')].map(o => o.textContent + (o.selected ? '*' : '')));
-  check(opt.includes('Computer · Expert*'), `${n}: seat menu has "Computer · Expert" (picked): ${opt.join(' | ')}`);
+  check(opt.includes('Computer · Expert v4.2*'), `${n}: seat menu has "Computer · Expert v4.2" (picked): ${opt.join(' | ')}`);
   // the phone's New game panel already scrolled to reach the seat rows before Expert (board on top): checked on laptop only
   if (n === 'laptop') check(await visible(p, 'select[data-seat="3"]') && await visible(p, '#startBtn'), `${n}: seats and Start on screen without scrolling`);
   else { await p.evaluate(() => document.querySelector('select[data-seat="3"]').scrollIntoView({ block: 'center' })); await shot(p, `expert-${n}-seats.png`); }

@@ -15,17 +15,19 @@
 const fs = require('fs'), path = require('path');
 const { fork } = require('child_process');
 const E = require('../js/engine.js'), AI = require('../js/ai.js'), L = require('../js/gamelog.js'), B = require('../js/bench.js');
-const root = path.join(__dirname, '..');
+const Own = require('../js/own/own-expert.js'), root = path.join(__dirname, '..');
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // the build tag the page writes (js/app.js benchBuild): <level>@<ai.js ?v= in index.html>; Expert: its own tag
 function build(id) {
+  if (B.version(id) === Own.VERSION) return Own.tag();
   if (B.version(id)) return require('../js/expert.js').tag({});
   return id + '@' + ((fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/ai\.js\?v=(\d+)/) || [])[1] || '?');
 }
 function computer(id) {
   const ver = B.version(id);
   if (!ver) return { choose: AI.choose, observe: null };
+  if (ver === Own.VERSION) return require('../tests/site-expert.js'); // our own network, through the site's worker
   const XP = require('../js/expert.js');
   if (XP.VERSION !== ver) throw new Error(`${id}: js/expert.js is ${XP.VERSION}; a yardstick is made only for the Expert on the site`);
   return { choose: XP.choose, observe: XP.observe };

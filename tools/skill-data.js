@@ -12,8 +12,8 @@
 'use strict';
 const fs = require('fs'), path = require('path'), { fork } = require('child_process');
 const E = require('../js/engine.js'), AI = require('../js/ai.js'), AD = require('../js/adapter.js'), B = require('../js/bench.js'), XP = require('../js/expert.js');
-const ROOT = path.join(__dirname, '..');
-const LEVELS = ['easy', 'medium', 'hard'].concat(Object.keys(B.KEPT).map(B.expertId));
+const Own = require('../js/own/own-expert.js'), ROOT = path.join(__dirname, '..');
+const LEVELS = ['easy', 'medium', 'hard'].concat(Object.keys(B.KEPT).map(B.expertId), B.expertId(Own.VERSION));
 const SEED = 20261227;
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -84,6 +84,7 @@ function computer(id) {
   if (made[id]) return made[id];
   const ver = B.version(id);
   if (!ver) return (made[id] = { level: id, choose: AI.choose, observe: null });
+  if (ver === Own.VERSION) return (made[id] = Object.assign({ level: 'expert' }, require('../tests/site-expert.js'))); // our own network, through the site's worker
   if (!B.kept(ver)) throw new Error(id + ' is not kept (js/bench.js KEPT)');
   let X = XP;
   if (ver !== XP.VERSION) { const W = require(`../js/nets/expert-net-w-${ver}.js`); X = XP.make(E, AI, AD, ver, require('../js/expert-net.js'), () => W); }
@@ -95,7 +96,7 @@ function computer(id) {
 function prove(levels) {
   const FX = require('../tests/expert-versions-fixture.json'), out = [];
   const at = FX.positions.map(q => { const g = FX.games[q.g]; let st = B.newGame(E, g.deal, 'expert-v3.2'); for (let i = 0; i < q.at; i++) st = E.apply(st, g.actions[i][0], g.actions[i][1]); return st; });
-  for (const id of levels.filter(B.version)) {
+  for (const id of levels.filter(id => B.version(id) && B.kept(B.version(id)))) {
     const C = computer(id), want = FX.moves[B.version(id)];
     if (!want) throw new Error('no recorded moves for ' + id);
     FX.positions.forEach((q, i) => {

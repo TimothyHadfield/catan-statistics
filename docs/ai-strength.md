@@ -529,6 +529,32 @@ first two rows on seeds 701 and 702. Fair share 25% (33% at 3 players).
 Price: about 3 fewer wins per 100 games against three Hards than v4.1 (70.0%): the best first towns depend on the opponents.
 Speed: WebKit 393 px (laptop, two other jobs running): p95 391 ms, max 608 ms. Real iPhone NOT measured. Strength against people NOT measured.
 
+### v5.0 (2026-12-30): our own network (`expert@v5.0/s30m`)
+Another player, not a step on v4.2: one network that picks every move itself (no search), trained on 30M positions. Net = size S,
+all positions (own-net run 52555582770, artifact `net-52555582770-3`; plan and training on branch `own-net`, `docs/own-net-plan.md`).
+Chosen because the four candidates were within error and S is the smallest: S first5m 36.6%, M retry-m 37.0% vs 3 v4.2; S all 26.3%,
+M all 25.4% vs 3 Good Settler. Nothing of Good Settler is on the site; ideas taken from it and fastCatan are credited in
+`js/own/*.js` (Apache-2.0 / MIT). Every gate below goes through the page's own worker (`tests/site-expert.js`), which throws on an
+illegal move, an error or a fallback, so a finished run had none. Actions, commit cbb7594, seeds 5001-5009.
+| Table | Games | Result |
+|---|---|---|
+| **v5.0 vs 3 v4.2** | 4,000 | **36.4% (34.9-37.9)**, fair 25% |
+| One v4.2 vs 3 v5.0 | 4,000 | 14.1% (13.1-15.2) |
+| vs 3 frozen Hard (the skill charts' boards) | 2,000 | 64.9% (62.8-67.0); v4.2 on the same boards 65.7% |
+| One Hard vs 3 v5.0 | 2,000 | 4.0% (3.2-5.0); vs 3 v4.2 9.8% |
+| Trick bots vs 3 v5.0: offer spammer, hater, hoarder | 2,000 each | 2.8%, 3.1%, 0.7%; vs 3 v4.2 7.0%, 8.8%, 2.1% |
+| **v5.0 vs 2 v4.2 (3 players)** | 3,000 | **41.9% (40.1-43.7)**, fair 33.3% |
+| One v4.2 vs 2 v5.0 (3 players) | 3,000 | 21.1% (19.7-22.6), fair 33.3% |
+
+**Not stronger against three Hards**, clearly stronger at a table with v4.2 or other v5.0.
+Reports: `docs/strength/2026-12-30-v5.0-*.json`. Trick bots and Hard were measured at 4 players only.
+Where it plays: 3 or 4 players, 10 points, Standard trading, base game, any base board; everything else (friendly robber, other points,
+5-6 players, expansions, other trade rules) = v4.2. `covers()` in `js/own/own-expert.js` decides.
+The weights ship as 16-bit numbers (`tools/own-weights.js`), 1.73 MB zipped, loaded in the worker only when v5.0 plays. JS vs PyTorch
+with the same 16-bit weights, 5,121 positions: largest difference 0.00004, same pick 100%; against the full weights 0.043, same pick 100%.
+Speed: WebKit (laptop) at 393 px p95 84 ms, 1280 px 126 ms; first move waits for the weights (2.4 s at most here). Chromium, the
+worker's code slowed (asked 4x, 6-7x measured): p95 221 ms, loading 1.4 s. Real iPhone NOT measured. Strength against people NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
