@@ -36,7 +36,7 @@ jobs:
           gh run download ${{ steps.plan.outputs.from }} -R "$GITHUB_REPOSITORY" -n ${{ steps.plan.outputs.net }} -D net
           for extra in "" -mno-avx512f; do EXTRA=$extra bash tools/own/native/build.sh; node tools/own/native/native.js --check net/net.bin --positions 500; done
       - name: Our tests
-        run:node --test tests/own.test.js tests/own-deep.test.js
+        run: node --test tests/own.test.js tests/own-deep.test.js
 
   part:
     needs: setup
