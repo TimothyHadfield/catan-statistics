@@ -124,6 +124,24 @@ Both start from s-all, learn from 3M decisions, and cost the same teacher games 
 - Exams: (a) standard, against GS's scores on held-out games and 2,000 games against 3 GS; (b) tables neither met: 3 players without trades, and the wild
   mixes kept out. The start net plays the same boards. 2,000 games tell apart about 4 points between two arms: a check of the pipeline and a hint, no verdict.
 
+## PROPOSED BIG RUN (nothing started; the lead reviews first)
+Why small: six times more standard games moved the net from 26.1 to 26.25% (30M against 5M). So the new games go to new tables, not to more of the same.
+
+1. **Teacher games, 12M choices:** `3-10-standard*4,4-13-standard-shift*3,4-10-none*3,4-10-open*2` (10M) and `4-wild-shift` (2M; only if the small run's `with` side is
+   not worse). Boards from 10,000,000. 0.49M choices a job-hour = **25 job-hours**, 10 jobs of 2.5 h.
+2. **Standard games, nothing new:** 23.7M choices with the aids' numbers in run 52737625148 (`data-replay-0..3`), **which GitHub deletes on 2027-01-13**.
+3. **Training from s-all**, size S, 30M decisions, `--lr 0.0005`, shares 40/40/20 (or 40/60/0), about 7 hours a side at ~1,200 decisions a second, 2 jobs in a row:
+   - **A, without aids:** `--aids none`. **B, with aids:** `--aids next,win,dev`. Same games, same order, same start, so B - A is the aids alone.
+   - `aids-twins` decides: clearly worse with them = only A; clearly better = only B; unclear = both. **7 job-hours for one, 14 for both.**
+4. **First look, 2,000 games each:** standard vs 3 GS and 3 players vs v4.2, each side: 2 job-hours a side. The better side goes on, A when they're level.
+5. **The bars above, for one net only:** 3 players 5, 13 points 11.5, no trades 5, open 8, standard 6 = **36 job-hours** (from the measured times of the arms above).
+
+**Cost: about 70 job-hours with one side, 79 with both; $0.** With 10 computers about 14 hours from start to finish.
+
+**Not in it, since GS isn't a teacher there or can't sit there:** 8 points, 3-player wild tables, 2/5/6 players, odd card decks. They belong to the learning-to-win stage
+(own games and results, not copying), which needs its own plan. 9, 11 and 12 points were never measured; the net gets them only by leaning on 10 and 13.
+Asks: answering and choosing can be labelled by GS (`terms`), but only after the engine of `trade-versions` is in; when to ask needs played games.
+
 ## Seeds (none overlap those of own-net-plan.md: 2000-2199, boards 4.9M to 8.2M)
 Practice 3000-3099 · bars 3100-3199 · teacher boards from 10,000,000 (engine seed 3,000,000,000 + board) · small test boards 9,900,000-9,999,999.
 
@@ -132,7 +150,7 @@ As in own-net-plan.md: push `own-wide` with `.github/own-run.json` to `own-run/<
 `"tables": "3-10-standard*3,4-8-standard-shift"` (data; players-points-trade-how GS is shown it * how often), kind `keep` (teacher games of
 older runs kept longer), kind `terms`. Training: `--init` takes old weights, `--shares 40,40,20` = standard, other site tables, wild. Wild: `"wild": "gs"|"held"|"any"` in a games
 part, `4-wild`, `3-wild-held` in `tables`; `"exam": 1` in a data part = games only to test on.
-Tests: `node --test tests/own.test.js tests/own-wide.test.js`.
+Tests: `node --test tests/own.test.js tests/own-wide.test.js tests/own-aids.test.js` and `python tests/own_train_test.py` (reading files with different aids, shares).
 
 ## PROGRESS
 - 12-30: input, player, teacher, data, training and games extended. Laptop, measured: old net bit-identical at the standard table, both
@@ -147,6 +165,9 @@ Tests: `node --test tests/own.test.js tests/own-wide.test.js`.
   ones together works. The small run is in the keep-busy queue (`keep-busy/queue.json` of the Board and Card Games folder, at most 18 jobs over all runs):
   `wide-data` (games of the site and wild), `wide-exam` (tables only to test on), `wide-start` (the start net on the exam boards), then `wide-with` and
   `wide-without` with `dataFrom` = 52465675176, wide-data, wide-exam. They start when the data is there; add them with the run ids if they aren't in the queue.
+- 12-30: found while planning the big run: files replayed with all aids and new files with three couldn't be learned from together (train.py read all with the
+  first file's layout and crashed). Each file's own header counts now; the new test fails on the old code.
+- All teacher arms are done. 13 points, our net grown 39.35% (37.2-41.5), the same as unmodified. `wide-exam` started 12:29 UTC.
 - First results (2,000 games each, 1 against v4.2 unless said): 3 players GS 41.8%, our net unmodified **44.3%** (42.1-46.5), grown 42.2% (even
   33.3). No trades GS 30.8%, ours **30.5%** (28.5-32.5), v4.2 vs 3 GS 20.4%. Open, GS without a limit 34.0%. **8 points: GS 21.0% shown the real
   points, 25.4% (23.5-27.4) shifted: not a teacher there.**

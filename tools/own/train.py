@@ -78,7 +78,8 @@ def read(base, S, want):  # want: 'train' or 'held'; S = the input fields the ne
     exam = json.load(open(base + '.json')).get('exam'); c = (m['flags'] & 1) == 1; x, m = x[c], m[c]; assert m['n'].astype(np.int64).sum() == len(i) == len(q), base
     k = (held(m['game']) | bool(exam)) == (want == 'held'); lab = np.repeat(k, m['n']); x = grow(x[k], f['schema'], S, f['seats'])
     if 'aids' in S:  # numbers of own-aids.js behind each row
-        _, cols, w = aids_of(S['all_aids'], S['aids']['on']); n, nV = f['seats'], (f['big'] if f['seats'] > 4 else f)['corners']; z = np.fromfile(base + '.z', np.uint8).reshape(len(c), n * w + (nV if S['all_aids']['corner'] else 0))[c][k]
+        full = json.load(open(base + '.json'))['aids']; have, cols, w = aids_of(full, S['aids']['on']); assert have == S['aids'], base + ' has other aids'  # each file says which groups its .z holds: replay.js writes all, data.js three
+        n, nV = f['seats'], (f['big'] if f['seats'] > 4 else f)['corners']; z = np.fromfile(base + '.z', np.uint8).reshape(len(c), n * w + (nV if full['corner'] else 0))[c][k]
         x = np.concatenate([x] + [z[:, [p * w + j for j in cols]] for p in range(n)] + ([z[:, n * w:]] if S['aids']['corner'] else []), 1)
     return x, m[k], i[lab], q[lab], f['seats']
 
@@ -224,7 +225,7 @@ def main():
     info = max((h['info'] for h in heads), key=lambda i: (len(i['schema']['table']), i['seats'] == 4)); L = info['schema']; wide = {f: (2 if 'wild' in h['tables'] else 1) + (2 if h.get('exam') else 0) for f, h in zip(fs, heads) if h.get('tables')}
     old = torch.load(o.test + '.pt' if o.test else (o.resume if o.resume.endswith('.pt') else o.resume + '.pt'), weights_only=False).get('aids') if o.test or o.resume else None
     on = [g for g in o.aids.split(',') if g and g != 'none'] or (old or [] if o.aids != 'none' else [])
-    if on: L['all_aids'] = heads[0]['aids']; L['aids'] = aids_of(heads[0]['aids'], on)[0]; assert L['aids']['on'], on
+    if on: L['aids'] = aids_of(heads[0]['aids'], on)[0]; assert L['aids']['on'], on
     learn = [f for f in fs if wide.get(f, 0) < 3]; common = count_common(learn, L)
     if o.test:
         ck = torch.load(o.test + '.pt', weights_only=False); net = Net(info, ck['cfg']); net.load_state_dict(adapt(net, ck['net'])); r = test_all(net, fs, wide, L, common); say(short(r)); return
