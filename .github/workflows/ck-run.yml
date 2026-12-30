@@ -1,0 +1,90 @@
+# Cities and Knights on GitHub Actions: games to learn from, training, arena. Lives here, not in .github/workflows: the
+# temporary branches ck-run/<name> (made by tools/x/ck-run.cjs) carry it as their only workflow, with their settings in ck-run.json:
+# { data: { jobs, games, args }, reuse: [run ids whose data is added], train: [{ name, args }], arena: [{ name, args, games, jobs }] }
+name: ck-run
+on:
+  push:
+    branches: ['ck-run/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      data: ${{ steps.p.outputs.data }}
+      train: ${{ steps.p.outputs.train }}
+      arena: ${{ steps.p.outputs.arena }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: node tools/x/ck-run.cjs plan >> "$GITHUB_OUTPUT"
+  data:
+    needs: plan
+    if: needs.plan.outputs.data != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.data) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: node tools/x/ck-run.cjs data ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'data-${{ matrix.part }}', path: out/, retention-days: 7, compression-level: 4 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'note-${{ matrix.part }}', path: 'out/*.json', retention-days: 30 }
+  train:
+    needs: [plan, data]
+    if: always() && needs.plan.outputs.train != '[]' && needs.data.result != 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.train) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'data-*', path: data, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: node tools/x/ck-run.cjs train ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'net-${{ matrix.part }}', path: nets/, retention-days: 30 }
+  arena:
+    needs: [plan, train]
+    if: always() && needs.plan.outputs.arena != '[]' && needs.train.result != 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.arena) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'net-*', path: nets, merge-multiple: true }
+      - run: node tools/x/ck-run.cjs arena ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'arena-${{ matrix.part }}', path: out/, retention-days: 30 }
+  report:
+    needs: [plan, train, arena]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: '{arena-*,net-*,note-*}', path: res, merge-multiple: true }
+      - run: node tools/x/ck-run.cjs report
+      - uses: actions/upload-artifact@v4
+        with: { name: report, path: res/, retention-days: 30 }
