@@ -76,7 +76,7 @@ Tile codes in `st.hexRes`: `0-4` as base, `-2` sea, `5` gold field, `6` shoal, `
 **Scenario 1:** fixed start (section 4), no choices. Each player takes one card per tile next to their *settlement*.
 
 **Scenarios 2-5** [R6 p7]:
-1. Snake order, forward pass: each player places a **port town** on a marked harbour corner of the home island.
+1. Snake order, forward pass: each player places a **port town** on a marked harbour corner of the home island. (Ours, 2026-12-30: with six players, a corner that would leave a later player no harbour corner at all is not offered; five port towns on every third corner used to freeze the game.)
 2. Snake order, backward pass: each player places a **settlement** on any home-island corner. Distance rule applies to both.
 3. From the first player, clockwise: each places a road next to their settlement, then a ship **with a settler aboard** on a sea route next to their port town. (5th: starts with the last player to place.)
 4. Each player takes one card per tile next to the *settlement*, none for the port town.
