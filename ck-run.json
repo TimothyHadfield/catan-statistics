@@ -1,0 +1,23 @@
+{
+  "x": "ep",
+  "arena": [
+    {
+      "name": "hater",
+      "args": "--seed 522 --stats --a tools/x/ck-trick.cjs --ap habit=hater --b js/x/ep-ai.js",
+      "games": 3000,
+      "jobs": 1
+    },
+    {
+      "name": "hoard",
+      "args": "--seed 523 --stats --a tools/x/ck-trick.cjs --ap habit=hoard --b js/x/ep-ai.js",
+      "games": 3000,
+      "jobs": 1
+    },
+    {
+      "name": "gold",
+      "args": "--seed 524 --stats --a tools/x/ck-trick.cjs --ap habit=gold --b js/x/ep-ai.js",
+      "games": 3000,
+      "jobs": 1
+    }
+  ]
+}
