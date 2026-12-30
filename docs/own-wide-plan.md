@@ -167,7 +167,8 @@ Tests: `node --test tests/own.test.js tests/own-wide.test.js tests/own-aids.test
   `wide-without` with `dataFrom` = 52465675176, wide-data, wide-exam. They start when the data is there; add them with the run ids if they aren't in the queue.
 - 12-30: found while planning the big run: files replayed with all aids and new files with three couldn't be learned from together (train.py read all with the
   first file's layout and crashed). Each file's own header counts now; the new test fails on the old code.
-- All teacher arms are done. 13 points, our net grown 39.35% (37.2-41.5), the same as unmodified. `wide-exam` started 12:29 UTC.
+- All teacher arms are done. 13 points, our net grown 39.35% (37.2-41.5), the same as unmodified. `wide-exam` **52750093298** done, `wide-data` **52755523321** started
+  13:02 UTC; `wide-start`, `wide-with`, `wide-without` wait in the queue.
 - First results (2,000 games each, 1 against v4.2 unless said): 3 players GS 41.8%, our net unmodified **44.3%** (42.1-46.5), grown 42.2% (even
   33.3). No trades GS 30.8%, ours **30.5%** (28.5-32.5), v4.2 vs 3 GS 20.4%. Open, GS without a limit 34.0%. **8 points: GS 21.0% shown the real
   points, 25.4% (23.5-27.4) shifted: not a teacher there.**
