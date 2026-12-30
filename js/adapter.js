@@ -69,8 +69,12 @@
   const refused = { n: 0, last: null };
   function xBot(st, seat, rng) {
     rng = rng || Math.random;
+    if (st.rules.trade) return AI.trading(st, seat, rng, st.players[seat].level || 'medium', s => xOwn(s, seat, rng)); // the house rule "Trading"
+    return xOwn(st, seat, rng);
+  }
+  function xOwn(st, seat, rng) {
     // the base computer can't value goods that are not cards, so it turns such offers down
-    let ask = () => (st.phase.includes('.') ? null : st.phase === 'trade' && st.offer.stage === 'ask' && (st.offer.gx || st.offer.wx) ? { t: 'answer', yes: false } : AI.choose(st, seat, rng));
+    let ask = () => (st.phase.includes('.') ? null : st.phase === 'trade' && st.offer.stage === 'ask' && (st.offer.gx || st.offer.wx) ? { t: 'answer', yes: false } : AI.chooseOwn(st, seat, rng));
     for (const k of st.x.on) { const ai = E.X.ais[k]; if (ai && ai.choose) { const next = ask; ask = () => ai.choose(next, st, seat, rng); } }
     let m = null, why = null;
     try { m = ask(); } catch (e) { why = e; }

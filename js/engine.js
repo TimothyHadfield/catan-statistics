@@ -225,6 +225,7 @@
   function newGame(seats, rules, seed) {
     const st = { v: 1, seed: (seed >>> 0) || 1 };
     const R = Object.assign({ board: 'random', vp: 10, maxTurns: 600 }, rules || {});
+    if (!TRADE.includes(R.trade)) delete R.trade; // Standard trading is never written down, so old saves, logs and replays stay as they were
     if (R.x !== undefined) { const on = X.keysOf(R.x); if (on.length) return xNewGame(st, seats, R, on); delete R.x; }
     const n = seats.length;
     if (!(Number.isInteger(R.vp) && R.vp >= 8 && R.vp <= 13)) throw new Error('Play to 8-13 points');
@@ -667,6 +668,40 @@
     return st;
   }
 
+  // House rule "Trading" (rules.trade). Not there = Standard: three exact offers a turn, answered yes or no.
+  //   'none' = no trades between players (the bank and harbours as always)
+  //   'ask'  = Ask or offer: three trade actions a turn, each an exact offer or an ask. An ask names only the cards wanted
+  //            ({ t: 'ask', get }); whoever can give them answers once with the cards they want back ({ t: 'answer', want }) or
+  //            passes, and the asker picks one of the answers or none. The same ask can't be made twice in a turn.
+  //   'open' = Open table: the same without a limit, but no offer or ask twice in a turn.
+  // Log: { k: 'ask', p, get }, { k: 'answer', p, with: asker, give, get } per price named (cards as the one answering sees them),
+  // then the same { k: 'deal', p, with, give, get } as any trade, or { k: 'nodeal', p, ask: 1 }.
+  // An ask is st.offer with ask: 1, nothing in give, and each seat's price in want. A seat that can't give the cards is a plain
+  // "no" like a pass. Whether the asker can pay an answer is checked at the pick, so nobody else learns that it can't.
+  const TRADE = ['none', 'ask', 'open'];
+  const asking = st => st.rules.trade === 'ask' || st.rules.trade === 'open';
+  /** Offers and asks the player on turn has left (Infinity at an open table). */
+  const offersLeft = st => (st.rules.trade === 'none' ? 0 : st.rules.trade === 'open' ? Infinity : Math.max(0, 3 - (st.offers || 0)));
+  function tradeCheck(st, key, isAsk) {
+    if (st.rules.trade === 'none') fail('No trades between players in this game');
+    if (isAsk && !asking(st)) fail('No asking in this game');
+    if ((isAsk || st.rules.trade === 'open') && (st.offered || []).includes(key)) fail('You already tried that this turn');
+    if (st.offers >= 3 && st.rules.trade !== 'open') fail(asking(st) ? 'Three offers or asks a turn' : 'Three offers a turn');
+  }
+  function askMove(st, p, a) {
+    if (!asking(st)) tradeCheck(st, '', true);
+    if (!isHand(a.get, st) || !sum(a.get)) fail('Pick the cards you want');
+    const give = zeros(st.bank.length), key = offerKey(give, a.get);
+    tradeCheck(st, key, true);
+    { const s = stat(st, p); if (s) s.offer++; }
+    st.offers++; (st.offered || (st.offered = [])).push(key);
+    st.offer = { from: p, give, get: a.get.slice(), resp: st.players.map((Q, i) => (i !== p && Q.kind !== 'none' && canPay(Q.res, a.get) ? null : false)), stage: 'ask', ask: 1, want: st.players.map(() => null) };
+    st.phase = 'trade';
+    log(st, { k: 'ask', p, get: a.get.slice() });
+    if (st.offer.resp.every(r => r !== null)) settleAsk(st);
+    return st;
+  }
+
   // expansions: goods that are not cards (gold, coins) in an offer: gx = given, wx = wanted, { '<key>.<name>': count }
   const goodsOf = (st, x) => { const o = {}; if (st.x && x && typeof x === 'object') for (const k of Object.keys(x)) { if (!x[k]) continue; const q = part(st, 'goods', k); if (!q || (q.on && !q.on(st)) || !Number.isInteger(x[k]) || x[k] < 0) fail('Pick what to give and get'); o[k] = x[k]; } return Object.keys(o).length ? o : null; };
   const hasGoods = (st, p, x) => !x || Object.keys(x).every(k => part(st, 'goods', k).have(st, p) >= x[k]);
@@ -676,7 +711,7 @@
     if (!isHand(a.give, st) || !isHand(a.get, st) || !(sum(a.give) || gx) || !(sum(a.get) || wx)) fail('Pick cards to give and get');
     if (a.give.some((c, r) => c && a.get[r]) || (gx && wx && Object.keys(gx).some(k => wx[k]))) fail('Don\'t ask for what you give');
     if (!canGive(st, p, a.give, gx)) fail('You don\'t have those');
-    if (st.offers >= 3) fail('Three offers a turn');
+    tradeCheck(st, offerKey(a.give, a.get, gx, wx));
     { const s = stat(st, p); if (s) s.offer++; }
     st.offers++; (st.offered || (st.offered = [])).push(offerKey(a.give, a.get, gx, wx));
     const resp = st.players.map((Q, i) => (i !== p && Q.kind !== 'none' && canGive(st, i, a.get, wx) ? null : false)), more = Object.assign({}, gx ? { gx } : null, wx ? { wx } : null);
@@ -731,7 +766,7 @@
         if (!isHand(a.give, st) || !isHand(a.get, st) || !sum(a.give) || !sum(a.get)) fail('Pick cards to give and get');
         if (a.give.some((c, r) => c && a.get[r])) fail('Don\'t ask for what you give');
         if (!canPay(P.res, a.give)) fail('You don\'t have those');
-        if (st.offers >= 3) fail('Three offers a turn');
+        tradeCheck(st, offerKey(a.give, a.get));
         { const s = stat(st, p); if (s) s.offer++; }
         st.offers++; (st.offered || (st.offered = [])).push(offerKey(a.give, a.get)); // this turn's offers, so computers don't repeat one
         const resp = st.players.map((Q, i) => (i === p ? false : canPay(Q.res, a.get) ? null : false));
@@ -741,6 +776,7 @@
         if (resp.every(r => r !== null)) settleAsk(st);
         return st;
       }
+      case 'ask': return askMove(st, p, a);
       case 'end':
         if (st.phase === 'build') { log(st, { k: 'pass', p }); st.build.queue.shift(); advanceBuild(st); return st; }
         endTurn(st, p);
@@ -757,20 +793,30 @@
 
   function settleAsk(st) {
     const o = st.offer;
+    if (o.ask) o.want.forEach((w, q) => { if (w) log(st, { k: 'answer', p: q, with: o.from, give: o.get.slice(), get: w.slice() }); }); // the prices named, once everyone has answered (a pass is not written: it could be a "can't")
     if (o.resp.some(r => r === true)) o.stage = 'pick';
-    else { log(st, { k: 'nodeal', p: o.from }); st.offer = null; st.phase = 'main'; }
+    else { log(st, Object.assign({ k: 'nodeal', p: o.from }, o.ask ? { ask: 1 } : null)); st.offer = null; st.phase = 'main'; }
   }
   function tradeMove(st, seat, a) {
     const o = st.offer;
     if (o.stage === 'ask') {
       if (a.t !== 'answer') fail('Accept or decline');
-      o.resp[seat] = !!a.yes && canPay(st.players[seat].res, o.get) && (!o.wx || hasGoods(st, seat, o.wx));
+      if (o.ask) { // the price: cards the asker is to give back, or a pass
+        if (a.want) {
+          if (!isHand(a.want, st) || !sum(a.want)) fail('Pick what you want for it');
+          if (a.want.some((c, r) => c && o.get[r])) fail('Don\'t ask for what you give');
+          if (!canPay(st.players[seat].res, o.get)) fail('You don\'t have those');
+          o.want[seat] = a.want.slice();
+        } else if (a.yes) fail('Pick what you want for it');
+        o.resp[seat] = !!a.want;
+      } else o.resp[seat] = !!a.yes && canPay(st.players[seat].res, o.get) && (!o.wx || hasGoods(st, seat, o.wx));
       if (o.resp.every(r => r !== null)) settleAsk(st);
       return st;
     }
-    if (a.t === 'cancel') { log(st, { k: 'nodeal', p: o.from }); st.offer = null; st.phase = 'main'; return st; }
+    if (a.t === 'cancel') { log(st, Object.assign({ k: 'nodeal', p: o.from }, o.ask ? { ask: 1 } : null)); st.offer = null; st.phase = 'main'; return st; }
     if (a.t !== 'deal' || o.resp[a.with] !== true) fail('Pick who to trade with');
     const A = st.players[o.from], B = st.players[a.with];
+    if (o.ask) { if (!canPay(A.res, o.want[a.with])) fail('You don\'t have those'); if (canPay(B.res, o.get)) o.give = o.want[a.with]; } // the answer's terms
     if (!canPay(A.res, o.give) || !canPay(B.res, o.get) || !hasGoods(st, o.from, o.gx) || !hasGoods(st, a.with, o.wx)) fail('Someone no longer has the cards');
     for (let r = 0; r < st.bank.length; r++) { A.res[r] += o.get[r] - o.give[r]; B.res[r] += o.give[r] - o.get[r]; }
     for (const [x, from, to] of [[o.gx, o.from, a.with], [o.wx, a.with, o.from]]) if (x) for (const k of Object.keys(x)) part(st, 'goods', k).move(st, from, to, x[k]);
@@ -999,7 +1045,10 @@
   const asks = {}; for (const k of ['pass', 'blocked', 'hits', 'yields', 'handLimit', 'robberOn']) asks[k] = (st, ...a) => (st.x ? xs(st).q : BASE)[k](st, ...a);
   /** Seat p has won, also when it is not p's turn. */
   function win(st, p) { if (st.phase === 'over') return; st.winner = p; st.phase = 'over'; log(st, { k: 'win', p }); snap(st, p); emit(st, 'won', p); }
-  const can = (st, p, t) => (st.x ? xs(st).q.can(st, p, t) : true);
+  function can(st, p, t) { // an ask follows whatever an expansion says about offers
+    if (t === 'offer' || t === 'ask') { if (st.rules.trade === 'none') return 'No trades between players in this game'; if (t === 'ask') { if (!asking(st)) return 'No asking in this game'; t = 'offer'; } }
+    return st.x ? xs(st).q.can(st, p, t) : true;
+  }
   const veto = (st, p, t) => { const r = can(st, p, t); if (r !== true) fail(typeof r === 'string' ? r : 'Not now'); };
   const sameMove = (l, a) => Object.keys(l).every(k => k === 't' || JSON.stringify(l[k]) === JSON.stringify(a[k]));
   // a move must be one of the listed ones; the listed object itself is what gets applied
@@ -1083,7 +1132,7 @@
   function xMine(st, seat) { if (!st.x) return null; const o = {}; let any = false; for (const m of xs(st).mods) if (m.mine) { const v = m.mine(st, seat); if (v !== undefined) { o[m.key] = v; any = true; } } return any ? copy(o) : null; }
   function xShow(g, mine) { if (g.x && mine) for (const k of Object.keys(mine)) if (g.x[k]) g.x[k].me = copy(mine[k]); return g; }
 
-  /** Every legal move of a seat, base and expansions. Giving back cards: one example. Offers to players: not listed. */
+  /** Every legal move of a seat, base and expansions. Giving back cards: one example. Offers and asks to players: not listed (an answer to an ask: one card of each kind). */
   function legal(st, p) {
     if (!actors(st).includes(p)) return [];
     const P = st.players[p], out = [], g = geo(st), ok = t => can(st, p, t) === true, add = (t, L) => { if (L.length && ok(t)) L.forEach(m => out.push(Object.assign({ t }, m))); };
@@ -1106,8 +1155,8 @@
       case 'robber': for (const h of robberHexes(st, p)) { const v = victims(st, p, h); add('robber', (v.length ? v : [-1]).map(from => ({ h, from }))); } break;
       case 'roads': add('road', legalRoads(st, p).map(e => ({ e }))); out.push({ t: 'stop' }); break;
       case 'trade':
-        if (st.offer.stage === 'ask') { out.push({ t: 'answer', yes: false }); if (canGive(st, p, st.offer.get, st.offer.wx)) out.push({ t: 'answer', yes: true }); }
-        else { out.push({ t: 'cancel' }); st.offer.resp.forEach((r, i) => { if (r === true) out.push({ t: 'deal', with: i }); }); }
+        if (st.offer.stage === 'ask') { const o = st.offer; out.push({ t: 'answer', yes: false }); if (canGive(st, p, o.get, o.wx)) { if (o.ask) o.get.forEach((c, r) => { if (!c) out.push({ t: 'answer', want: o.get.map((_, i) => (i === r ? 1 : 0)) }); }); else out.push({ t: 'answer', yes: true }); } }
+        else { out.push({ t: 'cancel' }); st.offer.resp.forEach((r, i) => { if (r === true && (!st.offer.ask || canPay(P.res, st.offer.want[i]))) out.push({ t: 'deal', with: i }); }); }
         break;
       case 'roll': add('roll', [{}]); plays(); break;
       case 'main': case 'build':
@@ -1128,7 +1177,7 @@
 
   const api = { RES, COST, PIECES, DEV, DEV_BIG, COLORS, G, BIG, geo, build, BEGIN_PORTS, HEXES, pips, hexAdj, tables, newGame, apply, actors, vp, publicVP, rate, portsOf,
     robberHexes, canBuildAny, HIST, stats, efficiency,
-    roadOk, settleOk, legalRoads, legalSettles, setupSpots, farEnough, playable, longestRoad, victims, view, sum, canPay, offerKey,
+    roadOk, settleOk, legalRoads, legalSettles, setupSpots, farEnough, playable, longestRoad, victims, view, sum, canPay, offerKey, offersLeft, asking,
     roadsLeft, settlesLeft, citiesLeft, rnd, BEGIN_RES, BEGIN_NUM, maxCluster,
     // the hook layer (docs/expansions/API.md)
     X, TILE, fail, log, shuffle, die, ask, done, phaseData, give, take, costOf, payFor, affords, left, steal, moveRobber, robberDone, built, updateLongest,
