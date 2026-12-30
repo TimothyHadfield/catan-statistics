@@ -28,6 +28,7 @@ All through the page's own worker (`tests/site-expert.js`, which stops the run o
 If a, c and d pass, it is merged; if one of them misses, not.
 
 ## To do when it ships
+0. **At the merge: `app.js?v=80` in index.html.** Main took 79 too (ed01810, 12-30), so 79 would leave phones on the old file. Compare every other `?v=` with main again.
 1. The name is v5.1 (coordinator: just the next number; Tim can change it).
 2. Yardstick: `bench-run/<name>` with `{"level":"expert-v5.1","games":300,"deals":"1-20","jobs":4}` (about 195 job-minutes for v5.0), its file into `js/` and index.html. Until then the page says "yardstick pending".
 3. "By skill level": `skill-run/<name>` with `{"levels":"expert-v5.1","games":2000,"jobs":4}`, then `SKILL_V` and `skill.js?v=`.
