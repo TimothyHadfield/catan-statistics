@@ -1,0 +1,17 @@
+{
+  "x": "ep",
+  "arena": [
+    {
+      "name": "n2",
+      "args": "--seed 512 --n 2 --stats",
+      "games": 3000,
+      "jobs": 1
+    },
+    {
+      "name": "n3",
+      "args": "--seed 513 --n 3 --stats",
+      "games": 3000,
+      "jobs": 1
+    }
+  ]
+}
