@@ -18,6 +18,10 @@
 |---|---|---|
 | WebKit 393 px on the laptop (load 35-100%), p95 of a move under 1 s aimed for, 1.5 s at most | 4 players 96 ms, longest 422; 6 players 146 ms, longest 579 | passed |
 | headless Chromium slowed 6 times, p95 of a move under 1.5 s | 4 players 1.03 s, 6 players 0.99 s, longest 2.1 s (load 73-100%) | passed |
+| 4 players, lower bound above 35%, no scenario under an even share (seed 511, run 52847023269) | **75.1% (73.8-76.4)**, 4,000 games, refused 0; s1 67, s2 76, s3 82, s4 74, s5 77 | passed |
+| 2 and 3 players | run 52847023269 gave no numbers: the arena's counting tripped over the neutral seat (tool fixed). Again in `ck-run/ep-gate-4`, same seeds 512, 513, base `ep-base/gate4` (same players, only the tool changed) | waiting |
+| 5 and 6 players, spam | `ck-run/ep-gate-2`, run 52852188896 | running |
+| hater, hoard, gold | `ck-run/ep-gate-3` | waiting |
 
 At 6 times slower many moves reach the time limit `MS: 900`, so a very slow phone plays somewhat weaker than the arenas say (not measured), and a seat's whole turn takes about 6 s there (p95), 9.4 s at most.
 
