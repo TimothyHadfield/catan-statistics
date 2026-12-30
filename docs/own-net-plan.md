@@ -81,7 +81,23 @@ GS on the site · paid computers · other people's games · touching Easy, Mediu
 ## PROGRESS
 - 12-28: reviewed; steps F, 0, 1, 2 given to builders.
 
-### WHERE THIS STANDS (12-29; the builder's chat has ended, nothing on the laptop is needed)
+### RESULTS 12-30: THE FIRST CHECK PASSED (bar 18%), so `go-on.json` was started as `own-run/full30m`
+1 own vs 3 GS, our harbours, 2,000 games each, all four taught by the same first 5M choices (measured on GitHub):
+| net | run | seed | wins |
+|---|---|---|---|
+| S (`first5m`) | 52465675176 | 2001 | **26.1%** (24.2 to 28.1) |
+| M (`retry-m`) | 52480335651 | 2002 | 24.9% (23.1 to 26.8) |
+| S, other start (`s-seed2`) | 52480360059 | 2004 | 23.9% (22.1 to 25.8) |
+| S, slower (`s-slow`) | 52480384458 | 2004 | 26.1% (24.2 to 28.1) |
+
+- So about level with the teacher already; size M is no better. None is shown to be better than GS (all intervals hold 25%).
+- **Checked that it isn't GS under our name:** `js/own/` has no GS code; GS against itself would give exactly one win in each board's four games, these vary
+  (margin by board 1.79 points, as for unlike players); held-out agreement 85.7% overall (commonest move 33.3%), weakest: robber tile 75%, offers 75%, roads 78%.
+- Started 12-30 to use idle computers: `look` (first5m's net) and `look-m` (retry-m's net) vs 3 v4.2, seed 2003, 2,000 games, and the skill chart's setting.
+- `go-on.json` was edited as the Update below says. Teacher games expire 12-31 / 01-01: `again` must have fetched them before that.
+- `s-all` (52555582770) and `m-all` (52555685310): all 30M from nothing, still training 12-30 07:00 UTC.
+
+### WHERE THIS STANDS (12-29, before the results above)
 **Running on GitHub by itself:** `own-run/first5m`, run **52465675176** (github.com/TimothyHadfield/catan-statistics/actions/runs/52465675176):
 5M teacher choices -> `train1`, `train2` -> `first-check-0..3` -> `merge`. Calculated 7-12 h from 12-28 23:36 UTC (laptop clock).
 

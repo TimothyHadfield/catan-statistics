@@ -1,10 +1,7 @@
 {
   "name": "full30m",
-  "dataFrom": [52465675176],
+  "dataFrom": [52465675176, 52478940671],
   "netFrom": 52465675176,
-  "work": [
-    { "id": "teach30", "kind": "data", "from": 6000000, "choices": 25000000, "minutes": 320, "jobs": 10 }
-  ],
   "train": { "jobs": 3, "minutes": 315, "start": true, "args": "--size S --total 60000000" },
   "work2": [
     { "id": "correct", "kind": "data", "student": true, "from": 8000000, "choices": 3000000, "minutes": 320, "jobs": 10 }
