@@ -87,18 +87,24 @@ jobs:
         run: bash tools/own/fetch.sh nets
       - name: Run
         env:
-          GH_TOKEN: ${{ matrix.part.kind == 'keep' && github.token || '' }}
+          GH_TOKEN: ${{ (matrix.part.kind == 'keep' || matrix.part.kind == 'replay') && github.token || '' }}
           PART: ${{ toJSON(matrix.part) }}
           GSWEB_DIR: ${{ runner.temp }}/flat
         run: node tools/own/run-part.js
       - uses: actions/upload-artifact@v4
-        if: matrix.part.kind == 'data' || matrix.part.kind == 'keep'
+        if: matrix.part.kind == 'data' || matrix.part.kind == 'keep' || (matrix.part.kind == 'replay' && matrix.part.mode == 'aids')
         with:
           name: data-${{ matrix.part.id }}
           path: out/
           retention-days: ${{ matrix.part.keep || 3 }}
       - uses: actions/upload-artifact@v4
-        if: matrix.part.kind != 'data' && matrix.part.kind != 'keep'
+        if: matrix.part.kind == 'replay'
+        with:
+          name: part-${{ matrix.part.id }}
+          path: part/
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: matrix.part.kind != 'data' && matrix.part.kind != 'keep' && matrix.part.kind != 'replay'
         with:
           name: part-${{ matrix.part.id }}
           path: out/

@@ -1,36 +1,17 @@
 {
- "name": "aids-cheat",
+ "name": "aids-rates",
  "netFrom": 52555582770,
+ "dataFrom": [
+  52716285262
+ ],
  "work": [
   {
-   "id": "v42-hands",
-   "kind": "games",
-   "a": "cheat-v42:hands",
-   "b": "v42",
-   "ports": "ours",
-   "seed": 4003,
-   "games": 4000,
-   "jobs": 2
-  },
-  {
-   "id": "v42-cards",
-   "kind": "games",
-   "a": "cheat-v42:cards",
-   "b": "v42",
-   "ports": "ours",
-   "seed": 4003,
-   "games": 4000,
-   "jobs": 2
-  },
-  {
-   "id": "v42-both",
-   "kind": "games",
-   "a": "cheat-v42:both",
-   "b": "v42",
-   "ports": "ours",
-   "seed": 4003,
-   "games": 4000,
-   "jobs": 2
+   "id": "rates",
+   "kind": "replay",
+   "mode": "rates",
+   "boards": 300,
+   "job": 0,
+   "jobs": 1
   }
  ]
 }

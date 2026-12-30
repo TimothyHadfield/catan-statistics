@@ -38,6 +38,8 @@ def columns(fields):  # field name -> its first number
 def adapt(net, state):  # weights from before fields were added at the end of the input (docs/own-wide-plan.md): zeros for the new ones;
     # 3, 5 and 6 players start as 4, and every number of points to win as 10 (the same as grow() in js/own/own-net.js)
     S = net.info['schema']; out = dict(state)
+    for k in ('aid_seat.w', 'aid_corner.w'):  # aids (js/own/own-aids.js) an older net doesn't have: no effect yet
+        if k in net.state_dict() and k not in out: out[k] = torch.zeros_like(net.state_dict()[k])
     for part, key in (('table', 'table.w'), ('seat', 'seat.w')):
         col, n = columns(S[part]); w = state[key]
         if len(w) == n: continue
@@ -67,9 +69,9 @@ def place_tables():
 
 
 class Table(nn.Module):  # a learned layer over such numbers, kept as one row of weights a byte value
-    def __init__(self, tab, out):
+    def __init__(self, tab, out, zero=False):  # zero: no effect until it learns, and no random numbers used up
         super().__init__(); self.register_buffer('tab', tab, persistent=False)
-        self.w = nn.Parameter(torch.randn(tab.shape[1], out) * (1 / math.sqrt(8)) * 0.5)
+        self.w = nn.Parameter(torch.zeros(tab.shape[1], out) if zero else torch.randn(tab.shape[1], out) * (1 / math.sqrt(8)) * 0.5)
 
     def rows(self): return self.tab @ self.w
 
@@ -94,6 +96,9 @@ class Net(nn.Module):
         super().__init__(); self.cfg, self.info = cfg, info; S = info['schema']; d, e, ge, w = cfg['d'], cfg['e'], cfg['ge'], cfg['w']
         tab, off = lookup(S['table']); self.table = Table(tab, ge); self.register_buffer('off_t', off, persistent=False)
         tab, off = lookup(S['seat']); self.seat = Table(tab, e); self.register_buffer('off_s', off, persistent=False)
+        A = S.get('aids'); self.nA = len(A['seat']) if A else 0; self.race = bool(A and A['corner'])
+        if self.nA: tab, off = lookup(A['seat']); self.aid_seat = Table(tab, e, True); self.register_buffer('off_a', off, persistent=False)
+        if self.race: self.aid_corner = Table(race_table(), e, True)
         tile, corner, road = place_tables()
         self.tile, self.corner_tile, self.corner, self.tile_corner, self.road_corner, self.road = Table(tile, e), Table(corner, e), Table(corner, e), Table(tile, e), Table(road, e), Table(road, d)
         self.rob, self.rob_corner = nn.Parameter(torch.zeros(1, e)), nn.Parameter(torch.zeros(1, e))
@@ -115,14 +120,18 @@ class Net(nn.Module):
         for n in (3, 4): self.register_buffer(f'pair{n}', torch.from_numpy(pair_kinds(nV, ends, hexv, n)), persistent=False)
 
     def forward(self, x):  # x: bytes [B, length] -> logits [B, moves], logit of winning [B]; the length tells how many players, the same in the whole batch
-        x = x.long(); B = x.shape[0]; nT, nS, nV, nH, nE = len(self.off_t), len(self.off_s), self.nV, self.nH, self.nE; d = self.cfg['d']
-        n, rest = divmod(x.shape[1] - nT - 1 - nH - nV - nE, nS); assert rest == 0 and n in (3, 4)
+        x = x.long(); B = x.shape[0]; nT, nS, nV, nH, nE = len(self.off_t), len(self.off_s), self.nV, self.nH, self.nE; d = self.cfg['d']; nA = self.nA
+        n, rest = divmod(x.shape[1] - nT - 1 - nH - nV - nE - (nV if self.race else 0), nS + nA); assert rest == 0 and n in (3, 4)
+        z = nT + n * nS + 1 + nH + nV + nE; x, aid = x[:, :z], x[:, z:]
         a = nT + n * nS; rob, tiles, corners, roads = x[:, a], x[:, a + 1:a + 1 + nH], x[:, a + 1 + nH:a + 1 + nH + nV], x[:, a + 1 + nH + nV:]
         g = Fn.relu(Fn.embedding_bag(x[:, :nT] + self.off_t, self.table.rows(), mode='sum') + self.b_table)
-        seat = Fn.relu(Fn.embedding_bag((x[:, nT:a].reshape(B * n, nS) + self.off_s), self.seat.rows(), mode='sum') + self.b_seat).view(B, n, -1)
+        seat = Fn.embedding_bag((x[:, nT:a].reshape(B * n, nS) + self.off_s), self.seat.rows(), mode='sum') + self.b_seat
+        if nA: seat = seat + Fn.embedding_bag(aid[:, :n * nA].reshape(B * n, nA) + self.off_a, self.aid_seat.rows(), mode='sum')
+        seat = Fn.relu(seat).view(B, n, -1)
         isrob = Fn.one_hot(rob, nH).to(g.dtype).unsqueeze(2)
         tile = Fn.relu(self.b_tile + Fn.embedding(tiles, self.tile.rows()) + isrob * self.rob + self.hv @ Fn.embedding(corners, self.corner_tile.rows()))
-        corner = Fn.relu(self.b_corner + Fn.embedding(corners, self.corner.rows()) + self.vh @ (Fn.embedding(tiles, self.tile_corner.rows()) + isrob * self.rob_corner) + self.ve @ Fn.embedding(roads, self.road_corner.rows()))
+        more = Fn.embedding(aid[:, n * nA:], self.aid_corner.rows()) if self.race else 0
+        corner = Fn.relu(self.b_corner + more + Fn.embedding(corners, self.corner.rows()) + self.vh @ (Fn.embedding(tiles, self.tile_corner.rows()) + isrob * self.rob_corner) + self.ve @ Fn.embedding(roads, self.road_corner.rows()))
         tc = self.in_corner(corner); road = Fn.relu(self.b_road + Fn.embedding(roads, self.road.rows()) + self.ev @ self.road_a(tc)); tc = tc + self.road_b(self.ve @ road)
         t = torch.cat([tc, self.in_tile(tile), self.in_seat(seat), self.in_table(g).unsqueeze(1)], 1)
         for l in self.layers: t = l(t, getattr(self, f'pair{n}'))
@@ -131,6 +140,12 @@ class Net(nn.Module):
         q = self.query(z).view(B, 7, d, 1) / math.sqrt(d); at = lambda t, k: (t @ q[:, k]).squeeze(2)
         cr = at(c, 2); out = torch.cat([at(c, 0), at(c, 1), cr[:, self.ends[:, 0]] + cr[:, self.ends[:, 1]] + at(road, 3), at(h, 4), at(s, 5), at(s, 6), self.misc(z)], 1)
         return out, self.value(z).squeeze(1)
+
+
+def race_table():  # corner byte of own-aids.js 'race': 0, or 1 + my rolls * 7 + who is first
+    t = np.zeros((43, 43 + 6 + 7), np.float32); t[np.arange(43), np.arange(43)] = 1
+    for c in range(1, 43): t[c, 43 + (c - 1) // 7] = 1; t[c, 49 + (c - 1) % 7] = 1
+    return torch.from_numpy(t)
 
 
 def pair_kinds(nV, ends, hexv, n):  # js/own/own-net.js pairs()
@@ -156,20 +171,24 @@ def pair_kinds(nV, ends, hexv, n):  # js/own/own-net.js pairs()
 def export(net, path):  # the flat file of js/own/own-net.js
     T = {'t_table': net.table.rows(), 't_seat': net.seat.rows(), 't_tile': net.tile.rows(), 't_corner_tile': net.corner_tile.rows(), 't_corner': net.corner.rows(), 't_tile_corner': net.tile_corner.rows(),
          't_road_corner': net.road_corner.rows(), 't_road': net.road.rows(), 't_rob': net.rob, 't_rob_corner': net.rob_corner}
+    if net.nA: T['t_aid_seat'] = net.aid_seat.rows()
+    if net.race: T['t_aid_corner'] = net.aid_corner.rows()
     for k in ('table', 'seat', 'tile', 'corner', 'road'): T['b_' + k] = getattr(net, 'b_' + k)
     for k, p in net.state_dict().items():
         if k.split('.')[0] in ('in_table', 'in_seat', 'in_tile', 'in_corner', 'road_a', 'road_b', 'layers', 'out_norm', 'trunk1', 'trunk2', 'misc', 'query', 'value'): T[k] = p
     head, blob, at = {}, [], 0
     for k, p in T.items():
         a = p.detach().float().cpu().contiguous().numpy().astype('<f4'); head[k] = {'shape': list(a.shape), 'at': at}; blob.append(a.tobytes()); at += a.nbytes
-    h = json.dumps({'cfg': net.cfg, 'schema': net.info['schema'], 'tensors': head}, separators=(',', ':')).encode()
+    h = json.dumps({'cfg': net.cfg, 'schema': {k: v for k, v in net.info['schema'].items() if k != 'all_aids'}, 'tensors': head}, separators=(',', ':')).encode()
     with open(path, 'wb') as f: f.write(b'OWN1' + struct.pack('<I', len(h)) + h + b'\0' * (-(8 + len(h)) % 4) + b''.join(blob))
 
 
 def main():
     ap = argparse.ArgumentParser(); A = ap.add_argument
-    A('--random'); A('--answers'); A('--info'); A('--size', default='S'); A('--seed', type=int, default=1); A('--x'); A('--out'); A('--fault', type=int, default=0)
+    A('--random'); A('--answers'); A('--info'); A('--size', default='S'); A('--seed', type=int, default=1); A('--x'); A('--out'); A('--fault', type=int, default=0); A('--more', type=int, default=0)  # more = bytes of aids a row
+    A('--aids')  # a JSON file: CatanOwnAids.schema(groups)
     o = ap.parse_args(); info = json.load(open(o.info)); torch.manual_seed(o.seed)
+    if o.aids: info['schema']['aids'] = json.load(open(o.aids))
     if o.random:
         net = Net(info, SIZES[o.size])
         for p in net.parameters():  # every weight must matter
@@ -177,7 +196,7 @@ def main():
         torch.save({'cfg': net.cfg, 'net': net.state_dict()}, o.random + '.pt'); export(net, o.random)
         print(json.dumps({'size': o.size, 'weights': sum(p.numel() for p in net.parameters())})); return
     ck = torch.load(o.answers + '.pt', weights_only=True); net = Net(info, ck['cfg']); net.load_state_dict(adapt(net, ck['net'])); net.eval()
-    L = info['length']; x = torch.from_numpy(np.fromfile(o.x, np.uint8).reshape(-1, L)); out = []
+    L = info['length']; x = torch.from_numpy(np.fromfile(o.x, np.uint8).reshape(-1, L + o.more)); out = []
     if o.fault:  # planted: two neighbouring fields swapped, which the comparison must notice
         x = x.clone(); x[:, [0, 1]] = x[:, [1, 0]]
     with torch.no_grad():

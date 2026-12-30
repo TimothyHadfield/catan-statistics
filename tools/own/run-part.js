@@ -23,6 +23,7 @@ async function part() {
   const p = JSON.parse(process.env.PART), json = `out/part-${p.id}.json`, net = x => (['own', 'own-raw', 'own-sure', 'cheat-own'].includes(x) ? x + ':' + newest() : x); fs.mkdirSync('out', { recursive: true });
   if (p.kind === 'games') { await require('./games.js').main({ ...p, id: p.of, a: net(p.a), b: net(p.b), procs: CORES, json }); return; }
   if (p.kind === 'wins') { await require('./wins.js').main({ ...p, id: p.of, a: net(p.a), b: net(p.b), procs: CORES, json }); return; }
+  if (p.kind === 'replay') { execFileSync('bash', ['tools/own/fetch.sh', 'data'], { stdio: 'inherit' }); await require('./replay.js').main({ ...p, id: p.of, data: 'data', out: 'out', boards: p.boards || 0, procs: CORES, json: `part/part-${p.id}.json` }); return; }
   if (p.kind === 'skill') { await require('./skill.js').main({ ...p, id: p.of, who: net(p.who || 'gs'), procs: CORES, json }); return; }
   if (p.kind === 'ask') { await require('./ask.js').main({ ...p, id: p.of, procs: CORES, json }); return; }
   if (p.kind === 'terms') { await require('./terms.js').main({ ...p, id: p.of, procs: CORES, json }); return; }
@@ -49,6 +50,7 @@ function merge(dir) {
     const l = by[k], x = l[0];
     if (x.kind === 'games') { const rows = l.flatMap(y => y.rows), r = G.sum(rows, x.n); if (new Set(rows.map(y => y[0])).size !== rows.length) throw new Error('games twice'); say(`**${x.id}: one ${short(x.a)} against ${(x.n || 4) - 1} ${short(x.b)}, ${G.tableOf(x)}, ${x.ports} harbours, seed ${x.seed}: ${r.winRate}% (${r.low} to ${r.high}; even ${r.even}), ${r.games} games**\n\n\`${JSON.stringify(r)}\`\n`); }
     if (x.kind === 'wins') say(`**${x.id}: sure wins of ${short(x.a)}${x.a === x.b ? '' : ' against three ' + short(x.b)}, seed ${x.seed}**\n\n\`${JSON.stringify(require('./wins.js').sum(l.flatMap(y => y.rows)))}\`\n`);
+    if (x.kind === 'replay') say(`**${x.id}: teacher games played again**\n\n` + require('./replay.js').table(require('./replay.js').sum(l.map(y => y.sum))));
     if (x.kind === 'skill') say(`**${x.id}: ${short(x.who)} against three Hard, the chart's boards**\n\n` + S.table(l.flatMap(y => y.rows), short(x.who)));
     if (x.kind === 'terms') say(`**${x.id}: Good Settler and prices, seed ${x.seed}**\n\n` + Q.table(l.reduce(Q.add, {})));
     if (x.kind === 'ask') { const r = l.reduce(A.add, A.blank()); say(`**${x.id}: Good Settler at v4.2's positions, seed ${x.seed}**\n\n` + A.table(r, l.reduce((a, y) => a + y.games, 0))); }

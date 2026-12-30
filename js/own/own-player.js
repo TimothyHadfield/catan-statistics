@@ -12,10 +12,15 @@
   const E = node ? require('../engine.js') : root.CatanEngine;
   const AD = node ? require('../adapter.js') : root.CatanGame;
   const N = node ? require('./own-encode.js') : root.CatanOwnEncode;
+  const Aids = node ? require('./own-aids.js') : root.CatanOwnAids;
   const Wins = node ? require('./own-wins.js') : root.CatanOwnWins;
   const LEADER = 3; // points from winning
 
-  const brain = net => ({ net, everyOffer: false, ask(vw, me, sit, notes) { const x = N.encode(vw, me, sit, notes); return net.run(x, E.geo(vw), vw.n); } });
+  // the net's input, with the numbers of own-aids.js behind it if the net was trained with them
+  function brain(net) {
+    const on = net.aids && net.aids.on; if (on && JSON.stringify(net.aids) !== JSON.stringify(Aids.schema(on))) throw new Error('This network was trained on other aids');
+    return { net, everyOffer: false, ask(vw, me, sit, notes) { let x = N.encode(vw, me, sit, notes); if (on) { const y = Aids.encode(vw, me, sit, notes, on), z = new Uint8Array(x.length + y.length); z.set(x); z.set(y, x.length); x = z; } return net.run(x, E.geo(vw), vw.n); } };
+  }
   const notesOf = (ctx, me, n) => { const m = ctx.memory || (ctx.memory = new Map()), k = 'own:' + me; if (!m.has(k)) m.set(k, N.freshNotes(n)); return m.get(k); };
   const cut = (st, me) => (Array.isArray(st.deck) ? AD.seatView({ ...st, hist: undefined, histVp: undefined }, me) : st);
 
