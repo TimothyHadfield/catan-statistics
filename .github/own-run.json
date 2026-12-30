@@ -2,8 +2,31 @@
   "name": "aids-arena",
   "twinFrom": 52743906923,
   "work": [
-    { "id": "arena-1", "kind": "games", "a": "own@nwd-1", "b": "own@base-1", "ports": "ours", "seed": 4010, "games": 16000, "jobs": 2 },
-    { "id": "arena-2", "kind": "games", "a": "own@nwd-2", "b": "own@base-2", "ports": "ours", "seed": 4011, "games": 16000, "jobs": 2 }
+    {
+      "id": "arena-1",
+      "kind": "games",
+      "a": "own@nwd-1",
+      "b": "own@base-1",
+      "ports": "ours",
+      "seed": 4010,
+      "games": 16000,
+      "jobs": 2
+    },
+    {
+      "id": "arena-2",
+      "kind": "games",
+      "a": "own@nwd-2",
+      "b": "own@base-2",
+      "ports": "ours",
+      "seed": 4011,
+      "games": 16000,
+      "jobs": 2
+    }
   ],
-  "pool": [["arena-1", "arena-2"]]
+  "pool": [
+    [
+      "arena-1",
+      "arena-2"
+    ]
+  ]
 }
