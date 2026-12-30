@@ -1,9 +1,37 @@
 {
-  "name": "wide-data",
+  "name": "wide-start",
+  "netFrom": 52555582770,
   "work": [
-    { "id": "site", "kind": "data", "from": 9900000, "choices": 1800000, "minutes": 200, "jobs": 3, "keep": 30, "tables": "3-10-standard*2,4-13-standard-shift*2,4-10-none,4-10-open" },
-    { "id": "wild", "kind": "data", "from": 9960000, "choices": 600000, "minutes": 200, "keep": 30, "tables": "4-wild-shift" },
-    { "id": "exam-none3", "kind": "data", "from": 9980000, "choices": 150000, "minutes": 100, "keep": 30, "exam": 1, "tables": "3-10-none" },
-    { "id": "exam-wild", "kind": "data", "from": 9982000, "choices": 150000, "minutes": 100, "keep": 30, "exam": 1, "tables": "4-wild-held-shift" }
+    {
+      "id": "std-start-gs",
+      "kind": "games",
+      "a": "own",
+      "b": "gs",
+      "ports": "ours",
+      "seed": 3007,
+      "games": 2000,
+      "jobs": 2
+    },
+    {
+      "id": "wildheld-start-v42",
+      "kind": "games",
+      "a": "own",
+      "b": "v42",
+      "ports": "ours",
+      "wild": "held",
+      "seed": 3008,
+      "games": 2000
+    },
+    {
+      "id": "none3-start-v42",
+      "kind": "games",
+      "a": "own",
+      "b": "v42",
+      "ports": "ours",
+      "n": 3,
+      "trade": "none",
+      "seed": 3009,
+      "games": 2001
+    }
   ]
 }
