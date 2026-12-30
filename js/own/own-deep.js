@@ -2,6 +2,7 @@
 // network itself, in every seat, on many made-up copies of the table (same cards and dice for every answer), and judged by how those
 // games go: won or lost, or its win output at the start of my n-th next turn.
 //   const ai = CatanOwnDeep.make(net, { plans: { town1: { top: 8, worlds: 64, rounds: 2 }, ... } });    choose / observe as own-player.js
+//   looks: 12 = at most 12 looks in one move and none after an offer was dropped in it (0 or left out = no limit, as in the 39% test)
 // A copy holds only what the seat can know: other hands, cards and deck are dealt from the seat's view and the Expert's card counting,
 // the dice are new. ctx.memory keeps: 'own:<seat>' the seat's notes, 'own-cards:<seat>' the counting, 'own-pub:<seat>' what the seat
 // knows of the others' notes (offers made, cards seen).
@@ -114,7 +115,7 @@
   function make(net, options) {
     const o = Object.assign({ plans: {}, limits: null, world }, options), counter = { calls: 0 };
     const counted = { run(x, g, n) { counter.calls++; return net.run(x, g, n); } }, mind = P.brain(counted), base = P.make(mind, { quick: true, limits: o.limits }), inner = P.make(mind, { quick: true, whole: true });
-    const stats = { choices: 0, questions: 0, looked: 0, changed: 0, calls: 0, most: 0, broken: 0, kinds: {} };
+    const stats = { choices: 0, questions: 0, looked: 0, changed: 0, calls: 0, most: 0, broken: 0, capped: 0, kinds: {} }; // capped = questions left to the network by options.looks
 
     // One copy played on. forced = my answers to the questions with a choice, from the start of the choice on; then the network
     // answers everything. marks = [1, 2, 4]: my win output at the start of my 1st, 2nd, 4th next turn; end = go on to the end of the
@@ -141,19 +142,21 @@
     }
 
     function choose(st, me, rng, ctx) {
-      ctx = ctx || {}; if (o.limits) P.notesOf(ctx, me, st.n).limits = o.limits; const S = start(st, me, ctx), picks = [], before = counter.calls; stats.choices++;
+      ctx = ctx || {}; if (o.limits) P.notesOf(ctx, me, st.n).limits = o.limits; const S = start(st, me, ctx), picks = [], before = counter.calls; stats.choices++; let left = o.looks || Infinity; // looks still allowed in this move
       const trace = t => {
         stats.questions++; const kind = kindOf(t), plan = o.plans[kind] || o.plans.all; // all = every kind not named
         let pick = t.pick;
         if (plan) {
           const f = Object.assign({}, PLAN, plan), C = candidates(t, f.top, f.min);
-          if (C.length > 1 && C[0].p < f.sure) {
-            const c0 = counter.calls, r = look(S, picks, C, f, rng), k = stats.kinds[kind] || (stats.kinds[kind] = [0, 0, 0]);
+          if (C.length > 1 && C[0].p < f.sure && left <= 0) stats.capped++;
+          else if (C.length > 1 && C[0].p < f.sure) {
+            left--; const c0 = counter.calls, r = look(S, picks, C, f, rng), k = stats.kinds[kind] || (stats.kinds[kind] = [0, 0, 0]);
             pick = C[r.best].a; stats.looked++; k[0]++; k[2] += counter.calls - c0; if (r.best) { stats.changed++; k[1]++; }
             if (ctx.look) ctx.look({ kind, C, q: r.q, W: r.W, best: pick, turn: t.vw.turns });
           }
         }
         if (ctx.trace) { const u = ctx.trace(Object.assign({}, t, { pick })); if (u !== undefined) pick = u; }
+        if (o.looks && pick === N.idsOf(t.vw).cancel) left = 0; // an offer dropped: the network finishes the move alone
         picks.push(pick); return pick;
       };
       const a = base.choose(S.vw, me, rng, { memory: ctx.memory, trace }), used = counter.calls - before; stats.calls += used; stats.most = Math.max(stats.most, used); return a;

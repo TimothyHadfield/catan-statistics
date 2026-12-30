@@ -70,6 +70,24 @@ test('it finds a better answer than the net: a net that ends its turn instead of
   assert.ok(could > 3 && built >= could * 0.9, `built ${built} of ${could}`);
 });
 
+// a net that loves building an offer and dropping it again: without a limit every card step and every restart is a look
+const fiddler = () => { let k = 0; return { run: (x, g, n) => { const A = N.idsOf({ n }), l = new Float32Array(A.count), t = k++ % 7; for (let a = 0; a < A.road; a++) l[a] = 1; for (let a = A.give; a < A.open; a++) l[a] = 6 - (a % 3); l[A.cancel] = t === 6 ? 9 : 2; l[A.end] = 1; l[A.no] = 3; return { logits: l, value: ((k * 7919) % 101) / 101 }; } }; };
+test('the look limit: at most so many looks in one move, none after a dropped offer, and nothing else changes', () => {
+  const small = { ...plan, top: 2, worlds: 1 }, base = P.make(P.brain(quick()), { quick: true });
+  const run = (net, plans, looks, seed, only) => { // looks and dropped offers in every move of one game
+    const ai = D.make(net(), { plans, looks: FAULT === 'nolimit' ? 0 : looks }), out = []; let st = newGame(seed); const ctx = [0, 1, 2, 3].map(() => ({ memory: new Map() }));
+    for (let i = 0; st.phase !== 'over' && i < 160; i++) { const p = T.actor(st);
+      if (!only || only(st)) { let n = 0, after = 0, drop = false; const m = new Map([...ctx[p].memory].map(([a, b]) => [a, JSON.parse(JSON.stringify(b))])), a = ai.choose(st, p, mulberry(i), { memory: m, look: () => { n++; if (drop) after++; }, trace: t => { if (D.classOf(t.pick, N.idsOf(t.vw)) === 'cancel') drop = true; } }); out.push({ n, after, drop, a, left: ai.stats.capped }); }
+      st = E.apply(st, p, base.choose(st, p, null, ctx[p])); for (let q = 0; q < 4; q++) ai.observe(st, q, ctx[q]); }
+    return out; };
+  const main = st => st.phase === 'main' && st.turns < 10, free = run(fiddler, { all: small }, 0, 61, main), held = run(fiddler, { all: small }, 5, 61, main);
+  assert.ok(free.some(r => r.n > 12) && free.some(r => r.after), 'the loop is there without the limit: ' + Math.max(...free.map(r => r.n)));
+  assert.ok(held.some(r => r.drop) && held.every(r => r.n <= 5 && !r.after), 'most looks ' + Math.max(...held.map(r => r.n)) + ', after a drop ' + held.reduce((s, r) => s + r.after, 0)); assert.ok(held[held.length - 1].left > 0);
+  // moves that stay under the limit are the same with and without it; a town or a road is one question, so openings never meet it
+  const early = st => st.turns < 14, a = run(quick, ALL, 0, 62, early), b = run(quick, ALL, 12, 62, early); let same = 0; a.forEach((r, i) => { if (r.n < 12 && !r.drop) { same++; assert.deepStrictEqual(b[i].a, r.a, 'move ' + i); } }); assert.ok(same > 40, 'moves compared: ' + same);
+  const open = { town1: plan, town2: plan, openroad1: plan, openroad2: plan }, c = run(quick, open, 0, 63), d = run(quick, open, 12, 63); assert.deepStrictEqual(d.map(r => [r.a, r.n]), c.map(r => [r.a, r.n])); assert.strictEqual(c.reduce((s, r) => s + r.n, 0), 16); assert.ok(d.every(r => r.n <= 1));
+});
+
 test('the leak report: noise gives no loss, a real mistake gives its size, by the win output and by real wins', () => {
   const rng = mulberry(5), make = gap => Array.from({ length: 300 }, (_, g) => ({ g, turns: 60, count: { end: 40 }, decs: [{ s: 'end', kind: 'end', a: [1, 2, 3], p: [0.5, 0.3, 0.2], cls: ['end', 'buy', 'road'], n: 128, ms: 1, calls: 1, upTo: [1, 2, 3, 4, 6], win: [0, gap, 0].map(d => Uint8Array.from({ length: 128 }, () => (rng() < 0.25 + d ? 1 : 0))), val: [0, gap, 0].map(d => L.MARKS.map(() => Uint8Array.from({ length: 128 }, () => Math.round(200 * Math.min(1, Math.max(0, 0.25 + d + (rng() - 0.5) * 0.3)))))) }] }));
   for (const by of [3, -1]) { const none = L.table(make(0), 1, by)[0], real = L.table(make(FAULT === 'report' ? 0 : 0.1), 1, by)[0], w = by < 0 ? 1 : 0.3;

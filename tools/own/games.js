@@ -24,7 +24,7 @@ function sum(rows) {
   const B = Object.values(by), m = w / n, se = Math.sqrt(B.reduce((x, [a, c]) => x + (a - m * c) ** 2, 0)) / n, pc = x => +(100 * x).toFixed(2), [lo, hi] = wilson(w, n);
   const out = { games: n, wins: w, winRate: pc(m), low: pc(lo), high: pc(hi), marginByBoard: pc(1.96 * se), bySeat: [0, 1, 2, 3].map(q => { const l = rows.filter(r => r[0] % 4 === q); return pc(l.reduce((x, r) => x + r[1], 0) / Math.max(1, l.length)); }), points: avg(3), turns: avg(4), deals: avg(5), offers: avg(6), cardsGot: avg(7), cardsSpent: avg(8) };
   const L = rows.filter(r => r[9]).map(r => r[9]); if (L.length) { const add = k => L.reduce((x, r) => x + r[k], 0), K = {}; for (const r of L) for (const k in r.kinds) K[k] = (K[k] || [0, 0, 0]).map((v, i) => v + r.kinds[k][i]);
-    out.look = { questionsAGame: +(add('calls') / n).toFixed(0), secondsAGame: +(add('seconds') / n).toFixed(1), mostInAMove: Math.max(...L.map(r => r.most)), kinds: Object.fromEntries(Object.entries(K).map(([k, [a, c, q]]) => [k, { aGame: +(a / n).toFixed(2), changed: pc(c / a), questions: Math.round(q / a) }])) }; }
+    out.look = { questionsAGame: +(add('calls') / n).toFixed(0), secondsAGame: +(add('seconds') / n).toFixed(1), mostInAMove: Math.max(...L.map(r => r.most)), overTheLookLimit: +((add('capped') || 0) / n).toFixed(3), kinds: Object.fromEntries(Object.entries(K).map(([k, [a, c, q]]) => [k, { aGame: +(a / n).toFixed(2), changed: pc(c / a), questions: Math.round(q / a) }])) }; }
   return out;
 }
 // a against b beside x against b on the same boards and seats: the difference in win points, interval by board (four games = one draw)
