@@ -3,6 +3,8 @@
 #        --total = decisions with a choice to learn from, over all jobs of a chain; a job stops at --minutes and the next one resumes
 #   python tools/own/train.py --test W.bin --data DIR           only the table on the games held out
 #   python tools/own/train.py --speed 20 --size S --x FILE.x --info info.json     decisions a second in different settings
+#        --init OLD.pt starts from weights that may be from before the input grew; --wide 0.6 = that share of the decisions from the files of
+#        other kinds of table (data.js --tables), by reading those files more often (docs/own-wide-plan.md)
 # Loss = cross-entropy against Good Settler's shares over the moves it allows + 0.25 x log-loss of the real result.
 # Held out: 1 of 25 blocks of 40 boards (whole games). Kept: running average of the weights (that one is exported and tested).
 import argparse, glob, json, math, os, sys, threading, time
@@ -10,14 +12,17 @@ import numpy as np
 import torch
 import torch.nn.functional as Fn
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from model import SIZES, Net, export
+from model import SIZES, Net, export, adapt
 
 META = np.dtype([('game', '<u4'), ('pick', '<u2'), ('turn', '<u2'), ('seat', 'u1'), ('won', 'u1'), ('phase', 'u1'), ('flags', 'u1'), ('value', 'u1'), ('n', 'u1'), ('points', 'u1'), ('_', 'u1')])
 held = lambda game: (game // 40) % 25 == 0
 # what kind of move the best one is, from our move numbers on the base board
 CUT = [(0, 'town'), (54, 'city'), (108, 'road'), (180, 'robber tile'), (199, 'robber victim'), (203, 'partner'), (207, 'roll'), (208, 'end turn'), (209, 'discard'), (214, 'bank trade'), (239, 'buy card'), (240, 'play knight'), (241, 'play other card'), (272, 'build an offer'), (282, 'make the offer'), (283, 'accept'), (284, 'decline'), (285, 'drop the offer')]
-KIND = np.zeros(286, np.int64)
-for _i, (_a, _) in enumerate(CUT): KIND[_a:] = _i
+KINDS_OF = {}  # by number of players: seats have fewer numbers at a table of three
+for _n in (3, 4):
+    KINDS_OF[_n] = np.zeros(278 + 2 * _n, np.int64)
+    for _i, (_a, _k) in enumerate(CUT): KINDS_OF[_n][_a if _a < 203 else 199 + _n if _k == 'partner' else _a - 8 + 2 * _n:] = _i
+TRADE = ['none', 'standard', 'ask', 'open']
 
 
 def files(dirs):
@@ -25,9 +30,22 @@ def files(dirs):
     return [f[:-5] for f in l if os.path.exists(f[:-5] + '.x')]
 
 
-class Rows:  # questions with a choice, as arrays; labels of row i are i[at[i]:at[i] + n[i]]
+def grow(x, old, S, n):  # rows written before fields were added at the end of the input: all of them from tables of 4 to 10 points, standard trades
+    if old == S: return x
+    a, b = len(old['table']), len(old['seat']); assert old['table'] == S['table'][:a] and old['seat'] == S['seat'][:b]
+    names = [f[0] for f in S['table'][a:]]; m = len(x); assert (x[:, [f[0] for f in old['table']].index('target')] == 10).all()
+    vp, pub = [f[0] for f in old['table']].index('vp'), [f[0] for f in old['seat']].index('pub'); left = lambda v: np.clip(10 - v.astype(np.int16), 0, 13).astype(np.uint8)
+    T = {'goal': np.full(m, 10, np.uint8), 'need': left(x[:, vp]), 'trade': np.ones(m, np.uint8), 'made': np.zeros(m, np.uint8), 'asking': np.zeros(m, np.uint8)}
+    out = [x[:, :a]] + [T[k][:, None] for k in names]
+    for p in range(n):
+        s = x[:, a + p * b:a + (p + 1) * b]; out.append(s)
+        for f in S['seat'][b:]: out.append((left(s[:, pub]) if f[0] == 'need' else np.zeros(m, np.uint8))[:, None])
+    out.append(x[:, a + n * b:]); return np.concatenate(out, 1)
+
+
+class Rows:  # questions with a choice, as arrays, all from tables with as many players; labels of row i are i[at[i]:at[i] + n[i]]
     def __init__(self, parts):
-        n = sum(len(p[0]) for p in parts); L = parts[0][0].shape[1] if parts else 1
+        self.players = parts[0][4]; n = sum(len(p[0]) for p in parts); L = parts[0][0].shape[1] if parts else 1
         self.x = np.empty((n, L), np.uint8); self.m = np.empty(n, META); at = 0
         for p in parts: self.x[at:at + len(p[0])] = p[0]; self.m[at:at + len(p[0])] = p[1]; at += len(p[0])
         self.i = np.concatenate([p[2] for p in parts]); self.q = np.concatenate([p[3] for p in parts]); self.at = np.concatenate([[0], np.cumsum(self.m['n'].astype(np.int64))])
@@ -40,10 +58,13 @@ class Rows:  # questions with a choice, as arrays; labels of row i are i[at[i]:a
         return torch.from_numpy(self.x[idx]), torch.from_numpy(row), torch.from_numpy(self.i[k].astype(np.int64)), torch.from_numpy(p), torch.from_numpy(self.m['won'][idx].astype(np.float32))
 
 
-def read(base, L, want):  # want: 'train' or 'held'
-    x = np.fromfile(base + '.x', np.uint8).reshape(-1, L); m = np.fromfile(base + '.m', META); i, q = np.fromfile(base + '.i', '<u2'), np.fromfile(base + '.q', np.uint8)
+def read(base, S, want):  # want: 'train' or 'held'; S = the input fields the net has now
+    f = json.load(open(base + '.json'))['info']; x = np.fromfile(base + '.x', np.uint8).reshape(-1, f['length']); m = np.fromfile(base + '.m', META); i, q = np.fromfile(base + '.i', '<u2'), np.fromfile(base + '.q', np.uint8)
     c = (m['flags'] & 1) == 1; x, m = x[c], m[c]; assert m['n'].astype(np.int64).sum() == len(i) == len(q), base
-    k = held(m['game']) == (want == 'held'); lab = np.repeat(k, m['n']); return x[k], m[k], i[lab], q[lab]
+    k = held(m['game']) == (want == 'held'); lab = np.repeat(k, m['n']); return grow(x[k], f['schema'], S, f['seats']), m[k], i[lab], q[lab], f['seats']
+
+
+def by_players(parts): return [Rows([p for p in parts if p[4] == n]) for n in (3, 4) if any(p[4] == n and len(p[0]) for p in parts)]
 
 
 def stream(fs, L, rng, window, batch):  # endless batches: a few files at a time, mixed; the next lot is read meanwhile
@@ -53,14 +74,15 @@ def stream(fs, L, rng, window, batch):  # endless batches: a few files at a time
             order = [fs[k] for k in rng.permutation(len(fs))]; parts, n = [], 0
             for f in order:
                 parts.append(read(f, L, 'train')); n += len(parts[-1][0])
-                if n >= window: yield Rows(parts); parts, n = [], 0
-            if parts: yield Rows(parts)
+                if n >= window: yield by_players(parts); parts, n = [], 0
+            if parts: yield by_players(parts)
     it = lots()
     def fetch(): box['r'] = next(it)
     fetch()
     while True:
-        r = box['r']; t = threading.Thread(target=fetch); t.start(); idx = rng.permutation(len(r))
-        for a in range(0, len(r) - batch + 1, batch): yield r.batch(idx[a:a + batch])
+        r = box['r']; t = threading.Thread(target=fetch); t.start(); idx = [rng.permutation(len(k)) for k in r]
+        todo = [(k, a) for k in range(len(r)) for a in range(0, len(r[k]) - batch + 1, batch)]  # a step has only tables of 3 or only tables of 4
+        for j in rng.permutation(len(todo)): k, a = todo[j]; yield r[k].batch(idx[k][a:a + batch])
         t.join()
 
 
@@ -78,36 +100,57 @@ def auc(v, w):
     return float((r[w > 0].sum() - a * (a + 1) / 2) / max(1, a * b))
 
 
-def test(net, fs, L, common, limit=400000):  # agreement with Good Settler's best move, by kind; against always the commonest allowed move
-    net.eval(); parts, n = [], 0
-    for f in fs:
-        parts.append(read(f, L, 'held')); n += len(parts[-1][0])
-        if n > limit: break
-    r = Rows(parts); top, mine, base, share, kl, val = [], [], [], [], 0.0, []
+def tables_of(r, S):  # the kind of table of every row: players-points-trade
+    at = [f[0] for f in S['table']]; g, t = r.x[:, at.index('goal')], r.x[:, at.index('trade')]; return np.array([f'{r.players}-{a}-{TRADE[b]}' for a, b in zip(g, t)])
+
+
+def test_all(net, fs, wide, S, common):  # the standard table, and every other kind of table there are games of
+    out = {}
+    for name, l in (('standard', [f for f in fs if f not in wide]), ('wide', [f for f in fs if f in wide])):
+        parts, n = [], 0
+        for f in l:
+            parts.append(read(f, S, 'held')); n += len(parts[-1][0])
+            if n > 400000: break
+        for r in by_players(parts):
+            if name == 'standard': out['standard'] = test(net, r, common)
+            else:
+                k = tables_of(r, S)
+                for t in np.unique(k): out[t] = test(net, r, common, np.flatnonzero(k == t))
+    return out
+
+
+def test(net, r, common, rows_=None):  # agreement with Good Settler's best move, by kind; against always the commonest allowed move
+    net.eval(); common, KIND = common[r.players], KINDS_OF[r.players]; pick = np.arange(len(r)) if rows_ is None else rows_; top, mine, base, share, kl, val = [], [], [], [], 0.0, []
     with torch.no_grad():
-        for a in range(0, len(r), 1024):
-            idx = np.arange(a, min(len(r), a + 1024)); x, row, col, p, won = r.batch(idx); out, v = net(x); lp = policy(out, row, col).numpy(); row, col, p = row.numpy(), col.numpy(), p.numpy(); val.append(torch.sigmoid(v).numpy())
+        for a in range(0, len(pick), 1024):
+            idx = pick[a:a + 1024]; x, row, col, p, won = r.batch(idx); out, v = net(x); lp = policy(out, row, col).numpy(); row, col, p = row.numpy(), col.numpy(), p.numpy(); val.append(torch.sigmoid(v).numpy())
             kl += float((p * (np.log(np.maximum(p, 1e-9)) - lp)).sum()); s = np.concatenate([[0], np.cumsum(np.bincount(row, minlength=len(idx)))])
             for j in range(len(idx)):
                 u, w = s[j], s[j + 1]; c = col[u:w]; k = lp[u:w].argmax(); top.append(c[p[u:w].argmax()]); mine.append(c[k]); share.append(p[u + k]); base.append(c[common[c].argmax()])
-    top, mine, base, share, val = np.array(top), np.array(mine), np.array(base), np.array(share), np.concatenate(val); won = r.m['won'].astype(float); gs = r.m['value'] / 255.0; rows = {}
+    top, mine, base, share, val = np.array(top), np.array(mine), np.array(base), np.array(share), np.concatenate(val); M = r.m[pick]; won = M['won'].astype(float); gs = M['value'] / 255.0; rows = {}
     def line(k): return dict(n=int(k.sum()), same=round(100 * float((mine == top)[k].mean()), 1), commonest=round(100 * float((base == top)[k].mean()), 1), share=round(100 * float(share[k].mean()), 1)) if k.any() else dict(n=0)
-    rows['all'] = line(np.ones(len(top), bool)); rows['opening'] = line(r.m['phase'] < 4)
+    rows['all'] = line(np.ones(len(top), bool)); rows['opening'] = line(M['phase'] < 4)
     for i, (_, name) in enumerate(CUT): rows[name] = line(KIND[top] == i)
     ll = lambda v: float(-(won * np.log(np.clip(v, 1e-6, 1)) + (1 - won) * np.log(np.clip(1 - v, 1e-6, 1))).mean())
-    return dict(held_out=len(r), games=int(len(np.unique(r.m['game']))), kl=round(kl / len(r), 4), agree=rows, win=dict(logloss=round(ll(val), 4), auc=round(auc(val, won), 4), gs_logloss=round(ll(gs), 4), gs_auc=round(auc(gs, won), 4), constant=round(ll(np.full(len(won), won.mean())), 4)))
+    return dict(held_out=len(pick), games=int(len(np.unique(M['game']))), kl=round(kl / len(pick), 4), agree=rows, win=dict(logloss=round(ll(val), 4), auc=round(auc(val, won), 4), gs_logloss=round(ll(gs), 4), gs_auc=round(auc(gs, won), 4), constant=round(ll(np.full(len(won), won.mean())), 4)))
 
 
 def count_common(fs, L):  # how often each move is Good Settler's best one
-    c = np.zeros(286, np.int64)
-    for f in fs[:12]:
-        x, m, i, q = read(f, L, 'train'); at = np.concatenate([[0], np.cumsum(m['n'].astype(np.int64))]); w = np.repeat(np.minimum.reduceat(q, at[:-1]), m['n']); row = np.repeat(np.arange(len(m)), m['n']); hit = np.flatnonzero(q == w); _, first = np.unique(row[hit], return_index=True); np.add.at(c, i[hit[first]], 1)
-    return c
+    C = {n: np.zeros(278 + 2 * n, np.int64) for n in (3, 4)}
+    for f in fs[::max(1, len(fs) // 12)]:
+        x, m, i, q, n = read(f, L, 'train'); c = C[n]
+        if not len(m): continue
+        at = np.concatenate([[0], np.cumsum(m['n'].astype(np.int64))]); w = np.repeat(np.minimum.reduceat(q, at[:-1]), m['n']); row = np.repeat(np.arange(len(m)), m['n']); hit = np.flatnonzero(q == w); _, first = np.unique(row[hit], return_index=True); np.add.at(c, i[hit[first]], 1)
+    return C
 
 
 def table(t):
     s = f"held out: {t['held_out']} decisions, {t['games']} games; distance from Good Settler's shares (KL) {t['kl']}; win log-loss {t['win']['logloss']} (Good Settler's estimate {t['win']['gs_logloss']}, a constant {t['win']['constant']}), AUC {t['win']['auc']} (Good Settler's {t['win']['gs_auc']})\n\n| best move | decisions | same as Good Settler % | commonest allowed move % | share Good Settler gives ours % |\n|---|---|---|---|---|\n"
     return s + ''.join(f"| {k} | {r['n']} | {r.get('same', '')} | {r.get('commonest', '')} | {r.get('share', '')} |\n" for k, r in t['agree'].items())
+
+
+def short(all):  # one line a kind of table
+    return '| table | decisions held out | same as Good Settler % | commonest allowed move % | KL | win AUC (Good Settler) |\n|---|---|---|---|---|---|\n' + ''.join(f"| {k} | {t['held_out']} | {t['agree']['all']['same']} | {t['agree']['all']['commonest']} | {t['kl']} | {t['win']['auc']} ({t['win']['gs_auc']}) |\n" for k, t in all.items())
 
 
 def say(s, summary=True):
@@ -143,16 +186,18 @@ def speed(o):
 def main():
     ap = argparse.ArgumentParser(); A = ap.add_argument
     A('--data', nargs='*', default=[]); A('--size', default='S'); A('--total', type=float, default=1e7); A('--minutes', type=float, default=300); A('--out', default='out/net'); A('--resume'); A('--init'); A('--test'); A('--speed', type=float, default=0); A('--x'); A('--info')
-    A('--batch', type=int, default=512); A('--lr', type=float, default=2e-3); A('--wd', type=float, default=0.02); A('--window', type=int, default=3000000); A('--seed', type=int, default=1); A('--compile', type=int, default=0); A('--bf16', type=int, default=-1); A('--threads', type=int, default=0); A('--ema', type=float, default=0.999)
+    A('--batch', type=int, default=512); A('--lr', type=float, default=2e-3); A('--wd', type=float, default=0.02); A('--window', type=int, default=3000000); A('--seed', type=int, default=1); A('--compile', type=int, default=0); A('--bf16', type=int, default=-1); A('--threads', type=int, default=0); A('--ema', type=float, default=0.999); A('--wide', type=float, default=0)
     o = ap.parse_args(); torch.set_num_threads(o.threads or os.cpu_count())
     if o.speed: return speed(o)
-    fs = files(o.data); info = json.load(open(fs[0] + '.json'))['info']; L = info['length']; heads = [json.load(open(f + '.json')) for f in fs]; assert all(h['info']['schema'] == info['schema'] for h in heads)
+    fs = files(o.data); heads = [json.load(open(f + '.json')) for f in fs]
+    full = [f for f, h in zip(fs, heads) if h['choices']]; heads = [h for h in heads if h['choices']]; fs = full
+    info = max((h['info'] for h in heads), key=lambda i: (len(i['schema']['table']), i['seats'])); L = info['schema']; wide = set(f for f, h in zip(fs, heads) if h.get('tables'))
     common = count_common(fs, L)
     if o.test:
-        ck = torch.load(o.test + '.pt', weights_only=False); net = Net(info, ck['cfg']); net.load_state_dict(ck['net']); say(table(test(net, fs, L, common))); return
+        ck = torch.load(o.test + '.pt', weights_only=False); net = Net(info, ck['cfg']); net.load_state_dict(adapt(net, ck['net'])); r = test_all(net, fs, wide, L, common); say(short(r)); return
     ck = torch.load(o.resume + '.pt' if not o.resume.endswith('.pt') else o.resume, weights_only=False) if o.resume else None; cfg = ck['cfg'] if ck else SIZES[o.size]
     torch.manual_seed(o.seed); net = Net(info, cfg); keep = Net(info, cfg)
-    if o.init: net.load_state_dict(torch.load(o.init, weights_only=False)['net'])
+    if o.init: net.load_state_dict(adapt(net, torch.load(o.init, weights_only=False)['net']))
     fast, slow = [p for k, p in net.named_parameters() if p.dim() > 1 and 'rel' not in k], [p for k, p in net.named_parameters() if not (p.dim() > 1 and 'rel' not in k)]
     opt = torch.optim.AdamW([{'params': fast, 'weight_decay': o.wd}, {'params': slow, 'weight_decay': 0.0}], o.lr, betas=(0.9, 0.98), fused=True); step, seen = 0, 0
     keep.load_state_dict(net.state_dict())
@@ -160,8 +205,11 @@ def main():
     flags = open('/proc/cpuinfo').read() if os.path.exists('/proc/cpuinfo') else ''; bf = o.bf16 == 1 or (o.bf16 < 0 and 'avx512_bf16' in flags); f = torch.compile(net) if o.compile else net
     steps = int(o.total // o.batch); warm = min(2000, steps // 20 + 1); P, K = list(net.parameters()), list(keep.parameters()); rng = np.random.default_rng(o.seed * 1000 + step); t0 = time.time(); n0 = seen; acc = torch.zeros(3); last = time.time()
     say(f"{len(fs)} files, {sum(h['choices'] for h in heads)} decisions with a choice; size {o.size}, {sum(p.numel() for p in P)} weights; steps {step} to {steps} of {o.batch}; bf16 {bf}")
-    log = []
-    for b in stream(fs, L, rng, o.window, o.batch):
+    log = []; order = list(fs)
+    if o.wide and 0 < len(wide) < len(fs):  # files read more often, so that this share of what is learned from comes from the other kinds of table
+        n1 = sum(h['choices'] for f, h in zip(fs, heads) if f in wide); n0_ = sum(h['choices'] for f, h in zip(fs, heads) if f not in wide); k = o.wide * n0_ / ((1 - o.wide) * n1)
+        order = [f for f in fs for _ in range(max(1, round(k)) if f in wide else max(1, round(1 / k)))]; say(f"other kinds of table: {n1} decisions in {len(wide)} files, read {max(1, round(k))} times for {max(1, round(1 / k))} time(s) of the {n0_} standard ones")
+    for b in stream(order, L, rng, o.window, o.batch):
         if step >= steps or time.time() - t0 > o.minutes * 60: break
         lr = o.lr * (step / warm if step < warm else 0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * (step - warm) / max(1, steps - warm))))
         for g in opt.param_groups: g['lr'] = lr
@@ -173,8 +221,8 @@ def main():
             a = (acc / 500).tolist(); acc.zero_(); log.append([step, round(a[1], 4), round(a[2], 4)]); print(f'step {step} loss {a[0]:.4f} moves {a[1]:.4f} win {a[2]:.4f} lr {lr:.2e} {500 * o.batch / (time.time() - last):.0f}/s', flush=True); last = time.time()
     sec = time.time() - t0; os.makedirs(os.path.dirname(o.out) or '.', exist_ok=True)
     torch.save(dict(cfg=cfg, net=keep.state_dict(), raw=net.state_dict(), opt=opt.state_dict(), step=step, seen=seen), o.out + '.pt'); export(keep, o.out + '.bin')
-    r = test(keep, fs, L, common); r.update(step=step, steps=steps, seen=seen, done=step >= steps, seconds=round(sec), per_second=round((seen - n0) / max(1, sec)), log=log, size=o.size, weights=sum(p.numel() for p in P))
-    json.dump(r, open(o.out + '.json', 'w')); say(f"{seen} decisions learned from in all, {r['per_second']} a second in this job, {'done' if r['done'] else 'to be continued'}\n\n" + table(r))
+    every = test_all(keep, fs, wide, L, common); r = dict(every.get('standard') or next(iter(every.values()))); r.update(tables=every, step=step, steps=steps, seen=seen, done=step >= steps, seconds=round(sec), per_second=round((seen - n0) / max(1, sec)), log=log, size=o.size, weights=sum(p.numel() for p in P))
+    json.dump(r, open(o.out + '.json', 'w')); say(f"{seen} decisions learned from in all, {r['per_second']} a second in this job, {'done' if r['done'] else 'to be continued'}\n\n" + short(every) + '\n' + table(r))
 
 
 if __name__ == '__main__': main()

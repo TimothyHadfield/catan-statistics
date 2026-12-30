@@ -12,7 +12,7 @@
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
   const E = node ? require('../engine.js') : root.CatanEngine;
-  const R5 = [0, 1, 2, 3, 4], COMPOSE_CAP = 50, OFFERS = 2, REPEAT = 4, NEAR = 8;
+  const R5 = [0, 1, 2, 3, 4], COMPOSE_CAP = 50, OFFERS = 2, REPEAT = 4, NEAR = 2;
   const sum = a => { let s = 0; for (const x of a) s += x; return s; }, count = x => (Array.isArray(x) ? x.length : x);
   const PT = { wood: 1, brick: 2, sheep: 3, wheat: 4, ore: 5, any: 6 }, KINDS = ['K', 'V', 'R', 'P', 'M'], DECK = [14, 5, 2, 2, 2];
 
@@ -26,14 +26,20 @@
     ['turns', 250, [100, 4, 8, 16, 24, 32, 40, 50, 60, 75, 90, 120]], ['devUsed', 2, 'hot'], ['freeRoads', 3, 'hot'], ['offers', 4, 'hot'], ['canOpen', 2, 'hot'], ['closed', 2, 'hot'],
     ...x5('dgive', 8, [3, 1, 2, 3]), ...x5('dwant', 8, [3, 1, 2, 3]), ['dn', 50, [20, 1]], ...x5('ogive', 8, [3, 1, 2, 3]), ...x5('oget', 8, [3, 1, 2, 3]), ['from', 7, 'hot'],
     ['longLen', 16, [10, 5, 6, 7, 8, 10]], ['armySize', 15, [5, 3, 4, 5, 6]], ['first', 6, 'hot'], ['owed', 14, [5, 1, 2, 3, 4]], ['afford', 16, 'bits'], ['after', 16, 'bits'], ['seats', 7, 'hot'], ['target', 15, [10]],
+    // second version (docs/own-wide-plan.md): only ever add at the end, so weights learned before still fit (own-net.js load, model.py adapt)
+    ['goal', 15, 'hot'], ['need', 14, [10, ...upto(12)]], ['trade', 4, 'hot'], ['made', 16, [8, 3, 4, 5, 6, 8, 10]], ['asking', 4, 'hot'],
   ];
   const SEAT = [
     ['rel', 6, 'hot'], ['pub', 14, [10, ...upto(12)]], ['cards', 26, [10, 1, 2, 3, 4, 5, 6, 7, 8, 10]], ['devs', 12, [4, 1, 2, 3, 4]], ['old', 12, [4, 1, 2, 3]], ['kn', 12, [4, 1, 2, 3, 4, 5]],
     ['len', 16, [8, 2, 3, 4, 5, 6, 7, 8, 10]], ['towns', 6, 'hot'], ['cities', 5, 'hot'], ['pieces', 16, [15, 1, 2, 4]], ['ports', 64, 'bits'], ['longest', 2, 'hot'], ['army', 2, 'hot'], ['turn', 2, 'hot'],
     ['give', 14, [5, 1]], ['resp', 5, 'hot'], ...x5('est', 81, [16, 1, 2, 4, 6, 8, 12]), ...x5('inc', 41, [10, 1, 3, 5, 8, 12]), ...x5('want', 17, [8, 9, 10]),
+    ['need', 14, [10, ...upto(12)]], ...x5('back', 8, [3, 1, 2, 3]),
   ];
+  // goal = points to win; need = points still missing; trade = the table's rule; made = own offers this turn at an "open" table.
+  // Kept free for asks, always 0 today: asking = 1 making an ask, 2 answering one, 3 choosing between answers; back = the cards that seat wants for it.
+  const TRADE = ['none', 'standard', 'ask', 'open'], ruleOf = vw => (vw.rules && vw.rules.trade) || 'standard', goalOf = vw => (vw.rules ? vw.rules.vp : 10);
   const TILE = 78, CORNER = 250, ROAD = 35; // tile: kind (0-4, 5 none) * 13 + number; corner: what stands there (0 open, 1-8 whose and what, 9 too close) * 25 + my roads to it * 5 + the nearest other's; road: whose (0 none) * 7 + harbour
-  const SCHEMA = { v: 1, table: TABLE, seat: SEAT, tile: TILE, corner: CORNER, road: ROAD, misc: 79, phases: PHASES };
+  const SCHEMA = { v: 2, table: TABLE, seat: SEAT, tile: TILE, corner: CORNER, road: ROAD, misc: 79, phases: PHASES };
 
   // ------------------------------------------------------------ move numbers: places first (settle, city, road, robber), then seats, then the rest
   const MISC = { roll: 0, end: 1, discard: 2, bank: 7, buy: 32, knight: 33, roads: 34, yop: 35, mono: 60, give: 65, want: 70, open: 75, yes: 76, no: 77, cancel: 78 }, IDS = new Map();
@@ -99,10 +105,11 @@
   const lt = (v, r) => (v < 0 ? 0 : v > r - 1 ? r - 1 : Math.round(v));
   const affords = h => (E.canPay(h, E.COST.road) ? 1 : 0) + (E.canPay(h, E.COST.settle) ? 2 : 0) + (E.canPay(h, E.COST.city) ? 4 : 0) + (E.canPay(h, E.COST.dev) ? 8 : 0);
   const sigOf = d => d.give.join() + '>' + d.want.join();
-  // may this draft be put on the table now? Two offers a turn, nobody at 8 points, the same offer not again within 4 turns
+  // may this draft be put on the table now? Two offers a turn (as many as it likes at an "open" table, or m.cap), nobody two points from
+  // winning, the same offer not again within 4 turns
   function openOk(vw, me, m) {
-    if (m.made >= OFFERS) return false;
-    for (let q = 0; q < vw.n; q++) if (q !== me && E.publicVP(vw, q) >= NEAR) return false;
+    const rule = ruleOf(vw); if (rule === 'none' || m.made >= (m.cap || (rule === 'open' ? Infinity : OFFERS))) return false;
+    for (let q = 0; q < vw.n; q++) if (q !== me && E.publicVP(vw, q) >= goalOf(vw) - NEAR) return false;
     const last = m.sig[sigOf(m.draft)]; return !(last !== undefined && vw.turns - last <= REPEAT);
   }
 
@@ -113,15 +120,16 @@
     const res = s.discard ? s.discard.res : mine.res, bank = s.discard ? vw.bank.map((c, r) => c + s.discard.back[r]) : vw.bank;
     const types = l => { const c = none(); for (const k of l) c[KINDS.indexOf(k)]++; return c; }, held = types(mine.dev), young = types(mine.fresh);
     const out = none(); if (vw.stats) for (const q of vw.stats) KINDS.forEach((k, i) => { out[i] += q.play[k] || 0; });
-    const of = s.offer, d = m.draft, zero = none();
+    const of = s.offer, d = m.draft, zero = none(), rule = ruleOf(vw), goal = goalOf(vw);
     const phase = s.answering ? 'answer' : s.steal ? 'steal' : of ? 'partner' : setup ? (vw.sub === 'settle' ? 'town' : 'road') + (vw.step < n ? 1 : 2) : vw.phase;
     five(res); five(held.map((c, i) => (i === 1 ? c : c - young[i]))); five(young); put(E.vp(vw, me)); for (let r = 0; r < 5; r++) put(E.rate(vw, me, r));
     five(DECK.map((c, i) => c - out[i] - held[i])); put(count(vw.deck)); five(bank); put(PHASES.indexOf(phase)); put(vw.dice ? vw.dice[0] + vw.dice[1] : 0);
-    put(vw.turns); put(vw.devUsed && !setup ? 1 : 0); put(vw.phase === 'roads' ? vw.freeRoads : 0); put(vw.offers || 0); put(openOk(vw, me, m) ? 1 : 0); put(m.closed === vw.turns ? 1 : 0);
+    put(vw.turns); put(vw.devUsed && !setup ? 1 : 0); put(vw.phase === 'roads' ? vw.freeRoads : 0); put(rule === 'none' ? 0 : rule === 'open' ? Math.min(2, vw.offers || 0) : vw.offers || 0); put(openOk(vw, me, m) ? 1 : 0); put(m.closed === vw.turns ? 1 : 0);
     five(of ? zero : d.give); five(of ? zero : d.want); put(d.n); five(of ? of.give : zero); five(of ? of.get : zero); put(of ? 1 + rel(of.from) : 0);
     put(vw.longest.len); put(vw.army.size); put(rel(vw.order[0])); put(s.discard ? s.discard.owed : 0);
     put(affords(res)); { const k = of ? (of.from === me ? 1 : -1) : 1, G = of ? of.give : d.give, W = of ? of.get : d.want; put(affords(res.map((c, r) => c - k * G[r] + k * W[r]))); }
-    put(n); put(vw.rules ? vw.rules.vp : 10);
+    put(n); put(goal);
+    put(goal); put(goal - E.vp(vw, me)); put(TRADE.indexOf(rule)); put(rule === 'open' ? m.made : 0); put(0);
     // seats
     const est = hands(vw, me, m, res, bank), inc = Array.from({ length: n }, none), robber = s.steal ? s.steal.h : vw.robber, current = setup ? vw.order[vw.step] : vw.turn;
     for (let h = 0; h < nH; h++) { const r = vw.hexRes[h]; if (r < 0 || h === vw.robber) continue; const w = E.pips(vw.hexNum[h]); for (const v of g.hexVerts[h]) if (vw.vOwner[v] >= 0) inc[vw.vOwner[v]][r] += w * vw.vLevel[v]; }
@@ -131,6 +139,7 @@
       put(bits); put(vw.longest.p === p ? 1 : 0); put(vw.army.p === p ? 1 : 0); put(current === p ? 1 : 0); put(vw.phase === 'discard' ? (p === me && s.discard ? s.discard.owed : vw.discard[p] || 0) : 0);
       put(!of ? 0 : p === of.from ? 3 : of.resp[p] === true ? 1 : of.resp[p] === false ? 2 : 4);
       five(est[p].map(c => c * 4)); five(inc[p]); five(m.want[p].map(c => c * 2 + 8));
+      put(goal - E.publicVP(vw, p)); five(zero);
     }
     x[at++] = robber;
     for (let h = 0; h < nH; h++) x[at++] = (vw.hexRes[h] < 0 ? 5 : vw.hexRes[h]) * 13 + (vw.hexNum[h] || 0);
@@ -194,13 +203,14 @@
         if (E.citiesLeft(vw, me) > 0 && E.canPay(P.res, E.COST.city)) vw.vOwner.forEach((o, v) => { if (o === me && vw.vLevel[v] === 1) out.push(A.city + v); });
         if (E.roadsLeft(vw, me) > 0 && E.canPay(P.res, E.COST.road)) roads(E.legalRoads(vw, me));
         for (let a = 0; a < 5; a++) if (P.res[a] >= E.rate(vw, me, a)) for (let b = 0; b < 5; b++) if (b !== a && vw.bank[b] > 0) out.push(A.bank + a * 5 + b);
+        const rule = ruleOf(vw); if (rule === 'none') break;
         let most = 0; for (let q = 0; q < n; q++) if (q !== me) most = Math.max(most, E.sum(vw.players[q].res));
-        for (const a of draftMoves(A, res, s.draft, most)) if (a === A.cancel || vw.offers < 3) out.push(a);
+        for (const a of draftMoves(A, res, s.draft, most)) if (a === A.cancel || vw.offers < 3 || rule === 'open') out.push(a);
       }
     }
     return out.sort((a, b) => a - b);
   }
 
-  const api = { SCHEMA, idsOf, size, encode, moves, follow, hands, freshNotes, openOk, sigOf, none };
+  const api = { SCHEMA, TRADE, ruleOf, goalOf, idsOf, size, encode, moves, follow, hands, freshNotes, openOk, sigOf, none };
   if (node) module.exports = api; else root.CatanOwnEncode = api;
 })(typeof window !== 'undefined' ? window : globalThis);

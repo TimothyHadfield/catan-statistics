@@ -29,6 +29,27 @@ def lookup(fields):  # a fixed table: value of a byte -> the numbers it stands f
     return torch.from_numpy(tab), torch.tensor(start)
 
 
+def columns(fields):  # field name -> its first number
+    out, at = {}, 0
+    for name, r, k in fields: out[name] = at; at += r if k == 'hot' else int(r - 1).bit_length() if k == 'bits' else len(k)
+    return out, at
+
+
+def adapt(net, state):  # weights from before fields were added at the end of the input (docs/own-wide-plan.md): zeros for the new ones;
+    # 3, 5 and 6 players start as 4, and every number of points to win as 10 (the same as grow() in js/own/own-net.js)
+    S = net.info['schema']; out = dict(state)
+    for part, key in (('table', 'table.w'), ('seat', 'seat.w')):
+        col, n = columns(S[part]); w = state[key]
+        if len(w) == n: continue
+        assert len(w) < n and len(w) in [columns(S[part][:k])[1] for k in range(len(S[part]))], key
+        new = torch.zeros(n, w.shape[1], dtype=w.dtype); new[:len(w)] = w
+        if part == 'table':
+            for k in (3, 5, 6): new[col['seats'] + k] = w[col['seats'] + 4]
+            for g in range(15): new[col['goal'] + g] = (1 - g / 10) * w[col['target']] if g != 10 else 0
+        out[key] = new
+    return out
+
+
 def place_tables():
     pips = lambda n: 6 - abs(7 - n) if n else 0
     tile = np.zeros((78, 6 + 13 + 1 + 5), np.float32)
@@ -90,10 +111,12 @@ class Net(nn.Module):
         for h, l in enumerate(hexv): hv[h, l] = 1
         for k, l in enumerate(ends): ev[k, l] = 1
         self.register_buffer('hv', hv, persistent=False); self.register_buffer('vh', hv.t().contiguous(), persistent=False); self.register_buffer('ev', ev, persistent=False); self.register_buffer('ve', ev.t().contiguous(), persistent=False)
-        self.register_buffer('ends', torch.tensor(ends), persistent=False); self.register_buffer('pair', torch.from_numpy(pair_kinds(nV, ends, hexv, self.n)), persistent=False)
+        self.register_buffer('ends', torch.tensor(ends), persistent=False)
+        for n in (3, 4): self.register_buffer(f'pair{n}', torch.from_numpy(pair_kinds(nV, ends, hexv, n)), persistent=False)
 
-    def forward(self, x):  # x: bytes [B, length] -> logits [B, moves], logit of winning [B]
-        x = x.long(); B = x.shape[0]; nT, nS, n, nV, nH, nE = len(self.off_t), len(self.off_s), self.n, self.nV, self.nH, self.nE; d = self.cfg['d']
+    def forward(self, x):  # x: bytes [B, length] -> logits [B, moves], logit of winning [B]; the length tells how many players, the same in the whole batch
+        x = x.long(); B = x.shape[0]; nT, nS, nV, nH, nE = len(self.off_t), len(self.off_s), self.nV, self.nH, self.nE; d = self.cfg['d']
+        n, rest = divmod(x.shape[1] - nT - 1 - nH - nV - nE, nS); assert rest == 0 and n in (3, 4)
         a = nT + n * nS; rob, tiles, corners, roads = x[:, a], x[:, a + 1:a + 1 + nH], x[:, a + 1 + nH:a + 1 + nH + nV], x[:, a + 1 + nH + nV:]
         g = Fn.relu(Fn.embedding_bag(x[:, :nT] + self.off_t, self.table.rows(), mode='sum') + self.b_table)
         seat = Fn.relu(Fn.embedding_bag((x[:, nT:a].reshape(B * n, nS) + self.off_s), self.seat.rows(), mode='sum') + self.b_seat).view(B, n, -1)
@@ -102,7 +125,7 @@ class Net(nn.Module):
         corner = Fn.relu(self.b_corner + Fn.embedding(corners, self.corner.rows()) + self.vh @ (Fn.embedding(tiles, self.tile_corner.rows()) + isrob * self.rob_corner) + self.ve @ Fn.embedding(roads, self.road_corner.rows()))
         tc = self.in_corner(corner); road = Fn.relu(self.b_road + Fn.embedding(roads, self.road.rows()) + self.ev @ self.road_a(tc)); tc = tc + self.road_b(self.ve @ road)
         t = torch.cat([tc, self.in_tile(tile), self.in_seat(seat), self.in_table(g).unsqueeze(1)], 1)
-        for l in self.layers: t = l(t, self.pair)
+        for l in self.layers: t = l(t, getattr(self, f'pair{n}'))
         t = self.out_norm(t); c, h, s, gg = t[:, :nV], t[:, nV:nV + nH], t[:, nV + nH:nV + nH + n], t[:, -1]
         z = Fn.relu(self.trunk1(torch.cat([gg, s[:, 0], c.mean(1), h.mean(1), s[:, 1:].mean(1), g], 1))); z = z + Fn.relu(self.trunk2(z))
         q = self.query(z).view(B, 7, d, 1) / math.sqrt(d); at = lambda t, k: (t @ q[:, k]).squeeze(2)
@@ -153,7 +176,7 @@ def main():
             if p.abs().max() == 0: nn.init.normal_(p, std=0.2)
         torch.save({'cfg': net.cfg, 'net': net.state_dict()}, o.random + '.pt'); export(net, o.random)
         print(json.dumps({'size': o.size, 'weights': sum(p.numel() for p in net.parameters())})); return
-    ck = torch.load(o.answers + '.pt', weights_only=True); net = Net(info, ck['cfg']); net.load_state_dict(ck['net']); net.eval()
+    ck = torch.load(o.answers + '.pt', weights_only=True); net = Net(info, ck['cfg']); net.load_state_dict(adapt(net, ck['net'])); net.eval()
     L = info['length']; x = torch.from_numpy(np.fromfile(o.x, np.uint8).reshape(-1, L)); out = []
     if o.fault:  # planted: two neighbouring fields swapped, which the comparison must notice
         x = x.clone(); x[:, [0, 1]] = x[:, [1, 0]]

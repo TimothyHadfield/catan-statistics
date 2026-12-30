@@ -1,14 +1,17 @@
 {
-  "name": "full30m",
+  "name": "wide-teacher1",
   "dataFrom": [52465675176, 52478940671],
-  "netFrom": 52465675176,
-  "train": { "jobs": 3, "minutes": 315, "start": true, "args": "--size S --total 60000000" },
-  "work2": [
-    { "id": "correct", "kind": "data", "student": true, "from": 8000000, "choices": 3000000, "minutes": 320, "jobs": 10 }
-  ],
-  "again": { "jobs": 2, "minutes": 315, "args": "--size S --total 20000000 --lr 0.001" },
-  "check": [
-    { "id": "bar-A", "kind": "games", "a": "own", "b": "v42", "ports": "ours", "seed": 2100, "games": 4000, "jobs": 5 },
-    { "id": "bar-B", "kind": "games", "a": "own", "b": "gs", "ports": "ours", "seed": 2101, "games": 4000, "jobs": 5 }
+  "netFrom": 52555582770,
+  "work": [
+    { "id": "keep-standard", "kind": "keep", "keep": 30 },
+    { "id": "p3-gs-v42", "kind": "games", "n": 3, "a": "gs", "b": "v42", "ports": "ours", "seed": 3001, "games": 2001 },
+    { "id": "p3-v42-gs", "kind": "games", "n": 3, "a": "v42", "b": "gs", "ports": "ours", "seed": 3001, "games": 2001 },
+    { "id": "p3-raw-v42", "kind": "games", "n": 3, "a": "own-raw", "b": "v42", "ports": "ours", "seed": 3001, "games": 2001 },
+    { "id": "p3-own-v42", "kind": "games", "n": 3, "a": "own", "b": "v42", "ports": "ours", "seed": 3001, "games": 2001 },
+    { "id": "to8-gs-v42", "kind": "games", "vp": 8, "a": "gs", "b": "v42", "ports": "ours", "seed": 3002, "games": 2000 },
+    { "id": "to8-gsshift-v42", "kind": "games", "vp": 8, "a": "gs/shift", "b": "v42", "ports": "ours", "seed": 3002, "games": 2000 },
+    { "id": "to13-gs-v42", "kind": "games", "vp": 13, "a": "gs", "b": "v42", "ports": "ours", "seed": 3003, "games": 2000 },
+    { "id": "to13-gsshift-v42", "kind": "games", "vp": 13, "a": "gs/shift", "b": "v42", "ports": "ours", "seed": 3003, "games": 2000 },
+    { "id": "to13-gscap-v42", "kind": "games", "vp": 13, "a": "gs/cap", "b": "v42", "ports": "ours", "seed": 3003, "games": 2000 }
   ]
 }

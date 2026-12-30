@@ -102,9 +102,27 @@
     return { cfg: head.cfg, schema: head.schema, get };
   }
 
+  // A net trained before fields were added at the end of the input (docs/own-wide-plan.md): the new fields get zeros. Numbers of players
+  // and points to win it never met are read as 4 and 10, the only ones it knows; raw: true leaves them as the file has them.
+  // At 4 players to 10 points both give exactly what the old net gave.
+  function grow(file, S, raw) {
+    const from = file.schema, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), out = {}; if (same(from, S)) return out;
+    for (const k of ['tile', 'corner', 'road', 'misc', 'phases']) if (!same(from[k], S[k])) throw new Error('This network was trained on another input');
+    for (const [part, name] of [['table', 't_table'], ['seat', 't_seat']]) {
+      if (!same(from[part], S[part].slice(0, from[part].length))) throw new Error('This network was trained on another input');
+      const t = file.get(name), w = t.shape[1], rows = S[part].reduce((a, f) => a + f[1], 0), d = new Float32Array(rows * w); d.set(t.d); out[name] = d;
+      if (part === 'table' && !raw) {
+        const at = {}; let r = 0; for (const f of S.table) { at[f[0]] = r; r += f[1]; }
+        for (const n of [3, 5, 6]) d.copyWithin((at.seats + n) * w, (at.seats + 4) * w, (at.seats + 5) * w);
+        for (let g = 0; g < 15; g++) d.copyWithin((at.target + g) * w, (at.target + 10) * w, (at.target + 11) * w);
+      }
+    }
+    return out;
+  }
+
   function load(buffer, opts) {
     const file = read(buffer), { d: D, heads: H, layers, e: EW, ge: GW, w: W, ff: FF } = file.cfg, DH = D / H, S = N.SCHEMA, MAXT = 100;
-    if (JSON.stringify(file.schema) !== JSON.stringify(S)) throw new Error('This network was trained on another input');
+    const grown = grow(file, S, (opts || {}).raw);
     if (DH % 8 || EW % 8 || GW % 8 || W % 8) throw new Error('sizes must be multiples of 8');
     const total = Math.ceil((buffer.byteLength / 4 * 1.2 + MAXT * (D * 12 + FF + MAXT + 8 * EW) + 80 * (EW + D) * 2 + 65536) / 16384) * 16384;
     let memory = null, buf, mul = null;
@@ -119,7 +137,7 @@
       return { w, b, nIn, nOut, panels };
     }
     const apply = (l, at, rows, out, sa, so) => mul(at, rows, l.nIn, l.w, l.panels, l.b, out, sa || l.nIn, so || pad8(l.nOut));
-    const vecs = name => file.get(name).d, norm = name => ({ g: vecs(name + '.weight'), b: vecs(name + '.bias') });
+    const vecs = name => grown[name] || file.get(name).d, norm = name => ({ g: vecs(name + '.weight'), b: vecs(name + '.bias') });
     const offsets = l => { let at = 0; return l.map(f => { const o = at; at += f[1]; return o; }); };
     const offT = offsets(S.table), offS = offsets(S.seat), nT = S.table.length, nS = S.seat.length;
     const E = { table: vecs('t_table'), table0: vecs('b_table'), seat: vecs('t_seat'), seat0: vecs('b_seat'), tile: vecs('t_tile'), rob: vecs('t_rob'), tile0: vecs('b_tile'), cornerTile: vecs('t_corner_tile'),
@@ -203,6 +221,6 @@
     }
     return { run, cfg: file.cfg, simd: !!memory, bytes: total * 4 };
   }
-  const api = { load, read, topology, pairs, KINDS };
+  const api = { load, read, grow, topology, pairs, KINDS };
   if (node) module.exports = api; else root.CatanOwnNet = api;
 })(typeof window !== 'undefined' ? window : globalThis);

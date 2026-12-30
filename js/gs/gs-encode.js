@@ -25,7 +25,7 @@
     const owed = p => (vw.phase !== 'discard' ? 0 : p === me && s.discard ? s.discard.owed : vw.discard[p] || 0);
     const current = setup ? vw.order[vw.step] : s.answering ? me : vw.turn;
     // its road lengths start counting with the first road or town after the opening
-    const moved = vw.eOwner.filter(o => o >= 0).length > 8 || vw.vOwner.filter(o => o >= 0).length > 8;
+    const start = 2 * (vw.seated || n), moved = vw.eOwner.filter(o => o >= 0).length > start || vw.vOwner.filter(o => o >= 0).length > start; // seated: three players and an empty seat (tools/own/teacher.js)
     for (let r = 0; r < n; r++) {
       const p = (me + r) % n, at = r * 16, ports = E.portsOf(vw, p);
       x[at] = (r ? E.publicVP(vw, p) : E.vp(vw, p)) / 10; x[at + 1] = (r ? E.sum(P[p].res) : sum(res)) / 25; x[at + 2] = count(P[p].dev) / 10; x[at + 3] = P[p].knights / 10;
