@@ -15,6 +15,7 @@
   const Aids = node ? require('./own-aids.js') : root.CatanOwnAids;
   const Wins = node ? require('./own-wins.js') : root.CatanOwnWins;
   const LEADER = 3; // points from winning
+  const LOOKS = 2000; // steps the sure-win search may take: under half a second; finds 86 of 88 wins in played games (the whole search took up to 9 s with huge hands)
 
   // the net's input, with the numbers of own-aids.js behind it if the net was trained with them
   function brain(net) {
@@ -52,7 +53,7 @@
       if (mem.turn !== vw.turns) { mem.turn = vw.turns; mem.draft = { give: N.none(), want: N.none(), n: 0 }; mem.made = 0; }
       if (mind.offers) mem.cap = mind.offers; // a player that holds itself to so many offers a turn at an "open" table
       const D = mem.draft;
-      if (opts && opts.wins) { const w = Wins.solve(vw, me); if (w.win) return w.line[0]; }
+      if (opts && opts.wins) { const w = Wins.solve(vw, me, { cap: LOOKS }); if (w.win) return w.line[0]; }
       switch (vw.phase) {
         case 'discard': {
           const res = vw.players[me].res.slice(), back = N.none(), s = { draft: D, discard: { res, back, owed: vw.discard[me] } };

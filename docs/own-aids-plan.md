@@ -93,6 +93,12 @@ Long training, the site, asking for exact joint hands (decided by test 2), aids 
   finish or the twins aren't equal). `aids-wins` running (run 52741031870). `aids-cheat` (run 52743853996) was cancelled once for room and starts again by itself.
 - 12-30, **own-wide merged** (1b646d7): the aids now also work for 2 to 6 players and wild tables (deck and bank from `rules.wild`); with 5-6 players `next`
   counts the building step between turns, without trades. PyTorch = JS at 2, 3 and 4 players (largest difference 7e-7).
+- 12-30, **sure wins** (`aids-wins`, run 52741031870). Four of our net, 4,000 games: 3,881 turns with a sure win, 3,647 taken; 1.46 missed per 100 seat-games; the seat
+  then lost in 84 of 16,000: **the check can gain 0.53 points at most (0.42 to 0.65)**. Against 3 GS, 3,000 games: 1.9 missed per 100, at most 0.43 (0.25 to 0.74).
+  With the check, 1 vs 3 without, 8,000 games: 25.5% (24.6 to 26.5; even 25): fits, too few games to prove so small a gain. Kept: it can only take certain wins.
+- 12-30, **our net shown the true hands**, 1 vs 3, 8,000 games: 25.5% (24.5 to 26.4): no gain seen. It learned on estimates, so this can understate.
+- 12-30, **time of the sure-win search** (busy laptop, 4,746 positions, half with hands made big): half under 0.1 ms, 95% under 7 ms, but 9 s once. The player now stops
+  after 2,000 steps (at most 0.6 s there), which finds 86 of 88 wins of played positions. The games above ran without that stop.
 - **For own-wide:** new games made with `data.js` from this branch carry the numbers (`.z`: next, win, dev), and `train.py --aids next,win,dev` learns from standard, other
   and wild tables together (tried on the laptop with 50,000 questions). Games made before the merge have no `.z`: `replay.js` adds it for the standard table
   only, so own-wide should merge this branch **before** it makes its big batch of games. Every file of one training needs a `.z`.
