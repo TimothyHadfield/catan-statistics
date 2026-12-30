@@ -133,7 +133,7 @@ Catan is a playable base game vs computer, 3–6 players, with online rooms and 
 - Tim (2026-12-03): laptop hand "You can bleed over into the "board area" without getting too close to the actual board".
 
 ## Traps
-- **online.js cache stamp:** every import of `js/online.js` uses `?v=e6cebf84` (`_online` 160b244). After a re-copy: new stamp from `node ../_online/tools/stamp.mjs`, bump the importer's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
+- **online.js cache stamp:** every import of `js/online.js` uses `?v=f6b7aa0c` (`_online` c9fdee1, 2026-12-30: 2-digit room codes; `leave()` sends no "left" event, so `leaveRoom()` resets the screen itself). After a re-copy: new stamp from `node ../_online/tools/stamp.mjs`, bump the importer's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
 - **Geometry is per board:** engine/ai use `E.geo(st)`, app calls `useGeo()` before drawing. A stray `G.` breaks 5–6p silently.
 - **Views have hand counts (numbers), not arrays:** `sum()` accepts both.
 - **Dark selects:** seat / Points-to-win `<select>`s draw their own look (iPhone shows a white native box otherwise).

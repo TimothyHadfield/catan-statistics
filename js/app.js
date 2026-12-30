@@ -3,7 +3,7 @@
 // ONLINE is on (Tim 2026-10-27: "enable it to all games for now and we can disable it later").
 // One online game costs ~500 Firestore writes with online.js v2 (_online/test/cost.mjs). false hides it.
 const ONLINE = true;
-if (ONLINE) import('./net.js?v=4');
+if (ONLINE) import('./net.js?v=5');
 const E =window.CatanEngine, AI = window.CatanAI, CG = window.CatanGame, W = window.TrackerWeights;
 const RES = E.RES.slice(), COST = E.COST; // RES, RES_NAME, RES_COL, RES_ICON: the kinds of cards in hand (setKinds() adds an expansion's)
 const zero = () => RES.map(() => 0);
@@ -2030,8 +2030,7 @@ async function makeRoom() {
 async function joinRoom() {
   if (!netReady() || app.netBusy) return;
   const code = ($('#netCode').value || '').trim().toUpperCase();
-  if (code.length < 4) { toast('Type the room code'); return; }
-  if (!/^[A-Z0-9]+$/.test(code)) { toast('No room with that code.'); return; }
+  if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code'); return; } // 10-99, or an old long code
   app.netBusy = true; render();
   const r = await window.CatanNet.joinRoom(code, netName());
   app.netBusy = false;
@@ -2039,7 +2038,12 @@ async function joinRoom() {
 }
 // the room is gone: the game on this device that waited meanwhile is back
 function afterRoom() { app.net = null; app.logN = 0; view.sig = ''; if (!app.st && !app.bench) loadLocal(); else if (app.st) app.logN = app.st.logN || 0; render(); if (app.tab === 'play') scheduleBots(); }
-async function leaveRoom() { const R = window.CatanNet; afterRoom(); if (R) await R.leave(); }
+// online.js says nothing when our own leave() is done, and may still send the room while it says goodbye: this screen is out already
+async function leaveRoom() {
+  const R = window.CatanNet, code = app.net && app.net.code;
+  app.leaving = code; afterRoom(); store.del('catan.netx');
+  try { if (R) await R.leave(); } finally { if (app.leaving === code) app.leaving = null; }
+}
 function onNet(s) {
   if (!s || ['none', 'closed', 'left'].includes(s.status)) {
     if (PF && s && s.status === 'closed') PF.cancel('online'); // the host closed the room: not your loss
@@ -2049,6 +2053,7 @@ function onNet(s) {
     store.del('catan.netx');
     return;
   }
+  if (app.leaving && s.code === app.leaving) return;
   const nx = xKeysOfNet(s);
   if (nx.length) { store.set('catan.netx', nx); if (!xLoaded(nx)) { app.netWait = s; needX(nx).then(ok => { if (app.netWait !== s) return; app.netWait = null; if (ok) onNet(s); else xSorry(nx); }); return; } }
   app.netWait = null;
