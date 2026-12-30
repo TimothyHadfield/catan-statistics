@@ -98,6 +98,19 @@ test('the leak report: noise gives no loss, a real mistake gives its size, by th
   const f = { all: { top: 4, min: 0.02, sure: 0.9, worlds: 16, rounds: 2 } }, t0 = L.settings(make(0), { a: f })[0], t1 = L.settings(make(FAULT === 'report' ? 0 : 0.1), { a: f })[0]; assert.ok(Math.abs(t0.sum) < 5 && t0.lo < 0 && t0.hi > 0, 'settings, noise ' + t0.sum); assert.ok(t1.sum > 80 && t1.sum < 105, 'settings ' + t1.sum);
 });
 
+test('soft targets: the look-ahead\'s choice has the biggest share, noise gives no gain, a real mistake is found, and the rule picks T', () => {
+  const S = require('../tools/own/soft.js'), rng = mulberry(21), sum = l => l.reduce((a, b) => a + b, 0); let dropped = 0;
+  for (let k = 0; k < 400; k++) { // at T = c the biggest share is what the player plays, also with answers dropped on the way
+    const n = 2 + k % 3, w = Array.from({ length: n }, () => 0.05 + rng()), p = w.sort((a, b) => b - a).map(x => x / sum(w)), r = D.rank(p, { ...D.PLAN, worlds: 32, halve: true, c: 0.01 }, i => 0.25 + 0.01 * i + (rng() - 0.5) * 0.3), t = S.target(p, r.q, FAULT === 'soft' ? 10 : 0.01);
+    if (r.q.some(l => l.length < 32)) dropped++; assert.ok(Math.abs(sum(t) - 1) < 1e-9 && t.every(x => x >= 0)); assert.ok(t[r.best] >= Math.max(...t) - 1e-12, `${k}: ${t} best ${r.best}`);
+  }
+  assert.ok(dropped > 200); assert.deepStrictEqual(S.target([0.6, 0.4], [[0.3, 0.3], [0.3, 0.3]], 0.01).map(x => +x.toFixed(6)), [0.6, 0.4], 'equal scores: the network\'s own shares stay');
+  const make = gap => Array.from({ length: 150 }, (_, g) => ({ g, turns: 60, count: { end: 40 }, decs: [{ s: 'end', kind: 'end', a: [1, 2, 3], p: [0.5, 0.3, 0.2], cls: ['end', 'buy', 'road'], n: 64, win: [0, 0, 0].map(() => new Uint8Array(64)), val: [0, gap, 0].map(d => L.MARKS.map(() => Uint8Array.from({ length: 64 }, () => Math.round(200 * Math.min(1, Math.max(0, 0.25 + d + (rng() - 0.5) * 0.3)))))) }] }));
+  const none = S.table(make(0), [0.01, 0.04], [32, 16]), real = S.table(make(FAULT === 'soft' ? 0 : 0.1), [0.01, 0.04], [32, 16]);
+  for (const r of none) assert.ok(Math.abs(r.took) < 4, 'noise ' + r.took); for (const r of real) assert.ok(Math.abs(r.took - 100) < 5 && r.drawn <= r.took + 1 && r.drawn > 50, r.T + ': ' + r.took + ' ' + r.drawn); // 40 decisions a table / 4 seats x 10 points = 100 a seat
+  const row = (worlds, T, took) => ({ worlds, T, took, B: Array(1000).fill(took) }); assert.deepStrictEqual(S.choose([row(32, 0.01, 20), row(32, 0.02, 19), row(32, 0.04, 17), row(16, 0.02, 18)]), { T: 0.02, few: { difference: -1, lo: -1, hi: -1, enough: true } });
+});
+
 test('look-ahead minus plain on the same boards: 0 for the same player, the right size for a better one, only games both have', () => {
   const { paired } = require('../tools/own/games.js'), rng = mulberry(8), base = [], more = []; for (let g = 0; g < 4000; g++) { const w = rng() < 0.3 ? 1 : 0; base.push([g, w]); more.push([g, w || rng() < (FAULT === 'paired' ? 0 : 0.1) ? 1 : 0]); }
   const same = paired(base, base), up = paired(more.slice(0, 3000), base.slice(1000)); assert.deepStrictEqual([same.games, same.difference, same.low], [4000, 0, 0]);

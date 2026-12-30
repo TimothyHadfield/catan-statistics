@@ -117,7 +117,7 @@ async function main(o) {
   fs.mkdirSync(path.dirname(path.resolve(o.out)), { recursive: true }); fs.writeFileSync(o.out, ''); const todo = []; for (let g = o.range[0]; g < o.range[1]; g++) todo.push({ net: o.net, seed: o.seed, g, worlds: o.worlds || 1, scale: o.scale || 1, tries: o.tries, want: o.want });
   const done = await pool.run(__filename, todo, o.procs, { minutes: o.minutes, each: r => fs.appendFileSync(o.out, JSON.stringify(r) + '\n') }); console.log(done.filter(Boolean).length + ' games done of ' + todo.length);
 }
-module.exports = { mapGame, main, read, unpack, table, spread, settings, report, MARKS };
+module.exports = { mapGame, main, read, unpack, table, spread, settings, report, MARKS, MAIN, half, above, gather, estimate, draws, freq, lohi, under };
 if (require.main === module) {
   if (pool.child()) pool.serve(mapGame);
   else { const o = { seed: 5020, range: [0, 1], procs: 1, minutes: 300, out: 'out/leak.jsonl' }, v = process.argv.slice(2); for (let i = 0; i < v.length; i++) { const k = v[i].slice(2); if (k === 'range') o.range = [+v[++i], +v[++i]]; else o[k] = /^[\d.]+$/.test(v[i + 1]) ? +v[++i] : v[++i]; }
