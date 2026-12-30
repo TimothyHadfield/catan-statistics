@@ -1,15 +1,14 @@
 {
- "name": "aids-replay",
+ "name": "aids-probe",
+ "netFrom": 52555582770,
  "dataFrom": [
-  52716285262
+  52737625148
  ],
  "work": [
   {
-   "id": "replay",
-   "kind": "replay",
-   "mode": "aids",
-   "jobs": 4,
-   "keep": 14
+   "id": "probe",
+   "kind": "probe",
+   "rows": 150000
   }
  ]
 }
