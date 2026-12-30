@@ -1,15 +1,62 @@
 {
-  "name": "smoke1",
+  "name": "open1",
   "netFrom": 52555582770,
   "net": "net-52555582770-3",
   "players": {
     "plain": {},
-    "o3": { "limits": [3, 8] },
-    "open8": { "plans": { "town1": { "top": 8, "min": 0.005, "sure": 1.1, "worlds": 32, "rounds": 2 }, "town2": { "top": 8, "min": 0.005, "sure": 1.1, "worlds": 32, "rounds": 2 } } }
+    "open32": {
+      "looks": 12,
+      "plans": {
+        "town1": {
+          "top": 4,
+          "min": 0.02,
+          "sure": 0.9,
+          "worlds": 32,
+          "rounds": 2,
+          "c": 0.01,
+          "halve": true
+        },
+        "town2": {
+          "top": 4,
+          "min": 0.02,
+          "sure": 0.9,
+          "worlds": 32,
+          "rounds": 2,
+          "c": 0.01,
+          "halve": true
+        },
+        "openroad1": {
+          "top": 4,
+          "min": 0.02,
+          "sure": 0.9,
+          "worlds": 32,
+          "rounds": 2,
+          "c": 0.01,
+          "halve": true
+        },
+        "openroad2": {
+          "top": 4,
+          "min": 0.02,
+          "sure": 0.9,
+          "worlds": 32,
+          "rounds": 2,
+          "c": 0.01,
+          "halve": true
+        }
+      }
+    }
   },
   "parts": [
-    { "id": "leak-try", "kind": "leak", "seed": 5020, "games": 400, "minutes": 15, "worlds": 0.25, "scale": 1 },
-    { "id": "o3-try", "kind": "games", "a": "own@o3", "b": "own@plain", "seed": 5021, "games": 400, "minutes": 10 },
-    { "id": "open8-try", "kind": "games", "a": "own@open8", "b": "own@plain", "seed": 5022, "games": 400, "minutes": 15, "step": 4 }
+    {
+      "id": "openings-32",
+      "kind": "games",
+      "a": "own@open32",
+      "b": "own@plain",
+      "seed": 5070,
+      "games": 8000,
+      "jobs": 3,
+      "minutes": 200,
+      "step": 4
+    }
   ]
 }
