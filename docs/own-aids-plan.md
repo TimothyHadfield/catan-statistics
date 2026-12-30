@@ -99,7 +99,18 @@ Long training, the site, asking for exact joint hands (decided by test 2), aids 
 - 12-30, **our net shown the true hands**, 1 vs 3, 8,000 games: 25.5% (24.5 to 26.4): no gain seen. It learned on estimates, so this can understate.
 - 12-30, **v4.2 shown hidden cards** (`aids-cheat`, run 52743853996), 1 vs 3 plain v4.2, 4,000 games each: true hands 25.3% (24.0 to 26.7), true development cards **26.5%
   (25.2 to 27.9)**, both **27.4% (26.1 to 28.8)**. So perfect card counting is worth little (no gain shown; the bar "under 26%" is just missed) and knowing the development
-  cards is worth about 1.5 points at most, more together. Our reading of them is far from perfect, so it can get only a part of that.
+  cards gained v4.2 about 1.5 points (0.2 to 2.9), both together 2.4. Our reading of them is far from perfect, so it can get only a part of that.
+- 12-30, **twins done** (run 52743906923; all six learned from 12M choices; 2,981 held-out boards). Gain in log-loss of the real winner (from 0.483; higher = better):
+  | with | pair 1 | pair 2 | both |
+  |---|---|---|---|
+  | next, win, dev | +0.0017 (0.0012 to 0.0021) | +0.0013 (0.0008 to 0.0018) | +0.0015 (0.0012 to 0.0018) |
+  | all groups | +0.0020 (0.0017 to 0.0024) | +0.0017 (0.0013 to 0.0022) | +0.0019 (0.0016 to 0.0022) |
+
+  **The bar is passed in both seeds, but the gain is small: 0.3% of the loss.** Same move as GS: next+win+dev +0.18 and -0.22 points, all -0.03 and -0.23, so no gain in copying.
+  The intervals count luck of the boards only, not of the training; with two seeds that is only roughly seen. **Whether it wins more games is not measured.**
+  turns+long+race add only about 0.0004 more (no interval computed): left out. Leaving out one group at a time (7 nets, about 24 job-hours) is **not started**: such parts of
+  0.0015 can hardly be told from the luck of one training. First the arena check: twin with next+win+dev against twin without, 1 vs 3 and 3 vs 1 or against the same third player.
+- 12-30, whole test suite on the merged branch: 422 of 422.
 - 12-30, **time of the sure-win search** (busy laptop, 4,746 positions, half with hands made big): half under 0.1 ms, 95% under 7 ms, but 9 s once. The player now stops
   after 2,000 steps (at most 0.6 s there), which finds 86 of 88 wins of played positions. The games above ran without that stop.
 - **For own-wide:** new games made with `data.js` from this branch carry the numbers (`.z`: next, win, dev), and `train.py --aids next,win,dev` learns from standard, other
