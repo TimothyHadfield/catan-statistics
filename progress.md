@@ -1,7 +1,9 @@
 # Catan: progress
 
 ## START HERE
-- 2026-12-30: **profile kit 2.4.2** copied in unchanged (the phone's Back closes My stats; on the kit's leave box it means Keep playing) and **blue/orange buttons stay readable when pointed at or just tapped** (contrast was 1.2; a new filled button class needs its own hover rule). Checks: `node tests/ui.back.mjs [shotDir]`, `node tests/ui.hover.mjs` (both serve themselves, `SITE_ROOT=` tests another copy). style.css is also loaded by tracker.html and speed.html: bump `?v=` there too.
+- 2026-12-30 (app.js ?v=85, net.js ?v=7): **somebody leaves an online game → "Ben left. A Hard computer is playing now."** (Tim's words; computer as strong as the player who left, Medium by default). `js/standin.js` is the same file in Catan, Ticket to Ride and Skull King (its header has the 4 steps; change it in all three). Level = the strongest computer they win their even share against over 10+ games, the rule of the "Vs each level" table, games with help included. It travels as `lv` on a player's first move and lives in the host's `state.lv`; nothing else is sent, no kit or rules change. Leaving before a first move or an old page = Medium. Computers run on the host's page at once, so Expert plays, and is called, Hard. Test: `tests/standin.test.js`.
+- 2026-12-30: **Find players** beside Join in the Online section (the kit's `findPlayers()`, in `js/net.js`; "Make a room and wait" makes seat 2 an Online friend if no seat is, then presses Make room). A **failed online save is said again** in the toast until a save gets through (`sayUnsaved()` in `js/app.js` reads `snap.problem`; this went missing 11-29 with the online.js re-copy; being offline, a lost room and a friend's own trouble are left out). Check: `node tests/unsaved.ui.mjs [shotDir]`.
+- 2026-12-30: **profile kit 2.4.3** copied in unchanged (the phone's Back closes My stats; on the kit's leave box it means Keep playing) and **blue/orange buttons stay readable when pointed at or just tapped** (contrast was 1.2; a new filled button class needs its own hover rule). Checks: `node tests/ui.back.mjs [shotDir]`, `node tests/ui.hover.mjs` (both serve themselves, `SITE_ROOT=` tests another copy). style.css is also loaded by tracker.html and speed.html: bump `?v=` there too.
 Last updated 2026-12-04. Read: (1) this file, (2) `CLAUDE.md` (file map, tests, traps), (3) the last entry of `chat.md`.
 - Full pre-2026-12-04 notes (every old decision with details, old status rows, version history): `docs/archive/progress-2026-12-04.md`. Look there before touching In-person play, weights/Mine/Advisor maths, the finale, or the fit pass.
 - Hard computer: `docs/ai-strength.md`. Win odds: `docs/win-odds-plan.md`.
@@ -133,7 +135,7 @@ Catan is a playable base game vs computer, 3–6 players, with online rooms and 
 - Tim (2026-12-03): laptop hand "You can bleed over into the "board area" without getting too close to the actual board".
 
 ## Traps
-- **online.js cache stamp:** every import of `js/online.js` uses `?v=e6cebf84` (`_online` 160b244). After a re-copy: new stamp from `node ../_online/tools/stamp.mjs`, bump the importer's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
+- **online.js cache stamp:** every import of `js/online.js` uses `?v=f6b7aa0c` (`_online` c9fdee1, 2026-12-30: 2-digit room codes; `leave()` sends no "left" event, so `leaveRoom()` resets the screen itself). After a re-copy: new stamp from `node ../_online/tools/stamp.mjs`, bump the importer's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
 - **Geometry is per board:** engine/ai use `E.geo(st)`, app calls `useGeo()` before drawing. A stray `G.` breaks 5–6p silently.
 - **Views have hand counts (numbers), not arrays:** `sum()` accepts both.
 - **Dark selects:** seat / Points-to-win `<select>`s draw their own look (iPhone shows a white native box otherwise).

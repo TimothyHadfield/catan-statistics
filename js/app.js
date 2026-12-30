@@ -3,7 +3,7 @@
 // ONLINE is on (Tim 2026-10-27: "enable it to all games for now and we can disable it later").
 // One online game costs ~500 Firestore writes with online.js v2 (_online/test/cost.mjs). false hides it.
 const ONLINE = true;
-if (ONLINE) import('./net.js?v=4');
+if (ONLINE) import('./net.js?v=7');
 const E =window.CatanEngine, AI = window.CatanAI, CG = window.CatanGame, W = window.TrackerWeights;
 const RES = E.RES.slice(), COST = E.COST; // RES, RES_NAME, RES_COL, RES_ICON: the kinds of cards in hand (setKinds() adds an expansion's)
 const zero = () => RES.map(() => 0);
@@ -462,6 +462,16 @@ function closeSheet(fromPop, then) {
 $('#sheetBack').addEventListener('click', () => closeSheet());
 let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
+// Online: this device's save of the game failed (online.js snap.problem). It stays said until a save gets
+// through; online.js tries again every 5 s. Being offline or a lost room are not failed saves.
+let unsaved = '';
+function sayUnsaved(s) {
+  const p = (s && s.isHost && s.problem) || '', msg = /^(No internet connection\.|Lost the connection to the room)/.test(p) ? '' : p;
+  const t = $('#toast'), up = !!unsaved && !t.hidden && t.textContent === unsaved;
+  if (msg && !(up && msg === unsaved)) { toast(msg); clearTimeout(toastT); }
+  if (!msg && up) t.hidden = true;
+  unsaved = msg;
+}
 const why = key => `<button class="q" data-why="${key}" aria-label="Why?">?</button>`;
 const WHY = {
   bench: ['Benchmark', 'Same 10 boards and dice for everyone, so only skill differs. You can change speed, sound, zoom, odds dots, table and dice chart; nothing else.'],
@@ -821,7 +831,7 @@ function act(a) {
   if (c.online) {
     if (app.net.sending) return;
     app.net.sending = true;
-    window.CatanNet.act(a).then(r => { if (app.net) app.net.sending = false; if (!r.ok && !r.stale) toast(r.message); else if (r.stale) toast(r.message); });
+    window.CatanNet.act(StandIn.act(a, app.net, () => PF.log(), true)).then(r => { if (app.net) app.net.sending = false; if (!r.ok && !r.stale) toast(r.message); else if (r.stale) toast(r.message); });
     afterMyMove(a); return;
   }
   const before = app.st;
@@ -2030,16 +2040,20 @@ async function makeRoom() {
 async function joinRoom() {
   if (!netReady() || app.netBusy) return;
   const code = ($('#netCode').value || '').trim().toUpperCase();
-  if (code.length < 4) { toast('Type the room code'); return; }
-  if (!/^[A-Z0-9]+$/.test(code)) { toast('No room with that code.'); return; }
+  if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code'); return; } // 10-99, or an old long code
   app.netBusy = true; render();
   const r = await window.CatanNet.joinRoom(code, netName());
   app.netBusy = false;
   if (!r.ok) { toast(r.message); app.net = null; render(); }
 }
 // the room is gone: the game on this device that waited meanwhile is back
-function afterRoom() { app.net = null; app.logN = 0; view.sig = ''; if (!app.st && !app.bench) loadLocal(); else if (app.st) app.logN = app.st.logN || 0; render(); if (app.tab === 'play') scheduleBots(); }
-async function leaveRoom() { const R = window.CatanNet; afterRoom(); if (R) await R.leave(); }
+function afterRoom() { app.net = null; app.logN = 0; sayUnsaved(null); view.sig = ''; if (!app.st && !app.bench) loadLocal(); else if (app.st) app.logN = app.st.logN || 0; render(); if (app.tab === 'play') scheduleBots(); }
+// online.js says nothing when our own leave() is done, and may still send the room while it says goodbye: this screen is out already
+async function leaveRoom() {
+  const R = window.CatanNet, code = app.net && app.net.code;
+  app.leaving = code; afterRoom(); store.del('catan.netx');
+  try { if (R) await R.leave(); } finally { if (app.leaving === code) app.leaving = null; }
+}
 function onNet(s) {
   if (!s || ['none', 'closed', 'left'].includes(s.status)) {
     if (PF && s && s.status === 'closed') PF.cancel('online'); // the host closed the room: not your loss
@@ -2049,12 +2063,15 @@ function onNet(s) {
     store.del('catan.netx');
     return;
   }
+  if (app.leaving && s.code === app.leaving) return;
+  sayUnsaved(s);
   const nx = xKeysOfNet(s);
   if (nx.length) { store.set('catan.netx', nx); if (!xLoaded(nx)) { app.netWait = s; needX(nx).then(ok => { if (app.netWait !== s) return; app.netWait = null; if (ok) onNet(s); else xSorry(nx); }); return; } }
   app.netWait = null;
   const key = JSON.stringify([s.status, s.code, s.mySeat, s.toAct, s.isHost, s.seats, s.mine, s.options, s.pub && s.pub.logN, s.pub && s.pub.phase, s.askingHost]);
   if (app.net && app.net.key === key) return;
   const was = app.net;
+  StandIn.say(StandIn.left(was, s), { toast, el: () => $('#toast'), sheet: () => $('#sheet') });
   app.net = Object.assign({}, s, { key, sending: was ? was.sending : false });
   logBegin(app.net); if (app.net.pub && app.net.pub.phase === 'over') logEnd(app.net);
   if (s.pub && s.mine) ccLook(CG.merge(s.pub, s.mine, s.mySeat), s.mySeat, s.code); // counted even while off or on another tab
