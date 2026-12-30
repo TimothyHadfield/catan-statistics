@@ -18,7 +18,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
-const S = Object.assign({ n: 4, seats: ['human', 'medium', 'medium', 'medium', 'medium', 'medium'], board: 'random', speed: 'normal', spotOdds: true, oddsAll: false, weighted: false, mine: false, advisor: false, netName: '', assists: {},
+const S = Object.assign({ n: 4, seats: ['human', 'medium', 'medium', 'medium', 'medium', 'medium'], board: 'random', speed: 'normal', spotOdds: true, oddsAll: false, weighted: false, mine: false, advisor: false, count: false, netName: '', assists: {},
   friendly: false, balanced: false, spread: false, vp: 10, trade: 'standard', liveChart: 'vp' }, store.get('catan.settings', {}));
 while (S.seats.length < 6) S.seats.push('medium');
 if (![2, 3, 4, 5, 6].includes(S.n)) S.n = 4; // 2 only with an expansion that allows it (seatsN())
@@ -35,7 +35,7 @@ const tradeRule = () => (tradeNow()[0] === 'standard' ? {} : { trade: S.trade })
 // players (including you) can turn on each specific setting ... so that if you wanted to play a non-assisted game
 // you could"). Stored in the game's rules (rules.assists, only the ones switched off), so online rooms enforce it
 // for everyone. Each player's own switches still decide what they see among the allowed ones.
-const ASSISTS = [['odds', 'Odds'], ['weighted', 'Weighted'], ['advisor', 'Advisor'], ['table', 'Table'], ['chart', 'Dice chart']];
+const ASSISTS = [['odds', 'Odds'], ['weighted', 'Weighted'], ['advisor', 'Advisor'], ['count', 'Card counting'], ['table', 'Table'], ['chart', 'Dice chart']];
 const assistsRule = () => { const off = {}; ASSISTS.forEach(([k]) => { if (S.assists && S.assists[k] === false) off[k] = false; }); return Object.keys(off).length ? { assists: off } : {}; };
 const PF = window.Profile, CL = window.CatanLog;
 // game log: the local game, a benchmark game and the online room are kept apart
@@ -58,8 +58,8 @@ const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Exp
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
 const challenge = () => !!PF && PF.isChallenge(slot());
-// a challenge game has no Weighted / Mine / Advisor (help with the choice); the plain odds on the board stay
-const allowed = k => !(k === 'advisor' && app.xg) && !(app.allow && app.allow[k] === false) && !((k === 'weighted' || k === 'advisor') && challenge());
+// a challenge game has no Weighted / Mine / Advisor / Card counting (help with the choice); the plain odds on the board stay
+const allowed = k => !((k === 'advisor' || k === 'count') && app.xg) && !(app.allow && app.allow[k] === false) && !((k === 'weighted' || k === 'advisor' || k === 'count') && challenge());
 const LEVER_ASSIST = { spotOdds: 'odds', weighted: 'weighted', mine: 'weighted', advisor: 'advisor' };
 const opt = k => !!S[k] && allowed(LEVER_ASSIST[k] || k); // a personal switch, if this game allows it
 const saveSettings = () => store.set('catan.settings', S);
@@ -179,7 +179,7 @@ function rulesSheet(key) {
   const keys = key.split('+').filter(Boolean);
   needX(keys).then(ok => {
     if (!ok) { xSorry(keys); return; }
-    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules') || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert or Advisor in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}`);
+    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules') || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}`);
   });
 }
 function bindXPicker(on) {
@@ -191,7 +191,7 @@ function bindXPicker(on) {
   }));
 }
 const xRulesHTML = keys => (xLoaded(keys) ? keys : []).map(k => `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div><div class="why">${xOwn(k, 'rules') || ''}</div>`).join('');
-const xRulesSheet = k => needX([k]).then(ok => { if (ok) openSheet(`<div class="sheet-h"><span class="h">${esc(xNames([k]))}</span><button class="btn sm ghost" data-close>Close</button></div><div class="why">${xOwn(k, 'rules') || ''}<p>No Expert or Advisor in expansion games.</p></div>`); else xSorry([k]); });
+const xRulesSheet = k => needX([k]).then(ok => { if (ok) openSheet(`<div class="sheet-h"><span class="h">${esc(xNames([k]))}</span><button class="btn sm ghost" data-close>Close</button></div><div class="why">${xOwn(k, 'rules') || ''}<p>No Expert, Advisor or Card counting in expansion games.</p></div>`); else xSorry([k]); });
 // ---- saved and online games
 const xSaved = sv => !!(sv && sv.x && sv.phase && sv.phase !== 'over' && sv.v === 1 && !xLoaded(sv.x.on)); // its files aren't here yet
 function xResume(sv) {
@@ -466,6 +466,7 @@ const WHY = {
   weighted: ['Weighted', 'Corner numbers count a dot of a scarce resource for more and a common one for less. Each resource weighs (average dots per resource) ÷ (its dots on this board), between 0.5 and 2.'],
   mine: ['Mine', 'With Weighted on, weights fit you: a resource counts more the less of it you already get compared with what building needs (2 roads + town + city + card: wheat and ore 4, wood and brick 3, sheep 2). Being scarce on corners still open only nudges it up a little.'],
   advisor: ['Advisor', 'Corner numbers become a score for you: your Mine value, plus a bonus for resources and numbers you lack, plus what the corner is worth to the opponent who could reach it soonest, plus good corners next to it that an opponent\'s roads were heading for. Scaled so an average corner keeps its usual dots. Applies to In-person play too (selected colour). In Online play, rings show suggestions: gold = best, silver = next, a player\'s colour = where they will likely place a town first.'],
+  count: ['Card counting', 'Under each player: the cards they are certain to hold, worked out from what everyone at the table can see (dice, costs, trades, the bank) and the steals you were in. A ? card is one you can\'t be sure of, usually after a steal you didn\'t see; what is spent or traded later can clear it up. Tap the cards for what the ? cards can be, and which development cards are left. It never looks at anyone\'s hand. Base game only (3-6 players).'],
   online: ['Online','Make a room with an "Online friend" seat, then friends type its code here. Seats nobody takes become computers.'],
   get trade() {
     const c = current(), t = c ? c.g.rules.trade : undefined;
@@ -894,7 +895,7 @@ function logEnd(s) {
   if (!PF || !PF.openGame(sl)) return; // already written down
   const g = s ? CG.merge(s.pub, s.mine, s.mySeat) : CG.merge(CG.game.publicView(app.st), CG.game.privateView(app.st, 0), 0), me = s ? s.mySeat : 0;
   if (g.phase !== 'over') return;
-  const d = xLog(g, CL.details(g, me, s ? null : app.st.lk), me), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor'].filter(Boolean).join(',');
+  const d = xLog(g, CL.details(g, me, s ? null : app.st.lk), me), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor', S.count && 'count'].filter(Boolean).join(',');
   const bsl = !s && !!app.bench && sl === benchSlot(app.bench.level);
   if (bsl) Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
   else if (!s && XP && hasExpert(app.st)) d.x.build = XP.tag({}); // which Expert (version / budget / slip / style)
@@ -906,6 +907,7 @@ function changed() {
   if (!st) return;
   if (CL) CL.track(st);
   if (XP && hasExpert(st)) st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') XP.observe(st, i, { memory: xmem, key: st.gid || 'g' }); }); // card counting follows every move
+  if (!app.bench) humans(st).forEach(i => ccLook(CG.seatView(st, i), i, st.gid)); // the "Card counting" aid too, even while off, so it can be switched on mid-game
   if (app.bench) store.set(BN.gameKey(app.bench.level), { deal: app.bench.deal, level: app.bench.level, build: app.bench.build, st, actions: app.rec });
   else store.set('catan.game', st);
   if (st.phase === 'over') { if (app.bench) benchDone(false); logEnd(null); }
@@ -1192,11 +1194,60 @@ const RES_ICON = ART.RES_ICON.slice();
 const costHTML = cost => cost.map((n, r) => Array(n).fill(`<i class="cdot" style="background:${RES_COL[r]}"></i>`).join('')).join('');
 const vpOf = (g, p, mine) => E.publicVP(g, p) + (mine || g.phase === 'over' ? g.players[p].vpCards || 0 : 0);
 
+// ------------------------------------------------------------ "Card counting" (js/card-count.js, Tim 2026-12-30): each
+// opponent's confirmed cards by kind and how many are a mystery, from what this seat has seen. Saved, so a reload goes on.
+const CC = window.CatanCount || null, ccT = new Map();
+let ccSaved = null;
+function ccLook(g, seat, id) { // the report for this seat now, or null
+  if (!CC || !g || g.x || !(seat >= 0)) return null;
+  const k = CC.keyOf(g, seat, id); ccSaved = ccSaved || store.get('catan.count', []);
+  if (!ccT.has(k)) { const o = ccSaved.find(q => q.k === k); ccT.set(k, CC.load(o && o.s)); }
+  const T = ccT.get(k), was = T.key, rep = CC.observe(T, g, seat);
+  if (T.key !== was) { ccSaved = [{ k, s: CC.save(T) }].concat(ccSaved.filter(q => q.k !== k)).slice(0, 8); store.set('catan.count', ccSaved); }
+  return rep;
+}
+function ccReport(c) {
+  if (!CC || !opt('count') || app.coverFor >= 0) return null; // "Pass to ...": the next player's counts wait for them
+  if (!c.review) return app.net ? ccLook(c.g, c.seat, app.net.code) : ccLook(CG.seatView(app.st, c.seat), c.seat, app.st.gid);
+  const rv = app.rv; // a replay: counted turn by turn from its start
+  if (!rv.cc) { const T = CC.create(); rv.cc = rv.steps.map(s => CC.observe(T, RV ? RV.view(CG, s, 0) : CG.seatView(s.st, 0), 0)); }
+  return rv.cc[rv.i];
+}
+// up to 25 little icons on every redraw: as pictures (one per kind, drawn once) they cost far less than as inline drawings
+let ccPics = false;
+function ccIcon(r) {
+  if (!ccPics) { ccPics = true; const st = document.createElement('style'); st.textContent = [0, 1, 2, 3, 4].map(k => `.cc-i${k} { background-image: url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${RES_ICON[k]}</svg>`)}"); }`).join('\n'); document.head.append(st); }
+  return `<i class="cc-i cc-i${r}"></i>`;
+}
+function ccRow(g, i, R) { // always the same six places, so nothing moves as cards come and go
+  const at = (n, html, cls, lb) => `<span class="cc-c${cls}${n ? '' : ' zero'}" aria-label="${lb}">${html}<b>${R ? n : '–'}</b></span>`;
+  return `<button class="cc" data-cc="${i}" ${R ? '' : 'disabled'} title="Card counting: confirmed cards, and ? cards you can't be sure of. Tap for more">${RES.map((r, k) => at(R ? R.known[k] : 0, ccIcon(k), '', `${RES_NAME[k]} ${R ? R.known[k] : ''}`)).join('')}${at(R ? R.mystery : 0, '<i class="cc-q">?</i>', ' my', `Mystery ${R ? R.mystery : ''}`)}</button>`;
+}
+const ccPct = p => (p < 0.01 ? '<1%' : p > 0.99 ? '>99%' : pct(p));
+function ccSheetHTML(c, i) {
+  const rep = ccReport(c), R = rep && rep.players[i], P = c.g.players[i]; if (!R) return '';
+  const dev = typeof P.dev === 'number' ? P.dev : P.dev.length, one = R.mystery === 1;
+  return `<div class="cap">Confirmed</div>
+    <div class="cc-l">${R.known.map((n, r) => `<span class="cc-c${n ? '' : ' zero'}" aria-label="${RES_NAME[r]} ${n}">${resIcon(r)}<b>${n}</b></span>`).join('')}</div>
+    <div class="cap cc-h">Mystery: ${R.mystery}</div>
+    ${R.mystery ? `<div class="small muted">${one ? 'What it can be' : `What they can be, with the chance of at least one`}${rep.about ? ' (rough)' : ''}:</div>
+    <table class="cc-t">${R.kinds.map(k => `<tr><td>${resIcon(k.r)}</td><td>${RES_NAME[k.r]}</td><td class="num">${ccPct(k.p)}</td></tr>`).join('')}</table>` : '<div class="small muted">Every card is known.</div>'}
+    <div class="cap cc-h">Development cards: ${dev} hidden</div>
+    <div class="small muted">Not seen yet, in the pile and in other players' hands:</div>
+    <table class="cc-t">${['K', 'V', 'R', 'P', 'M'].map(k => `<tr><td></td><td>${devName(c.g, k)}</td><td class="num">${rep.dev[k]}</td></tr>`).join('')}</table>`;
+}
+function ccSheet(i) {
+  const c = app.tab === 'review' ? rvCurrent() : current(), h = c && ccSheetHTML(c, i); if (!h) return;
+  openSheet(`<div class="sheet-h"><i class="pc" style="background:${colorOf(i)}"></i><span class="h">${esc(c.g.players[i].name)}</span><button class="btn sm ghost" data-close>Close</button></div><div id="ccLive" data-p="${i}">${h}</div>`);
+}
+
 // ------------------------------------------------------------ seats + hand
 function seatsHTML(c) {
   const { g, seat } = c;
   const off = g.x ? xList(g, 'seatOff') : [], cols = off.length ? ` style="grid-template-columns:repeat(${5 - ['dev', 'knights', 'road'].filter(k => off.includes(k)).length},minmax(0,1fr))"` : '';
   const cell = (k, html) => (off.includes(k) ? '' : html);
+  const cc = CC && opt('count'), ccR = cc ? ccReport(c) : null;
+  document.body.classList.toggle('cc-on', !!cc); // phone: the board gives up the row's height, so the panel under it still fits
   return g.players.map((P, i) => {
     if (i === seat || P.kind === 'none') return '';
     const on = c.toAct.includes(i), lr = g.longest.p === i, la = g.army.p === i;
@@ -1206,7 +1257,7 @@ function seatsHTML(c) {
     const won = g.phase === 'over' && g.winner === i && document.body.classList.contains('finale');
     return `<div class="opp${on ? ' on' : ''}${won ? ' won' : ''}" data-p="${i}" style="--pc:${colorOf(i)}">
       <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}${g.phase !== 'over' && !c.review && g.rules.trade !== 'none' ? `<button class="blk${isBlocked(seat, i) ? ' on' : ''}" data-block="${i}" aria-pressed="${isBlocked(seat, i)}" aria-label="${isBlocked(seat, i) ? 'Unblock' : 'Block'} trade offers from ${esc(P.name)}" title="${isBlocked(seat, i) ? 'Trades from this player are declined. Tap to unblock' : 'Block trade offers from this player'}">⊘</button>` : ''}</div>
-      <div class="opp-s"${cols}><span class="st pts" title="Points"><b class="vp">${vpOf(g, i, false)}</b><small>points</small></span><span title="Cards" class="st ct"><span class="sv"><i class="ic-card"></i><b>${P.res}</b></span><small>cards</small></span>${cell('dev', `<span title="Development cards" class="st ct"><span class="sv"><i class="ic-dev"></i><b>${P.dev}</b></span><small>dev</small></span>`)}${cell('knights', `<span title="Knights played" class="st ct kn${P.knights ? '' : ' none'}"><span class="sv">⚔<b>${P.knights}</b></span><small>knights</small></span>`)}${cell('road', `<span title="Longest consecutive road" class="st ct rd"><span class="sv"><i class="ic-road"></i><b>${(g.roadLen || [])[i] || 0}</b></span><small>road</small></span>`)}${lr ? '<span class="aw" title="Longest Road"><span class="ab">LR</span><span class="af">Longest road</span></span>' : ''}${la ? '<span class="aw" title="Largest Army"><span class="ab">LA</span><span class="af">Largest army</span></span>' : ''}</div>${g.x ? xHtml(c, u => u.seat && u.seat(c, u.T, i)) : ''}
+      <div class="opp-s"${cols}><span class="st pts" title="Points"><b class="vp">${vpOf(g, i, false)}</b><small>points</small></span><span title="Cards" class="st ct"><span class="sv"><i class="ic-card"></i><b>${P.res}</b></span><small>cards</small></span>${cell('dev', `<span title="Development cards" class="st ct"><span class="sv"><i class="ic-dev"></i><b>${P.dev}</b></span><small>dev</small></span>`)}${cell('knights', `<span title="Knights played" class="st ct kn${P.knights ? '' : ' none'}"><span class="sv">⚔<b>${P.knights}</b></span><small>knights</small></span>`)}${cell('road', `<span title="Longest consecutive road" class="st ct rd"><span class="sv"><i class="ic-road"></i><b>${(g.roadLen || [])[i] || 0}</b></span><small>road</small></span>`)}${lr ? '<span class="aw" title="Longest Road"><span class="ab">LR</span><span class="af">Longest road</span></span>' : ''}${la ? '<span class="aw" title="Largest Army"><span class="ab">LA</span><span class="af">Largest army</span></span>' : ''}</div>${g.x ? xHtml(c, u => u.seat && u.seat(c, u.T, i)) : ''}${cc ? ccRow(g, i, ccR && ccR.players[i]) : ''}
     </div>`;
   }).join('');
 }
@@ -1500,8 +1551,8 @@ function newGamePanel() {
       : n >= 5 ? `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board"><button aria-pressed="true" data-board="big" aria-label="Deal a new random board">${bal ? 'Balanced board' : 'Random board'} <span class="reroll" aria-hidden="true">↻</span></button></div>
       <div class="small muted" style="margin-top:6px">Big board · extra build step after each turn ${why('big')}</div>`
       : `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board">${[['random', bal ? 'Balanced board' : 'Random board'], ['beginner', 'Beginner board']].map(([k, l]) => `<button aria-pressed="${S.board === k}" data-board="${k}"${k === 'random' && S.board === k ? ' aria-label="Deal a new random board"' : ''}>${l}${k === 'random' && S.board === k ? ' <span class="reroll" aria-hidden="true">↻</span>' : ''}</button>`).join('')}</div>`}
-    <div class="ng-al"><span class="small muted">Allowed ${why('assists')}</span>${ASSISTS.filter(([k]) => k !== 'advisor' || !xPicked().length).map(([k, l]) => `<button class="chip" data-assist="${k}" aria-pressed="${!(S.assists && S.assists[k] === false)}">${l}</button>`).join('')}</div>
-    <div class="ng-lv">${levers()}</div>
+    <div class="ng-al"><span class="small muted">Allowed ${why('assists')}</span>${ASSISTS.filter(([k]) => (k !== 'advisor' && k !== 'count') || !xPicked().length).map(([k, l]) => `<button class="chip" data-assist="${k}" aria-pressed="${!(S.assists && S.assists[k] === false)}">${l}</button>`).join('')}</div>
+    <div class="ng-lv">${levers()}${lever('count', 'Card counting')}</div>
     ${houseLine() ? `<div class="small muted" style="margin-top:6px">House rules: ${houseLine()} · <button class="link" data-tab-go="settings">change</button></div>` : ''}
   </div>`;
 }
@@ -1917,6 +1968,7 @@ function paintStep() {
   const rv = app.rv, s = rv.steps[rv.i], c = rvCurrent(), g = c.g, n = rv.steps.length, end = rv.i === n - 1;
   useGeo(g); drawStatic(g); drawLive(c);
   $('#seats').innerHTML = seatsHTML(c); $('#seats').classList.toggle('many', g.n >= 5);
+  $('#seats').querySelectorAll('[data-cc]').forEach(b => b.addEventListener('click', () => ccSheet(+b.dataset.cc)));
   const who = s.p >= 0 ? (s.p === 0 ? 'You' : esc(g.players[s.p].name)) : '';
   $('#rvLbl').innerHTML = `${s.p >= 0 ? `<i class="pc" style="background:${colorOf(s.p)}"></i>` : ''}<span class="grow">${esc(s.label)}${who ? ' · ' + who : ''}</span><span class="muted num">you ${vpOf(g, 0, true)} pts${n > 1 ? ` · ${rv.i}/${n - 1}` : ''}</span>`;
   const lines = s.lines.map(e => ({ e, t: describe(g, e, 0) })).filter(x => x.t).map(x => `<li><i class="pc" style="background:${colorOf(x.e.p)}"></i>${esc(x.t)}</li>`).join('');
@@ -1990,6 +2042,7 @@ function onNet(s) {
   const was = app.net;
   app.net = Object.assign({}, s, { key, sending: was ? was.sending : false });
   logBegin(app.net); if (app.net.pub && app.net.pub.phase === 'over') logEnd(app.net);
+  if (s.pub && s.mine) ccLook(CG.merge(s.pub, s.mine, s.mySeat), s.mySeat, s.code); // counted even while off or on another tab
   if (!was || !was.pub) { app.logN = 0; app.freshGame = false; view.sig = ''; }
   if (was && was.pub && s.pub && was.pub.logN !== s.pub.logN) app.net.sending = false;
   if (s.pub && s.pub.x && app.mode && (['road', 'settle', 'city'].includes(app.mode) || xDef('moves', app.mode)) && !xCanMake(app.mode)) app.mode = null; // the move just made used up the cards
@@ -2069,9 +2122,9 @@ function chartHTML(g) {
   return `<div class="chart"><div class="plot">${bars}${ART.diceCurve(max)}</div><div class="lbls">${lbls}</div></div><div class="small muted"><i class="key a"></i> rolled % <i class="key t"></i> expected (n/36, as in In-person play) · ${g.rolls.reduce((a, b) => a + b, 0)} rolls</div>`;
 }
 // phone: the dice box, with everyone's cards under it; kept current by render() while open
-const diceLiveHTML = c => `${allowed('chart') ? chartHTML(c.g) + '<div class="sep"></div>' : ''}${allowed('table') ? dotsHTML(c) + '<div class="sep"></div>' : ''}${handsHTML(c)}`;
+const diceLiveHTML = c => `${allowed('chart') ? chartHTML(c.g) + '<div class="sep"></div>' : ''}${allowed('table') ? dotsHTML(c) + '<div class="sep"></div>' : ''}${handsHTML(c)}${allowed('table') ? '' : lever('count', 'Card counting')}`;
 function diceSheet(c) {
-  openSheet(`<div class="sheet-h"><span class="h">Dice this game</span><button class="btn sm ghost" data-close>Close</button></div><div id="diceLive">${diceLiveHTML(c)}</div>`);
+  openSheet(`<div class="sheet-h"><span class="h">Dice this game</span><button class="btn sm ghost" data-close>Close</button></div><div id="diceLive">${diceLiveHTML(c)}</div>`, sh => sh.querySelectorAll('[data-lever]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.lever, sw.checked)))); // after a change render() draws and binds it again
 }
 // game stats: time chart + counts per player (js/stats.js), from the public view; drawn once when opened
 // The live chart and this sheet's drop-down show the same measure (Tim 2026-12-17: "if you go into the graph and
@@ -2198,7 +2251,7 @@ function dotsHTML(c, cards) {
     const vs = cols.map(r => val(i, r));
     return `<div class="dr"><span class="dn" title="${esc(g.players[i].name)}"><i class="pc" style="background:${colorOf(i)}"></i><small>${towns[i]}</small></span>${vs.map(x => cell(x)).join('')}${cell(vs.reduce((a, b) => a + b, 0), ' all')}${cards ? `<span class="dc cards" aria-label="cards in hand">${held(i)}</span>` : ''}</div>`;
   }).join('');
-  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}${more.length ? ' k8' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}</div>${head}${table}${rows}${bank}</div>`;
+  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}${more.length ? ' k8' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}${cards ? '' : lever('count', 'Card counting')}</div>${head}${table}${rows}${bank}</div>`;
 }
 // laptop side boxes can be folded to a one-line bar (Tim 2026-12-03: "allow the table or the dice chart to be
 // minimized on the side menu"); remembered on this device
@@ -2232,6 +2285,7 @@ function settingsPanel() {
       <div class="set-row"><span class="grow">Weighted ${why('weighted')}</span><label class="switch"><input type="checkbox" data-sw="weighted" ${S.weighted ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Mine ${why('mine')}</span><label class="switch"><input type="checkbox" data-sw="mine" ${S.mine ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Advisor ${why('advisor')}</span><label class="switch"><input type="checkbox" data-sw="advisor" ${S.advisor ? 'checked' : ''}><span></span></label></div>
+      <div class="set-row"><span class="grow">Card counting ${why('count')}</span><label class="switch"><input type="checkbox" data-sw="count" ${S.count ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Auto-preference<span class="sub">Offers to you are shown only if they give a resource you don't have or need more of to build or buy something; the rest are declined. ☆ marks those cards. Adds to your own ★ picks.</span></span><label class="switch"><input type="checkbox" data-sw="autoWant" ${S.autoWant ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Easy trade<span class="sub">Trade from your cards: tap ⇄ (players) or 4:1 (bank), tap what you give, "for", tap what you want, then offer.</span></span><label class="switch"><input type="checkbox" data-sw="easyTrade" ${S.easyTrade ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Live chart<span class="sub">Small chart on the board. Tap it for Stats.</span></span><select class="inp" id="lcSel" aria-label="Live chart"><option value="off" ${liveKey() ? '' : 'selected'}>Off</option>${(window.CatanStats ? window.CatanStats.MEASURES : []).map(([k, l]) => `<option value="${k}" ${liveKey() === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -2356,6 +2410,7 @@ function renderMain() {
   }
   drawStatic(c.g);
   const dl = $('#diceLive'); if (dl && !$('#sheet').hidden) dl.innerHTML = diceLiveHTML(c);
+  const cl = $('#ccLive'); if (cl && !$('#sheet').hidden) { const h = ccSheetHTML(c, +cl.dataset.p); if (h) cl.innerHTML = h; }
   drawLive(c);
   $('#seats').hidden = false; $('#seats').innerHTML = seatsHTML(c); $('#seats').classList.toggle('many', c.g.n >= 5);
   liveChart(c); // after the opponents' boxes: on the laptop it sits in the room above them
@@ -2418,6 +2473,7 @@ function bindPanel() {
   const nmEl = $('#netName'); if (nmEl) nmEl.addEventListener('change', () => { S.netName = nmEl.value.trim().slice(0, 20); saveSettings(); });
   on('#netStart', async b => { b.disabled = true; const r = await window.CatanNet.start(); if (!r.ok) { toast(r.message); b.disabled = false; } });
   on('#leaveBtn', async () => { if (PF && !(await PF.confirmQuit('online'))) return; if (PF) PF.abandon('online'); leaveRoom(); });
+  on('[data-cc]', b => ccSheet(+b.dataset.cc));
   on('#rollBtn', () => act({ t: 'roll' }));
   on('#endBtn', () => { app.mode = null; act({ t: 'end' }); });
   on('#tradeBtn', () => { app.bankGive = -1; tradeSheet(); });
