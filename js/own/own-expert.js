@@ -10,8 +10,8 @@
 
   const PLAYERS = [3, 4]; // trained at 4; at 3 it was measured against v4.2 (docs/ai-strength.md)
   // Tables it was never trained on, 4 players, each measured against v4.2 by itself (docs/own-wide-plan.md on branch own-wide):
-  // an Open table and No trades. An entry taken out here = v4.2 plays that table. 13 points ('13/') missed its bar against Hard.
-  const MORE = ['10/open', '10/none'];
+  // an Open table. 13 points ('13/') and No trades ('10/none') missed their bar against Hard, so v4.2 plays those.
+  const MORE = ['10/open'];
   /** Trained on: base game, 10 points, Standard trading, and nothing its input can't show (the friendly robber); plus MORE. */
   function covers(st) {
     const R = (st && st.rules) || {}, n = st && st.players.length;
