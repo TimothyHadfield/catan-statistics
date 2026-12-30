@@ -83,4 +83,8 @@ Tests: `node --test tests/own.test.js tests/own-wide.test.js`.
 ## PROGRESS
 - 12-30: input, player, teacher, data, training and games extended. Laptop, measured: old net bit-identical at the standard table, both
   kernels; PyTorch = JS within 0.0000008 on 1,500 positions each for 4 players (a quarter at other rules) and 3 players, old weights grown and new.
-  On the old code 5 of the 6 new tests fail; the bit-identity one passes there by design (its answers were recorded there).
+  On the old code 5 of the 6 new tests fail; the bit-identity one passes there by design (its answers were recorded there) and fails when
+  the new fields are given 0.0001 instead of 0.
+- Runs: `wide-teacher1` **52716285262** (3 players, 8 and 13 points; seeds 3001-3003). Its artifact `data-keep-standard` = all 30M standard teacher
+  choices, kept until 2027-01-29 (the originals, 52465675176 and 52478940671, go on 2027-01-01). `wide-teacher2` (no trades, open; seeds 3004, 3005).
+  `wide-teacher3`: our net at 8 and 13 points (seeds 3002, 3003), our net against GS, and `terms` (seed 3015).
