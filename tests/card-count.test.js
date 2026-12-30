@@ -12,9 +12,18 @@ test('confirmed cards are never more than the truth, totals fit, the true hands 
   assert(S.known / S.cards > 0.8, `most cards are confirmed (${S.known / S.cards})`);
   assert.strictEqual(S.off, 0);
 });
-test('the same with the Expert at the table, and in games where players only ask or trade is open', () => {
+test('the same with the Expert at the table', () => {
   ok(game({ n: 4, levels: ['expert', 'hard', 'medium', 'easy'], seed: 77 }));
-  for (const trade of ['none', 'ask', 'open']) ok(game({ n: 4, levels: LV, seed: 31, rules: { trade } }));
+});
+test('the Trading house rule: right in every version, and naming a price for an ask shows the cards asked for', () => {
+  for (const trade of ['none', 'ask', 'open']) for (const [n, seed] of [[4, 31], [4, 32], [6, 33]]) {
+    let named = 0;
+    ok(game({ n, levels: trade === 'open' ? LV.concat('expert') : LV, seed, rules: { trade }, each(st, Ts) {
+      const e = st.log[st.log.length - 1]; if (e.k !== 'answer') return;
+      named++; Ts.forEach((T, me) => { if (me !== e.p) e.give.forEach((c, r) => assert(T.rep.players[e.p].known[r] >= c, 'the answer proves the cards')); });
+    } }));
+    assert(trade === 'none' ? !named : named > 0, trade + ': answers ' + named);
+  }
 });
 test('bounds instead of worlds (as when there are too many): wider, never wrong', () => {
   const small = broken([['cap: 4000, back: 1500', 'cap: 6, back: 3']]), S = {};

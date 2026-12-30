@@ -230,8 +230,8 @@
     const known = bankMoves(log); if (!known) { const u = unknown(g, me); return u && done(u); }
     const counts = g.players.map(sizeOf), mine = g.players[me].res, out = bank.map(b => total(g) - b), D = bank.map((b, r) => b - s.bank[r] - known[r]);
     if (D.some(x => x < 0) || sum(D) !== log.reduce((a, e) => a + (e.k === 'discard' ? e.c : 0), 0)) return null;
-    // an offer on the table: a yes shows the cards asked for (the offerer's own are in the log)
-    const o = g.phase === 'trade' && g.offer && !g.offer.gx && !g.offer.wx ? g.offer : null, yes = o && isHand(o.get) && o.resp ? o.resp.map((x, q) => (x === true ? q : -1)).filter(q => q >= 0) : [];
+    // an offer everyone has answered: a yes shows the cards asked for (the engine takes none without them; the offerer's own are in the log)
+    const o = g.phase === 'trade' && g.offer && g.offer.stage === 'pick' && !g.offer.gx && !g.offer.wx ? g.offer : null, yes = o && isHand(o.get) && o.resp ? o.resp.map((x, q) => (x === true ? q : -1)).filter(q => q >= 0) : [];
     const run = (H, S, from) => { for (let i = from; i < log.length; i++) if (!play(H, S, log[i], D, me)) return i; for (const q of yes) H.need(S, q, o.get); return -1; };
     let W = s.W ? copyWorlds(s.W) : null, B = s.B ? { n: s.B.n, lo: s.B.lo.slice(), hi: s.B.hi.slice() } : null;
     if (W && run(Worlds, W, 0) >= 0) { W = null; B = boundsOf(s.W); } // too many: the bounds of the last look, and over these entries again
@@ -248,7 +248,7 @@
   function observe(T, g, me) {
     if (!g || g.x || !(me >= 0) || !g.players[me] || !Array.isArray(g.players[me].res) || g.players[me].res.length !== 5 || !isHand(g.bank)) return null;
     const log = g.log || [], last = log.length ? log[log.length - 1] : null, sig = last ? sigOf(last) : '';
-    const o = g.phase === 'trade' && g.offer, key = JSON.stringify([last && last.n, sig, g.players.map(sizeOf), g.bank, g.players[me].res, o ? [o.get, o.resp] : 0]);
+    const o = g.phase === 'trade' && g.offer, key = JSON.stringify([last && last.n, sig, g.players.map(sizeOf), g.bank, g.players[me].res, o ? [o.stage, o.get, o.resp] : 0]);
     if (key === T.key && T.rep) return T.rep;
     // a steal I was in whose card I can't see yet: my own hand is a moment behind (online). Same when the hand doesn't fit.
     let behind = false; for (let i = log.length - 1; i >= 0; i--) { const e = log[i]; if (e.k === 'robber' && e.from >= 0 && (e.p === me || e.from === me)) { behind = !(e.r >= 0); break; } }
