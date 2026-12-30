@@ -42,7 +42,7 @@ test('whole games: every question is a possible position, every kind comes up, n
       assert.strictEqual(all(s.bank) + all(P.map(x => x.cards)), 95); assert.strictEqual(all(s.unseen), s.deck + all(P.filter((_, i) => i !== s.me).map(x => x.development)));
       for (const x of P) assert.ok(Math.abs(all(x.expected) - x.cards) < 0.01, 'expected adds up'); for (let r = 0; r < 5; r++) assert.ok(Math.abs(all(P.map(x => x.expected[r])) + s.bank[r] - 19) < 0.01, 'expected and bank');
       assert.ok(P.every((x, i) => (x.hand === null) === (i !== s.me))); assert.deepStrictEqual(P[s.me].expected, P[s.me].hand); assert.ok(q.board.harbours.every(h => h.trades));
-      if (s.phase === 'trade answers') assert.strictEqual(P[s.turn_player].cards >= all(s.offer.give), true); offers += s.phase === 'trade choice' ? 1 : 0;
+      assert.ok(P[s.me].playable.every((c, i) => c <= P[s.me].development_hand[i] - P[s.me].bought[i])); if (s.phase === 'trade answers') assert.strictEqual(P[s.turn_player].cards >= all(s.offer.give), true); offers += s.phase === 'trade choice' ? 1 : 0;
     }
   }
   for (const k of ['setup settlement', 'setup road', 'before the roll', 'main', 'discard', 'robber', 'road building', 'trade answers', 'trade choice']) assert.ok(kinds[k] > 3, k + ' ' + kinds[k]);

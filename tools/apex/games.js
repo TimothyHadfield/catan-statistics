@@ -27,8 +27,8 @@ function table(seats, seed, o) {
     st = E.apply(st, p, a); if (off) st.offers = 3;
     if (rec) {
       const last = st.log.filter(e => e.k === 'robber').pop();
-      if (a.t === 'discard') { if (!seats[p].apex) a.cards.forEach((c, r) => { for (; c > 0; c--) rec({ m: 'discard ' + E.RES[r] }); }); } // the bridge has written down its own, card by card
-      else if (!(a.t === 'roll' && !st.dice)) rec({ m: words, c: a.t === 'roll' ? st.dice[0] + st.dice[1] : a.t === 'buy' ? TYPES.indexOf(card) : a.t === 'robber' && a.from >= 0 ? last.r : null, off: a.t === 'offer' ? !st.offer : undefined });
+      if (a.t === 'discard') { if (!seats[p].apex) a.cards.forEach((c, r) => { for (; c > 0; c--) rec({ m: 'discard ' + E.RES[r], p }); }); } // the bridge has written down its own, card by card
+      else if (!(a.t === 'roll' && !st.dice)) rec({ m: words, p, c: a.t === 'roll' ? st.dice[0] + st.dice[1] : a.t === 'buy' ? TYPES.indexOf(card) : a.t === 'robber' && a.from >= 0 ? last.r : null, off: a.t === 'offer' ? !st.offer : undefined });
     }
     for (let q = 0; q < n; q++) if (seats[q].observe) seats[q].observe(st, q, ctx[q]);
   }

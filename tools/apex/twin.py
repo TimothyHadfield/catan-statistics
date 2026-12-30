@@ -24,7 +24,7 @@ for name in sorted(glob.glob(sys.argv[1] + "/rec/*.jsonl")):
     for line in open(name):
         x = json.loads(line)
         # its engine also puts the forced steps of a trade (a "no" of who can't pay, taking back an offer nobody wants), ours leaves them out
-        while twin and "start" not in x and not twin.over and twin.legal in (["reject"], ["cancel"]) and [x.get("m")] != twin.legal:
+        while twin and "start" not in x and not twin.over and twin.legal in (["reject"], ["cancel"]) and ("m" not in x or twin.seat != x["p"] or [x["m"]] != twin.legal):
             twin.play(twin.legal[0])
             forced += 1
         if "start" in x:
@@ -62,6 +62,10 @@ for name in sorted(glob.glob(sys.argv[1] + "/rec/*.jsonl")):
                 worst.setdefault("legal", (name, seen["turn"], seen["phase"], sorted(set(q["legal"]) ^ set(twin.legal))))
             rows.setdefault(me, []).append((q, q | {"position": seen, "legal": twin.legal}, x["a"]))
         elif "m" in x:
+            if twin.seat != x["p"]:
+                stops[f"another seat to move: {x['m'].split()[0]} in {twin.position()['phase']}"] += 1
+                worst.setdefault("seat", (name, x, twin.seat, twin.position()["phase"], twin.legal[:6]))
+                break
             try:
                 twin.play(x["m"], x.get("c"))
                 moves += 1

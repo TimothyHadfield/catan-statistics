@@ -100,7 +100,7 @@ function question(vw, me, m, opt) {
   const players = vw.players.map((P, p) => {
     const list = l => vw.vOwner.flatMap((o, v) => (o === p && vw.vLevel[v] === l ? [own(v)] : [])).sort((a, b) => a - b), my = p === me, play = vw.stats ? vw.stats[p].play : { K: P.knights };
     return { points: my ? E.vp(vw, p) : E.publicVP(vw, p), cards: cards(P), hand: my ? P.res.slice() : null, expected: m.est[p].slice(), development: dev(P), development_hand: my ? held : null, bought: my ? young : null,
-      playable: my ? held.map((c, i) => (i === 1 || used || !['roll', 'main'].includes(vw.phase) || vw.turn !== me ? 0 : c - young[i])) : null, played: KINDS.map(k => play[k] || 0),
+      playable: my ? held.map((c, i) => (i === 1 || used ? 0 : c - young[i])) : null, played: KINDS.map(k => play[k] || 0),
       settlements: list(1), cities: list(2), roads: vw.eOwner.flatMap((o, e) => (o === p ? [MAP.eT[e]] : [])).sort((a, b) => a - b), road_length: E.longestRoad(vw, p), rates: [0, 1, 2, 3, 4].map(r => E.rate(vw, p, r)), to_discard: (vw.discard && vw.discard[p]) || 0 };
   });
   const of = vw.phase === 'trade' ? vw.offer : null, port = {}; for (const p of vw.ports) port[p.e] = p.type;
@@ -143,7 +143,7 @@ function make(ask) {
     if (vw.phase !== 'discard') return one(vw, me, m, ctx).move;
     const P = vw.players[me], cardsBack = zero(), n2 = { ...m, est: m.est.map(a => a.slice()) };
     while (vw.discard[me] > 0) {
-      const { text, move } = one(vw, me, n2, ctx), r = move.r; P.res[r]--; vw.bank[r]++; vw.discard[me]--; cardsBack[r]++; n2.est[me] = P.res.slice(); if (ctx.rec) ctx.rec({ m: text });
+      const { text, move } = one(vw, me, n2, ctx), r = move.r; P.res[r]--; vw.bank[r]++; vw.discard[me]--; cardsBack[r]++; n2.est[me] = P.res.slice(); if (ctx.rec) ctx.rec({ m: text, p: me });
     }
     return { t: 'discard', cards: cardsBack };
   }
