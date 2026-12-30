@@ -1,15 +1,37 @@
 {
-  "name": "smoke1",
+  "name": "leak1b",
   "netFrom": 52555582770,
   "net": "net-52555582770-3",
-  "players": {
-    "plain": {},
-    "o3": { "limits": [3, 8] },
-    "open8": { "plans": { "town1": { "top": 8, "min": 0.005, "sure": 1.1, "worlds": 32, "rounds": 2 }, "town2": { "top": 8, "min": 0.005, "sure": 1.1, "worlds": 32, "rounds": 2 } } }
-  },
+  "players": {},
   "parts": [
-    { "id": "leak-try", "kind": "leak", "seed": 5020, "games": 400, "minutes": 15, "worlds": 0.25, "scale": 1 },
-    { "id": "o3-try", "kind": "games", "a": "own@o3", "b": "own@plain", "seed": 5021, "games": 400, "minutes": 10 },
-    { "id": "open8-try", "kind": "games", "a": "own@open8", "b": "own@plain", "seed": 5022, "games": 400, "minutes": 15, "step": 4 }
+    {
+      "id": "leak-b",
+      "kind": "leak",
+      "seed": 5002,
+      "from": 10000,
+      "games": 4000,
+      "jobs": 2,
+      "minutes": 320,
+      "worlds": 0.5,
+      "scale": 1,
+      "want": {
+        "town1": 0.2,
+        "town2": 0.3,
+        "openroad1": 0.1,
+        "openroad2": 0.1,
+        "offer": 1.0,
+        "offer cards": 1.5,
+        "build": 2.2,
+        "end": 0.6,
+        "bank": 0.2,
+        "dev": 1.3,
+        "before roll": 0.45,
+        "answer": 0.15,
+        "tile": 1.4,
+        "victim": 0.15,
+        "discard": 0.35,
+        "freeroad": 0.1
+      }
+    }
   ]
 }
