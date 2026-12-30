@@ -185,6 +185,14 @@ live without a new net. Code: branch `v5-tables` (af592c3, from main 5951369), n
   - **Guess 2: too few offers.** Hard takes many small trades and v5.0 stops at two offers a turn. But at the Open table it also offers half as often (15.6 to 30.0) and is level, so this alone doesn't explain it.
   - Not explained: why it doesn't cost it against v4.2 (39.4% in the lab). Nothing in the reports tells. A replay of lost games from 10 points on would.
 
+### If the Open table passes: how it ships (only after v5.1 is on main, and the lead has seen the report)
+- v5.1 (branch `late-offers`, 036d516) = the same net, but it also offers when somebody else has 8 points (`LIMITS` in `js/own/own-expert.js`: v5.0 [2, 8], v5.1 [2, 99]).
+  **The Open gate tests [2, 8]**, so the Open table ships with [2, 8], whatever the other tables use, and the page shows there which version really plays.
+- **Leave `v5-tables` as it is until both Open runs have started:** the queue starts them from that branch. The ship goes on a new branch `open-ship` from the new main. A trial merge has
+  small conflicts in `own-encode.js`, `own-expert.js` and `own-expert.test.js`. "Two points from winning" (`goalOf`) isn't needed with only 10-point tables: leave it out.
+- Then: file versions up, `node --test` on the own, trade and version tests, moves at the Open table identical to 2b8d07e's, page checks at 393 px and laptop width.
+- Cheap follow-up (not part of the gate): [2, 8] against [2, 99] at the Open table, same net, one against three, 16,000 games.
+
 ## PROPOSED BIG RUN: ON HOLD (12-30)
 The auditor calls it the weakest use of the computers, since the untrained net already holds up at these tables. Don't start it without the lead's word.
 Correction: with the aids' numbers the teacher makes 0.30-0.35M choices a job-hour, not 0.49M, so the games cost about 36 job-hours and **all of it 81 (one side) to 90 (both)**.
