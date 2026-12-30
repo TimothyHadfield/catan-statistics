@@ -13,6 +13,14 @@
 - Left: round 2 and so on until two in a row gain nothing; two nets averaged against one; embed; all bars; merge main in; tests; page test on port 8491.
 - Round 1, `ck-run/ep-g1`, settings in `tools/x/ep-g1.json`: 24,000 games of g0b against itself, three nets: g1a (from g0b, all games), g1b (from g0b, new games only), g1c (wider 192,48, from nothing, all games), each against three old Hards and three g0b. Next: the best one is the parent of round 2, the same way.
 
+### g1c's gates so far
+| Bar | Result | |
+|---|---|---|
+| WebKit 393 px on the laptop (load 35-100%), p95 of a move under 1 s aimed for, 1.5 s at most | 4 players 96 ms, longest 422; 6 players 146 ms, longest 579 | passed |
+| headless Chromium slowed 6 times, p95 of a move under 1.5 s | 4 players 1.03 s, 6 players 0.99 s, longest 2.1 s (load 73-100%) | passed |
+
+At 6 times slower many moves reach the time limit `MS: 900`, so a very slow phone plays somewhat weaker than the arenas say (not measured), and a seat's whole turn takes about 6 s there (p95), 9.4 s at most.
+
 ### Next commands
 ```
 node tools/x/ck-run.cjs get ep-g0                        # unpacks g0b.json to %TEMP%/claude/ck-res/ep-g0
