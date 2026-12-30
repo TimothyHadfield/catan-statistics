@@ -2060,6 +2060,7 @@ function onNet(s) {
   const key = JSON.stringify([s.status, s.code, s.mySeat, s.toAct, s.isHost, s.seats, s.mine, s.options, s.pub && s.pub.logN, s.pub && s.pub.phase, s.askingHost]);
   if (app.net && app.net.key === key) return;
   const was = app.net;
+  if (was && was.status === 'playing' && s.status === 'playing') s.seats.forEach((q, i) => { if (i !== s.mySeat && q.kind === 'computer' && was.seats[i] && was.seats[i].kind === 'human') toast('A computer plays for ' + was.seats[i].name); });
   app.net = Object.assign({}, s, { key, sending: was ? was.sending : false });
   logBegin(app.net); if (app.net.pub && app.net.pub.phase === 'over') logEnd(app.net);
   if (s.pub && s.mine) ccLook(CG.merge(s.pub, s.mine, s.mySeat), s.mySeat, s.code); // counted even while off or on another tab
