@@ -27,6 +27,8 @@ at most 12 looks a move). There it won 39.05% (36.93 to 41.21) against three v5.
 3. Hidden-information check with planted leaks on this player.
 4. Then the picker, device check and page tests; then strength.
 
+**File versions (lead, 12-30):** main b563c7c has `app.js?v=85` and `net.js?v=7`; v5.1 takes 86 or higher. This branch goes above whatever v5.1 lands on. No merge before the lead's review.
+
 ## Bars, fixed before any game
 The time-limited form plays with a fixed number of worlds and questions, set to what the laptop manages when quiet. No arena game before the results of `t32p` against GS and v4.2 are in.
 
