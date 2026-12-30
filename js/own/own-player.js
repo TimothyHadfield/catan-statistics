@@ -12,7 +12,7 @@
   const E = node ? require('../engine.js') : root.CatanEngine;
   const AD = node ? require('../adapter.js') : root.CatanGame;
   const N = node ? require('./own-encode.js') : root.CatanOwnEncode;
-  const LEADER = 7;
+  const LEADER = 3; // points from winning
 
   const brain = net => ({ net, everyOffer: false, ask(vw, me, sit, notes) { const x = N.encode(vw, me, sit, notes); return net.run(x, E.geo(vw), vw.n); } });
   const notesOf = (ctx, me, n) => { const m = ctx.memory || (ctx.memory = new Map()), k = 'own:' + me; if (!m.has(k)) m.set(k, N.freshNotes(n)); return m.get(k); };
@@ -24,7 +24,7 @@
       if (vw.phase === 'roll') ok = legal.filter(a => a === A.roll || a === A.knight);
       else if (vw.phase === 'main' && !sit.offer && mem.closed === vw.turns) ok = legal.filter(a => !(a >= A.give && a <= A.open) && a !== A.cancel);
       else if (sit.offer && !sit.answering) { // someone said yes: trade with the one furthest from winning
-        const yes = legal.filter(a => a !== A.cancel).map(a => (a - A.deal + me) % vw.n), key = q => (E.publicVP(vw, q) >= LEADER ? vw.n : 0) + (q - vw.order[0] + vw.n) % vw.n;
+        const yes = legal.filter(a => a !== A.cancel).map(a => (a - A.deal + me) % vw.n), key = q => (E.publicVP(vw, q) >= N.goalOf(vw) - LEADER ? vw.n : 0) + (q - vw.order[0] + vw.n) % vw.n;
         if (yes.length) ok = [A.deal + (yes.reduce((a, b) => (key(b) < key(a) ? b : a)) - me + vw.n) % vw.n];
       }
       if (!ok.length) ok = legal;

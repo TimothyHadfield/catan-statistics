@@ -17,10 +17,11 @@ function page(files) {
 }
 const quiet = async f => { const w = console.warn; console.warn = () => {}; try { return await f(); } finally { console.warn = w; } };
 
-test('v5.0 plays the base game to 10 points with Standard trading; v4.2 all the rest', () => {
+test('v5.0 plays the base game to 10 points with Standard trading and the tables measured one by one; v4.2 all the rest', () => {
   assert.strictEqual(Own.covers(game(4)), true);
-  for (const r of [{ balanced: true }, { spread: true }, { board: 'beginner' }]) assert.strictEqual(Own.covers(game(4, r)), true, JSON.stringify(r));
-  for (const r of [{ vp: 9 }, { vp: 11 }, { friendly: true }, { trade: 'none' }, { trade: 'ask' }, { trade: 'open' }]) assert.strictEqual(Own.covers(game(4, r)), false, JSON.stringify(r));
+  for (const r of [{ balanced: true }, { spread: true }, { board: 'beginner' }, { vp: 13 }, { trade: 'none' }, { trade: 'open' }]) assert.strictEqual(Own.covers(game(4, r)), true, JSON.stringify(r));
+  for (const r of [{ vp: 8 }, { vp: 9 }, { vp: 11 }, { friendly: true }, { trade: 'ask' }, { vp: 13, trade: 'open' }, { vp: 13, friendly: true }]) assert.strictEqual(Own.covers(game(4, r)), false, JSON.stringify(r));
+  for (const r of [{ vp: 13 }, { trade: 'none' }, { trade: 'open' }]) assert.strictEqual(Own.covers(game(3, r)), false, '3 players ' + JSON.stringify(r));
   for (const n of [5, 6]) assert.strictEqual(Own.covers(game(n)), false, n + ' players');
   assert.strictEqual(Own.covers(Object.assign(game(4), { x: { on: ['sea'] } })), false, 'expansion');
   assert.strictEqual(Own.covers(AD.seatView(game(4), 0)), true, 'the same from a seat');
@@ -51,6 +52,34 @@ test('through the page: a whole game of v5.0, its own moves, none of them v4.2\'
   assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.moves, k); assert.strictEqual(X.own.fell, 0); assert.ok(offers.some(x => x));
   assert.deepStrictEqual(loaded().filter(f => /^nets\/|own-net/.test(f)), ['own/own-net.js', 'nets/expert-net-w-v5.0.js'], 'its files, once');
   assert.ok(sent.filter(m => m.view).every(m => typeof m.view.deck === 'number' && m.view.players.every((P, i) => i === m.seat || typeof P.res === 'number')), 'only the seat\'s view leaves the page');
+});
+
+test('13 points, Open table, No trades: whole games through the page, every move v5.0\'s and allowed', async () => {
+  for (const [rules, seed] of [[{ vp: 13 }, 31], [{ trade: 'open' }, 32], [{ trade: 'none' }, 33]]) {
+    const { X } = page(), memory = new Map(), made = {}; let st = game(4, rules, seed), k = 0, late = 0;
+    for (; st.phase !== 'over' && k < 3000; k++) {
+      const p = E.actors(st)[0], r = await X.move(st, p, memory); assert.strictEqual(r.by + r.ver, 'expertv5.0', JSON.stringify(rules) + ' ' + r.error); made[r.a.t] = (made[r.a.t] || 0) + 1;
+      if (r.a.t === 'offer') { const top = Math.max(...st.players.map((_, q) => (q === p ? 0 : E.publicVP(st, q)))); assert.ok(top < st.rules.vp - 2, 'no offers when somebody is two points from winning'); if (top >= 8) late++; }
+      st = E.apply(st, p, r.a); for (let q = 0; q < 4; q++) Own.observe(st, q, { memory, key: 'game' });
+    }
+    assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.fell, 0); if (rules.trade === 'none') assert.ok(!made.offer && !made.ask && !made.deal); else assert.ok(made.offer > 0);
+    if (rules.vp) assert.ok(late > 0, 'to 13 it still trades when somebody has 8');
+  }
+});
+
+test('Open table: an ask is answered with a price v5.0 itself would take, or a pass; its pick too', () => {
+  const ai = Own.player(W), asks = { price: 0, pass: 0, pick: 0, none: 0 }; let st = game(4, { trade: 'open' }, 51); const notes = [0, 1, 2, 3].map(() => N.freshNotes(4)), rng = mulberry(9);
+  for (let i = 0; i < 4000 && asks.price + asks.pass < 60; i++) {
+    if (st.phase === 'over') { st = game(4, { trade: 'open' }, 52 + i); notes.forEach((_, q) => { notes[q] = N.freshNotes(4); }); }
+    const p = E.actors(st)[0], v = AD.seatView(st, p); let a;
+    if (st.phase === 'main' && !(st.offered || []).some(x => /^0,0,0,0,0/.test(x))) { const r = Math.floor(rng() * 5), get = [0, 0, 0, 0, 0]; get[r] = 1; if (E.can(st, p, 'ask') === true && E.sum(st.players[p].res) > 1) a = { t: 'ask', get }; }
+    if (!a) a = ai.choose(v, p, notes[p]).a;
+    if (st.phase === 'trade' && st.offer.ask && st.offer.stage === 'ask') {
+      if (a.want) { asks.price++; const o = { from: st.offer.from, give: a.want, get: st.offer.get, resp: [0, 1, 2, 3].map(q => (q === p ? null : false)), stage: 'ask' }; assert.strictEqual(ai.choose(Object.assign({}, v, { offer: o, rules: Object.assign({}, v.rules, { trade: undefined }) }), p, J(notes[p])).a.yes, true); } else { asks.pass++; assert.strictEqual(a.yes, false); }
+    } else if (st.phase === 'trade' && st.offer.ask) asks[a.t === 'deal' ? 'pick' : 'none']++;
+    st = E.apply(st, p, a); for (let q = 0; q < 4; q++) N.follow(st, q, notes[q]);
+  }
+  assert.ok(asks.price > 5 && asks.pass > 5 && asks.pick + asks.none > 3, JSON.stringify(asks)); console.log(JSON.stringify(asks));
 });
 
 test('games it does not cover, and a benchmark against v4.2, never touch it', async () => {

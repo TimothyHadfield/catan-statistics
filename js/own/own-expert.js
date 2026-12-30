@@ -9,10 +9,13 @@
   const VERSION = 'v5.0', TAG = 'expert@v5.0/s30m', KEEP = 14;
 
   const PLAYERS = [3, 4]; // trained at 4; at 3 it was measured against v4.2 (docs/ai-strength.md)
-  /** Trained on: base game, 10 points, Standard trading, and nothing its input can't show (the friendly robber). */
+  // Tables it was never trained on, 4 players, each measured against v4.2 by itself (docs/own-wide-plan.md on branch own-wide):
+  // 13 points, an Open table and No trades. A line taken out here = v4.2 plays that table.
+  const MORE = ['13/', '10/open', '10/none'];
+  /** Trained on: base game, 10 points, Standard trading, and nothing its input can't show (the friendly robber); plus MORE. */
   function covers(st) {
-    const R = (st && st.rules) || {};
-    return !!st && PLAYERS.includes(st.players.length) && st.players.every(P => P.kind !== 'none') && !st.x && !R.x && !R.big && R.vp === 10 && !R.trade && !R.friendly;
+    const R = (st && st.rules) || {}, n = st && st.players.length;
+    return !!st && PLAYERS.includes(n) && st.players.every(P => P.kind !== 'none') && !st.x && !R.x && !R.big && !R.friendly && ((R.vp === 10 && !R.trade) || (n === 4 && MORE.includes(R.vp + '/' + (R.trade || ''))));
   }
 
   // ---- a seat's notes (own-encode.js follow), one entry per game and seat in the page's Map: { cur, past }.
@@ -40,12 +43,18 @@
     for (let i = 0; i < n; i++) F[i] = half(bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8));
     return buf;
   }
-  /** choose(view, seat, notes) -> { a, notes }; needs own-net.js and own-player.js. */
+  /**
+   * choose(view, seat, notes) -> { a, notes }; needs own-net.js and own-player.js. With the house rule "Trading" the layer every
+   * computer has (js/ai.js trading) stands between: v5.0 never learned asks, so it is never shown one. It is asked "would you
+   * take this exact offer?" for a few prices instead; the first yes is its answer, no yes = a pass, and an ask of its own is
+   * made for it by the same layer.
+   */
   function player(W, opts) {
     const Net = node ? require('./own-net.js') : root.CatanOwnNet, P = node ? require('./own-player.js') : root.CatanOwnPlayer;
     const net = Net.load(buffer(W), Object.assign({ simd: true }, opts)), ai = P.make(P.brain(net));
     return { net, choose(view, seat, notes) {
-      const m = notes || N.freshNotes(view.n), a = ai.choose(view, seat, null, { memory: new Map([['own:' + seat, m]]) });
+      const m = notes || N.freshNotes(view.n), memory = new Map([['own:' + seat, m]]), own = v => ai.choose(v, seat, null, { memory });
+      const a = view.rules && view.rules.trade ? (node ? require('../ai.js') : root.CatanAI).trading(view, seat, null, 'expert', own) : own(view);
       return { a, notes: m };
     } };
   }
