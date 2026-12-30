@@ -111,6 +111,13 @@ Long training, the site, asking for exact joint hands (decided by test 2), aids 
   turns+long+race add only about 0.0004 more (no interval computed): left out. Leaving out one group at a time (7 nets, about 24 job-hours) is **not started**: such parts of
   0.0015 can hardly be told from the luck of one training. First the arena check: twin with next+win+dev against twin without, 1 vs 3 and 3 vs 1 or against the same third player.
 - 12-30, whole test suite on the merged branch: 422 of 422.
+
+### Arena check of next+win+dev: the rule, fixed before any game (coordinator, 12-30)
+- 1 twin WITH the inputs vs 3 of its own twin WITHOUT (nwd-1 vs base-1, nwd-2 vs base-2), sure-win check off on both sides, 16,000 games a pair, seeds 4010 and 4011
+  (never used), our harbours, standard table. Run `own-run/aids-arena`, 4 jobs. Even = 25%. This replaces "each against 3 v5.0" above.
+- **Pooled over both pairs (32,000 games, 95% interval as for all bars, about ±0.47): lower bound above 25% = the inputs stay in for good. Upper bound under 25.5% = they are
+  left out of the next training. In between = they stay in the code, no more tests, and the next training decides nothing on them.** If both hold, the first counts.
+- Both pairs are also reported apart: two trainings are the real weak spot. No leave-one-out nets.
 - 12-30, **time of the sure-win search** (busy laptop, 4,746 positions, half with hands made big): half under 0.1 ms, 95% under 7 ms, but 9 s once. The player now stops
   after 2,000 steps (at most 0.6 s there), which finds 86 of 88 wins of played positions. The games above ran without that stop.
 - **For own-wide:** new games made with `data.js` from this branch carry the numbers (`.z`: next, win, dev), and `train.py --aids next,win,dev` learns from standard, other
