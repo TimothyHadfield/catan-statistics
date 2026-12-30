@@ -191,7 +191,10 @@ live without a new net. Code: branch `v5-tables` (af592c3, from main 5951369), n
 - **Leave `v5-tables` as it is until both Open runs have started:** the queue starts them from that branch. The ship goes on a new branch `open-ship` from the new main. A trial merge has
   small conflicts in `own-encode.js`, `own-expert.js` and `own-expert.test.js`. "Two points from winning" (`goalOf`) isn't needed with only 10-point tables: leave it out.
 - Then: file versions up, `node --test` on the own, trade and version tests, moves at the Open table identical to 2b8d07e's, page checks at 393 px and laptop width.
-- Cheap follow-up (not part of the gate): [2, 8] against [2, 99] at the Open table, same net, one against three, 16,000 games.
+- **Late offers at the Open table** (ordered by the lead, rule fixed before the first game): `arena-run/wopen-late`, one v5.1 [2, 99] vs 3 v5.0 [2, 8], 16,000 games, seed **3131**,
+  about 7 job-hours, from branch `open-ship`. **If the Open gates pass AND its lower end is above 25%, Open ships as v5.1, one name on every v5 table. Otherwise it ships with [2, 8] and the label v5.0.**
+- `open-ship` (from `late-offers` 036d516) is ready for both. *Measured:* its v5.0 plays the same 2,303 moves in 5 Open games as the gated code (2b8d07e), notes too; v5.1 differs there in
+  7 of those moves, all while somebody else had 8 points or more. So expect a small difference.
 
 ## PROPOSED BIG RUN: ON HOLD (12-30)
 The auditor calls it the weakest use of the computers, since the untrained net already holds up at these tables. Don't start it without the lead's word.
