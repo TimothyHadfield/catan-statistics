@@ -1,0 +1,6 @@
+{
+  "games": 16000,
+  "table": "tests/site-expert.js:expert,tests/hard-2026-12.js:hard*3",
+  "jobs": 2,
+  "seed": 5080
+}
