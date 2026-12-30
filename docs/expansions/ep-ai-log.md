@@ -7,8 +7,10 @@
 - **Round 0 done: 58.6% (56.0-61.1) against three old Hards**, 1,440 games (an even share is 25%), no scenario under 50%. Run 52503290796 (`ck-run/ep-g0`), net `g0b.json` in its report (kept until 01-28).
 - **That net is embedded in `js/x/ep-ai.js`** (finished change, not a half one): `tests/x-ep-ai.test.js` passes with it, 3 of 3 (26 wins of 40 against 9 for the old one in the same seat; Easy and Medium the same in 9,772 moves; six players 19 ms a move, slowest 450 ms on a busy laptop). Not done with it yet: the other bars below on new seeds (2, 3, 5, 6 players, trick bots), the slowed Chromium time, the other `x-ep*` tests, the page test.
 - **Round 1, first try (run 52702749465, `ck-run/ep-g1`): failed, no result.** With six players, five port towns can take up all 15 harbour corners (every third one), so the sixth player had no legal move. A hole in the live rules (`js/x/ep.js`), not in the tools: fixed on main in ed80ea5 (such a corner is no longer offered) with a test, merged into this branch. Games 11291 and 12527 of that run got stuck; they now finish. The arenas failed only because there were no nets.
-- **Round 1, second try: `ck-run/ep-g1-2`, same settings**, waiting in `../keep-busy/queue.json` (base branch `ep-base/g1-2` = this branch + the workflow + g0b) until 6 jobs are free. About 2 h of games, 1 h of training, 30 min of comparing, no laptop needed. Read it with `node tools/x/ck-run.cjs wait ep-g1-2`. A single broken game is now left out, counted and shown in the report; over 2% (and over 3) fails the job.
-- Left: round 1, round 2 and so on until two in a row gain nothing; two nets averaged against one; embed; all bars; merge main in; tests; page test on port 8491.
+- **Round 1 done (run 52766781122, `ck-run/ep-g1-2`, 13,500 games, 0 broken): the best net is g1c, 75.9% (73.6-78.0) against three old Hards and 42.8% (40.2-45.3) against three g0b.** Its nets are in the run's report (kept until 01-29). Not embedded: `js/x/ep-ai.js` still carries g0b.
+- **Round 2: `ck-run/ep-g2`, settings `tools/x/ep-g2.json`**, parent g1c, waiting in `../keep-busy/queue.json` (base branch `ep-base/g2` = this branch + the workflow + g1c). g2a = from g1c, all games; g2b = from g1c, new games only; g2c = wider 256,64, from nothing, all games. About 3 h once started, no laptop needed. Read it with `node tools/x/ck-run.cjs wait ep-g2`. It reuses games of rounds 0 and 1: round 0's are deleted 01-05.
+- A single broken game is left out, counted and shown in the report; over 2% (and over 3) fails the job.
+- Left: round 2 and so on until two in a row gain nothing; two nets averaged against one; embed; all bars; merge main in; tests; page test on port 8491.
 - Round 1, `ck-run/ep-g1`, settings in `tools/x/ep-g1.json`: 24,000 games of g0b against itself, three nets: g1a (from g0b, all games), g1b (from g0b, new games only), g1c (wider 192,48, from nothing, all games), each against three old Hards and three g0b. Next: the best one is the parent of round 2, the same way.
 
 ### Next commands
@@ -36,3 +38,6 @@ Share of wins at 4 players. "vs old" = against three old Hards; "vs parent" = ag
 | What | Result |
 |---|---|
 | round 0: 48,000 games of the old Hard with random gifts, learning from later positions | **58.6% (56.0-61.1)** vs old, 1,440 games; s1 50, s2 60, s3 72, s4 55, s5 55; refused 0 |
+| round 1 g1a: from g0b, all games | 72.5% (70.1-74.7) vs old; 37.6% (35.1-40.1) vs parent g0b |
+| round 1 g1b: from g0b, new games only | 69.8% (67.4-72.1) vs old; 40.3% (37.8-42.8) vs parent |
+| round 1 g1c: wider 192,48, from nothing, all games | **75.9% (73.6-78.0)** vs old; s1 66, s2 75, s3 83, s4 75, s5 80; **42.8% (40.2-45.3)** vs parent; 8 ms a move |
