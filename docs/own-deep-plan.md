@@ -127,6 +127,14 @@ someone else: my win chance, the leader's, how many trades lift the leader by 5 
 in the site's worker. Nothing ships.
 
 ## PROGRESS
+**Newest first in this block (12-30, evening):**
+- **Look-ahead training: audited (START WITH CHANGES) and approved by Tim.** `docs/copy-lookahead-plan.md`, its AUDIT block rules. Starts by itself when look-ahead gains against both GS and v4.2, v5.1 is on main and the
+  mix keeps 18.4 points or more (calculated: 20.1). One of them missing = stop and report. Code for labels, training, exam and games is in place (`copy.yml`, branches `copy-run/**`).
+- In the queue: `copy-run/step0` (old GS choices of run 52716285262 checked and kept 90 more days; a trial of the labels, boards from 29,000,000, never used for training; hidden-information check of the player
+  that makes the labels, seed 5027) and `deep-run/vhard` (look-ahead vs 3 Hard, 2,000 games, plain on the same boards, seed 5085).
+- Gates of v5.1 running: `v51-hard` 52834533462, `v50-hard` 52840260500, `v51-3p` 52842630903, `v51-spammer` 52844914314; `v51-hater`, `v51-hoarder` queued. Bars: `docs/late-offers.md` on branch `late-offers`.
+- Seeds for the copied nets: 5060 (A, A-half, B against 3 v5.1, the same seed for all), 5061 and up for later.
+
 - 12-30: plan written.
 - 12-30: code built (`js/own/own-deep.js`, `tools/own/leak.js`, `deep-part.js`, `native/`, workflow `deep.yml` on branches `deep-run/**`). `tests/own-deep.test.js` 5 of 5 on the laptop, and each of the six planted faults (`FAULT=peek|touch|leak|whole|worse|report`) fails a test.
 - 12-30: `deep-run/smoke1` = run 52741161000, everything worked. C++ within 0.00005 of JS on 2,000 positions, planted fault 7.5 off. A question: C++ 0.27 ms (EPYC 9V45) and 0.75 ms (Xeon 8370C), but 9.3 ms on an EPYC 7763 against 2.6 ms in JS: no 512-bit registers there. Changed to two halves of 8 for such machines (checked in the setup job of every run from now on). Leak finder about 1,000 games played on a minute a job (Xeon); 400 plain games took 0.3 min on the fast machine. Its win numbers are far too few to mean anything (12 self-play games).

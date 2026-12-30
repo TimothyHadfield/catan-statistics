@@ -1,7 +1,34 @@
 # Teach the fast network what its own look-ahead chooses
 
-Written 2026-12-30, 13:00. **PLAN ONLY: NOTHING IS BUILT, NOTHING IS QUEUED.** Waits for (a) look-ahead against Good Settler (GS) and v4.2, (b) the auditor, (c) the
-coordinator's go. *M* = measured, *C* = calculated from measurements, *G* = reasoned or a guess.
+Written 2026-12-30, 13:00; changed the same day after the audit. *M* = measured, *C* = calculated from measurements, *G* = reasoned or a guess.
+
+## AUDIT, 2026-12-30: START WITH CHANGES. This block rules over everything below it
+**Approved by Tim** ("the look ahead training seems smart and really nice, so let's do it if you recommend"; "do whatever you think actually needs to be done in the order you would recommend").
+**The first round starts by itself when all hold:** (1) look-ahead gains, lower bound above 0, against both GS and v4.2; (2) v5.1 is on main, and it is the player in labels, games and exams; (3) the mix keeps at least
+18.4 of the 20.1 points in our own calculation. If only one opponent passes or the mix can't get there: stop, report.
+
+1. **The mix was the biggest flaw.** The old rows and the "stay" rows taught the old move on the very questions look-ahead comments on. *C* on the leak map (`node tools/own/soft.js --mix`), points a seat and game a
+   perfect student keeps: labels only **20.1**; the first mix **12.0 (10.4 to 14.2)** (the auditor: 12.1); **the final mix 20.1 (17.4 to 23.5)**, bar 18.4. Final mix, of each step: 30% questions with a look, 10% stay, 60% old GS.
+   Stay and old rows teach the MOVE only where look-ahead wouldn't look (one move has 90% or more, or only one has 2%). For old rows the starting net decides that during training; elsewhere they teach the win output only.
+   What this can't tell: how much a real net this small smears across the edge.
+2. **First round 75,000 decisions**, about 17 job-hours in all. Nets A (75,000), A-half (37,500), B (own shares), 3M draws each, same win targets. 40,000 games each against 3 v5.1, same boards.
+   **Stop if A's upper bound is under 25.5%, or A minus B isn't above 0 (lower bound).** Otherwise the auditor looks, then 300,000, with these 75,000 used again. A against A-half is judged in games too.
+3. **No Hard tables** until look-ahead against 3 Hard beats plain on the same boards (2,000 games each, about 13 job-hours, run `deep-run/vhard`, seed 5085): lower bound not above 0 = they stay out. In the 75,000 they are out
+   anyway: four own 62.5%, with v4.2 25%, with GS 12.5%.
+4. **Hard bar for a trained net:** lower bound above -2 at 16,000 games (above -1 fails half the time for a net that lost nothing). **The exam without games informs, it doesn't stop the run.**
+5. **The win output learns real results only** in this round. Reported: agreement with look-ahead's changed picks on boards learned from and on boards held out. T stays 0.01.
+6. **Openings have boards of their own** (half of the boards, about 30% of the labels). If the openings tests pass (`open1`, `open2`): 30% of the boards, about 15% of the labels.
+7. Correction: the "2.6 points lower" in section 2 came from a mix of 40% standard and 60% other tables, so it says little here.
+
+**Shares of the labels, corrected by the leak map** (points lost a seat and game; what a look is worth, beside how often one is possible): first town 13%, second town 10%, first and second road 4% and 3%; build 17%,
+offer cards 16%, bank 8%, offer 8%, end 5%, tile 4%, dev 4%, victim 2%, before the roll 2%, free road 1%, discard and answer under 1% each (they showed no leak). About 3 looks a seat and game, never above 10. Exact numbers: `tools/own/label.js`.
+
+**Stored for later:** every answer's score in every world, in order, so the first 4, 8 or 16 worlds can be judged alone; questions and time a look. The leak map (64 worlds, all answers) says the same without the halving.
+**For later, NOT to be built:** look-ahead on laptops only. Tim: "I don't want us to wait more than 15 seconds between our own turns, on fast play mode": all three computers' turns together, with the pauses (260 ms a move, 350 more after
+a roll; `js/app.js:945-956`). The auditor wants it tested in that time-limited form.
+
+**Built and tested 12-30** (planted faults seen caught): `tools/own/label.js`, `train.py --new`, `exam.js`, `keep.py`, `copy-part.js`, `.github/workflows/copy.yml`, `tests/own-train.py`. Found on the way: the input written down after the
+answer had "no more offers this turn" already noted; fixed for labels and exam (the old GS data has it in a few rows, harmless there).
 
 ## Tim's words
 "keep working on improveing the catan expert as much as you possibly can". Goal: "nearly impossible to have a winning record against in the long run, no matter the human."
@@ -93,7 +120,7 @@ check again. **The running test games are not touched.**
 
 ## 2. Training without losing what it knows
 - **Start:** the finished net S (`s-all`, 611,952 weights), same size, so the same speed on a phone.
-- **The danger is measured:** `wide-without` went on from this net with 3M more GS decisions and came out **2.6 points lower (-4.7 to -0.4)** against GS (one training, one of nine comparisons, so a warning, no proof). Going on training alone may cost more than we hope to win.
+- **A warning only (audit, 7):** `wide-without`, trained on 40% standard and 60% other tables, went on from this net with 3M more GS decisions and came out **2.6 points lower (-4.7 to -0.4)** against GS (one training, one of nine comparisons, so a warning, no proof). Going on training alone may cost more than we hope to win.
 - **Mix, each step:** 50% old GS choices, 50% new. Old = artifact `data-keep-standard` of run 52716285262 (30M choices; *checked: GitHub deletes it 2027-01-29*). In the new half, questions of the
   same games without a look-ahead are used too, one for each with it, with v5.0's own shares as target: "here, stay as you are".
 - **Learning rate:** 0.0003 at the top, warm-up, then falling (*G*; from nothing it was 0.002, and `own-wide`'s plan for going on proposes 0.0005). 6M draws = 1.5M on look-ahead decisions = 5 times each. *C:* 1.0-1.3 h a net on one computer. One setting, no search over settings.

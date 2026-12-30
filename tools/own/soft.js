@@ -3,7 +3,7 @@
 //     p = the network's shares of the tried answers (its own pick first), scores[i] = answer i's score in each world it was played in
 //   node --max-old-space-size=6000 tools/own/soft.js DIR [DIR ...]     the table over T from the leak map's .jsonl files, no new games
 'use strict';
-const D = require('../../js/own/own-deep.js'), L = require('./leak.js');
+const fs = require('fs'), D = require('../../js/own/own-deep.js'), L = require('./leak.js');
 const mean = l => l.reduce((a, b) => a + b, 0) / l.length;
 
 // Share x e^(score / T). An answer dropped early (fewer worlds) is pulled towards the average by its fewer worlds, and never gets above the
@@ -42,8 +42,27 @@ function choose(rows) {
   const l = rows.filter(r => r.worlds === 32), best = Math.max(...l.map(r => r.took)), T = Math.max(...l.filter(r => r.took >= 0.9 * best).map(r => r.T)), a = l.find(r => r.T === T), b = rows.find(r => r.worlds === 16 && r.T === T);
   const [lo, hi] = b ? L.lohi(b.B.map((x, i) => x - a.B[i])) : [NaN, NaN]; return { T, few: b ? { difference: b.took - a.took, lo, hi, enough: lo > -2 } : null };
 }
-module.exports = { target, decision, table, choose };
-if (require.main === module) {
+// What a perfect student would keep of the points when the same questions also come with the network's old answer in the training mix (the
+// auditor's flaw no. 1, 12-30). mix = { look: share of the draws with look-ahead labels, spread over the kinds by kinds: { kind: share },
+// old: share of the draws that teach the old move on questions as they come up in games }. On a question where the look-ahead would look the
+// student meets both, and learns their average by how often each comes; it then plays the biggest share.
+const wouldLook = d => d.a.filter((_, j) => j < PLAN.top && (j === 0 || d.p[j] >= PLAN.min)).length > 1 && d.p[0] < PLAN.sure;
+function kept(games, mix, T, worlds) {
+  const one = new Uint16Array(games.length).fill(1), seats = 4 * games.length, all = games.reduce((a, g) => a + Object.values(g.count).reduce((x, y) => x + y, 0), 0) / seats, F = {}, total = Object.values(mix.kinds).reduce((a, b) => a + b, 0);
+  const part = {}, base = {}; for (const g of games) for (const s in g.count) { const l = g.decs.filter(d => d.s === s); for (const d of l) { const w = g.count[s] / l.length; base[s] = (base[s] || 0) + w; if (wouldLook(d)) { part[s] = part[s] || {}; part[s][d.kind] = (part[s][d.kind] || 0) + w; } } }
+  for (const s in part) for (const k in part[s]) F[k] = (F[k] || 0) + L.freq(games, s) * part[s][k] / base[s]; // questions where it would look, a seat and game
+  const weight = k => { const look = mix.look * (mix.kinds[k] || 0) / total / F[k], old = mix.old / all; return look + old > 0 ? look / (look + old) : 0; };
+  const K = L.gather(games, d => {
+    if (!wouldLook(d)) return [0, 0]; const h = L.MARKS.indexOf(PLAN.rounds), C = d.a.map((_, j) => j).filter(j => j < PLAN.top && (j === 0 || d.p[j] >= PLAN.min)), p = C.map(j => d.p[j]), sum = p.reduce((a, b) => a + b, 0), r = weight(d.kind); let out = 0, full = 0;
+    for (const s of [0, 1]) { const A = L.half(d, s), q = D.rank(p, { ...D.PLAN, ...PLAN, worlds, c: T }, (i, k) => d.val[C[i]][h][A[k]] / 200).q, t = target(p, q, T), x = C.map(j => 100 * L.above(d, j, L.half(d, 1 - s), L.MAIN.by)), mixed = t.map((y, i) => r * y + (1 - r) * p[i] / sum), top = l => l.indexOf(Math.max(...l)); out += x[top(mixed)] / 2; full += x[top(t)] / 2; }
+    return [out, full];
+  }), kinds = Object.keys(K), f = Object.fromEntries(kinds.map(s => [s, L.freq(games, s)])), sum = (w, k) => kinds.reduce((a, s) => a + f[s] * L.estimate(K[s], w, k), 0), [lo, hi] = L.lohi(L.draws(games).map(w => sum(w, 0)));
+  return { kept: sum(one, 0), lo, hi, labelsOnly: sum(one, 1), weights: Object.fromEntries(Object.keys(F).map(k => [k, +weight(k).toFixed(2)])), possible: Object.fromEntries(Object.entries(F).map(([k, x]) => [k, +x.toFixed(2)])) };
+}
+module.exports = { target, decision, table, choose, kept, wouldLook };
+if (require.main === module && process.argv[2] === '--mix') { //   --mix MIX.json DIR ...
+  const games = L.read(process.argv.slice(4).flatMap(L.under)); console.log(JSON.stringify(kept(games, JSON.parse(fs.readFileSync(process.argv[3], 'utf8')), 0.01, 32), null, 1));
+} else if (require.main === module) {
   const games = L.read(process.argv.slice(2).flatMap(L.under)), rows = table(games, [0.01, 0.02, 0.04], [32, 16]), f = x => x.toFixed(2), ci = B => { const [a, b] = L.lohi(B.slice()); return `${f(a)} to ${f(b)}`; };
   console.log(`${games.length} games, ${games.reduce((a, g) => a + g.decs.length, 0)} decisions; win points a seat and game above the network's own pick\n\n| worlds | T | biggest share played (95%) | drawn from the target (95%) |\n|---|---|---|---|`);
   for (const r of rows) console.log(`| ${r.worlds} | ${r.T} | ${f(r.took)} (${ci(r.B)}) | ${f(r.drawn)} (${ci(r.D)}) |`);

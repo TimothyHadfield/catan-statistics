@@ -2,6 +2,7 @@
 // network itself, in every seat, on many made-up copies of the table (same cards and dice for every answer), and judged by how those
 // games go: won or lost, or its win output at the start of my n-th next turn.
 //   const ai = CatanOwnDeep.make(net, { plans: { town1: { top: 8, worlds: 64, rounds: 2 }, ... } });    choose / observe as own-player.js
+//   everyone: [2, 99] = the limits on offers all four seats keep in the imagined games (left out: the others keep the usual ones)
 //   looks: 12 = at most 12 looks in one move and none after an offer was dropped in it (0 or left out = no limit, as in the 39% test)
 // A copy holds only what the seat can know: other hands, cards and deck are dealt from the seat's view and the Expert's card counting,
 // the dice are new. ctx.memory keeps: 'own:<seat>' the seat's notes, 'own-cards:<seat>' the counting, 'own-pub:<seat>' what the seat
@@ -65,8 +66,8 @@
     return X.observe(st, me, cards(ctx));
   }
   // the start of a choice, as plain data: what the look-ahead starts from
-  function start(st, me, ctx) {
-    const vw = cut(st, me), T = follow(vw, me, ctx), pub = pubOf(ctx, me, st.n);
+  function start(st, me, ctx, everyone) { // everyone: the limits on offers all four seats are imagined to keep
+    const vw = cut(st, me), T = follow(vw, me, ctx), pub = pubOf(ctx, me, st.n); if (everyone) for (const m of pub) m.limits = everyone;
     return { me, vw, T: T && JSON.parse(JSON.stringify(T)), notes: JSON.stringify(pub.map((m, q) => (q === me ? P.notesOf(ctx, me, st.n) : m))) };
   }
 
@@ -142,17 +143,17 @@
     }
 
     function choose(st, me, rng, ctx) {
-      ctx = ctx || {}; if (o.limits) P.notesOf(ctx, me, st.n).limits = o.limits; const S = start(st, me, ctx), picks = [], before = counter.calls; stats.choices++; let left = o.looks || Infinity; // looks still allowed in this move
+      ctx = ctx || {}; if (o.limits) P.notesOf(ctx, me, st.n).limits = o.limits; const S = start(st, me, ctx, o.everyone), picks = [], before = counter.calls; stats.choices++; let left = o.looks || Infinity; // looks still allowed in this move
       const trace = t => {
         stats.questions++; const kind = kindOf(t), plan = o.plans[kind] || o.plans.all; // all = every kind not named
         let pick = t.pick;
         if (plan) {
           const f = Object.assign({}, PLAN, plan), C = candidates(t, f.top, f.min);
           if (C.length > 1 && C[0].p < f.sure && left <= 0) stats.capped++;
-          else if (C.length > 1 && C[0].p < f.sure) {
+          else if (C.length > 1 && C[0].p < f.sure && !(ctx.want && !ctx.want(kind))) { // ctx.want(kind): should it look here? (tools/own/label.js draws)
             left--; const c0 = counter.calls, r = look(S, picks, C, f, rng), k = stats.kinds[kind] || (stats.kinds[kind] = [0, 0, 0]);
             pick = C[r.best].a; stats.looked++; k[0]++; k[2] += counter.calls - c0; if (r.best) { stats.changed++; k[1]++; }
-            if (ctx.look) ctx.look({ kind, C, q: r.q, W: r.W, best: pick, turn: t.vw.turns });
+            if (ctx.look) ctx.look({ kind, C, q: r.q, W: r.W, best: pick, turn: t.vw.turns, calls: counter.calls - c0 });
           }
         }
         if (ctx.trace) { const u = ctx.trace(Object.assign({}, t, { pick })); if (u !== undefined) pick = u; }

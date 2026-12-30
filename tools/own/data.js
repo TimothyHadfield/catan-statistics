@@ -36,17 +36,20 @@ const phaseOf = t => (t.sit.answering ? 'answer' : t.sit.steal ? 'steal' : t.sit
 
 class Writer {
   constructor(base) { fs.mkdirSync(path.dirname(path.resolve(base)), { recursive: true }); this.base = base; this.f = {}; for (const k of ['x', 'm', 'i', 'q']) this.f[k] = fs.openSync(base + '.' + k, 'w'); this.n = 0; this.choices = 0; this.games = 0; this.bytes = 0; }
-  game(b, { rows, st }) {
-    const X = [], MM = [], I = [], Q = [];
+  game(b, { rows, st }) { this.put(pack(b, rows, st)); }
+  put(p) { for (const k in this.f) { this.bytes += p[k].length; fs.writeSync(this.f[k], p[k]); } this.n += p.n; this.choices += p.choices; this.games++; }
+  head(more) { fs.writeFileSync(this.base + '.json', JSON.stringify({ ...more, games: this.games, questions: this.n, choices: this.choices, bytes: this.bytes, info: info() })); }
+  close(more) { for (const k in this.f) fs.closeSync(this.f[k]); this.head(more); }
+}
+// one game as bytes: the four files' parts, and how many questions and choices they hold
+function pack(b, rows, st) {
+    const X = [], MM = [], I = [], Q = []; let n = 0, choices = 0;
     rows.forEach((l, seat) => { const won = st.winner === seat ? 1 : 0, vp = E.vp(st, seat); for (const [x, pick, turn, kind, flags, value, ok, p] of l) {
       const m = Buffer.alloc(16); m.writeUInt32LE(b, 0); m.writeUInt16LE(pick, 4); m.writeUInt16LE(turn, 6); m[8] = seat; m[9] = won; m[10] = kind; m[11] = flags; m[12] = Math.round(255 * Math.min(1, Math.max(0, value))); m[13] = ok.length; m[14] = vp;
-      X.push(x); MM.push(m); this.n++;
-      if (flags & 1) { this.choices++; I.push(Buffer.from(Uint16Array.from(ok).buffer)); Q.push(Buffer.from(p.map(y => Math.min(255, Math.round(-16 * Math.log(y)))))); }
+      X.push(x); MM.push(m); n++;
+      if (flags & 1) { choices++; I.push(Buffer.from(Uint16Array.from(ok).buffer)); Q.push(Buffer.from(p.map(y => Math.min(255, Math.round(-16 * Math.log(y)))))); }
     } });
-    for (const [k, l] of [['x', X], ['m', MM], ['i', I], ['q', Q]]) { const d = Buffer.concat(l); this.bytes += d.length; fs.writeSync(this.f[k], d); }
-    this.games++;
-  }
-  close(more) { for (const k in this.f) fs.closeSync(this.f[k]); fs.writeFileSync(this.base + '.json', JSON.stringify({ ...more, games: this.games, questions: this.n, choices: this.choices, bytes: this.bytes, info: info() })); }
+    return { x: Buffer.concat(X), m: Buffer.concat(MM), i: Buffer.concat(I), q: Buffer.concat(Q), n, choices };
 }
 
 function main() {
@@ -58,5 +61,5 @@ function main() {
   const s = (Date.now() - t0) / 1000; w.close({ from: o.from, step: o.step, next: b, bad, seconds: s, student: !!o.student });
   console.log(JSON.stringify({ games: w.games, questions: w.n, choices: w.choices, bad, seconds: Math.round(s), choicesPerSecond: +(w.choices / s).toFixed(1), questionsPerGame: +(w.n / w.games).toFixed(1), rawBytesPerQuestion: +(w.bytes / w.n).toFixed(1), next: b }));
 }
-module.exports = { info, play, Writer, share, phaseOf };
+module.exports = { info, play, Writer, pack, share, phaseOf };
 if (require.main === module) main();

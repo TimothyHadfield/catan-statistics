@@ -3,6 +3,7 @@
 #        --total = decisions with a choice to learn from, over all jobs of a chain; a job stops at --minutes and the next one resumes
 #   python tools/own/train.py --test W.bin --data DIR           only the table on the games held out
 #   python tools/own/train.py --speed 20 --size S --x FILE.x --info info.json     decisions a second in different settings
+#   python tools/own/train.py --data OLD --new LABELS [--judge LABELS] --init net.pt --shares 0.3,0.1,0.6 ...    look-ahead's comments (below: mixed)
 # Loss = cross-entropy against Good Settler's shares over the moves it allows + 0.25 x log-loss of the real result.
 # Held out: 1 of 25 blocks of 40 boards (whole games). Kept: running average of the weights (that one is exported and tested).
 import argparse, glob, json, math, os, sys, threading, time
@@ -71,6 +72,53 @@ def policy(logits, row, col):  # log-shares over the allowed moves only
 def loss_of(net, b, kv=0.25):
     x, row, col, p, won = b; out, v = net(x); lp = policy(out, row, col)
     pl = -(p * lp).sum() / len(x); vl = Fn.binary_cross_entropy_with_logits(v.float(), won); return pl + kv * vl, pl, vl
+
+
+# ---- learning from the look-ahead's comments (docs/copy-lookahead-plan.md, section 2)
+# A step holds look rows (label.js: a look was made), stay rows (it would not look there) and old Good Settler rows. The old rows teach the
+# move only where the look-ahead would not look: the starting net gives one move 90% or more, or only one move 2% or more. Elsewhere they
+# teach the win output only, otherwise they'd teach the old move at the very questions the comments are about. Real results only for the win output.
+SURE, MIN = 0.9, 0.02
+
+
+def clear(p, row, n):  # p = shares over the allowed moves, row by row -> is it a question where the look-ahead would not look?
+    top = torch.zeros(n).scatter_reduce(0, row, p, 'amax'); return (top >= SURE) | (torch.zeros(n).index_add(0, row, (p >= MIN).float()) < 2)
+
+
+def endless(r, rng, batch, k=None):  # batches of rows k for ever, every row once before one comes twice
+    k = np.arange(len(r)) if k is None else k; at, idx = 0, rng.permutation(k)
+    while True:
+        out = []; need = batch
+        while need:
+            take = idx[at:at + need]; out.append(take); need -= len(take); at += len(take)
+            if at == len(idx): at, idx = 0, rng.permutation(k)
+        yield r.batch(np.concatenate(out))
+
+
+def mixed(new, old, first, rng, batch, shares):  # -> batches with a weight a row for the move loss
+    look = (new.m['flags'] & 16) > 0; n = [int(round(batch * s / sum(shares))) for s in shares]; n[2] = batch - n[0] - n[1]
+    A, B = endless(new, rng, n[0], np.flatnonzero(look)), endless(new, rng, n[1], np.flatnonzero(~look)); count = np.zeros(4)
+    while True:
+        a, b, c = next(A), next(B), next(old); x, row, col, p, _ = c
+        with torch.no_grad(): out, _ = first(x); w = clear(policy(out, row, col).exp(), row, len(x)).float()
+        ok = clear(b[3], b[1], len(b[0])); count += [len(a[0]), int(ok.sum()), len(b[0]) - int(ok.sum()), float(w.sum())]
+        W = torch.cat([torch.ones(len(a[0])), ok.float(), w]); parts = [a, b, c]; off = np.cumsum([0] + [len(q[0]) for q in parts])
+        yield (torch.cat([q[0] for q in parts]), torch.cat([q[1] + int(o) for q, o in zip(parts, off)]), *[torch.cat([q[k] for q in parts]) for k in (2, 3, 4)]), W, count
+
+
+def loss_mix(net, b, w, kv=0.25):
+    x, row, col, p, won = b; out, v = net(x); lp = policy(out, row, col)
+    pl = -(w[row] * p * lp).sum() / w.sum(); vl = Fn.binary_cross_entropy_with_logits(v.float(), won); return pl + kv * vl, pl, vl
+
+
+def judge(net, r):  # does it now pick the move the look-ahead chose? changed = another one than the old net's
+    net.eval(); f = r.m['flags']; hit = np.zeros(len(r), bool)
+    with torch.no_grad():
+        for a in range(0, len(r), 1024):
+            idx = np.arange(a, min(len(r), a + 1024)); x, row, col, p, _ = r.batch(idx); lp = policy(net(x)[0], row, col).numpy(); row, p = row.numpy(), p.numpy(); s = np.concatenate([[0], np.cumsum(np.bincount(row, minlength=len(idx)))])
+            for j in range(len(idx)): hit[a + j] = lp[s[j]:s[j + 1]].argmax() == p[s[j]:s[j + 1]].argmax()
+    look, ch = (f & 16) > 0, (f & 32) > 0; part = lambda k: dict(n=int(k.sum()), same=round(100 * float(hit[k].mean()), 1) if k.any() else None)
+    return dict(changed=part(ch), unchanged=part(look & ~ch), stay=part(~look), openings=part(ch & (r.m['phase'] < 4)), later=part(ch & (r.m['phase'] >= 4)))
 
 
 def auc(v, w):
@@ -143,7 +191,7 @@ def speed(o):
 def main():
     ap = argparse.ArgumentParser(); A = ap.add_argument
     A('--data', nargs='*', default=[]); A('--size', default='S'); A('--total', type=float, default=1e7); A('--minutes', type=float, default=300); A('--out', default='out/net'); A('--resume'); A('--init'); A('--test'); A('--speed', type=float, default=0); A('--x'); A('--info')
-    A('--batch', type=int, default=512); A('--lr', type=float, default=2e-3); A('--wd', type=float, default=0.02); A('--window', type=int, default=3000000); A('--seed', type=int, default=1); A('--compile', type=int, default=0); A('--bf16', type=int, default=-1); A('--threads', type=int, default=0); A('--ema', type=float, default=0.999)
+    A('--batch', type=int, default=512); A('--lr', type=float, default=2e-3); A('--wd', type=float, default=0.02); A('--window', type=int, default=3000000); A('--seed', type=int, default=1); A('--compile', type=int, default=0); A('--bf16', type=int, default=-1); A('--threads', type=int, default=0); A('--ema', type=float, default=0.999); A('--new', nargs='*', default=[]); A('--judge', nargs='*', default=[]); A('--shares', default='0.3,0.1,0.6')
     o = ap.parse_args(); torch.set_num_threads(o.threads or os.cpu_count())
     if o.speed: return speed(o)
     fs = files(o.data); info = json.load(open(fs[0] + '.json'))['info']; L = info['length']; heads = [json.load(open(f + '.json')) for f in fs]; assert all(h['info']['schema'] == info['schema'] for h in heads)
@@ -160,12 +208,17 @@ def main():
     flags = open('/proc/cpuinfo').read() if os.path.exists('/proc/cpuinfo') else ''; bf = o.bf16 == 1 or (o.bf16 < 0 and 'avx512_bf16' in flags); f = torch.compile(net) if o.compile else net
     steps = int(o.total // o.batch); warm = min(2000, steps // 20 + 1); P, K = list(net.parameters()), list(keep.parameters()); rng = np.random.default_rng(o.seed * 1000 + step); t0 = time.time(); n0 = seen; acc = torch.zeros(3); last = time.time()
     say(f"{len(fs)} files, {sum(h['choices'] for h in heads)} decisions with a choice; size {o.size}, {sum(p.numel() for p in P)} weights; steps {step} to {steps} of {o.batch}; bf16 {bf}")
-    log = []
-    for b in stream(fs, L, rng, o.window, o.batch):
+    log = []; W = None; kinds = None
+    if o.new:
+        assert o.init and not o.resume, 'the comments are taught to a finished net'; shares = [float(s) for s in o.shares.split(',')]; first = Net(info, cfg); first.load_state_dict(net.state_dict()); first.eval(); heads2 = [json.load(open(q + '.json')) for q in files(o.new)]; assert heads2 and all(h['label'] and h['info']['schema'] == info['schema'] for h in heads2)
+        new = Rows([read(q, L, 'train') for q in files(o.new)]); old_n = o.batch - sum(int(round(o.batch * s / sum(shares))) for s in shares[:2]); say(f"comments: {int(((new.m['flags'] & 16) > 0).sum())} looks and {int(((new.m['flags'] & 16) == 0).sum())} questions to stay, arm {heads2[0]['arm']}; a step has {o.batch - old_n} of them and {old_n} old ones")
+        feed = mixed(new, stream(fs, L, rng, o.window, old_n), first, rng, o.batch, shares)
+    else: feed = ((b, None, None) for b in stream(fs, L, rng, o.window, o.batch))
+    for b, W, kinds in feed:
         if step >= steps or time.time() - t0 > o.minutes * 60: break
         lr = o.lr * (step / warm if step < warm else 0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * (step - warm) / max(1, steps - warm))))
         for g in opt.param_groups: g['lr'] = lr
-        with torch.autocast('cpu', torch.bfloat16, enabled=bf): l, pl, vl = loss_of(f, b)
+        with torch.autocast('cpu', torch.bfloat16, enabled=bf): l, pl, vl = loss_of(f, b) if W is None else loss_mix(f, b, W)
         opt.zero_grad(set_to_none=True); l.backward(); torch.nn.utils.clip_grad_norm_(P, 1.0); opt.step(); step += 1; seen += o.batch
         with torch.no_grad(): torch._foreach_lerp_(K, P, 1 - min(o.ema, (step + 1) / (step + 10)))
         acc += torch.stack([l, pl, vl]).detach().float()
@@ -174,6 +227,11 @@ def main():
     sec = time.time() - t0; os.makedirs(os.path.dirname(o.out) or '.', exist_ok=True)
     torch.save(dict(cfg=cfg, net=keep.state_dict(), raw=net.state_dict(), opt=opt.state_dict(), step=step, seen=seen), o.out + '.pt'); export(keep, o.out + '.bin')
     r = test(keep, fs, L, common); r.update(step=step, steps=steps, seen=seen, done=step >= steps, seconds=round(sec), per_second=round((seen - n0) / max(1, sec)), log=log, size=o.size, weights=sum(p.numel() for p in P))
+    if o.new:  # taught by: rows that taught a move; stay_unclear = left out (shares are kept in one byte, so a few lie on the edge). Judged on the soft targets of --judge (the same for every net)
+        k = kinds / max(1, kinds.sum()); r['taught'] = dict(look=int(kinds[0]), stay=int(kinds[1]), stay_unclear=int(kinds[2]), old=int(kinds[3])); r['judge'] = {}
+        for name, n in (('before', first), ('after', keep)):
+            for want in ('train', 'held'): r['judge'][f'{name}, {"boards learned from" if want == "train" else "boards held out"}'] = judge(n, Rows([read(q, L, want) for q in files(o.judge or o.new)]))
+        say(f"moves taught by: looks {100 * k[0]:.0f}%, questions to stay {100 * k[1]:.0f}%, old ones {100 * k[3]:.0f}%\n\n| same move as the look-ahead's choice, % | changed picks | openings | later | where it kept the pick | questions to stay |\n|---|---|---|---|---|---|\n" + ''.join(f"| {n} | " + ' | '.join(f"{j[c]['same']} ({j[c]['n']})" for c in ('changed', 'openings', 'later', 'unchanged', 'stay')) + ' |\n' for n, j in r['judge'].items()))
     json.dump(r, open(o.out + '.json', 'w')); say(f"{seen} decisions learned from in all, {r['per_second']} a second in this job, {'done' if r['done'] else 'to be continued'}\n\n" + table(r))
 
 

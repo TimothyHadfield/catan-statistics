@@ -21,7 +21,7 @@ function mapGame(m) {
   while (st.phase !== 'over') {
     const p = T.actor(st), S = D.start(st, p, ctx[p]), picks = [];
     const a = plain.choose(st, p, null, { memory: ctx[p].memory, trace: t => {
-      const kind = D.kindOf(t), A = N.idsOf(t.vw), C = m.tries ? D.candidates(t, m.tries.top, m.tries.min) : D.candidates(t, kind === 'town1' || kind === 'town2' ? 10 : 6, 0.005, true), d = { kind, sure: C[0].p >= SURE, S, picks: picks.slice(), C, cls: C.map(c => D.classOf(c.a, A)), seat: p, turn: t.vw.turns, vp: E.vp(t.vw, p), value: t.value };
+      const kind = D.kindOf(t), A = N.idsOf(t.vw), C = m.tries ? D.candidates(t, m.tries.top, m.tries.min) : D.candidates(t, kind === 'town1' || kind === 'town2' ? 10 : 6, 0.005, true), d = { kind, sure: C[0].p >= SURE, S, picks: picks.slice(), C, cls: C.map(c => D.classOf(c.a, A)), seat: p, turn: t.vw.turns, vp: E.vp(t.vw, p), value: t.value, kept: m.keep && m.keep(t) }; // m.keep, m.positions: tools/own/exam.js plays the map again
       picks.push(t.pick); if (C.length < 2) return; const s = strata(d); count[s] = (count[s] || 0) + 1; all.push(d);
     } });
     st = E.apply(st, p, a); for (let q = 0; q < 4; q++) ai.observe(st, q, ctx[q]);
@@ -31,7 +31,8 @@ function mapGame(m) {
     const l = all.filter(d => strata(d) === s); let k = Math.floor(want[s] * m.scale) + (pick() < (want[s] * m.scale) % 1 ? 1 : 0);
     while (k-- > 0 && l.length) {
       const d = l.splice(Math.floor(pick() * l.length), 1)[0], n = Math.round((WORLDS[d.kind] || PER) * m.worlds), rows = d.C.map(() => ({ w: '', v: MARKS.map(() => []) })), t1 = Date.now(), c0 = ai.counter.calls, upTo = MARKS.map(() => 0);
-      for (let i = 0; i < n; i++) { const w = D.world(d.S, pick); d.C.forEach((c, j) => { const r = ai.playout(w, d.S, d.picks.concat([c.a]), MARKS, true); rows[j].w += r.win; r.at.forEach((x, h) => { upTo[h] += x; }); r.v.forEach((x, h) => { rows[j].v[h].push(Math.round(x * 200)); }); }); }
+      for (let i = 0; i < n; i++) { const w = D.world(d.S, pick); if (!m.positions) d.C.forEach((c, j) => { const r = ai.playout(w, d.S, d.picks.concat([c.a]), MARKS, true); rows[j].w += r.win; r.at.forEach((x, h) => { upTo[h] += x; }); r.v.forEach((x, h) => { rows[j].v[h].push(Math.round(x * 200)); }); }); }
+      if (m.positions) { out.push({ kind: d.kind, turn: d.turn, seat: d.seat, a: d.C.map(c => c.a), p: d.C.map(c => +c.p.toFixed(4)), kept: d.kept }); continue; }
       out.push({ s, kind: d.kind, turn: d.turn, vp: d.vp, seat: d.seat, value: +d.value.toFixed(3), a: d.C.map(c => c.a), p: d.C.map(c => +c.p.toFixed(4)), cls: d.cls, n, rows: rows.map(r => ({ w: r.w, v: r.v.map(l => Buffer.from(l).toString('base64')) })), ms: Date.now() - t1, calls: ai.counter.calls - c0, upTo });
     }
   }
