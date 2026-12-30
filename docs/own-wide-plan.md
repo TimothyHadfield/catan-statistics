@@ -172,9 +172,12 @@ live without a new net. Code: branch `v5-tables` (af592c3, from main 5951369), n
 |---|---|---|---|---|---|
 | 13 points (52790396184, 52798062741) | 56.65% (54.5-58.8) | 63.4% (61.3-65.5) | **-6.75 (-9.6 to -3.9)** | 7 and 11 games | **missed** |
 | Open table (52799875520, 52800112793) | 67.35% (65.3-69.4) | 66.7% (64.6-68.7) | +0.65 (-2.1 to 3.4) | 0 | met |
+| No trades (52804618004, 52805737579) | 55.7% (53.5-57.9) | 59.6% (57.4-61.7) | **-3.9 (-6.7 to -1.1)** | 0 | **missed** |
 
-- **13 points keeps v4.2.** The lead took `w13-v5-v42` and `w13-v42-v5` out of the queue: they can't change that. `v5-tables` no longer lets v5.0 sit at 13 points (list `MORE`
-  in `js/own/own-expert.js`); Open and No trades are one entry each there and can ship together or alone. No bar moved.
+- **13 points and No trades keep v4.2.** Their head-to-heads were dropped (`wnone-v5-v42` 52815743739 cancelled just after it started): they can't change that. On `v5-tables` only the
+  Open table is left for v5.0 (list `MORE` in `js/own/own-expert.js`). No bar moved, no re-run.
+- **Pattern, measured:** against three Hards v5.0 isn't better than v4.2 at any table, though it beats v4.2 itself. Without trades it's still 3.9 behind with no offers on either side,
+  so fewer offers can't be the general reason.
 - **Why worse than v4.2 against Hard at 13, though it beats v4.2 head to head?** From the finished reports only:
   - *Measured:* v5.0 ends with **more** points on average than v4.2 (11.86 to 11.52) and still wins less. So its lost games end higher: about 10.2 points against 8.8 (worked out,
     a win counted as 13.1). At the Open table both end their lost games at about 7. It trades less at 13: 8.2 deals a game against 10.4, 6.5 offers against 44.4.
