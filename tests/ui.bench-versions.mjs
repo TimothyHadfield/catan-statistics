@@ -59,6 +59,8 @@ for (const [n, opts, resume] of [['phone', { ...pw.devices['iPhone 15'], viewpor
   check(await visible(p, '#benchSeg') && await visible(p, '#benchBtn'), `${n}: level picker and ${bx.btn} on screen without scrolling`);
   check(!(await overflow(p)), `${n}: no horizontal overflow (Benchmark page)`);
   await shot(p, `bench-v32-${n}.png`);
+  const cut = await p.evaluate(() => { const s = document.querySelector('#benchSeg').getBoundingClientRect(); return [...document.querySelectorAll('[data-blv]')].filter(b => b.getBoundingClientRect().right > s.right + 0.5).map(b => b.textContent); });
+  check(!cut.length, `${n}: every level fits in the picker ${cut.join(', ')}`);
   await p.click('#benchBtn'); await p.waitForTimeout(600);
   const s = await p.evaluate(() => ({ lv: __catan.app.bench && __catan.app.bench.level, deal: __catan.app.bench && __catan.app.bench.deal, build: __catan.app.bench && __catan.app.bench.build, levels: __catan.app.st.players.map(P => P.level).slice(1).join(','), bar: (document.querySelector('.netbar .grow') || {}).textContent }));
   check(s.lv === LV && s.deal === 6 && s.build === BUILD && s.levels === 'expert,expert,expert' && /Benchmark 6\/10/.test(s.bar || ''), `${n}: v3.2 game 6: ${JSON.stringify(s)}`);
