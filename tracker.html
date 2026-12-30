@@ -33,7 +33,8 @@
     <script type="module" src="js/account.js?v=2"></script>
     <!-- same look as Online play: its colours, panels, buttons, switches and board art -->
     <link rel="stylesheet" href="css/table.css?v=1">
-    <link rel="stylesheet" href="css/style.css?v=24">
+    <link rel="stylesheet" href="css/style.css?v=48">
+    <link rel="stylesheet" href="css/editions.css?v=1">
     <style>
         html, body { margin: 0; height: 100%; }
         body { overflow: hidden; -webkit-tap-highlight-color: transparent; background: #5a3820; }
@@ -225,6 +226,7 @@
     </style>
 </head>
 <body>
+    <script>{ const x = new URLSearchParams(location.search).get('x'); if (x != null) document.body.dataset.x = x || 'base'; } // the picked game's look from the first frame</script>
     <div id="root"><p style="padding:20px;">Loading... If this stays visible, check browser console (F12) for errors.</p></div>
     <script type="text/babel">
 const { useState, useMemo, useEffect, useRef } = React;
@@ -778,6 +780,15 @@ setSelectedHex(null);
 // inside the site (the In-person play tab of index.html) the header's ◀ is this page's ◀ too: tell the site
 // whether there is a step to take back, and take one back when it asks. (Before 2026-11-30 the header's arrow
 // sat right above this page and did nothing here.)
+// inside the site: the game picked on the first screen. Its look, and before a board is laid its rules too.
+const siteGame = useRef(null);
+siteGame.current = x => { if (x == null) return; document.body.dataset.x = x || 'base'; if (stage !== 'start' || resumable) return; if (x.split('+').includes('ck') !== !!ck) { restoring.current = true; toggleCk(); } };
+useEffect(() => {
+siteGame.current(new URLSearchParams(location.search).get('x'));
+const f = e => { if (window.parent !== window && e.source === window.parent && e.data && e.data.catanTracker === 'game') siteGame.current(e.data.x); };
+window.addEventListener('message', f);
+return () => window.removeEventListener('message', f);
+}, []);
 const goBackRef = useRef(goBack);
 goBackRef.current = goBack;
 const canGoBack = past.length > 0;

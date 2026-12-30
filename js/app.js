@@ -106,19 +106,19 @@ function xTry(keys) { // load what is picked, once, and draw again
   needX(keys).then(ok => { if (ok) { app.xTried = null; render(); } else xSorry(keys); });
 }
 // ---- the options of the next game
-function xOptsOf(k, n) {
+function xOptsOf(k, n, on = xPicked()) { // on: the game it is asked for (a card's rules on the first screen may not be the picked one's)
   if (n == null) n = seatsN();
   const own = (S.x && S.x.opt && S.x.opt[k]) || {}, L = (E.X.uis[k] || {}).options || [], out = {};
   L.forEach(o => { out[o.id] = own[o.id] !== undefined ? own[o.id] : o.def !== undefined ? o.def : o.values ? undefined : false; });
   L.forEach(o => {
-    if (o.show && !o.show(n, out, xPicked())) { if (o.def === undefined) delete out[o.id]; else out[o.id] = o.def; return; }
+    if (o.show && !o.show(n, out, on)) { if (o.def === undefined) delete out[o.id]; else out[o.id] = o.def; return; }
     if (!o.values) return;
-    const V = xValues(o, n, out).filter(v => v[2] !== false);
+    const V = xValues(o, n, out, on).filter(v => v[2] !== false);
     if (V.length && !V.some(v => v[0] === out[o.id])) out[o.id] = V[0][0]; // the choice doesn't fit any more
   });
   return out;
 }
-const xValues = (o, n, opts) => (typeof o.values === 'function' ? o.values(n, opts, xPicked()) : o.values); // the third value: what is switched on, for an option that depends on another expansion
+const xValues = (o, n, opts, on = xPicked()) => (typeof o.values === 'function' ? o.values(n, opts, on) : o.values); // the third value: what is switched on, for an option that depends on another expansion
 function xCounts(strict) { // how many players the picked expansions allow
   const on = xPicked(), base = [3, 4, 5, 6]; if (!on.length || !xLoaded(on)) return base;
   const a = on.reduce((L, k) => { const f = E.X.mods[k].players, ok = f ? f(xOptsOf(k, S.n)) : base; return L.filter(n => ok.includes(n)); }, [2, 3, 4, 5, 6]);
@@ -126,7 +126,7 @@ function xCounts(strict) { // how many players the picked expansions allow
 }
 function seatsN() { const a = xCounts(); return a.includes(S.n) ? S.n : a.reduce((b, n) => (Math.abs(n - S.n) < Math.abs(b - S.n) ? n : b)); }
 const seatOf = i => { const v = S.seats[i] || 'medium'; return v === 'expert' && xPicked().length ? 'hard' : v; }; // Expert knows only the base game
-const xOwn = (k, f) => { const v = (E.X.uis[k] || {})[f]; return typeof v === 'function' ? v(xOptsOf(k), xPicked()) : v; };
+const xOwn = (k, f, on = xPicked()) => { const v = (E.X.uis[k] || {})[f]; return typeof v === 'function' ? v(xOptsOf(k, null, on), on) : v; };
 const xOff = id => { const on = xPicked(); return on.length > 0 && xLoaded(on) && on.some(k => (xOwn(k, 'off') || []).includes(id)); };
 const xVp = () => { const on = xPicked(), v = on.length && xLoaded(on) ? on.map(k => xOwn(k, 'vp')).filter(x => x != null) : []; return v.length ? Math.max(...v) : null; };
 function xRules(R) { // the rules of the next game, with the picked expansions once their files are here
@@ -137,8 +137,9 @@ function xRules(R) { // the rules of the next game, with the picked expansions o
   if (xVp() != null) R.vp = xVp();
   return R;
 }
-// Which game to play (Tim 2026-12-29: "I'd like a better seperation between the expansions"): the base game and each
-// expansion stand side by side at the top of the New game box, one picked at a time, its own choices right under it.
+// Which game to play is the first screen (Tim 2026-12-29: "I'd rather have the expansion decision at the very beginning
+// with rules and different themes and whatnot with each one"): a card for the base game and for each expansion. A card
+// opens that game's own menu, in its own look (css/editions.css, js/editions.js). S.x remembers the last one.
 // Two that work together (neither lists the other under clash) are a game of their own.
 function xGames() {
   const L = xOffered(), fits = (a, b) => !(XL[a].clash || []).includes(b) && !(XL[b].clash || []).includes(a), out = [[]].concat(L.map(k => [k]));
@@ -147,7 +148,6 @@ function xGames() {
 }
 const xGameName = keys => (keys.length ? keys.map(k => XL[k].name).join(' + ') : 'Base game');
 function xPicker() {
-  if (!xOffered().length) return '';
   const on = xPicked(), n = seatsN(), sw = (at, v) => `<label class="switch"><input type="checkbox" ${at} ${v ? 'checked' : ''}><span></span></label>`;
   const row = (name, sub, ctl) => `<div class="set-row"><span class="grow">${name}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>${ctl}</div>`;
   const opts = on.filter(k => xLoaded([k])).map(k => {
@@ -155,12 +155,30 @@ function xPicker() {
     return (E.X.uis[k].options || []).map(o => (o.show && !o.show(n, now, on) ? '' : row(esc(o.label), o.sub, !o.values ? sw(`data-xopt="${k}:${o.id}"`, now[o.id])
       : `<select class="inp" style="min-width:5em" data-xopt="${k}:${o.id}" aria-label="${esc(o.label)}">${xValues(o, n, now).map(([v, l, ok], i) => `<option value="${i}" ${v === now[o.id] ? 'selected' : ''} ${ok === false ? 'disabled' : ''}>${esc(l)}</option>`).join('')}</select>`))).join('');
   }).join('');
-  return `<div id="xBox"><div class="seg x-games" aria-label="Game">${xGames().map(g => `<button data-xgame="${g.join('+')}" aria-pressed="${g.join() === on.join()}">${esc(xGameName(g))}</button>`).join('')}</div>
-    ${on.map(k => `<div class="small muted x-sub">${esc(XL[k].sub)} ${why('x:' + k)}</div>`).join('')}${opts}</div>`;
+  return `<div id="xBox">${on.map(k => `<div class="small muted x-sub">${esc(XL[k].sub)} ${why('x:' + k)}</div>`).join('')}${opts}</div>`;
+}
+// key: 'sea', 'sea+ck', '' = the base game
+function pickGame(key) {
+  if (key === xPicked().join('+')) return;
+  app.xTried = null; S.x = { on: Object.fromEntries(key.split('+').filter(Boolean).map(k => [k, true])), opt: Object.assign({}, S.x && S.x.opt) }; saveSettings();
+}
+// the look of the page: the game on the table, else the one picked; the first screen and Benchmark keep the plain one
+function themeKey() {
+  if (['home', 'bench', 'series', 'review'].includes(app.tab)) return 'base';
+  const net = app.net && app.net.status !== 'none' ? app.net : null;
+  if (['play', 'online'].includes(app.tab)) { if (net) return xKeysOfNet(net).join('+') || 'base'; if (app.bench) return 'base'; if (app.st) return app.st.x ? app.st.x.on.join('+') : 'base'; }
+  return xPicked().join('+') || 'base';
+}
+// the rules of one game; an expansion's come first, the base game's under them
+function rulesSheet(key) {
+  const keys = key.split('+').filter(Boolean);
+  needX(keys).then(ok => {
+    if (!ok) { xSorry(keys); return; }
+    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert or Advisor in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}`);
+  });
 }
 function bindXPicker(on) {
   const save = x => { S.x = x; saveSettings(); render(); }; // not a step for the back arrow: that leaves the box
-  on('[data-xgame]', b => { app.xTried = null; save({ on: Object.fromEntries(b.dataset.xgame.split('+').filter(Boolean).map(k => [k, true])), opt: Object.assign({}, S.x && S.x.opt) }); });
   document.querySelectorAll('[data-xopt]').forEach(el => el.addEventListener('change', () => {
     const [k, id] = el.dataset.xopt.split(':'), o = E.X.uis[k].options.find(q => q.id === id), opt = Object.assign({}, S.x.opt);
     opt[k] = Object.assign({}, opt[k], { [id]: o.values ? xValues(o, seatsN(), xOptsOf(k))[+el.value][0] : el.checked });
@@ -283,7 +301,7 @@ function xTapsSVG(c) { // what the expansions let this seat tap now
 }
 // small tiles on a wide map: a tap beside the marks counts for the nearest one within 22 px
 function xNearest(e) {
-  if (!GI.poly || e.target.closest('[data-x],[data-v],[data-e],.hl-hex')) return e.target;
+  if (!GI.poly || e.target.closest('#live [data-x],[data-v],[data-e],.hl-hex')) return e.target;
   let best = e.target, near = 22;
   document.querySelectorAll('#live [data-v], #live [data-e], #live [data-x]:not(.hl-hex)').forEach(el => {
     const r = el.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY);
@@ -366,7 +384,8 @@ const humans = st => st.players.map((P, i) => (P.kind === 'human' ? i : -1)).fil
 // section is one tap from the menu, and the top-left back arrow always leads back to it.
 // Sections: menu, play (vs computer, the table), online (join + make a room), bench (Benchmark), series-<n> (a
 // series review), review-<deal> (one benchmark game: board + replay), tracker (In-person), stats (vs each level), settings.
-const SECTIONS = ['menu', 'play', 'online', 'bench', 'series', 'review', 'tracker', 'stats', 'settings'];
+// home (2026-12-29) = the first screen, which game; menu = that game's own menu.
+const SECTIONS = ['home', 'menu', 'play', 'online', 'bench', 'series', 'review', 'tracker', 'stats', 'settings'];
 const ICON = {
   play: '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   bench: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
@@ -374,6 +393,7 @@ const ICON = {
   tracker: '<rect x="3" y="9" width="11" height="11" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 6.2l1.2-1.6a2.4 2.4 0 0 1 3.4-.5l5 3.8a2.4 2.4 0 0 1 .5 3.4l-3.3 4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g fill="currentColor"><circle cx="6.4" cy="12.4" r="1.2"/><circle cx="10.6" cy="16.6" r="1.2"/><circle cx="6.4" cy="16.6" r="1.2"/><circle cx="10.6" cy="12.4" r="1.2"/></g>',
   stats: '<path d="M4 19l5-6 4 3 7-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   settings: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  rules: '<path d="M4 5.5c3-1.4 5.6-1 8 .8 2.4-1.8 5-2.2 8-.8v13c-3-1.4-5.6-1-8 .8-2.4-1.8-5-2.2-8-.8zM12 6.3v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   resume: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
 };
 // series / review args name their benchmark level: "expert-v3.2:1" (a bare number = the level picked)
@@ -399,12 +419,12 @@ function goBackTo(id, arg = null) {
 }
 // header back with nothing left to take back here: where you were before, or the menu
 function navBack() {
-  if (app.tab === 'menu') return;
-  if (history.state && history.state.d > 0) history.back(); else goTab('menu', 'replace');
+  if (app.tab === 'home') return;
+  if (history.state && history.state.d > 0) history.back(); else goTab(app.tab === 'menu' ? 'home' : 'menu', 'replace');
 }
 addEventListener('popstate', e => {
   if (!$('#sheet').hidden) { closeSheet(true); return; }
-  const s = (e.state && e.state.tab ? e.state : null) || parseHash(location.hash.slice(1)) || { tab: 'menu', arg: null };
+  const s = (e.state && e.state.tab ? e.state : null) || parseHash(location.hash.slice(1)) || { tab: 'home', arg: null };
   if (e.state && e.state.d != null) trail[e.state.d] = { tab: s.tab, arg: s.arg ?? null };
   app.tab = s.tab; app.arg = s.arg ?? null; render();
   const f = app.afterPop; app.afterPop = null; if (f) f();
@@ -458,6 +478,7 @@ const videosHTML = () => `<div class="cap" style="margin-top:12px">Videos</div><
 const rulesExtra = () => `<p class="why small muted">5-6 players: bigger board and an extra build step after each turn. House rules (friendly robber, balanced board, points to win) are in Settings.</p>${videosHTML()}`;
 document.addEventListener('click', e => {
   const q = e.target.closest('[data-why]'); if (!q) return;
+  if (q.dataset.why.startsWith('ed:')) { rulesSheet(q.dataset.why.slice(3)); return; }
   if (q.dataset.why.startsWith('x:')) { xRulesSheet(q.dataset.why.slice(2)); return; }
   const [t, b] = WHY[q.dataset.why] || ['', ''];
   openSheet(`<div class="sheet-h"><span class="h">${t}</span><button class="btn sm ghost" data-close>Close</button></div><p class="why">${b}</p>${q.dataset.why === 'strong' ? strengthTable() : ''}${q.dataset.why === 'game' ? xRulesHTML(xPicked()) + rulesExtra() : ''}`);
@@ -757,7 +778,7 @@ function onBoardTap(e) {
   if (app.tab !== 'play') return; // the review board only looks
   const c = current(); if (!c) return;
   const g = c.g, at = g.x ? xNearest(e) : e.target;
-  const xt = g.x && at.closest('[data-x]'); if (xt) { const t = app.xTaps[+xt.dataset.x]; if (t) xRun(t.k, c, t.do); return; }
+  const xt = g.x && at.closest('#live [data-x]'); /* not <body data-x>, the look */ if (xt) { const t = app.xTaps[+xt.dataset.x]; if (t) xRun(t.k, c, t.do); return; }
   const v = at.closest('[data-v]'), ed = at.closest('[data-e]'), hx = at.closest('.hl-hex');
   if (v) {
     const id = +v.dataset.v;
@@ -822,7 +843,7 @@ addEventListener('message', e => {
   trackerBack = !!e.data.on; updateBack();
 });
 // With the main menu, the arrow first takes back a step where you are (as before), then goes back a section.
-function canBack() { return sheetOpen() || app.tab !== 'menu'; }
+function canBack() { return sheetOpen() || app.tab !== 'home'; }
 function updateBack() { const b = $('#backBtn'); if (b) b.disabled = !canBack(); }
 function goBack() {
   if (app.tab === 'tracker') { if (!trackerBack) { navBack(); return; } const f = $('#trackerFrame'); if (f && f.contentWindow) f.contentWindow.postMessage({ catanTracker: 'back' }, '*'); return; }
@@ -1685,14 +1706,14 @@ const benchK = deal => deal - (Math.ceil(deal / BN.N) - 1) * BN.N; // game numbe
 // every game that can be picked up again: the one on the table, benchmarks set aside, the game vs computer, kept games.
 // The first is the menu's Continue. key names a game.
 function resumables() {
-  if (app.net && app.net.status !== 'none') return [{ go: 'cur', key: 'net', sub: `Online · room ${app.net.code || ''}` }];
+  if (app.net && app.net.status !== 'none') return [{ go: 'cur', key: 'net', x: null, sub: `Online · room ${app.net.code || ''}` }];
   const out = [], turn = st => ` · turn ${st.turns + 1}`;
-  const game = (go, st) => ({ go, id: gameId(st), key: 'g:' + gameId(st), sub: (st.x ? xNames(st.x.on) : 'vs computer') + turn(st) });
+  const game = (go, st) => ({ go, id: gameId(st), key: 'g:' + gameId(st), x: st.x ? st.x.on.join('+') : '', sub: (st.x ? xNames(st.x.on) : 'vs computer') + turn(st) });
   const cur = app.st && app.st.phase !== 'over';
-  if (cur) out.push(app.bench ? { go: 'cur', key: 'b:' + app.bench.level, sub: `Benchmark ${benchK(app.bench.deal)}/${BN.N}${turn(app.st)}` } : game('cur', app.st));
+  if (cur) out.push(app.bench ? { go: 'cur', key: 'b:' + app.bench.level, x: '', sub: `Benchmark ${benchK(app.bench.deal)}/${BN.N}${turn(app.st)}` } : game('cur', app.st));
   if (BN) benchResumable().forEach(b => {
     const sv = store.get(BN.gameKey(b.lv), null); if (cur && app.bench && app.bench.level === b.lv) return;
-    out.push({ go: 'bench', lv: b.lv, key: 'b:' + b.lv, sub: `Benchmark ${b.lv === 'hard' ? '' : BN.label(b.lv) + ' '}${benchK(sv.deal)}/${BN.N}${turn(sv.st)}` });
+    out.push({ go: 'bench', lv: b.lv, key: 'b:' + b.lv, x: '', sub: `Benchmark ${b.lv === 'hard' ? '' : BN.label(b.lv) + ' '}${benchK(sv.deal)}/${BN.N}${turn(sv.st)}` });
   });
   const sv = savedLocal();
   if (sv && (app.bench || !cur)) out.push(game(!app.bench && xSaved(sv) ? 'x' : 'local', sv));
@@ -1701,6 +1722,7 @@ function resumables() {
   return out;
 }
 const resumeInfo = () => resumables()[0] || null;
+const ofGame = key => resumables().filter(r => r.x == null || r.x === key); // those of one game (a room shows in every one)
 // Redesign (Tim 2026-12-20: "I really don't like the catan main menu right now"; go 2026-12-21): the board you are
 // about to play (or left) lies on the table, one big gold Play / Continue under it, then Online, In-person, Stats.
 // Settings = the gear in the header; Benchmark is opened from Stats.
@@ -1723,24 +1745,36 @@ function boardPic(g) { // a still copy of the board; its own ids, because the hi
 function setupLine() {
   const seats = Array.from({ length: seatsN() - 1 }, (_, i) => seatOf(i + 1)), n = k => seats.filter(s => s === k).length, fr = n('human');
   const cpu = ['expert', 'hard', 'medium', 'easy'].filter(n).map(k => `${n(k)} ${cap(k)}`).join(', ');
-  const on = xPicked(), line = n('online') ? 'Online room' : fr ? [plural(fr, 'friend'), cpu].filter(Boolean).join(', ') : 'vs ' + cpu;
-  return on.length ? xNames(on) + ' · ' + line : line;
+  const line = n('online') ? 'Online room' : fr ? [plural(fr, 'friend'), cpu].filter(Boolean).join(', ') : 'vs ' + cpu;
+  return line;
 }
-const goAttr = r => `data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r.lv}"` : ''}${r.id ? ` data-id="${esc(r.id)}"` : ''}`;
-const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinished games</span><button class="btn sm ghost" data-close>Close</button></div>${resumables().slice(1).map((r, i) => `<button class="btn block"${i ? ' style="margin-top:8px"' : ''} ${goAttr(r)}>${esc(r.sub)}</button>`).join('')}`, sh => {
+const goAttr = r => `data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r.lv}"` : ''}${r.id ? ` data-id="${esc(r.id)}"` : ''}${r.x == null ? '' : ` data-x="${r.x}"`}`;
+const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinished games</span><button class="btn sm ghost" data-close>Close</button></div>${ofGame(xPicked().join('+')).slice(1).map((r, i) => `<button class="btn block"${i ? ' style="margin-top:8px"' : ''} ${goAttr(r)}>${esc(r.sub)}</button>`).join('')}`, sh => {
   sh.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => closeSheet(false, () => onMenu(b))));
 });
+// the first screen: a card per game (its picture, its rules behind the ?), and the game you left
+function homeHTML() {
+  const r = resumeInfo(), G = xGames(), turn = q => cap(q.sub.split(' · ').pop());
+  const card = g => {
+    const key = g.join('+'), q = resumables().find(z => z.x === key), wide = !g.length || g.length > 1;
+    const sub = !g.length ? 'Towns, trades and the robber' : g.length > 1 ? 'Both at once' : XL[key].sub;
+    return `<div class="ed${wide ? ' wide' : ''}${g.length ? '' : ' first'}${g.length > 1 ? ' pair' : ''}"><button class="ed-go" data-xgame="${key}">${window.CatanScene(key)}<span class="ed-tx"><b>${esc(xGameName(g))}</b><small>${esc(sub)}</small></span>${q ? `<span class="ed-on">${esc(turn(q))}</span>` : ''}</button><button class="q" data-why="ed:${key}" aria-label="Rules: ${esc(xGameName(g))}"><span>?</span></button></div>`;
+  };
+  return `<div class="home"><div class="ed-grid">${G.map(card).join('')}</div>${r ? `<button class="mn-go ed-cont" ${goAttr(r)}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">Continue</span><span class="mn-gs">${esc(r.sub)}</span></span></button>` : ''}</div>`;
+}
+const IN_PERSON = ['', 'ck']; // the games the In-person page knows
 function menuHTML() {
-  const all = resumables(), r = all[0] || null, more = all.slice(1), net = r && app.net && app.net.status !== 'none';
+  const on = xPicked(), key = on.join('+'), all = ofGame(key), r = all[0] || null, more = all.slice(1), net = r && app.net && app.net.status !== 'none';
   const tile = (id, label) => `<button class="mn-tile" data-menu="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg><span class="mn-l">${label}</span></button>`;
   const go = r ? goAttr(r) : 'data-menu="start"';
   // beside it: change the setup, or a new game (the unfinished ones stay saved); under it: the other unfinished games
   const side = net ? '' : !r ? '<button class="mn-side" data-menu="setup">Change</button>' : '<button class="mn-side" data-menu="new">New game</button>';
   const others = !more.length ? '' : more.length === 1 ? `<button class="mn-side mn-more" ${goAttr(more[0])}>Continue ${esc(more[0].sub)}</button>` : `<button class="mn-side mn-more" data-menu="games">${more.length} more unfinished games</button>`;
   return `<div class="menu">
+    <div class="mn-t">${window.CatanScene(key)}<span class="ed-tx"><b>${esc(xGameName(on))}</b></span></div>
     <button class="mn-pic" ${go} tabindex="-1" aria-hidden="true">${boardPic(menuGame(r))}</button>
     <div class="mn-main"><button class="mn-go" ${go}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">${r ? 'Continue' : 'Play'}</span><span class="mn-gs">${esc(r ? r.sub : setupLine())}</span></span></button>${side}${others}</div>
-    <div class="mn-row">${ONLINE ? tile('online', 'Online') : ''}${tile('tracker', 'In-person')}${tile('stats', 'Stats')}</div>
+    <div class="mn-row">${ONLINE ? tile('online', 'Online') : ''}${IN_PERSON.includes(key) ? tile('tracker', 'In-person') : ''}${tile('rules', 'Rules')}${tile('stats', 'Stats')}</div>
   </div>`;
 }
 // off the table: a finished game (its end screen), so Play / Change start fresh
@@ -1748,15 +1782,17 @@ function clearOver() { if (app.st && app.st.phase === 'over' && !app.bench) { if
 function onMenu(b) {
   const id = b.dataset.menu;
   if (id === 'resume') {
-    const go = b.dataset.go;
+    const go = b.dataset.go; if (b.dataset.x != null) pickGame(b.dataset.x); // Back then leads to that game's menu
     if (go === 'bench') { if (!resumeBench(b.dataset.lv || benchPick())) return; }
     else if (go === 'local') { if (app.bench) setBenchAside(); else loadLocal(); }
     else if (go === 'kept') { if (!resumeKept(b.dataset.id)) return; }
     else if (go === 'x') loadLocal(); // its files are still loading, or didn't: once more
     goTab('play'); scheduleBots(); return;
   }
+  if (id === 'rules') { rulesSheet(xPicked().join('+')); return; }
   if (id === 'start' || id === 'setup') {
     setBenchAside(); clearOver();
+    if (resumables().length) { newSetup(); if (id === 'start' && !S.seats.slice(1, seatsN()).includes('online')) startGame(); return; } // another game's stays saved
     const ask = id === 'setup' || S.seats.slice(1, seatsN()).includes('online'); // a room is made from the setup box
     goTab('play'); if (!ask && !app.st) startGame(); else scheduleBots(); return;
   }
@@ -1814,10 +1850,11 @@ function statsPageHTML() {
 }
 function renderPage() {
   const pg = $('#pageView');
-  pg.innerHTML = app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
+  pg.innerHTML = app.tab === 'home' ? homeHTML() : app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
   pg.scrollTop = 0;
   const on = (sel, f) => pg.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
   on('[data-menu]', onMenu);
+  on('[data-xgame]', b => { pickGame(b.dataset.xgame); goTab('menu'); });
   on('#benchBtn', b => { const lv = benchPick(); setBenchAside(); if (b.dataset.bench !== 'resume' || !resumeBench(lv)) startBench(lv); goTab('play'); scheduleBots(); });
   on('[data-blv]', b => { store.set('catan.bench.pick', b.dataset.blv); renderPage(); });
   const sArg = v => (v.includes(':') ? v : +v);
@@ -2242,16 +2279,16 @@ let wasWide = null;
 addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); } catch (e) {} });
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
-  document.body.dataset.tab = app.tab;
+  document.body.dataset.tab = app.tab; document.body.dataset.x = themeKey();
   liveHide(); // shown again below, at a game's table only
-  const page =['menu', 'bench', 'series', 'stats'].includes(app.tab);
+  const page = ['home', 'menu', 'bench', 'series', 'stats'].includes(app.tab);
   $('#playView').hidden = !['play', 'online', 'review'].includes(app.tab);
   $('#trackerView').hidden = app.tab !== 'tracker';
   $('#settingsView').hidden = app.tab !== 'settings';
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL('tracker.html?v=18', location.href).href); } return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=19&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
@@ -2442,12 +2479,12 @@ const benchActive = BN ? store.get('catan.bench.active', null) : null;
 if (BN && typeof benchActive === 'string' && BN.valid(benchActive) && resumeBench(benchActive)) { /* resumed */ }
 else if (xSaved(saved)) xResume(saved); // an expansion game: its files first
 else if (saved && saved.phase && saved.phase !== 'over' && saved.v === 1) { app.st = saved; app.logN = saved.logN || 0; app.viewer = (humans(saved)[0] ?? 0); logBegin(null); }
-// the menu first (a game going on is one tap away: Resume); a link to a section opens that section
-const startAt = parseHash(location.hash.slice(1)) || { tab: 'menu', arg: null };
+// the first screen first (a game going on is one tap away: Resume); a link to a section opens that section
+const startAt = parseHash(location.hash.slice(1)) || { tab: 'home', arg: null };
 app.tab = startAt.tab; app.arg = startAt.arg;
 history.replaceState({ tab: app.tab, arg: app.arg, d: 0 }, '', hashOf(app.tab, app.arg)); trail[0] = { tab: app.tab, arg: app.arg };
 $('#gearBtn').addEventListener('click', () => goTab('settings'));
-$('.brand').addEventListener('click', () => { if (app.tab !== 'menu') goTab('menu'); }); // the name in the header = home
+$('.brand').addEventListener('click', () => { if (app.tab !== 'home') goTab('home'); }); // the name in the header = home
 setVB(Object.assign({}, FIT));
 render();
 if (app.st) { app.logN = app.st.logN || 0; scheduleBots(); }
