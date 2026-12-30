@@ -167,6 +167,21 @@ live without a new net. Code: branch `v5-tables` (af592c3, from main 5951369), n
   Without trades it is told it has no offers. *Measured:* at the standard table 683 moves in 3 games are identical to main's code, notes too.
 - **Move times on the page** (WebKit 393 px, a whole game vs 3 v5.0 each, laptop busy): 13 points p95 69 ms, Open 63 ms, No trades 73 ms; every move v5.0's, no errors.
 
+### Results so far (12-30)
+| table, one vs 3 Hard, same 2,000 boards | v5.0 | v4.2 | v5.0 - v4.2 | turn limit | bar 3 |
+|---|---|---|---|---|---|
+| 13 points (52790396184, 52798062741) | 56.65% (54.5-58.8) | 63.4% (61.3-65.5) | **-6.75 (-9.6 to -3.9)** | 7 and 11 games | **missed** |
+| Open table (52799875520, 52800112793) | 67.35% (65.3-69.4) | 66.7% (64.6-68.7) | +0.65 (-2.1 to 3.4) | 0 | met |
+
+- **13 points keeps v4.2.** The lead took `w13-v5-v42` and `w13-v42-v5` out of the queue: they can't change that. `v5-tables` no longer lets v5.0 sit at 13 points (list `MORE`
+  in `js/own/own-expert.js`); Open and No trades are one entry each there and can ship together or alone. No bar moved.
+- **Why worse than v4.2 against Hard at 13, though it beats v4.2 head to head?** From the finished reports only:
+  - *Measured:* v5.0 ends with **more** points on average than v4.2 (11.86 to 11.52) and still wins less. So its lost games end higher: about 10.2 points against 8.8 (worked out,
+    a win counted as 13.1). At the Open table both end their lost games at about 7. It trades less at 13: 8.2 deals a game against 10.4, 6.5 offers against 44.4.
+  - **Guess 1, the likelier: it doesn't finish.** It learned games to 10 only, so 10 to 13 is new to it, and it stops short there. Fits the points; not proven.
+  - **Guess 2: too few offers.** Hard takes many small trades and v5.0 stops at two offers a turn. But at the Open table it also offers half as often (15.6 to 30.0) and is level, so this alone doesn't explain it.
+  - Not explained: why it doesn't cost it against v4.2 (39.4% in the lab). Nothing in the reports tells. A replay of lost games from 10 points on would.
+
 ## PROPOSED BIG RUN: ON HOLD (12-30)
 The auditor calls it the weakest use of the computers, since the untrained net already holds up at these tables. Don't start it without the lead's word.
 Correction: with the aids' numbers the teacher makes 0.30-0.35M choices a job-hour, not 0.49M, so the games cost about 36 job-hours and **all of it 81 (one side) to 90 (both)**.
