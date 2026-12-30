@@ -1,0 +1,123 @@
+# Our computers against Apex of Longroad (docs/apex-match-plan.md). Push a branch apex-run/<name> whose .github/apex-run.json lists
+# the parts (tools/apex/run-part.js). Longroad's program and Good Settler's weights are pinned, fetched and used here only.
+# No secrets; the read-only token only fetches this repo's own nets. At most 7 jobs at a time.
+name: apex
+run-name: ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ['apex-run/**']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LR_URL: https://github.com/Spix737/longroad/releases/download/v0.1.0
+  LR_SHA256: 888511e09cef6d646126005c2b02fc2abaab4d0791f61b4bbb13d86f4c388859
+  LR_WHEEL: longroad-0.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+  LR_WHEEL_SHA256: b7adce6e6b77cbf523c73930b2bf8c4a463f4ba591208ba2c6cd5ec60a49d7fc
+  GS_WEIGHTS: 377c04e0f166986bc3b829cd9e43ed7e2e983b99
+  GS_SHA256: 3750c35be178cdac7cd15d375d4a4477984f6f597a85174d85b68bffc8e85c07
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: plan
+        run: node tools/apex/run-part.js --plan
+      - name: Our tests
+        run: if [ -f tests/apex.test.js ]; then node --test tests/apex.test.js; fi
+
+  play:
+    needs: plan
+    name: ${{ matrix.part.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Longroad, pinned
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/lr" && cd "$RUNNER_TEMP/lr"
+          curl -sSfL --retry 5 -o lr.tar.gz "$LR_URL/longroad-linux-x64.tar.gz"
+          sha256sum lr.tar.gz
+          echo "$LR_SHA256  lr.tar.gz" | sha256sum -c
+          tar xzf lr.tar.gz && find . -type f | head -20
+          bin=$(find "$PWD" -type f -name longroad | head -1); chmod +x "$bin"
+          echo "LONGROAD=$bin" >> "$GITHUB_ENV"
+      - name: Longroad for Python, pinned
+        if: matrix.part.kind == 'probe' || matrix.part.kind == 'twin'
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/lr" && curl -sSfL --retry 5 -o "$LR_WHEEL" "$LR_URL/$LR_WHEEL"
+          echo "$LR_WHEEL_SHA256  $LR_WHEEL" | sha256sum -c
+          python -m pip install -q numpy==2.2.6 && python -m pip install -q --no-index "$LR_WHEEL"
+      - name: Good Settler's weights, pinned and converted
+        if: matrix.part.a == 'gs' || matrix.part.b == 'gs'
+        run: |
+          set -e
+          python -m pip install -q numpy==2.2.6 safetensors==0.5.3
+          mkdir -p "$RUNNER_TEMP/weights" "$RUNNER_TEMP/flat"
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/weights/model.safetensors" "https://huggingface.co/GoodStartLabs/good-settler/resolve/$GS_WEIGHTS/model.safetensors"
+          (cd "$RUNNER_TEMP/weights" && echo "$GS_SHA256  model.safetensors" | sha256sum -c)
+          python -I tools/gs-web/convert.py "$RUNNER_TEMP/weights/model.safetensors" "$RUNNER_TEMP/flat"
+      - name: Our net
+        if: matrix.part.a == 'own' || matrix.part.b == 'own'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NET_RUN: ${{ matrix.part.net }}
+        run: |
+          set -e
+          mkdir -p nets && gh run download "$NET_RUN" -R "$GITHUB_REPOSITORY" -p "net-$NET_RUN-*" -D nets
+          sha256sum nets/*/net.bin
+      - name: Run
+        env:
+          PART: ${{ toJSON(matrix.part) }}
+          GSWEB_DIR: ${{ runner.temp }}/flat
+        run: node tools/apex/run-part.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: part-${{ matrix.part.id }}
+          path: out/
+          retention-days: 90
+
+  merge:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+      - run: mkdir -p parts && node tools/apex/run-part.js --merge parts
