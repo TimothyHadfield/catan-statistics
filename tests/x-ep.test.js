@@ -110,6 +110,26 @@ test('setup: port towns, towns back again, roads and ships in turn; cards only f
   assert.ok(!E.geo(st).V[v].edges.some(f => f !== e && E.roadOk(st, 0, f) && !E.geo(st).E[f].v.some(x => st.vOwner[x] === 0)), 'no road through a neutral town');
   for (let t = 2; t < 13; t++) if (t !== 7) { const s = rollTo(st, t); assert.strictEqual(E.sum(s.players[2].res) + X(s).gold[2], 0); }
 });
+test('setup: every port town finds a corner, wherever the others go (five in the worst places used to take all 15 from the sixth player)', () => {
+  const near = (g, v, w) => v === w || g.V[v].adj.includes(w);
+  for (const sc of ['s2', 's3', 's4', 's5']) for (const n of [2, 3, 4, 5, 6]) for (let k = 0; k < 6; k++) {
+    const rng = K.mulberry(k * 131 + n), first = k % n; let st = K.start({ rules: { x: { ep: { scenario: sc } }, first }, n, seed: 5 + k });
+    const g = E.geo(st), steps = E.phaseData(st).steps, all = X(st).spots; let refused = 0;
+    while (st.phase === 'ep.setup') {
+      const d = E.phaseData(st), [p, what] = d.steps[d.i], L = E.legal(st, p); assert.ok(L.length, `${sc}, ${n} players: no place for step ${d.i}, ${what}`);
+      if (what.endsWith('port')) refused += all.filter(v => E.farEnough(st, v)).length - L.length;
+      // the greediest choice: the one that takes the most open places away
+      const open = L.map(m => m.v).filter(v => v !== undefined), cost = m => (m.v === undefined ? 0 : open.filter(v => near(g, m.v, v)).length + rng() * (k < 3 ? 0.5 : 0));
+      // k = 0: the places that shut the sixth player out, one after the other (every third corner of the line)
+      let m = L.map(a => [cost(a), a]).sort((a, b) => b[0] - a[0])[0][1];
+      if (k === 0 && what === 'port') { const line = [all.find(v => all.filter(w => near(g, v, w)).length === 2)]; for (let v; (v = all.find(w => !line.includes(w) && near(g, line[line.length - 1], w))) !== undefined;) line.push(v); m = L.find(a => line.indexOf(a.v) % 3 === 1) || L[0]; }
+      st = E.apply(st, p, m);
+    }
+    assert.strictEqual(steps.length, n === 2 ? 12 : n * 4);
+    if (n < 6) assert.strictEqual(refused, 0, 'with fewer players every open corner stays allowed'); else if (k === 0) assert.ok(refused > 0, 'the worst case came up');
+  }
+});
+
 test('refused: other expansions, too many or too few players', () => {
   const go = (x, n) => K.start({ rules: { x }, n, seed: 1 }); E.X.add('tb', {}); assert.throws(() => go({ ep: {}, tb: {} }, 4), /combined/);
   assert.throws(() => go({ ep: { scenario: 's1' } }, 5), /2-4/); assert.doesNotThrow(() => go({ ep: { scenario: 's5' } }, 6)); assert.strictEqual(go({ ep: { scenario: 's5', vp: 30 } }, 4).rules.vp, 20); assert.strictEqual(go({ ep: { scenario: 'zz' } }, 4).rules.x.ep.scenario, 's1');

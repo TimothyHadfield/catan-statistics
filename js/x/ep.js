@@ -380,11 +380,15 @@
     const back = seats.slice().reverse(), two = seats.length === 2, S = (list, what) => list.map(p => [p, what]);
     return [].concat(S(seats, 'port'), two ? S(seats, 'nport') : [], S(back, 'town'), two ? S(back, 'ntown') : [], ...seats.map(p => [[p, 'road'], [p, 'ship']]));
   }
+  // Can k more port towns still go on the open corners L? With six players, five of them can take up all 15 harbour corners,
+  // so the one corner that would leave the last player without any is not offered. (One port town takes 3 corners at most.)
+  const allFit = (g, L, k) => k < 1 || L.length > 3 * (k - 1) || L.some(v => allFit(g, openAfter(g, L, v), k - 1));
+  const openAfter = (g, L, v) => L.filter(w => w !== v && !g.V[v].adj.includes(w));
   const setup = {
     who: (st, d) => [d.steps[d.i][0]],
     list(st, p, d) {
       const what = d.steps[d.i][1], g = E.geo(st), D = X(st);
-      if (what === 'port' || what === 'nport') return D.spots.filter(v => E.farEnough(st, v)).map(v => ({ v }));
+      if (what === 'port' || what === 'nport') { const L = D.spots.filter(v => E.farEnough(st, v)), k = d.steps.slice(d.i + 1).filter(s => s[1].endsWith('port')).length; return L.filter(v => allFit(g, openAfter(g, L, v), k)).map(v => ({ v })); }
       if (what === 'town' || what === 'ntown') return g.V.map((_, v) => v).filter(v => g.V[v].hexes.some(h => D.home.includes(h)) && E.farEnough(st, v)).map(v => ({ v }));
       if (what === 'road') return g.V[d.town[p]].edges.filter(e => st.eOwner[e] < 0 && E.landEdge(st, e)).map(e => ({ e }));
       return g.V[portsOf(st, p)[0]].edges.filter(e => route(st, e) && shipsAt(st, e) < 2 && !unknown(st, e).length).map(e => ({ e }));
