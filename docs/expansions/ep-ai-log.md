@@ -1,18 +1,19 @@
 # Explorers Hard: net + whole-turn search (branch `ep-ai`)
 
-## WHERE THIS STANDS (2026-12-29, 09:20 UTC): being built, nothing shipped
+## WHERE THIS STANDS (2026-12-30, 07:30 UTC): being built, nothing shipped
 
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-ep-ai`, branch `ep-ai`, made from main f012b7e. Not merged.
 - Built: the new Hard in `js/x/ep-ai.js` (plays only once a net is embedded in its `TRAINED` line; until then the old Hard plays), the frozen old computer `tests/ep-ai-old.js`, the `ep` kit in `tools/x/kits.cjs`, trick bots, `tools/x/jobs.cjs` (counts the repo's unfinished jobs, cap 18), test `tests/x-ep-ai.test.js` (fails on purpose until a net is in).
-- Running: round 0, `ck-run/ep-g0` (pushed as soon as 4 jobs fit).
+- Round 0 done: `ck-run/ep-g0`, run 52503290796, net `g0b.json` in its report (kept until 01-28).
+- Round 1, `ck-run/ep-g1` (starts by itself as soon as 5 jobs fit; if the branch isn't there, start it with the command below): 24,000 games of g0b against itself, three nets: g1a (from g0b, all games), g1b (from g0b, new games only), g1c (wider 192,48, from nothing, all games), each against three old Hards and three g0b. Next: the best one is the parent of round 2, the same way.
 
 ### Next commands
 ```
-node tools/x/ck-run.cjs wait ep-g0                       # the report (also unpacks the nets to %TEMP%/claude/ck-res/ep-g0)
-node tools/x/jobs.cjs room 5                             # waits until 5 more jobs fit
-node tools/x/ck-run.cjs push ep-g1 settings.json nets/g0.json=<path>
+node tools/x/start.cjs ep-g1 settings.json 5 6 nets/g0b.json=<path>   # waits until 5 jobs fit, starts it, waits for the report
+node tools/x/ck-run.cjs get ep-g1                        # state, or the report (also unpacks the nets to %TEMP%/claude/ck-res/ep-g1)
 node tools/x/ck-embed.cjs a.json b.json --x ep           # at the end
 ```
+A run's settings are the file `ck-run.json` on its branch: `git show origin/ck-run/ep-g1:ck-run.json`.
 
 ### Bars (new seeds, 95% intervals, one new Hard against old Hards)
 4 players lower bound above 35% (aim 60%+); no scenario proven worse than an even share; above even at 2, 3, 5 and 6 players; trick bots against three new Hards: no lower bound above 25%; p95 of a move under 1.5 s in headless Chromium slowed 6 times; Easy and Medium the same move for move; nothing hidden read. Training stops when a round's lower bound against its parent is under 25%.
@@ -29,3 +30,4 @@ Share of wins at 4 players. "vs old" = against three old Hards; "vs parent" = ag
 
 | What | Result |
 |---|---|
+| round 0: 48,000 games of the old Hard with random gifts, learning from later positions | **58.6% (56.0-61.1)** vs old, 1,440 games; s1 50, s2 60, s3 72, s4 55, s5 55; refused 0 |
