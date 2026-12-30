@@ -291,6 +291,24 @@ body.lc-on .top { gap: 10px; }
 .phase.finale .h { font-size: 20px; color: #f5d76e; }
 @media (prefers-reduced-motion: reduce) { #board .fx-mark.long, .opp.won, #mine.won { animation: none; } #board .fx-mark.long { opacity: 1; } }
 
+/* ---------- "Card counting" under each player: 5 kinds + the ? cards, always six places ---------- */
+.cc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2px; width: 100%; margin: 1px 0 1px; padding: 2px 0 1px; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: var(--text); font: inherit; font-size: 12.5px; line-height: 15px; text-align: left; font-variant-numeric: tabular-nums; }
+.cc:disabled { cursor: default; }
+.cc-c { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.cc-c.zero { opacity: .35; }
+.cc .ri { width: 13px; height: 13px; flex: none; }
+.cc-q { width: 13px; height: 13px; line-height: 13px; flex: none; border-radius: 3px; background: var(--muted); color: var(--bg); font-size: 10.5px; font-weight: 800; font-style: normal; text-align: center; }
+.cc-l { display: flex; gap: 16px; font-size: 16px; padding: 2px 0 4px; } .cc-l .ri { width: 22px; height: 22px; } .cc-l .cc-c { gap: 4px; }
+.cap.cc-h { margin-top: 12px; }
+.cc-t { border-collapse: collapse; margin-top: 4px; font-size: 15px; } .cc-t td { padding: 3px 14px 3px 0; } .cc-t td:first-child { padding-right: 0; } .cc-t td.num { text-align: right; font-weight: 700; padding-right: 0; } .cc-t .ri { width: 18px; height: 18px; margin-right: 8px; }
+.seats.many .cc { gap: 0; } .seats.many .cc .ri, .seats.many .cc-q { width: 11px; height: 11px; line-height: 11px; } .seats.many .cc .cc-c { gap: 1px; }
+@media (min-width: 900px) {
+  .cc, .seats.many .cc { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; padding-top: 3px; font-size: 13.5px; }
+  .cc .ri, .cc-q, .seats.many .cc .ri, .seats.many .cc-q { width: 14px; height: 14px; line-height: 14px; } .cc .cc-c, .seats.many .cc .cc-c { justify-content: center; gap: 2px; }
+}
+
+@media (max-width: 899px) and (min-height: 501px) { body.at-table.cc-on .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 322px); } }
+
 /* ---------- other players ---------- */
 .seats { display: flex; gap: 6px; padding: 6px 8px 0; flex: none; }
 .opp { flex: 1; min-width: 0; background: rgba(15,17,23,.82); border: 1px solid var(--line); border-top: 3px solid var(--pc); border-radius: 9px; padding: 1px 7px 2px; line-height: 1.3; transition: box-shadow .2s, border-color .2s, background .2s; }
