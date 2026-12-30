@@ -9,7 +9,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 const pw = createRequire(import.meta.url)(path.join(os.homedir(), '.claude/tools/node_modules/playwright'));
 const root = process.env.SITE_ROOT || path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const STUB = `export const FIREBASE_CONFIG = {};
+const STUB = `export const FIREBASE_CONFIG = {}; export const findPlayers = () => {};
 export const createOnline = () => {
   const on = { change: [], error: [] }, said = [], seat = (kind, name) => ({ kind, name, online: true });
   const room = { mode: 'online', code: '42', status: 'lobby', seats: [seat('human', 'Ann'), seat('human', 'Ben'), seat('computer', '')], mySeat: 0, isHost: true, options: { levels: ['medium', 'medium', 'medium'] }, pub: null, mine: null, toAct: [], v: 1 };

@@ -3,7 +3,7 @@
 // ONLINE is on (Tim 2026-10-27: "enable it to all games for now and we can disable it later").
 // One online game costs ~500 Firestore writes with online.js v2 (_online/test/cost.mjs). false hides it.
 const ONLINE = true;
-if (ONLINE) import('./net.js?v=5');
+if (ONLINE) import('./net.js?v=6');
 const E =window.CatanEngine, AI = window.CatanAI, CG = window.CatanGame, W = window.TrackerWeights;
 const RES = E.RES.slice(), COST = E.COST; // RES, RES_NAME, RES_COL, RES_ICON: the kinds of cards in hand (setKinds() adds an expansion's)
 const zero = () => RES.map(() => 0);
@@ -462,6 +462,16 @@ function closeSheet(fromPop, then) {
 $('#sheetBack').addEventListener('click', () => closeSheet());
 let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
+// Online: this device's save of the game failed (online.js snap.problem). It stays said until a save gets
+// through; online.js tries again every 5 s. Being offline or a lost room are not failed saves.
+let unsaved = '';
+function sayUnsaved(s) {
+  const p = (s && s.isHost && s.problem) || '', msg = /^(No internet connection\.|Lost the connection to the room)/.test(p) ? '' : p;
+  const t = $('#toast'), up = !!unsaved && !t.hidden && t.textContent === unsaved;
+  if (msg && !(up && msg === unsaved)) { toast(msg); clearTimeout(toastT); }
+  if (!msg && up) t.hidden = true;
+  unsaved = msg;
+}
 const why = key => `<button class="q" data-why="${key}" aria-label="Why?">?</button>`;
 const WHY = {
   bench: ['Benchmark', 'Same 10 boards and dice for everyone, so only skill differs. You can change speed, sound, zoom, odds dots, table and dice chart; nothing else.'],
@@ -2037,7 +2047,7 @@ async function joinRoom() {
   if (!r.ok) { toast(r.message); app.net = null; render(); }
 }
 // the room is gone: the game on this device that waited meanwhile is back
-function afterRoom() { app.net = null; app.logN = 0; view.sig = ''; if (!app.st && !app.bench) loadLocal(); else if (app.st) app.logN = app.st.logN || 0; render(); if (app.tab === 'play') scheduleBots(); }
+function afterRoom() { app.net = null; app.logN = 0; sayUnsaved(null); view.sig = ''; if (!app.st && !app.bench) loadLocal(); else if (app.st) app.logN = app.st.logN || 0; render(); if (app.tab === 'play') scheduleBots(); }
 // online.js says nothing when our own leave() is done, and may still send the room while it says goodbye: this screen is out already
 async function leaveRoom() {
   const R = window.CatanNet, code = app.net && app.net.code;
@@ -2054,6 +2064,7 @@ function onNet(s) {
     return;
   }
   if (app.leaving && s.code === app.leaving) return;
+  sayUnsaved(s);
   const nx = xKeysOfNet(s);
   if (nx.length) { store.set('catan.netx', nx); if (!xLoaded(nx)) { app.netWait = s; needX(nx).then(ok => { if (app.netWait !== s) return; app.netWait = null; if (ok) onNet(s); else xSorry(nx); }); return; } }
   app.netWait = null;

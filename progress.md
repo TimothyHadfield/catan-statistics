@@ -1,6 +1,7 @@
 # Catan: progress
 
 ## START HERE
+- 2026-12-30: **Find players** beside Join in the Online section (the kit's `findPlayers()`, in `js/net.js`; "Make a room and wait" makes seat 2 an Online friend if no seat is, then presses Make room). A **failed online save is said again** in the toast until a save gets through (`sayUnsaved()` in `js/app.js` reads `snap.problem`; this went missing 11-29 with the online.js re-copy; being offline, a lost room and a friend's own trouble are left out). Check: `node tests/unsaved.ui.mjs [shotDir]`.
 - 2026-12-30: **profile kit 2.4.3** copied in unchanged (the phone's Back closes My stats; on the kit's leave box it means Keep playing) and **blue/orange buttons stay readable when pointed at or just tapped** (contrast was 1.2; a new filled button class needs its own hover rule). Checks: `node tests/ui.back.mjs [shotDir]`, `node tests/ui.hover.mjs` (both serve themselves, `SITE_ROOT=` tests another copy). style.css is also loaded by tracker.html and speed.html: bump `?v=` there too.
 Last updated 2026-12-04. Read: (1) this file, (2) `CLAUDE.md` (file map, tests, traps), (3) the last entry of `chat.md`.
 - Full pre-2026-12-04 notes (every old decision with details, old status rows, version history): `docs/archive/progress-2026-12-04.md`. Look there before touching In-person play, weights/Mine/Advisor maths, the finale, or the fit pass.
