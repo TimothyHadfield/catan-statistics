@@ -6,6 +6,7 @@
 //   player('gs/free')      at an "open" table: no limit on offers of its own; the others hold themselves to 2 a turn
 //   Three players: Good Settler sees a fourth seat that stays empty and says no to every offer (as in tools/match/bridge.js).
 //   player('own-raw:FILE') our network with an old file taken as it is (js/own/own-net.js grow)
+//   player('own-sure:FILE') our network that never misses a sure win      player('cheat-...') test only: tools/own/cheat.js
 //   player('own:FILE')     our network from a weights file          player('v42'), player('hard'), player('js/x.js:level:knobs')
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -61,7 +62,10 @@ const made = {};
 function player(name) {
   if (made[name]) return made[name];
   let p;
-  if (gsKinds[name]) p = { ...Player.make(teacher(gs(), name === 'gs-wiped', gsKinds[name])), level: 'expert' };
+  if (name.startsWith('cheat-own:')) p = require('./cheat.js').own(own(name.slice(10)));
+  else if (name.startsWith('cheat-v42:')) p = require('./cheat.js').v42(name.slice(10));
+  else if (name.startsWith('own-sure:')) p = { ...Player.make(Player.brain(own(name.slice(9))), { wins: true }), level: 'expert' };
+  else if (gsKinds[name]) p = { ...Player.make(teacher(gs(), name === 'gs-wiped', gsKinds[name])), level: 'expert' };
   else if (name.startsWith('own-raw:')) p = { ...Player.make(Player.brain(own(name.slice(8), true))), level: 'expert' };
   else if (name.startsWith('own:')) p = { ...Player.make(Player.brain(own(name.slice(4)))), level: 'expert' };
   else { const s = spec(name === 'v42' ? 'js/expert.js:expert:b180' : name === 'hard' ? 'js/ai.js:hard' : name); p = { choose: s.ai.choose, observe: s.ai.observe, level: s.level }; }

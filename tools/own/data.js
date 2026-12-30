@@ -10,10 +10,10 @@
 // to files of their own (a-n3.x ...), as their rows are shorter.
 // --exam 1: games never to learn from, only to test on.
 // Files: a.x = inputs, one row a question; a.m = 16 bytes a question (META); a.i, a.q = for questions with a choice: the allowed moves
-// (16-bit numbers) and their scores as -16 * ln(share), one byte; a.json = counts. Seat by seat, each seat's questions in order.
+// (16-bit numbers) and their scores as -16 * ln(share), one byte; a.json = counts; a.z = the numbers of js/own/own-aids.js (AIDS) for every question, used only with train.py --aids. Seat by seat, each seat's questions in order.
 'use strict';
 const fs = require('fs'), path = require('path');
-const E = require('../../js/engine.js'), N = require('../../js/own/own-encode.js'), Player = require('../../js/own/own-player.js'), W = require('./wild.js');
+const E = require('../../js/engine.js'), N = require('../../js/own/own-encode.js'), Player = require('../../js/own/own-player.js'), W = require('./wild.js'), A = require('../../js/own/own-aids.js'), AIDS = ['next', 'win', 'dev'];
 const { mulberry } = require('../../tests/arena.js');
 const SAMPLED = 0.15, META = ['game u32', 'pick u16', 'turn u16', 'seat u8', 'won u8', 'phase u8', 'flags u8 (1 choice, 2 sampled move, 4 our net played)', 'value u8 (Good Settler\'s, /255)', 'allowed moves u8', 'points u8', '0'];
 
@@ -35,7 +35,7 @@ const tableOf = (l, b) => (l.length === 1 ? l[0] : l[Math.floor(mulberry((b ^ 0x
 function play(b, T, o) {
   const t0 = tableOf(o.tables || STANDARD, b), P = t0.n, all = Array.from({ length: P }, (_, q) => q), rules = t0.wild ? { wild: W.wild(b, { n: P, gs: true, held: t0.held }) } : { ...(t0.vp === 10 ? {} : { vp: t0.vp }), ...(t0.trade === 'standard' ? {} : { trade: t0.trade }) };
   const rows = all.map(() => []), seed = 3000000000 + b, kinds = N.SCHEMA.phases, r = mulberry(seed ^ 0x2545f491);
-  const mark = (q, t, p, pick, flags, value) => rows[q].push([N.encode(t.vw, t.me, t.sit, t.notes), pick, t.vw.turns, kinds.indexOf(phaseOf(t)), flags | (t.ok.length > 1 ? 1 : 0), value, t.ok, p]);
+  const mark = (q, t, p, pick, flags, value) => rows[q].push([N.encode(t.vw, t.me, t.sit, t.notes), pick, t.vw.turns, kinds.indexOf(phaseOf(t)), flags | (t.ok.length > 1 ? 1 : 0), value, t.ok, p, A.encode(t.vw, t.me, t.sit, t.notes, AIDS)]);
   const gs = q => { const now = { sampled: false }, base = o.gsAt ? o.gsAt(t0.show) : o.gs; return { level: 'expert', observe: base.observe, choose: (st, p, rng, ctx) => { now.sampled = r() < SAMPLED; return base.choose(st, p, rng, ctx); },
     trace: t => { const p = share(t.logits, t.ok), pick = now.sampled ? draw(t.ok, p, r()) : t.pick; if (!o.student) mark(q, t, p, pick, now.sampled ? 2 : 0, t.value); return pick; } }; };
   const ours = q => ({ level: 'expert', observe: o.student.observe, choose: o.student.choose, trace: t => { const a = o.brain.ask(t.vw, t.me, t.sit, t.notes, t.ctx); mark(q, t, share(a.logits, t.ok), t.pick, 4, a.value); } });
@@ -48,18 +48,18 @@ function play(b, T, o) {
 const phaseOf = t => (t.sit.answering ? 'answer' : t.sit.steal ? 'steal' : t.sit.offer ? 'partner' : t.vw.phase === 'setup' ? (t.vw.sub === 'settle' ? 'town' : 'road') + (t.vw.step < t.vw.n ? 1 : 2) : t.vw.phase === 'build' ? 'main' : t.vw.phase);
 
 class Writer {
-  constructor(base, n) { this.players = n || 4; fs.mkdirSync(path.dirname(path.resolve(base)), { recursive: true }); this.base = base; this.f = {}; for (const k of ['x', 'm', 'i', 'q']) this.f[k] = fs.openSync(base + '.' + k, 'w'); this.n = 0; this.choices = 0; this.games = 0; this.bytes = 0; }
+  constructor(base, n) { this.players = n || 4; fs.mkdirSync(path.dirname(path.resolve(base)), { recursive: true }); this.base = base; this.f = {}; for (const k of ['x', 'm', 'i', 'q', 'z']) this.f[k] = fs.openSync(base + '.' + k, 'w'); this.n = 0; this.choices = 0; this.games = 0; this.bytes = 0; }
   game(b, { rows, st }) {
-    const X = [], MM = [], I = [], Q = [];
-    rows.forEach((l, seat) => { const won = st.winner === seat ? 1 : 0, vp = E.vp(st, seat); for (const [x, pick, turn, kind, flags, value, ok, p] of l) {
+    const X = [], MM = [], I = [], Q = [], Z = [];
+    rows.forEach((l, seat) => { const won = st.winner === seat ? 1 : 0, vp = E.vp(st, seat); for (const [x, pick, turn, kind, flags, value, ok, p, z] of l) {
       const m = Buffer.alloc(16); m.writeUInt32LE(b, 0); m.writeUInt16LE(pick, 4); m.writeUInt16LE(turn, 6); m[8] = seat; m[9] = won; m[10] = kind; m[11] = flags; m[12] = Math.round(255 * Math.min(1, Math.max(0, value))); m[13] = ok.length; m[14] = vp;
-      X.push(x); MM.push(m); this.n++;
+      X.push(x); Z.push(z); MM.push(m); this.n++;
       if (flags & 1) { this.choices++; I.push(Buffer.from(Uint16Array.from(ok).buffer)); Q.push(Buffer.from(p.map(y => Math.min(255, Math.round(-16 * Math.log(y)))))); }
     } });
-    for (const [k, l] of [['x', X], ['m', MM], ['i', I], ['q', Q]]) { const d = Buffer.concat(l); this.bytes += d.length; fs.writeSync(this.f[k], d); }
+    for (const [k, l] of [['x', X], ['m', MM], ['i', I], ['q', Q], ['z', Z]]) { const d = Buffer.concat(l); this.bytes += d.length; fs.writeSync(this.f[k], d); }
     this.games++;
   }
-  close(more) { for (const k in this.f) fs.closeSync(this.f[k]); fs.writeFileSync(this.base + '.json', JSON.stringify({ ...more, games: this.games, questions: this.n, choices: this.choices, bytes: this.bytes, info: info(this.players) })); }
+  close(more) { for (const k in this.f) fs.closeSync(this.f[k]); fs.writeFileSync(this.base + '.json', JSON.stringify({ ...more, games: this.games, questions: this.n, choices: this.choices, bytes: this.bytes, aids: { ...A.schema(AIDS), fields: A.FIELDS }, info: info(this.players) })); }
 }
 
 function main() {

@@ -62,9 +62,18 @@
 
   // ------------------------------------------------------------ a seat's notes: what the public log says about the others' cards
   const none = () => [0, 0, 0, 0, 0];
-  const freshNotes = n => ({ seen: 0, est: Array.from({ length: n }, none), want: Array.from({ length: n }, none), turn: -1, mem: Array.from({ length: n }, none), offer: null, draft: { give: none(), want: none(), n: 0 }, made: 0, sig: {}, closed: -1, asked: 0 });
+  const freshNotes = n => ({ seen: 0, est: Array.from({ length: n }, none), want: Array.from({ length: n }, none), turn: -1, mem: Array.from({ length: n }, none), offer: null, draft: { give: none(), want: none(), n: 0 }, made: 0, sig: {}, closed: -1, asked: 0, own: freshOwn(n), live: -1 });
+  // per seat: how many turns it has finished, and in which of its turns it bought each card it still holds (js/own/own-aids.js reads it);
+  // live = whose turn it is. A card bought in the extra building step between turns counts as bought in that seat's last turn
+  const freshOwn = n => Array.from({ length: n }, () => ({ t: 0, bought: [] }));
+  // how many whole turns of its own seat p has had to play each of its k unplayed cards, oldest first
+  function ages(m, p, k) {
+    const o = m.own ? m.own[p] : { t: 0, bought: [] }, l = o.bought.slice(-k || o.bought.length).map(b => Math.max(0, o.t - b - 1)); while (l.length < k) l.unshift(o.t + 1); // notes saved by an older version
+    return l;
+  }
   // follow the log up to now. Which card a steal took is used only when this seat was part of it.
   function follow(st, me, m) {
+    if (!m.own) { m.own = freshOwn(st.n); m.live = -1; }
     if (!m.mem) { m.mem = Array.from({ length: st.n }, none); m.offer = null; } // notes saved before these were kept
     const N = st.n, take = (p, r, c) => { m.est[p][r] = Math.max(0, m.est[p][r] - c); }, pay = (p, cost) => { for (let r = 0; r < 5; r++) if (cost[r]) take(p, r, cost[r]); };
     for (const e of st.log) {
@@ -73,10 +82,12 @@
         case 'settle': if (e.setup) { if (e.gain) for (let r = 0; r < 5; r++) m.est[e.p][r] += e.gain[r]; } else pay(e.p, E.COST.settle); break;
         case 'road': if (!e.setup && !e.free) pay(e.p, E.COST.road); break;
         case 'city': pay(e.p, E.COST.city); break;
-        case 'buy': pay(e.p, E.COST.dev); break;
-        case 'roll': for (let p = 0; p < N; p++) { if (e.gain) for (let r = 0; r < 5; r++) m.est[p][r] += e.gain[p][r]; } for (let r = 0; r < 5; r++) m.want[e.p][r] *= 0.7; break;
+        case 'buy': pay(e.p, E.COST.dev); m.own[e.p].bought.push(m.own[e.p].t - (st.rules.big && m.live !== e.p ? 1 : 0)); break;
+        case 'end': m.own[e.p].t++; m.live = -1; break;
+        case 'roll': m.live = e.p; for (let p = 0; p < N; p++) { if (e.gain) for (let r = 0; r < 5; r++) m.est[p][r] += e.gain[p][r]; } for (let r = 0; r < 5; r++) m.want[e.p][r] *= 0.7; break;
         case 'bank': take(e.p, e.give, e.c); m.est[e.p][e.get]++; break;
-        case 'play': if (e.card === 'P') for (const r of e.got) m.est[e.p][r]++; else if (e.card === 'M') { for (let p = 0; p < N; p++) if (p !== e.p) m.est[p][e.r] = 0; m.est[e.p][e.r] += e.c; } break;
+        case 'play': { const o = m.own[e.p]; for (let i = o.bought.length - 1; i >= 0; i--) if (o.bought[i] < o.t) { o.bought.splice(i, 1); break; } } // the newest it could play: right 87% of the time (tools/own/replay.js, run 52737625148)
+          if (e.card === 'P') for (const r of e.got) m.est[e.p][r]++; else if (e.card === 'M') { for (let p = 0; p < N; p++) if (p !== e.p) m.est[p][e.r] = 0; m.est[e.p][e.r] += e.c; } break;
         case 'offer': m.offer = { n: e.n, p: e.p, told: false }; for (let r = 0; r < 5; r++) m.want[e.p][r] = Math.max(-4, Math.min(4, m.want[e.p][r] * 0.5 + e.get[r] - e.give[r])); break;
         case 'nodeal': if (m.offer && m.offer.p === me && !m.offer.told) for (let p = 0; p < N; p++) if (p !== me) m.mem[p][2]++; if (m.offer) m.offer.told = true; break;
         case 'deal': if (e.p === me) m.mem[e.with][4]++; for (let r = 0; r < 5; r++) { const d = e.get[r] - e.give[r]; m.est[e.p][r] = Math.max(0, m.est[e.p][r] + d); m.est[e.with][r] = Math.max(0, m.est[e.with][r] - d); } break;
@@ -226,6 +237,6 @@
     return out.sort((a, b) => a - b);
   }
 
-  const api = { SCHEMA, TRADE, ruleOf, goalOf, limitOf, idsOf, size, encode, moves, follow, hands, freshNotes, openOk, sigOf, none };
+  const api = { SCHEMA, TRADE, ruleOf, goalOf, limitOf, bankOf, mixOf, idsOf, size, encode, moves, follow, hands, ages, freshNotes, openOk, sigOf, none };
   if (node) module.exports = api; else root.CatanOwnEncode = api;
 })(typeof window !== 'undefined' ? window : globalThis);

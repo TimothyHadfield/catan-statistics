@@ -2,6 +2,7 @@
 // tools/own/model.py, where it learns; tools/own/agree.js checks that both give the same numbers.
 //   const net = CatanOwnNet.load(arrayBuffer, { simd: true });     the flat file written by tools/own/model.py
 //   net.run(x, geometry, players) -> { logits, value }     x = CatanOwnEncode.encode(...); value = own chance of winning, 0..1
+//   net.aids = null, or the extra numbers it wants behind x (js/own/own-aids.js schema); brain() in own-player.js adds them
 // Tokens: every corner, every tile, every seat, one for the table. No token has a place number: what stands on, next to and
 // between them is all there is, plus a learned bonus for pairs that touch or are a few roads apart.
 (function (root) {
@@ -106,7 +107,7 @@
   // and points to win it never met are read as 4 and 10, the only ones it knows; raw: true leaves them as the file has them.
   // At 4 players to 10 points both give exactly what the old net gave.
   function grow(file, S, raw) {
-    const from = file.schema, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), out = {}; if (same(from, S)) return out;
+    const { aids, ...from } = file.schema, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), out = {}; if (same(from, S)) return out;
     for (const k of ['tile', 'misc', 'phases']) if (!same(from[k], S[k])) throw new Error('This network was trained on another input');
     for (const [part, name] of [['table', 't_table'], ['seat', 't_seat']]) {
       if (!same(from[part], S[part].slice(0, from[part].length))) throw new Error('This network was trained on another input');
@@ -143,6 +144,7 @@
     const apply = (l, at, rows, out, sa, so) => mul(at, rows, l.nIn, l.w, l.panels, l.b, out, sa || l.nIn, so || pad8(l.nOut));
     const vecs = name => grown[name] || file.get(name).d, norm = name => ({ g: vecs(name + '.weight'), b: vecs(name + '.bias') });
     const offsets = l => { let at = 0; return l.map(f => { const o = at; at += f[1]; return o; }); };
+    const aids = file.schema.aids || null, nA = aids ? aids.seat.length : 0, offA = nA ? offsets(aids.seat) : [], aidSeat = nA ? vecs('t_aid_seat') : null, aidCorner = aids && aids.corner ? vecs('t_aid_corner') : null;
     const offT = offsets(S.table), offS = offsets(S.seat), nT = S.table.length, nS = S.seat.length;
     const E = { table: vecs('t_table'), table0: vecs('b_table'), seat: vecs('t_seat'), seat0: vecs('b_seat'), tile: vecs('t_tile'), rob: vecs('t_rob'), tile0: vecs('b_tile'), cornerTile: vecs('t_corner_tile'),
       corner: vecs('t_corner'), corner0: vecs('b_corner'), tileCorner: vecs('t_tile_corner'), robCorner: vecs('t_rob_corner'), roadCorner: vecs('t_road_corner'), road: vecs('t_road'), road0: vecs('b_road') };
@@ -188,17 +190,17 @@
     const dot = (p, r) => { let v = 0; for (let c = 0; c < D; c++) v += F[p + c] * F[r + c]; return v * rootQ; };
 
     function run(x, geometry, n) {
-      const T = topology(geometry), { nV, nH, nE } = T, NT = nV + nH + n + 1, atS = nT, atR = nT + n * nS, atH = atR + 1, atV = atH + nH, atE = atV + nV, rob = x[atR];
-      if (x.length !== atE + nE || NT > MAXT || nE > 140) throw new Error('input does not fit this board');
+      const T = topology(geometry), { nV, nH, nE } = T, NT = nV + nH + n + 1, atS = nT, atR = nT + n * nS, atH = atR + 1, atV = atH + nH, atE = atV + nV, atA = atE + nE, atC = atA + n * nA, rob = x[atR];
+      if (x.length !== atC + (aidCorner ? nV : 0) || NT > MAXT || nE > 140) throw new Error('input does not fit this board');
       // table, seats
       setRow(g, E.table0, GW); for (let i = 0; i < nT; i++) plus(g, E.table, offT[i] + x[i], GW); relu(g, GW); apply(L.table, g, 1, t + (NT - 1) * D);
-      for (let p = 0; p < n; p++) { const r = X + p * EW; setRow(r, E.seat0, EW); for (let i = 0; i < nS; i++) plus(r, E.seat, offS[i] + x[atS + p * nS + i], EW); }
+      for (let p = 0; p < n; p++) { const r = X + p * EW; setRow(r, E.seat0, EW); for (let i = 0; i < nS; i++) plus(r, E.seat, offS[i] + x[atS + p * nS + i], EW); for (let i = 0; i < nA; i++) plus(r, aidSeat, offA[i] + x[atA + p * nA + i], EW); }
       relu(X, n * EW); apply(L.seat, X, n, t + (nV + nH) * D);
       // tiles with what stands at their corners
       for (let h = 0; h < nH; h++) { const r = X + h * EW; setRow(r, E.tile0, EW); plus(r, E.tile, x[atH + h], EW); if (h === rob) plus(r, E.rob, 0, EW); for (const v of T.hexVerts[h]) plus(r, E.cornerTile, x[atV + v], EW); }
       relu(X, nH * EW); apply(L.tile, X, nH, t + nV * D);
       // corners with their tiles and roads
-      for (let v = 0; v < nV; v++) { const r = X + v * EW; setRow(r, E.corner0, EW); plus(r, E.corner, x[atV + v], EW); }
+      for (let v = 0; v < nV; v++) { const r = X + v * EW; setRow(r, E.corner0, EW); plus(r, E.corner, x[atV + v], EW); if (aidCorner) plus(r, aidCorner, x[atC + v], EW); }
       for (let h = 0; h < nH; h++) for (const v of T.hexVerts[h]) { plus(X + v * EW, E.tileCorner, x[atH + h], EW); if (h === rob) plus(X + v * EW, E.robCorner, 0, EW); }
       for (let e = 0; e < nE; e++) for (const v of T.ends[e]) plus(X + v * EW, E.roadCorner, x[atE + e], EW);
       relu(X, nV * EW); apply(L.corner, X, nV, t);
@@ -223,7 +225,7 @@
       for (let i = 0; i < L.misc.nOut; i++) logits[at + 2 * n + i] = F[misc + i];
       return { logits, value: 1 / (1 + Math.exp(-F[val])) };
     }
-    return { run, cfg: file.cfg, simd: !!memory, bytes: total * 4 };
+    return { run, aids, cfg: file.cfg, simd: !!memory, bytes: total * 4 };
   }
   const api = { load, read, grow, topology, pairs, KINDS };
   if (node) module.exports = api; else root.CatanOwnNet = api;
