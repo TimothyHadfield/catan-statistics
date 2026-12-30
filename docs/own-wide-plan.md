@@ -117,3 +117,7 @@ Tests: `node --test tests/own.test.js tests/own-wide.test.js`.
 - Runs: `wide-teacher1` **52716285262** (3 players, 8 and 13 points; seeds 3001-3003). Its artifact `data-keep-standard` = all 30M standard teacher
   choices, kept until 2027-01-29 (the originals, 52465675176 and 52478940671, go on 2027-01-01). `wide-teacher2` **52718472510** (no trades, open; seeds 3004, 3005).
   `wide-teacher3`: our net at 8 and 13 points (seeds 3002, 3003), our net against GS with 3 players, wild tables (seed 3006), and `terms` (seed 3015).
+  `wide-teacher3` **52728409960** is the first half of that; the rest (p3-raw-gs, to13-own-v42, wild3-gs-v42, terms) goes into `wide-teacher4`.
+- First results (2,000 games each, 1 against v4.2 unless said): 3 players GS 41.8%, our net unmodified **44.3%** (42.1-46.5), grown 42.2% (even
+  33.3). No trades GS 30.8%, ours **30.5%** (28.5-32.5), v4.2 vs 3 GS 20.4%. Open, GS without a limit 34.0%. **8 points: GS 21.0% shown the real
+  points, 25.4% (23.5-27.4) shifted: not a teacher there.**
