@@ -86,7 +86,8 @@ static inline void plus(float *to, const float *tab, int row, int w) { const flo
 static inline void put(float *to, const float *from, int w) { for (int i = 0; i < w; i += 4) st(to + i, ld(from + i)); }
 static inline void relu(float *p, int k) { const V o = one(0); for (int i = 0; i < k; i += 4) st(p + i, wasm_f32x4_pmax(o, ld(p + i))); }
 static inline V expv(V x) { // e^x for x <= 0
-  x = wasm_f32x4_pmax(one(-60.0f), x); // smaller ones add nothing, and numbers near 1e-38 are slow const V n = wasm_f32x4_nearest(times(x, one(1.44269504f)));
+  x = wasm_f32x4_pmax(one(-60.0f), x); // smaller ones add nothing, and numbers near 1e-38 are slow
+  const V n = wasm_f32x4_nearest(times(x, one(1.44269504f)));
   V r = madd(n, one(-0.693359375f), x); r = madd(n, one(2.12194440e-4f), r);
   V y = madd(r, one(1.3981999e-3f), one(8.3334519e-3f)); y = madd(y, r, one(4.1666638e-2f)); y = madd(y, r, one(1.6666657e-1f)); y = madd(y, r, one(0.5f)); y = madd(y, r, one(1.0f)); y = madd(y, r, one(1.0f));
   return wasm_i32x4_add(y, wasm_i32x4_shl(wasm_i32x4_trunc_sat_f32x4(n), 23));
