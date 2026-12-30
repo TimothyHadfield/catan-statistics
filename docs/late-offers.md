@@ -1,0 +1,24 @@
+# Offers near the end: Expert v5.1 (branch `late-offers`, from main 79075a9, 2026-12-30)
+
+**Not merged. Ships only if `deep-run/offers3` (run 52782626296, against three v4.2, paired) ends with its lower bound above 0.**
+
+**What changes:** v5.0 made no more offers once somebody else had 8 points. v5.1 is the same network without that one limit. Still two offers a turn, and not the
+same offer again within 4 turns. A person with 8 or more points can refuse as always.
+
+**Measured** (`docs/own-deep-plan.md` on `own-deep`): against three v5.0 26.55% (26.11 to 26.98) and 26.45% (26.02 to 26.89), even is 25; against three Good Settler +1.34 points (0.87 to 1.80).
+Trades with the player who has 8 or more (401 in 6,000 games): own win chance +2.7 points (1.5 to 3.8), the leader's -0.2 (-1.4 to +0.9), so no exception for the leader. Not measured: against people, and at 3 players.
+
+## The change
+- `js/own/own-encode.js` `openOk`: the limit comes from the seat's notes (`m.limits`), else the old [2 offers, 8 points]. It also feeds the input "may offer now", as in the tests.
+- `js/own/own-player.js` `make(brain, limits)` puts it there. `js/own/own-expert.js`: `LIMITS` = v5.0 [2, 8], v5.1 [2, 99]; `VERSION` v5.1; both share the weights file `expert-net-w-v5.0.js` (no new download).
+- Worker and client pass the version's name along; `own=2` and the other `?v=` numbers bumped in index.html, app.js and speed.html.
+- **v5.0 stays playable** for a benchmark series started against it, like the older Experts: its button shows until its 10 games are done. Its moves from the shipped code are recorded
+  (`tests/own-versions-fixture.json`, 4 games, 1,223 moves, `tools/own-versions.js`) and played again by the tests, straight and through the page's worker. Game logs and My stats tell the two apart (`expert@v5.1/s30m`).
+- `speed.html`: a line "Expert v5.1, one question" (middle of 30 measurements of 20 questions each).
+
+## To do when it ships
+1. The name "v5.1" is only the next number: Tim's call.
+2. Yardstick: `bench-run/<name>` with `{"level":"expert-v5.1","games":300,"deals":"1-20","jobs":4}` (about 195 job-minutes for v5.0), its file into `js/` and index.html. Until then the page says "yardstick pending".
+3. "By skill level": `skill-run/<name>` with `{"levels":"expert-v5.1","games":2000,"jobs":4}`, then `SKILL_V` and `skill.js?v=`.
+4. `node tools/own-versions.js v5.1`, so its moves are recorded too. Rows in `docs/ai-strength.md` and `progress.md`.
+5. After the merge: Tim opens speed.html on his iPhone once; that number decides whether look-ahead at the openings can run on it.

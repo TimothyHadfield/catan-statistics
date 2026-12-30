@@ -50,17 +50,17 @@ const BN = window.CatanBench, RV = window.CatanReview || null;
 const YARD = Object.assign({}, window.CatanBenchYard || {}, window.CatanBenchData ? { hard: window.CatanBenchData } : {});
 const yardOf = lv => YARD[lv] || null;
 const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
-const benchBuild = lv => (XO && BN.version(lv) === XO.VERSION ? XO.tag() : BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
+const benchBuild = lv => (XO && XO.has(BN.version(lv)) ? XO.tag(BN.version(lv)) : BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
-// Expert v5.0 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
-const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=4&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=1';
+// Expert v5.1 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
+const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=2';
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 // which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one
-const xVer = (st, ver) => (XPC && XPC.owns(st, ver) ? XO.VERSION : ver || XP.VERSION), xPlayed = new Map();
+const xVer = (st, ver) => (XPC && XPC.owns(st, ver) ? ver || XO.VERSION : ver || XP.VERSION), xPlayed = new Map();
 const xNext = n => xVer({ players: Array(n).fill({ kind: 'cpu' }), rules: gameRules() }); // the next new game
-// v5.0's notes follow every move; the last few games' are kept on this device, so a reload doesn't lose what it has counted
+// its notes follow every move; the last few games' are kept on this device, so a reload doesn't lose what it has counted
 function ownFollow(st) {
   if (!XPC || !XPC.owns(st, app.bench ? BN.version(app.bench.level) : null)) return;
   XPC.warm();
@@ -1628,7 +1628,7 @@ const XP_IDS = BN && XP ? [XP.VERSION].concat(XO ? [XO.VERSION] : []).map(BN.exp
 const oldOpen = () => (BN && XP ? expertIdsHere().reverse().filter(id => !XP_IDS.includes(id) && canPlay(id) && !!BN.open(BN.load(store, id))) : []);
 const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_IDS);
 const benchPick = () => { const p = store.get('catan.bench.pick', null); return benchLevels().includes(p) ? p : 'hard'; };
-const canPlay = lv => !!BN && BN.valid(lv) && (XP_IDS.includes(lv) || BN.playable(lv, XP ? XP.VERSION : null)) && (!BN.version(lv) || !!XP);
+const canPlay = lv => !!BN && BN.valid(lv) && (XP_IDS.includes(lv) || (!!XO && XO.has(BN.version(lv))) || BN.playable(lv, XP ? XP.VERSION : null)) && (!BN.version(lv) || !!XP);
 // every Expert version with a series on this device, plus the one on the site (newest first)
 function expertIdsHere() {
   const keys = []; try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { /* private mode */ }

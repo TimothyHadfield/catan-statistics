@@ -1,7 +1,7 @@
 // Expert exactly as the site plays it, for the arena and the tools: the real js/expert-worker.js, started in a sandbox
 // with the page's own ?query (js/app.js XP_WORKER), asked with the seat's view and the notes js/expert-client.js sends.
 //   node tests/arena.js 400 4 --cand tests/site-expert.js:expert --base js/expert.js:expert
-// v5.0 plays the games it covers, v4.2 the rest. A move v5.0 can't give or that breaks the rules stops the run, so a
+// Our own network (v5.1; ctx.knobs.ver names an older one) plays the games it covers, v4.2 the rest. A move it can't give or that breaks the rules stops the run, so a
 // finished run had none. tests/own-expert.test.js checks that the page's client gets the same moves.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -27,9 +27,9 @@ function choose(st, seat, rng, ctx) {
     const d = W.ask({ id: 1, view, seat, knobs: null, key, tracker: memory.get(at) || null, capMs: 1e9, seed }); if (!d.a) throw new Error('v4.2: ' + d.error);
     if (d.tracker) memory.set(at, d.tracker); return d.a;
   }
-  const notes = Own.observe(st, seat, { memory, key }), d = W.ask({ id: 1, own: true, view, seat, notes, knobs: null, key, tracker: null, capMs: 1e9, seed });
-  if (!d.a || d.ver !== Own.VERSION) throw new Error('v5.0 did not play: ' + (d.fell || d.error));
-  try { E.apply(plain(st), seat, d.a); } catch (e) { throw new Error('v5.0 broke the rules: ' + JSON.stringify(d.a) + ' ' + e.message); }
+  const notes = Own.observe(st, seat, { memory, key }), ver = (ctx.knobs && ctx.knobs.ver) || Own.VERSION, d = W.ask({ id: 1, own: true, ver, view, seat, notes, knobs: null, key, tracker: null, capMs: 1e9, seed });
+  if (!d.a || d.ver !== ver) throw new Error(ver + ' did not play: ' + (d.fell || d.error));
+  try { E.apply(plain(st), seat, d.a); } catch (e) { throw new Error(ver + ' broke the rules: ' + JSON.stringify(d.a) + ' ' + e.message); }
   Own.keep(memory, key, seat, d.notes); count.own++; return d.a;
 }
 function observe(st, seat, ctx) { if (Own.covers(st)) Own.observe(st, seat, { memory: ctx.memory, key: 'g' }); else XP.observe(st, seat, { memory: ctx.memory, key: 'g' }); }
