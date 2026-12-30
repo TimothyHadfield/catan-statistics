@@ -46,16 +46,23 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   const benchKeys = () => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => /^catan\.bench|^gamelog:catan$/.test(k) && k !== 'catan.bench.pick').sort().map(k => [k, localStorage.getItem(k)])));
   await p.goto(base); await p.waitForTimeout(1000);
   const keys0 = await benchKeys();
+  // 0. the first screen: a card per game with its rules, then that game's menu in its own look
+  const cards = await p.$$eval('[data-xgame]', bs => bs.map(x => x.dataset.xgame).join());
+  check(cards.startsWith(',sea,ck,tb,ep') && await p.evaluate(() => { const v = document.querySelector('#pageView'); return v.scrollHeight <= v.clientHeight + 1 && document.querySelector('#backBtn').disabled; }) && !(await overflow(p)), `${n}: first screen: a card per game, no scrolling, back is off: ${cards}`);
+  await p.click('[data-why="ed:sea"]'); await p.waitForTimeout(400); check((await p.innerText('#sheet')).length > 400, `${n}: ? on a card opens that game's rules`); await p.click('#sheet [data-close]'); await p.waitForTimeout(400);
+  const looks = [];
+  for (const k of ['sea', 'ck', 'tb', 'ep', '']) { await p.click(`[data-xgame="${k}"]`); await p.waitForTimeout(700); looks.push(await p.evaluate(() => document.body.dataset.x + getComputedStyle(document.body).backgroundColor + getComputedStyle(document.body).backgroundImage.length + location.hash)); if (k) { await p.click('#backBtn'); await p.waitForTimeout(200); } }
+  check(new Set(looks).size === 5 && looks.every(l => l.endsWith('#menu')), `${n}: each game has its own menu and look: ${looks.join(' ')}`);
   // 1. menu
   const tiles = await p.$$eval('[data-menu]', bs => bs.map(x => x.dataset.menu).join());
-  check(tiles === 'start,start,setup,online,tracker,stats', `${n}: menu sections ${tiles}`);
+  check(tiles === 'start,start,setup,online,tracker,rules,stats', `${n}: menu sections ${tiles}`);
   check(await p.evaluate(() => { const v = document.querySelector('#pageView'); return v.scrollHeight <= v.clientHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1; }), `${n}: menu fits without scrolling`);
   check(await visible(p, '.mn-go') && await visible(p, '[data-menu="stats"]') && await visible(p, '.mn-board') && await visible(p, '#gearBtn'), `${n}: board, Play, tiles and the Settings gear on screen`);
   check(/^Play\s*vs 3 Medium$/.test((await p.innerText('.mn-go')).trim()), `${n}: Play names the last setup`);
   await p.click('#gearBtn'); await p.waitForTimeout(150);
   check(await p.evaluate(() => location.hash === '#settings' && getComputedStyle(document.querySelector('#gearBtn')).display === 'none'), `${n}: the gear opens Settings`);
   await p.click('#backBtn'); await p.waitForTimeout(150);
-  check(!(await p.$('#tabsBottom')) && await p.evaluate(() => document.querySelector('#backBtn').disabled), `${n}: no tab bar; back is off on the menu`);
+  check(!(await p.$('#tabsBottom')) && await p.evaluate(() => !document.querySelector('#backBtn').disabled), `${n}: no tab bar; back leads to the first screen`);
   await shot(p, `menu-${n}.png`);
   // 2. Benchmark section -> series list
   await p.click('[data-menu="stats"]'); await p.waitForTimeout(150); await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
