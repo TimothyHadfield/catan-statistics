@@ -34,9 +34,11 @@
   const size = (n, nV, on) => n * fieldsOf(on).length + (on.includes('race') ? nV : 0);
 
   // How often a card is still in hand after its owner had 0, 1, 2, ... own turns to play it (the last number goes on for ever). Points stay.
-  // MEASURED in recorded games of strong computers (tools/own/replay.js --rates; docs/own-aids-plan.md): people may play them differently.
+  // MEASURED on 22,800 recorded games of strong computers (tools/own/replay.js --mode rates, run 52724649025; 218,000 knights, 32,000 of each
+  // other kind). Never under 1 in 100, so a player who sits on a card for long isn't taken to hold a point for sure. People may differ.
   const KEPT = {
-    K: [1, 0.6, 0.4, 0.3, 0.2], R: [1, 0.6, 0.4, 0.3, 0.2], P: [1, 0.6, 0.4, 0.3, 0.2], M: [1, 0.6, 0.4, 0.3, 0.2],
+    K: [1, 0.351, 0.186, 0.111, 0.071, 0.046, 0.03, 0.02, 0.013, 0.01], R: [1, 0.27, 0.121, 0.061, 0.032, 0.017, 0.01], P: [1, 0.452, 0.225, 0.118, 0.061, 0.032, 0.018, 0.01],
+    M: [1, 0.698, 0.498, 0.367, 0.273, 0.205, 0.156, 0.117, 0.086, 0.065, 0.048, 0.035, 0.025, 0.015, 0.01],
   };
   const TYPES = ['K', 'V', 'R', 'P', 'M'], DECK = [14, 5, 2, 2, 2], DECKBIG = [20, 5, 3, 3, 3];
   const kept = (t, a) => (t === 1 ? 1 : (l => l[Math.min(a, l.length - 1)])(KEPT[TYPES[t]]));

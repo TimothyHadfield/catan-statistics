@@ -78,7 +78,7 @@
         case 'end': m.own[e.p].t++; break;
         case 'roll': for (let p = 0; p < N; p++) { if (e.gain) for (let r = 0; r < 5; r++) m.est[p][r] += e.gain[p][r]; } for (let r = 0; r < 5; r++) m.want[e.p][r] *= 0.7; break;
         case 'bank': take(e.p, e.give, e.c); m.est[e.p][e.get]++; break;
-        case 'play': { const o = m.own[e.p]; for (let i = o.bought.length - 1; i >= 0; i--) if (o.bought[i] < o.t) { o.bought.splice(i, 1); break; } } // most likely the newest it could play: tools/own/replay.js --rates
+        case 'play': { const o = m.own[e.p]; for (let i = o.bought.length - 1; i >= 0; i--) if (o.bought[i] < o.t) { o.bought.splice(i, 1); break; } } // the newest it could play: right 87% of the time (tools/own/replay.js, run 52724649025)
           if (e.card === 'P') for (const r of e.got) m.est[e.p][r]++; else if (e.card === 'M') { for (let p = 0; p < N; p++) if (p !== e.p) m.est[p][e.r] = 0; m.est[e.p][e.r] += e.c; } break;
         case 'offer': for (let r = 0; r < 5; r++) m.want[e.p][r] = Math.max(-4, Math.min(4, m.want[e.p][r] * 0.5 + e.get[r] - e.give[r])); break;
         case 'deal': for (let r = 0; r < 5; r++) { const d = e.get[r] - e.give[r]; m.est[e.p][r] = Math.max(0, m.est[e.p][r] + d); m.est[e.with][r] = Math.max(0, m.est[e.with][r] - d); } break;

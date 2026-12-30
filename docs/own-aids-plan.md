@@ -3,6 +3,15 @@
 Written 2026-12-30, before any run. Branch `own-aids`, made from `own-wide` (090039d). Main line: `own-net-plan.md`.
 **Authorized: the three tests below. No long training; the result is a list of aids to keep.**
 
+**Added 12-30, Tim: "okay go ahead and add them".** Three aids are built as finished parts, not test scaffolding:
+1. **Sure-win check**: `js/own/own-wins.js`, code around the net's choice (`CatanOwnPlayer.make(brain, { wins: true })`).
+2. **Next-turn chances of every player** (town, city, road, card, and winning): groups `next` and `win` of `js/own/own-aids.js`.
+3. **Reading unplayed cards from how long they were held**, with measured rates: group `dev`.
+
+2 and 3 are new inputs whose weights start at zero (old weights load bit-identical), from the seat's legal view only, for 3 and 4 players, 8 to 13 points
+and any trade rule. A net's file names its groups (`schema.aids`), so a net without them costs nothing. Still tested by probe and twins: if a twin is
+clearly worse with them, that group stays switched off. The maybes (`long`, `turns`, `race`) are only tested. **The chance of a 7 is skipped.**
+
 ## Tim's words (12-30)
 "So I think we should branch from the good settler now and start adding advantages or trying new things now, right?" Earlier: "if you're keeping
 track of which cards the opponent is recieving and paying, you can track with a certain level of confidence which cards are in which player's
@@ -49,7 +58,7 @@ Net under test: S after 30M teacher choices (run 52555582770, 611,952 weights), 
 - **Groups** (`js/own/own-aids.js`, one byte a number, all from the seat's own view):
   (i) each player's chance to pay for a town, city, road, card on its next turn over the 36 rolls, bank trades included; (ii) rolls until each can pay for each;
   (iii) for each open corner: rolls until I can build there against the fastest other; (iv) roads still missing for Longest Road, knights for Largest Army,
-  roads a new town could cut off; (v) chance of a 7 before my next turn and the cards it would cost; (vi) chances that a player's dev cards are points or
+  roads a new town could cut off; (v) dropped: the chance of a 7; (vi) chances that a player's dev cards are points or
   knights, from how long they were held, with the rates measured in the recorded games; (vii) each other player's chance to win on its next turn.
 - **Predicting the winner better is only a filter.** What a kept group must pass before it counts as an improvement (proposed, next stage): the net with it and
   its twin without it, each alone vs 3 of the same opponent on the same boards, 8,000 games, paired: lower bound of the gain above 0.
@@ -64,4 +73,13 @@ groups 7 x 4 h. GitHub only, $0; at most 18 unfinished jobs over all our runs, o
 Long training, the site, asking for exact joint hands (decided by test 2), aids for 3 players or other targets (the code takes them, nothing is measured).
 
 ## PROGRESS
-- 12-30: plan written.
+- 12-30: plan written. Built and tested on the laptop: the sure-win search, the cheating players, `own-aids.js` (all groups), `tools/own/replay.js` (teacher
+  games played again from their picks), `probe.py`, `twins.py`, `train.py --aids`. Queued: `own-run/aids-wins` (test 1, and our net with true hands),
+  `own-run/aids-cheat` (v4.2 knowing hands, cards, both), `own-run/aids-rates` (how long cards are held).
+- 12-30, **how long cards are held** (run 52724649025, 22,800 teacher boards played again, all equal byte for byte). Still in hand after 1, 2, 3, 5 own turns:
+  knight 35, 19, 11, 5%; Road Building 27, 12, 6, 2%; Year of Plenty 45, 23, 12, 3%; Monopoly 70, 50, 37, 21%. Scored on held-out boards against the true cards,
+  **still with first-guess rates**: "holds a point" log-loss 0.478 (0.617 without how long it was held, 0.671 always the average), AUC 0.86 (0.80); a knight 0.573
+  (0.657, 0.687). Next-turn chances against what really happened: AUC town 0.91, city 0.89, road 0.84, card 0.83, win 0.94 (1.6% of the times); a bit too
+  sure at the top (said 100%: true 78 to 88%), since hands are estimates and cards get lost.
+- What the numbers leave out, on purpose: cards lost to a 7 or a robber, trades with other players, a second town in one turn, Road Building, Year of Plenty and
+  Monopoly in `win` (a knight for Largest Army is in), a bank running out.

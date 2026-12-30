@@ -85,4 +85,109 @@ test('the cheating test players show exactly what they say, and nothing in js/ k
   }
   assert.ok(n > 40);
 });
+
+// ------------------------------------------------------------ numbers worked out for the net (js/own/own-aids.js)
+const N = require('../js/own/own-encode.js'), A = require('../js/own/own-aids.js'), F = A.fieldsOf(A.GROUPS).map(f => f[0]);
+const TABLES = [[4, {}], [3, {}], [3, { vp: 8 }], [4, { vp: 13 }], [4, { trade: 'none' }], [4, { trade: 'open' }], [4, { trade: 'ask' }], [3, { vp: 12, trade: 'open' }]];
+const numbers = (vw, me, m, on = A.GROUPS) => { const x = A.encode(vw, me, { draft: m.draft }, m, on), f = A.fieldsOf(on).map(y => y[0]); return Array.from({ length: vw.n }, (_, k) => Object.fromEntries(f.map((name, i) => [name, x[k * f.length + i]]))); };
+// a game by Hard with every seat's notes; stop(st, notes) sees every position
+function game(seed, n, rules, stop, limit) {
+  const rng = mulberry(seed), notes = Array.from({ length: n }, () => N.freshNotes(n)); let st = E.newGame(notes.map((_, i) => ({ name: 'P' + i, kind: 'cpu', level: 'hard' })), {}, seed); st.rules = { ...st.rules, ...rules };
+  for (let i = 0; st.phase !== 'over' && i < (limit || 900); i++) { notes.forEach((m, q) => N.follow(st, q, m)); stop(st, notes); const p = E.actors(st)[0]; st = E.apply(st, p, Hard.choose(st, p, rng)); }
+}
+const after = (s, p, d) => { const g = E.geo(s), h = s.players[p].res.slice(); if (d !== 7) s.hexNum.forEach((k, x) => { if (k === d && x !== s.robber) for (const v of g.hexVerts[x]) if (s.vOwner[v] === p) h[s.hexRes[x]] += s.vLevel[v]; }); return h; };
+const dice = f => { let n = 0; for (let a = 1; a < 7; a++) for (let b = 1; b < 7; b++) if (f(a + b)) n++; return n; };
+// can this hand pay for it, trying every row of bank trades
+function reachable(h, cost, rate) { const seen = new Set(), q = [h]; for (const x of q) { if (E.canPay(x, cost)) return true; for (let a = 0; a < 5; a++) if (x[a] >= rate[a]) for (let b = 0; b < 5; b++) if (b !== a) { const y = x.slice(); y[a] -= rate[a]; y[b]++; const k = y.join(); if (!seen.has(k)) { seen.add(k); q.push(y); } } } return false; }
+
+test('next turn: my chances are what trying all 36 rolls and every row of bank trades gives', () => {
+  let n = 0, roads = 0, some = 0;
+  for (const [s, p] of spots(500, 7, 21)) {
+    if (s.phase !== 'roll') continue; const got = numbers(AD.seatView(s, p), p, N.freshNotes(4), ['next'])[0], rate = [0, 1, 2, 3, 4].map(r => E.rate(s, p, r)), chance = c => dice(d => reachable(after(s, p, d), c, rate));
+    const near = (st, k) => (E.legalSettles(st, p).length ? 0 : k ? 1 + Math.min(98, ...E.legalRoads(st, p).map(e => { const c = { ...st, eOwner: st.eOwner.slice() }; c.eOwner[e] = p; return near(c, k - 1); })) : 98), k = near(s, 2);
+    assert.strictEqual(got.nRoad, E.roadsLeft(s, p) ? chance(E.COST.road) : 0); assert.strictEqual(got.nCard, s.deck.length ? chance(E.COST.dev) : 0);
+    assert.strictEqual(got.nCity, E.citiesLeft(s, p) && s.vOwner.some((o, v) => o === p && s.vLevel[v] === 1) ? chance(E.COST.city) : 0);
+    if (k < 3) { assert.strictEqual(got.nTown, E.settlesLeft(s, p) && E.roadsLeft(s, p) >= k ? chance(E.COST.settle.map((c, r) => c + (r < 2 ? k : 0))) : 0); if (k) roads++; } n++; if (got.nTown > 0 && got.nTown < 36) some++;
+  }
+  console.log({ n, roads, some }); assert.ok(n > 80 && roads > 15 && some > 10);
+});
+
+test('the chance to win at my next roll fits the exact sure-win search over all 36 rolls', () => {
+  let n = 0, off = 0, wrong = 0, some = 0;
+  for (const [s, p] of spots(700, 9, 22)) {
+    if (s.phase !== 'roll' || s.players[p].dev.some(c => 'RPM'.includes(c))) continue; const said = numbers(AD.seatView(s, p), p, N.freshNotes(4), ['win'])[0].nWin;
+    const exact = dice(d => { const c = copy(s); c.phase = 'main'; c.players[p].res = after(s, p, d); c.bank = c.bank.map(() => 9); return W.solve(AD.seatView(c, p), p).win; }); n++; if (exact) some++; off += Math.abs(exact - said); if (Math.abs(exact - said) > 6) wrong++;
+  }
+  console.log({ n, some, averageOff: +(off / n).toFixed(2), farOff: wrong }); assert.ok(n > 60 && some > 15); assert.ok(off / n < 1.5, 'off by ' + off / n + ' of 36'); assert.ok(wrong / n < 0.08);
+});
+
+test('the others: with hands everyone can count, the seat that rolls next has the same chances as from its own side', () => {
+  let n = 0; for (const seed of [31, 32, 33, 34]) game(seed, 4, {}, (st, notes) => {
+    if (st.phase !== 'main' || st.turns > 60) return; const p = (st.turn + 1) % 4, me = st.turn, m = copy(notes[me]); st.players.forEach((P, q) => { m.est[q] = P.res.slice(); }); const known = N.hands(AD.seatView(st, me), me, m, st.players[me].res, st.bank)[p]; if (known.some((c, r) => Math.abs(c - st.players[p].res[r]) > 0.02)) return;
+    const a = numbers(AD.seatView(st, me), me, m, ['next'])[1], k = copy(st); k.turn = p; k.phase = 'roll'; const b = numbers(AD.seatView(k, p), p, N.freshNotes(4), ['next'])[0]; assert.deepStrictEqual(a, b); n++;
+  }); assert.ok(n > 10, n + '');
+});
+
+// every way to deal the missing cards, weighed by how long each was held
+function deal(left, slots) {
+  const at = slots.map(() => [0, 0, 0, 0, 0]); let all = 0; const pick = [];
+  const go = (i, w, l) => { if (i === slots.length) { all += w; pick.forEach((t, k) => { at[k][t] += w; }); return; } for (let t = 0; t < 5; t++) if (l[t]) { const k = l.slice(); k[t]--; pick[i] = t; go(i + 1, w * l[t] * (t === 1 ? 1 : A.KEPT[A.TYPES[t]][Math.min(slots[i], A.KEPT[A.TYPES[t]].length - 1)]), k); } };
+  go(0, 1, left); return at.map(a => a.map(x => x / all));
+}
+test('unplayed cards: by hand, and against every way to deal them', () => {
+  const st = newGame(5), m = N.freshNotes(4); st.phase = 'main'; st.turn = 0; for (const [q, l] of [[1, 'V'], [2, 'KV']]) { st.players[q].dev = l.split(''); for (const c of l) st.deck.splice(st.deck.indexOf(c), 1); st.players[q].vpCards = 1; }
+  m.own[1] = { t: 4, bought: [3] }; m.own[2] = { t: 9, bought: [0, 5] }; const vw = AD.seatView(st, 0), c = A.cards(vw, 0, m);
+  assert.deepStrictEqual([N.ages(m, 1, 1), N.ages(m, 2, 2), N.ages(m, 3, 0)], [[0], [8, 3], []]); // bought in the last turn: no turn yet to play it
+  const flat = A.cards(vw, 0, m, true); for (const x of flat[1].cards[0]) assert.ok(x >= 0); [14, 5, 2, 2, 2].forEach((k, t) => assert.ok(Math.abs(flat[2].cards[0][t] - k / 25) < 1e-6)); // nothing known: 14 knights, 5 points, ... of 25
+  const exact = deal([14, 5, 2, 2, 2], [0, 8, 3]), said = [c[1].cards[0], ...c[2].cards]; said.forEach((r, i) => r.forEach((x, t) => assert.ok(Math.abs(x - exact[i][t]) < 0.035, [i, t, x, exact[i][t]].join()))); assert.ok(said[1][1] > said[2][1] && said[2][1] > said[0][1], 'held longer, more likely a point');
+  st.players[3].dev = ['V']; st.players[2].dev = ['V', 'V']; st.deck = st.deck.filter(k => k !== 'V'); m.own[3] = { t: 5, bought: [1] }; const near = copy(st); near.rules.vp = 2; const v = A.cards(AD.seatView(near, 0), 0, m)[2]; assert.deepStrictEqual([E.publicVP(near, 2), v.points.length], [0, 2], 'with two points it would have won');
+  const all = copy(st); all.players[0].dev = ['V', 'V', 'V', 'V', 'V']; all.players[0].vpCards = 5; assert.ok(A.cards(AD.seatView(all, 0), 0, m)[2].points[0] > 1 - 1e-6, 'I hold every point card');
+  // played cards are gone from what is left, and knights lying open
+  st.stats = st.stats || st.players.map(() => ({ play: {} })); st.stats[1].play.K = 14; assert.ok(A.cards(AD.seatView(st, 0), 0, m)[1].knights < 1e-6);
+});
+
+test('numbers without a turn: rolls to a build, roads, knights, first at a corner (by hand)', () => {
+  assert.strictEqual(A.until([1, 1, 1, 0, 0], [0, 0, 0, 6, 0], E.COST.settle, [4, 4, 4, 4, 4], 0), 6); // one wheat at 6 of 36
+  assert.strictEqual(A.until([1, 1, 1, 1, 0], [0, 0, 0, 0, 0], E.COST.settle, [4, 4, 4, 4, 4], 2), 2); assert.strictEqual(A.until([0, 0, 0, 0, 0], [0, 0, 0, 0, 0], E.COST.road, [4, 4, 4, 4, 4], 0), 40);
+  assert.strictEqual(A.until([0, 0, 0, 0, 0], [36, 0, 0, 0, 0], E.COST.road, [2, 4, 4, 4, 4], 0), 3); // three wood: one brick for two
+  const g = newGame(3), t = (turn, phase) => [0, 1, 2, 3].map(p => A.rollsTo({ ...g, turn, phase }, p)); assert.deepStrictEqual([t(1, 'main'), t(1, 'roll')], [[3, 0, 1, 2], [4, 1, 2, 3]]);
+  g.phase = 'main'; g.turn = 0; g.vOwner.fill(-1); const path = e => { const way = [], used = new Set([e]); let v = e; while (way.length < 5) { const k = E.G.V[v].edges.find(j => !used.has(E.G.E[j].v.find(u => u !== v))); if (k === undefined) return null; v = E.G.E[k].v.find(u => u !== v); used.add(v); way.push([k, v]); } return way; }, e = E.G.V.findIndex((v, i) => { const w = path(i); return w && E.G.V[w[1][1]].adj.length === 3; }); g.vOwner[e] = 0; g.vLevel[e] = 1; let x = numbers(AD.seatView(g, 0), 0, N.freshNotes(4), ['long'])[0]; assert.deepStrictEqual([x.lRoads, x.lKnights, x.lCut], [7, 3, 0]);
+  const c4 = copy(g); let left = 5; c4.vOwner.forEach((o, i) => { if (o < 0 && left && !E.G.V[i].adj.some(u => c4.vOwner[u] >= 0)) { c4.vOwner[i] = 0; c4.vLevel[i] = left-- > 4 ? 1 : 2; } }); c4.players[0].res = [0, 0, 0, 2, 3]; const full = numbers(AD.seatView(c4, 0), 0, N.freshNotes(4), ['next'])[0].nCity; c4.vLevel[c4.vLevel.indexOf(2)] = 1; assert.deepStrictEqual([full, numbers(AD.seatView(c4, 0), 0, N.freshNotes(4), ['next'])[0].nCity], [0, 36], 'four cities is all there are');
+  const way = path(e); way.slice(0, 4).forEach(([k]) => { g.eOwner[k] = 0; }); g.roadLen = [4, 0, 0, 0];
+  g.players[0].knights = 2; x = numbers(AD.seatView(g, 0), 0, N.freshNotes(4), ['long'])[0]; assert.deepStrictEqual([x.lRoads, x.lKnights, x.lCut], [1, 1, 0]);
+  const out = E.G.V[way[1][1]].edges.find(j => !way.some(w => w[0] === j)); g.eOwner[out] = 1; x = numbers(AD.seatView(g, 0), 0, N.freshNotes(4), ['long'])[0]; assert.strictEqual(x.lCut, 2); // four in a row, a town in the middle leaves two
+});
+
+test('no peeking and every kind of table: hidden cards swapped give the same numbers, in range, at 3 and 4 players, 8 to 13 points, any trade rule', () => {
+  let swapped = 0; const seen = {}, rng = mulberry(8);
+  TABLES.forEach(([n, rules], i) => game(60 + i, n, rules, (st, notes) => {
+    if (st.phase === 'setup' || rng() > 0.12) return; const p = Math.floor(rng() * n), k = copy(st), o = [...Array(n).keys()].filter(q => q !== p), pool = o.flatMap(q => k.players[q].res.flatMap((c, r) => Array(c).fill(r))), dev = o.flatMap(q => k.players[q].dev).concat(k.deck);
+    for (const l of [pool, dev]) for (let j = l.length - 1; j > 0; j--) { const z = Math.floor(rng() * (j + 1)); [l[j], l[z]] = [l[z], l[j]]; }
+    for (const q of o) { const Q = k.players[q], s = E.sum(Q.res), d = Q.dev.length, f = Q.fresh.length; Q.res = [0, 0, 0, 0, 0]; pool.splice(0, s).forEach(r => { Q.res[r]++; }); Q.dev = dev.splice(0, d); Q.vpCards = Q.dev.filter(c => c === 'V').length; Q.fresh = Q.dev.slice(0, f); } k.deck = dev; if (JSON.stringify(k.players) !== JSON.stringify(st.players)) swapped++;
+    const a = A.encode(AD.seatView(st, p), p, { draft: notes[p].draft }, notes[p], A.GROUPS), b = A.encode(AD.seatView(k, p), p, { draft: notes[p].draft }, notes[p], A.GROUPS); assert.deepStrictEqual(b, a); assert.strictEqual(a.length, A.size(n, 54, A.GROUPS));
+    A.fieldsOf(A.GROUPS).forEach(([name, r], f) => { for (let q = 0; q < n; q++) { const x = a[q * F.length + f]; assert.ok(x < r); if (x) seen[name] = 1; } }); for (const c of a.subarray(n * F.length)) assert.ok(c < A.RACE);
+    // switched off = not there, switched on alone = the same numbers
+    const win = numbers(AD.seatView(st, p), p, notes[p], ['win']), all = numbers(AD.seatView(st, p), p, notes[p]); win.forEach((w, q) => assert.strictEqual(w.nWin, all[q].nWin));
+    if (rules.vp === undefined) { const far = { ...st, rules: { ...st.rules, vp: 13 } }; numbers(AD.seatView(far, p), p, notes[p], ['win']).forEach((w, q) => assert.ok(w.nWin <= win[q].nWin + 1)); }
+  }));
+  assert.ok(swapped > 200, swapped + ''); for (const f of F) assert.ok(seen[f], f);
+});
+
+test('a net with new numbers: at zero they change nothing, bit for bit; notes saved by an older version still work', () => {
+  const Net = require('../js/own/own-net.js'), Player = require('../js/own/own-player.js'), { file } = require('./own-net-file.js'), S = N.SCHEMA, on = ['next', 'win', 'dev', 'race'], aids = A.schema(on); let n = 0;
+  for (const simd of [true, false]) {
+    const old = Player.brain(Net.load(file(S, 5), { simd })), zero = Player.brain(Net.load(file({ ...S, aids }, 5, 0), { simd })), full = Player.brain(Net.load(file({ ...S, aids }, 5, 1), { simd })); assert.throws(() => Player.brain(Net.load(file({ ...S, aids: { ...aids, seat: aids.seat.slice().reverse() } }, 5, 0))));
+    for (const [k, rules] of [[4, {}], [3, { vp: 8 }]]) game(80, k, rules, (st, notes) => { if (st.turns % 7 || st.phase !== 'main') return; const p = st.turn, m = notes[p], ask = b => b.ask(AD.seatView(st, p), p, { draft: m.draft }, m), a = ask(old); assert.deepStrictEqual(ask(zero), a); assert.notDeepStrictEqual(ask(full), a); n++; });
+  }
+  assert.ok(n > 20, n + ''); game(81, 4, {}, (st, notes) => { if (st.turns < 40 || st.phase !== 'main') return; const m = copy(notes[0]); delete m.own; A.encode(AD.seatView(st, 0), 0, { draft: m.draft }, m, A.GROUPS); N.follow({ ...st, log: [] }, 0, m); assert.strictEqual(m.own.length, 4); }, 400);
+});
+
+test('teacher games played again from their picks: the same input byte for byte, also with older fields, and a changed pick is noticed', () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), D = require('../tools/own/data.js'), T = require('../tools/own/teacher.js'), R = require('../tools/own/replay.js'), Player = require('../js/own/own-player.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aids-')), rng = mulberry(4);
+  const brain = { everyOffer: true, offers: 2, ask: vw => { const a = N.idsOf(vw); return { logits: Float32Array.from({ length: a.count }, (_, i) => 3 * rng() + (i < a.tile ? 2 : i === a.open ? 3 : i === a.end ? 1.5 : 0)), value: 0.5 }; } }, base = path.join(dir, 'a'), w = new D.Writer(base); for (const b of [1000005, 1000046, 1000047]) w.game(b, D.play(b, T, { gs: Player.make(brain), brain })); w.close({ student: false, tables: '' });
+  const s = R.file({ base, out: path.join(dir, 'z'), mode: 'aids', name: 'a' }); assert.deepStrictEqual([s.boards, s.broken, s.rows], [3, 0, w.choices], s.why.join()); const f = JSON.parse(fs.readFileSync(path.join(dir, 'z/a.json'))); assert.strictEqual(fs.statSync(path.join(dir, 'z/a.z')).size, w.choices * A.size(4, 54, A.GROUPS)); assert.strictEqual(fs.statSync(path.join(dir, 'z/a.x')).size, w.choices * f.info.length);
+  const X = fs.readFileSync(base + '.x'), J = JSON.parse(fs.readFileSync(base + '.json')), old = { ...J.info.schema, table: J.info.schema.table.slice(0, -5), seat: J.info.schema.seat.slice(0, -6) }, keep = R.shrink(old, 4), L = J.info.length, rows = X.length / L, Y = Buffer.alloc(rows * keep.length); for (let i = 0; i < rows; i++) keep.forEach((c, j) => { Y[i * keep.length + j] = X[i * L + c]; });
+  fs.writeFileSync(base + '.x', Y); fs.writeFileSync(base + '.json', JSON.stringify({ ...J, info: { ...J.info, schema: old, length: keep.length } })); const o = R.file({ base, out: '', mode: 'rates', name: 'a' }); assert.deepStrictEqual([o.boards, o.broken], [3, 0], o.why.join());
+  const M = fs.readFileSync(base + '.m'); for (let i = 0; i < rows; i++) if (M[i * 16 + 10] === 5 && M.readUInt16LE(i * 16 + 4) === 208) { M.writeUInt16LE(M.readUInt16LE(i * 16 + 4) === 208 ? 276 : 208, i * 16 + 4); break; } fs.writeFileSync(base + '.m', M); let bad; try { bad = R.file({ base, out: '', mode: 'rates', name: 'a' }).broken; } catch (e) { bad = 1; } assert.ok(bad > 0); fs.rmSync(dir, { recursive: true });
+});
 module.exports = { spots, brute, follow, copy, newGame };

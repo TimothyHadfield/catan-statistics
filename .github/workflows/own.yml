@@ -78,16 +78,16 @@ jobs:
           name: gs-flat
           path: ${{ runner.temp }}/flat
       - name: PyTorch
-        if: matrix.part.kind == 'speed'
+        if: matrix.part.kind == 'speed' || matrix.part.kind == 'twin' || matrix.part.kind == 'probe'
         run: python3 -m pip install -q --break-system-packages numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - name: The net to play with
-        if: startsWith(matrix.part.a, 'own') || startsWith(matrix.part.b, 'own') || matrix.part.who == 'own' || matrix.part.a == 'cheat-own' || matrix.part.student
+        if: startsWith(matrix.part.a, 'own') || startsWith(matrix.part.b, 'own') || matrix.part.who == 'own' || matrix.part.a == 'cheat-own' || matrix.part.kind == 'twin' || matrix.part.kind == 'probe' || matrix.part.student
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/own/fetch.sh nets
       - name: Run
         env:
-          GH_TOKEN: ${{ (matrix.part.kind == 'keep' || matrix.part.kind == 'replay') && github.token || '' }}
+          GH_TOKEN: ${{ (matrix.part.kind == 'keep' || matrix.part.kind == 'replay' || matrix.part.kind == 'twin' || matrix.part.kind == 'probe') && github.token || '' }}
           PART: ${{ toJSON(matrix.part) }}
           GSWEB_DIR: ${{ runner.temp }}/flat
         run: node tools/own/run-part.js
@@ -216,4 +216,5 @@ jobs:
         with:
           pattern: part-*
           path: parts
+      - run: python3 -m pip install -q --break-system-packages numpy
       - run: mkdir -p parts && node tools/own/run-part.js --merge parts

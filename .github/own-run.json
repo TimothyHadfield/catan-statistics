@@ -1,17 +1,15 @@
 {
- "name": "aids-rates",
- "netFrom": 52555582770,
+ "name": "aids-replay",
  "dataFrom": [
   52716285262
  ],
  "work": [
   {
-   "id": "rates",
+   "id": "replay",
    "kind": "replay",
-   "mode": "rates",
-   "boards": 300,
-   "job": 0,
-   "jobs": 1
+   "mode": "aids",
+   "jobs": 4,
+   "keep": 14
   }
  ]
 }
