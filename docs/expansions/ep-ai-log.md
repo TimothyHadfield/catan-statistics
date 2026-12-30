@@ -6,7 +6,8 @@
 - Built: the new Hard in `js/x/ep-ai.js` (plays only once a net is embedded in its `TRAINED` line; until then the old Hard plays), the frozen old computer `tests/ep-ai-old.js`, the `ep` kit in `tools/x/kits.cjs`, trick bots, `tools/x/jobs.cjs` (counts the repo's unfinished jobs, cap 18), test `tests/x-ep-ai.test.js` (fails on purpose until a net is in).
 - **Round 0 done: 58.6% (56.0-61.1) against three old Hards**, 1,440 games (an even share is 25%), no scenario under 50%. Run 52503290796 (`ck-run/ep-g0`), net `g0b.json` in its report (kept until 01-28).
 - **That net is embedded in `js/x/ep-ai.js`** (finished change, not a half one): `tests/x-ep-ai.test.js` passes with it, 3 of 3 (26 wins of 40 against 9 for the old one in the same seat; Easy and Medium the same in 9,772 moves; six players 19 ms a move, slowest 450 ms on a busy laptop). Not done with it yet: the other bars below on new seeds (2, 3, 5, 6 players, trick bots), the slowed Chromium time, the other `x-ep*` tests, the page test.
-- **Running: round 1, run 52702749465** (started 07:25 UTC; about 2 h of games, 1 h of training, 30 min of comparing). It needs no laptop. Read it with `node tools/x/ck-run.cjs wait ep-g1`.
+- **Round 1, first try (run 52702749465, `ck-run/ep-g1`): failed, no result.** With six players, five port towns can take up all 15 harbour corners (every third one), so the sixth player had no legal move. A hole in the live rules (`js/x/ep.js`), not in the tools: fixed on main in ed80ea5 (such a corner is no longer offered) with a test, merged into this branch. Games 11291 and 12527 of that run got stuck; they now finish. The arenas failed only because there were no nets.
+- **Round 1, second try: `ck-run/ep-g1-2`, same settings**, waiting in `../keep-busy/queue.json` (base branch `ep-base/g1-2` = this branch + the workflow + g0b) until 6 jobs are free. About 2 h of games, 1 h of training, 30 min of comparing, no laptop needed. Read it with `node tools/x/ck-run.cjs wait ep-g1-2`. A single broken game is now left out, counted and shown in the report; over 2% (and over 3) fails the job.
 - Left: round 1, round 2 and so on until two in a row gain nothing; two nets averaged against one; embed; all bars; merge main in; tests; page test on port 8491.
 - Round 1, `ck-run/ep-g1`, settings in `tools/x/ep-g1.json`: 24,000 games of g0b against itself, three nets: g1a (from g0b, all games), g1b (from g0b, new games only), g1c (wider 192,48, from nothing, all games), each against three old Hards and three g0b. Next: the best one is the parent of round 2, the same way.
 
@@ -14,7 +15,7 @@
 ```
 node tools/x/ck-run.cjs get ep-g0                        # unpacks g0b.json to %TEMP%/claude/ck-res/ep-g0
 node tools/x/start.cjs ep-g1 tools/x/ep-g1.json 5 6 nets/g0b.json=<that path>/g0b.json   # waits until 5 jobs fit, starts it, waits for the report
-node tools/x/ck-run.cjs get ep-g1                        # state, or the report (also unpacks the nets to %TEMP%/claude/ck-res/ep-g1)
+node tools/x/ck-run.cjs get ep-g1-2                      # state, or the report (also unpacks the nets to %TEMP%/claude/ck-res/ep-g1-2)
 node tools/x/ck-embed.cjs a.json b.json --x ep           # at the end
 ```
 A run's settings are the file `ck-run.json` on its branch: `git show origin/ck-run/ep-g1:ck-run.json`.
