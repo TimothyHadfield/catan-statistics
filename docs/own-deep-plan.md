@@ -115,7 +115,16 @@ position, so is this number; the slope table (real wins against the output's dif
   Decisions are shared out by what each kind needs, not by how often it comes up. Sum over all kinds: about +-2.
 - Runs of 2 jobs, read together (`deep-part.js --merge A B ...`, `from` = first game).
 
+**Budget (coordinator, 12-30):** the test and both parts of 1c together at most 48 job-hours. Order: clean check, test, vs Good Settler, vs v4.2.
+
 **3. Offers:** only "no limit when someone has 8" (`n10`), 40,000 games; 3 a turn can't change anything (below).
+**3b. If `offers2` confirms it (lower bound above 25%)**, written before those games: 1 with the limit lifted vs 3 v4.2 (seed 5055) and vs 3 Good
+Settler (seed 5056), 8,000 games each, and plain on the same boards and seats. Number: difference in win points, 95% by board. Lower bound above 0
+against both = worth proposing; below 0 against either = not. Run once.
+**Who does a late trade help?** (`tools/own/leader.js`, practice seed 5025): each time an offer of that player is taken up while another seat has 8 or
+more, the game is played on 100 times with the deal and 100 times without, same new dice. Reported apart for trades WITH the seat at 8+ and with
+someone else: my win chance, the leader's, how many trades lift the leader by 5 points or more. Then a write-up of what would change in `js/own` and
+in the site's worker. Nothing ships.
 
 ## PROGRESS
 - 12-30: plan written.

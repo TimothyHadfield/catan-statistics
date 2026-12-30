@@ -1,7 +1,7 @@
 // Glue for .github/workflows/deep.yml (docs/own-deep-plan.md). .github/deep-run.json = { name, netFrom: run id, net: artifact name,
 //   players: { NAME: { limits: [3, 8], plans: { town1: {...} } } }, parts: [ part, ... ] }
 //   part = { id, kind: 'leak', seed, games, jobs, minutes, worlds, scale } or { id, kind: 'games', a: 'own@NAME', b: 'own@plain', seed, games, jobs, minutes, step }
-//     or { id, kind: 'peek', a: 'own@NAME', seed, games } (tools/own/peek.js). b = 'gs' or 'v42' too: GS's weights are fetched by the workflow
+//     or { id, kind: 'peek', a: 'own@NAME', seed, games } (tools/own/peek.js), or { id, kind: 'leader', a, b, seed, games, jobs, minutes } (leader.js). b = 'gs' or 'v42' too: GS's weights are fetched by the workflow
 //   node tools/own/deep-part.js --plan | (nothing: does the part in $PART) | --merge parts [parts of another run ...]
 'use strict';
 const fs = require('fs'), path = require('path'); const CORES = require('os').cpus().length, CFG = '.github/deep-run.json';
@@ -20,6 +20,7 @@ async function part() {
   if (p.kind === 'leak') return require('./leak.js').main({ ...p, net, procs: CORES, out: `out/${p.id}.jsonl` });
   if (p.kind === 'games') return require('./games.js').main({ ...p, id: p.of, a: name(p.a), b: name(p.b), ports: 'ours', procs: CORES, json: `out/part-${p.id}.json` });
   if (p.kind === 'peek') return require('./peek.js').main({ ...p, id: p.of, name: name(p.a), procs: CORES, json: `out/part-${p.id}.json` });
+  if (p.kind === 'leader') return require('./leader.js').main({ ...p, id: p.of, a: name(p.a), b: name(p.b), procs: CORES, json: `out/part-${p.id}.json` });
   throw new Error('kind ' + p.kind);
 }
 function merge(dirs) { // the parts of one run, or of several runs of the same map or test
@@ -27,6 +28,7 @@ function merge(dirs) { // the parts of one run, or of several runs of the same m
   if (leaks.length) say(L.report(L.read(leaks), fs.existsSync(CFG) ? JSON.parse(fs.readFileSync(CFG, 'utf8')).practice : null));
   const short = x => x.replace(/:.*/, '');
   for (const id of Object.keys(by)) if (by[id][0].kind === 'peek') { by[id].forEach(x => say(require('./peek.js').text(x))); delete by[id]; }
+  for (const id of Object.keys(by)) if (by[id][0].kind === 'leader') { say(require('./leader.js').text(by[id])); delete by[id]; }
   for (const id of Object.keys(by).sort()) { const l = by[id], rows = l.flatMap(y => y.rows), x = l[0]; if (new Set(rows.map(y => y[0])).size !== rows.length) throw new Error('games twice'); const r = G.sum(rows); say(`**${id}: one ${short(x.a)} against three ${short(x.b)}, seed ${x.seed}: ${r.winRate}% (${r.low} to ${r.high}; by board ${(r.winRate - r.marginByBoard).toFixed(2)} to ${(r.winRate + r.marginByBoard).toFixed(2)}), ${r.games} games**\n\n\`${JSON.stringify(r)}\`\n`); }
   const all = Object.values(by); for (const l of all) if (l[0].a.startsWith('own@') && !l[0].a.startsWith('own@plain')) { const p = all.find(y => y[0].a.startsWith('own@plain') && y[0].b === l[0].b && y[0].seed === l[0].seed && y !== l); if (p) { const r = G.paired(l.flatMap(y => y.rows), p.flatMap(y => y.rows)); say(`**${short(l[0].a)} minus ${short(p[0].a)} against three ${short(l[0].b)}, same boards and seats, seed ${l[0].seed}: ${r.difference} win points (${r.low} to ${r.high}), ${r.games} games**\n`); } }
 }
