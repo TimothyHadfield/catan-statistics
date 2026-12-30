@@ -12,7 +12,7 @@
 const fs = require('fs'), path = require('path');
 const E = require('../../js/engine.js'), GN = require('../../js/gs/gs-encode.js'), GB = require('../../js/gs/gs-board.js'), GNet = require('../../js/gs/gs-net.js');
 const N = require('../../js/own/own-encode.js'), Net = require('../../js/own/own-net.js'), Player = require('../../js/own/own-player.js'), M = require('../match/map.js');
-const { mulberry, spec } = require('../../tests/arena.js');
+const W = require('./wild.js'), { mulberry, spec } = require('../../tests/arena.js');
 
 const bytes = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 // our move number -> Good Settler's, for the seat that is asked
@@ -80,13 +80,14 @@ function actor(st) {
 }
 // the trade rule until the engine knows it itself: the offer counter is used up at a table without trades and never fills up at an
 // open one (it stops at 2, so computers that count offers still stop there)
-function house(st) { const t = st.rules.trade; if (t === 'none') st.offers = 3; else if (t === 'open' && st.offers > 2) st.offers = 2; return st; }
+function house(st) { const t = st.rules.trade, w = st.rules.wild; if (w && !t && st.offers < 3 - w.limit) st.offers = 3 - w.limit; if (t === 'none') st.offers = 3; else if (t === 'open' && st.offers > 2) st.offers = 2; return st; }
 // one game: seats = three or four players; each has its own store, so nobody reads another seat's notes.  ctx(q) = more for seat q's ctx
-// rules = { vp, trade } as in the site's games
+// rules = { vp, trade } as in the site's games, or { wild: a table of tools/own/wild.js }
 function table(seats, seed, ports, extra, each, rules) {
+  const wild = rules && rules.wild; if (wild) rules = null;
   if (rules && rules.trade && !['none', 'open'].includes(rules.trade)) throw new Error('trade rule ' + rules.trade);
-  let st = house(E.newGame(seats.map((p, i) => ({ name: 'P' + i, kind: 'cpu', level: p.level })), { ...rules }, seed));
-  if (ports === 'theirs') st.ports = st.ports.map((x, i) => ({ e: M.ports[i], type: x.type }));
+  let st = E.newGame(seats.map((p, i) => ({ name: 'P' + i, kind: 'cpu', level: p.level })), { ...rules }, seed); if (wild) W.put(st, wild); st = house(st);
+  if (ports === 'theirs' && !wild) st.ports = st.ports.map((x, i) => ({ e: M.ports[i], type: x.type }));
   const rng = seats.map((_, i) => mulberry((seed ^ 0x5bd1e995) * 31 + i * 7919 + 5)), ctx = seats.map((_, q) => ({ memory: new Map(), key: 'g', ...(extra ? extra(q) : {}) }));
   for (let i = 0; st.phase !== 'over'; i++) {
     if (i > 30000) throw new Error('stuck: board ' + seed);

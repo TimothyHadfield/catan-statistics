@@ -9,6 +9,8 @@
 //     'turns' rolls of the dice until it can pay for a town, a city, a road, a card with its average income
 //     'long'  roads it still needs for Longest Road, knights for Largest Army, length a new town of somebody else would cut off its road
 //     'race'  for each open corner: rolls until I can build there, and how many sooner or later than the quickest other seat
+// With 5-6 players everybody may also build between turns (no trading then): 'next' counts that step, 'win' only its own turn, when points
+// built in between start to count.
 // "The next time it may build": now, for the seat whose turn it is after its roll; else after the dice came round to it. Its own roll is
 // counted exactly (all 36), the rolls before it as average income; a 7 brings nothing; cards lost to a 7 or a robber aren't foreseen.
 (function (root) {
@@ -40,7 +42,7 @@
     K: [1, 0.351, 0.186, 0.111, 0.071, 0.046, 0.03, 0.02, 0.013, 0.01], R: [1, 0.27, 0.121, 0.061, 0.032, 0.017, 0.01], P: [1, 0.452, 0.225, 0.118, 0.061, 0.032, 0.018, 0.01],
     M: [1, 0.698, 0.498, 0.367, 0.273, 0.205, 0.156, 0.117, 0.086, 0.065, 0.048, 0.035, 0.025, 0.015, 0.01],
   };
-  const TYPES = ['K', 'V', 'R', 'P', 'M'], DECK = [14, 5, 2, 2, 2], DECKBIG = [20, 5, 3, 3, 3];
+  const TYPES = ['K', 'V', 'R', 'P', 'M'];
   const kept = (t, a) => (t === 1 ? 1 : (l => l[Math.min(a, l.length - 1)])(KEPT[TYPES[t]]));
 
   // ------------------------------------------------------------ hands, income, costs
@@ -52,7 +54,13 @@
   // rolls of the dice until seat p may build: 0 = now
   function rollsTo(vw, p) {
     const early = vw.phase === 'roll' || (vw.phase === 'robber' && vw.robberBack === 'roll') || (vw.phase === 'roads' && vw.roadsBack === 'roll') ? 1 : 0;
-    return (p - vw.turn + vw.n) % vw.n + early;
+    return vw.phase === 'build' && p === vw.turn ? vw.n : (p - vw.turn + vw.n) % vw.n + early;
+  }
+  // the same with the extra building step of 5-6 players: [rolls, may it trade with the bank then]
+  function soonest(vw, p) {
+    const own = rollsTo(vw, p); if (!vw.rules.big) return [own, true];
+    if (vw.phase === 'build') return vw.build.queue.includes(p) ? [0, false] : own === 1 ? [1, true] : [1, false];
+    return own < vw.n && p === vw.turn ? [own, true] : [rollsTo(vw, vw.turn), false];
   }
   const pays = (h, cost, rate) => { let k = 0; for (let r = 0; r < 5; r++) { const x = h[r] - cost[r] + 1e-6; k += x < 0 ? x - 1e-6 : Math.floor(x / rate[r]); } return k >= -1e-6; };
   // hands seat p may hold: a part of a card = the chance of one more, each kind on its own -> [[chance, hand], ...]
@@ -82,7 +90,7 @@
   // -> [seat] { points: [chance of 0, 1, 2, ...], knights: expected, knight1: chance of one that may be played, cards: [[chance a type] a card] }
   // flat: how long they were held left out (only to measure what it adds)
   function cards(vw, me, m, flat) {
-    const n = vw.n, P = vw.players, left = (vw.rules.big ? DECKBIG : DECK).slice(), goal = vw.rules.vp;
+    const n = vw.n, P = vw.players, left = N.mixOf(vw).slice(), goal = vw.rules.vp;
     if (vw.stats) for (const s of vw.stats) TYPES.forEach((t, i) => { left[i] -= s.play[t] || 0; }); else P.forEach(Q => { left[0] -= Q.knights || 0; });
     for (const c of P[me].dev) left[TYPES.indexOf(c)]--;
     const rows = []; for (let p = 0; p < n; p++) if (p !== me) { const k = count(P[p].dev), ages = N.ages(m, p, k); for (let i = 0; i < k; i++) rows.push({ p, a: ages[i], w: TYPES.map((_, t) => Math.max(0, left[t]) * (flat ? 1 : kept(t, ages[i]))) }); }
@@ -106,7 +114,7 @@
   }
 
   // ------------------------------------------------------------ the next time a seat may build
-  const DICE = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const NOTRADE = Array(5).fill(Infinity), DICE = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   // f(hand) for every hand seat p may have then, with its chance
   function then(h, inc, p, k, f) {
     const early = k > 1 ? h.map((c, r) => c + (k - 1) * inc.avg[p][r] / 36) : h;
@@ -124,12 +132,14 @@
     const est = N.hands(vw, me, m, res, bank), inc = income(vw), dev = has.dev || has.win ? cards(vw, me, m) : null, arrive = [], q = x => Math.round(36 * x);
     let at = 0, f = 0; const put = v => { const r = F[f++][1]; out[at++] = v < 0 ? 0 : v > r - 1 ? r - 1 : Math.round(v); };
     for (let k = 0; k < n; k++) {
-      const p = (me + k) % n, plan = plans(vw, p), rate = R5.map(r => E.rate(vw, p, r)), wait = rollsTo(vw, p), four = [plan.town, plan.city, plan.road, plan.card]; f = 0;
+      const p = (me + k) % n, plan = plans(vw, p), rate = R5.map(r => E.rate(vw, p, r)), wait = rollsTo(vw, p), four = [plan.town, plan.city, plan.road, plan.card], [soon, trades] = soonest(vw, p), ownRate = trades ? rate : NOTRADE, one = soon === wait && trades; f = 0;
       const need = goal - (p === me ? E.vp(vw, me) : E.publicVP(vw, p)), army = W.knightsNeeded(vw, p) === 1 ? 2 : 0, hidden = p === me ? 0 : count(vw.players[p].dev);
       const close = has.win && need <= 5 + army + hidden, roadsFor = has.long || close ? (vw.longest.p === p ? 0 : W.roadsNeeded(vw, p, W.roadGoal(vw, p), 4)) : 99;
       const can = [0, 0, 0, 0], brings = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sets = close ? bundles(vw, p, plan, vw.longest.p === p ? 99 : roadsFor) : [];
-      if (has.next || close) then(est[p], inc, p, wait, (w, h) => {
-        if (has.next) for (let i = 0; i < 4; i++) if (four[i] && pays(h, four[i], rate)) can[i] += w;
+      const build = (w, h) => { for (let i = 0; i < 4; i++) if (four[i] && pays(h, four[i], ownRate)) can[i] += w; };
+      if (has.next && !one) then(est[p], inc, p, soon, build);
+      if ((has.next && one) || close) then(est[p], inc, p, wait, (w, h) => {
+        if (has.next && one) build(w, h);
         if (close) { let b = 0; for (const [pts, cost] of sets) if (pays(h, cost, rate)) { b = pts; break; } brings[b] += w; }
       });
       if (has.next) can.forEach(x => put(q(x)));
@@ -164,6 +174,6 @@
     }
     return worst;
   }
-  const api = { GROUPS, FIELDS, RACE, KEPT, TYPES, fieldsOf, schema, size, encode, income, rollsTo, hands, plans, cards, until, cutOff, bundles, pays };
+  const api = { GROUPS, FIELDS, RACE, KEPT, TYPES, fieldsOf, schema, size, encode, income, rollsTo, soonest, hands, plans, cards, until, cutOff, bundles, pays };
   if (node) module.exports = api; else root.CatanOwnAids = api;
 })(typeof window !== 'undefined' ? window : globalThis);

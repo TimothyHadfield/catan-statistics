@@ -51,7 +51,7 @@ Net under test: S after 30M teacher choices (run 52555582770, 611,952 weights), 
   engine, without any network, so nothing is generated again; the replayed inputs must equal the recorded ones byte for byte. Boards with v4.2 seats
   (15%) are left out for both twins, since its moves weren't recorded.
 - **Twins:** same start (the net above), data, steps, batches and random seeds; one gets the new inputs. New weights start at zero, so the start is
-  bit-identical. 20M choices each. Two seeds, so luck is visible.
+  bit-identical. 12M choices each. Two seeds, so luck is visible.
 - **Judged on** held-out boards (about 3,400, never learned from): log-loss of the real winner, paired difference with a 95% interval by board; agreement with GS.
 - **Bar:** the log-loss gain's interval is above 0 in both seeds. Only then: seven more nets, each without one group. A group is kept if leaving it out
   costs log-loss (interval above 0), or if it is within noise but costs no time; said so either way.
@@ -83,3 +83,16 @@ Long training, the site, asking for exact joint hands (decided by test 2), aids 
   sure at the top (said 100%: true 78 to 88%), since hands are estimates and cards get lost.
 - What the numbers leave out, on purpose: cards lost to a 7 or a robber, trades with other players, a second town in one turn, Road Building, Year of Plenty and
   Monopoly in `win` (a knight for Largest Army is in), a bank running out.
+- 12-30, **all games replayed with the measured rates** (`aids-replay`, run 52737625148: 73,911 boards, 23.7M choices, 0 broken; artifacts `data-replay-0..3`).
+  Held-out boards, log-loss with / without how long cards were held / always the average: a point 0.461 / 0.629 / 0.670; a knight 0.550 / 0.663 / 0.687; two
+  points 0.186 / 0.293 / 0.462. The point reading is honest at every level (said 74%: true 71%; said 92%: 90%).
+- 12-30, **probe** (run 52742591493, 106,268 held-out questions): **no number is known inside the net at 0.95 or more, so none leaves the twins.** Share explained
+  inside the net, others' seats: next turn 0.40 to 0.62, win 0.44, points held 0.77, knights held 0.72, rolls to a build 0.34 to 0.69, Longest Road roads 0.71,
+  road cut 0.01. The true points held: 0.59 from inside the net, 0.65 from its raw input, **0.74 from our numbers**; true knights 0.38, 0.39, **0.49**.
+- 12-30, **twins running** (`aids-twins`, run 52743906923, commit 7eb8f49): base, next+win+dev, all groups; seeds 1 and 2; 12M choices each (not 20M: a job must
+  finish or the twins aren't equal). `aids-wins` running (run 52741031870). `aids-cheat` (run 52743853996) was cancelled once for room and starts again by itself.
+- 12-30, **own-wide merged** (1b646d7): the aids now also work for 2 to 6 players and wild tables (deck and bank from `rules.wild`); with 5-6 players `next`
+  counts the building step between turns, without trades. PyTorch = JS at 2, 3 and 4 players (largest difference 7e-7).
+- **For own-wide:** new games made with `data.js` from this branch carry the numbers (`.z`: next, win, dev), and `train.py --aids next,win,dev` learns from standard, other
+  and wild tables together (tried on the laptop with 50,000 questions). Games made before the merge have no `.z`: `replay.js` adds it for the standard table
+  only, so own-wide should merge this branch **before** it makes its big batch of games. Every file of one training needs a `.z`.

@@ -47,7 +47,7 @@
   function solve(vw, me, opts) {
     const none = { win: false, line: [], nodes: 0, capped: false }; if (vw.x || vw.turn !== me || (vw.phase === 'trade' && (vw.offer.stage !== 'pick' || vw.offer.from !== me))) return none;
     if (!['roll', 'main', 'roads', 'trade'].includes(vw.phase)) return none;
-    const cap = (opts && opts.cap) || CAP, goal = vw.rules.vp, g = E.geo(vw), n = vw.n, total = vw.rules.big ? 24 : 19, P = vw.players[me], hidden = P.vpCards;
+    const cap = (opts && opts.cap) || CAP, goal = vw.rules.vp, g = E.geo(vw), n = vw.n, total = vw.rules.wild ? vw.rules.wild.bank : vw.rules.big ? 24 : 19, P = vw.players[me], hidden = P.vpCards;
     if (vw.phase === 'roll' && E.vp(vw, me) >= goal) return { win: true, line: [{ t: 'roll' }], nodes: 0, capped: false };
     if (vw.phase === 'trade') { // somebody said yes: with each of them, or without
       let nodes = 0, capped = false; const o = vw.offer;

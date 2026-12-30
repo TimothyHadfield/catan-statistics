@@ -46,9 +46,13 @@ def adapt(net, state):  # weights from before fields were added at the end of th
         assert len(w) < n and len(w) in [columns(S[part][:k])[1] for k in range(len(S[part]))], key
         new = torch.zeros(n, w.shape[1], dtype=w.dtype); new[:len(w)] = w
         if part == 'table':
-            for k in (3, 5, 6): new[col['seats'] + k] = w[col['seats'] + 4]
-            for g in range(15): new[col['goal'] + g] = (1 - g / 10) * w[col['target']] if g != 10 else 0
+            for k in (2, 3, 5, 6): new[col['seats'] + k] = w[col['seats'] + 4]
+            for g in range(17): new[col['goal'] + g] = (1 - min(g, 14) / 10) * w[col['target']] if g != 10 else 0
         out[key] = new
+    for key, first in (('corner.w', 24), ('corner_tile.w', 24), ('road.w', 12), ('road_corner.w', 12)):  # pieces of a fifth and sixth seat start as those of the next one
+        w = state[key]; m = net.state_dict()[key].shape[0]
+        if first == 24 and len(w) != m: out[key] = torch.cat([w, torch.zeros(m - len(w), w.shape[1], dtype=w.dtype)])
+        elif first == 12 and len(state['corner.w']) == 24: out[key] = w.clone(); out[key][12:14] = 0
     return out
 
 
@@ -58,13 +62,15 @@ def place_tables():
     for c in range(78):
         r, n = divmod(c, 13); tile[c, r] = 1; tile[c, 6 + n] = 1; tile[c, 19] = pips(n) / 5
         if r < 5: tile[c, 20 + r] = pips(n) / 5
-    corner = np.zeros((250, 10 + 5 + 5 + 4), np.float32)
+    corner = np.zeros((254, 10 + 5 + 5 + 4 + 4), np.float32)
+    for c in range(250, 254): corner[c, [3 + c % 2, 14, 15, 24 + c - 250]] = 1  # the fifth and sixth seat: like the next one, and something of its own
     for c in range(250):
         w, m, o = c // 25, c // 5 % 5, c % 5; corner[c, w] = 1; corner[c, 10 + m] = 1; corner[c, 15 + o] = 1
         if w == 0: corner[c, 20 + min(m, 3)] = 1  # an open corner so many roads away
-    road = np.zeros((35, 12 + 5), np.float32)
-    for c in range(35):
-        w, p = divmod(c, 7); road[c, w] = 1; road[c, 5 + p] = 1
+    road = np.zeros((49, 12 + 5), np.float32)
+    for c in range(49):
+        w, p = divmod(c, 7); road[c, w if w < 5 else 2] = 1; road[c, 5 + p] = 1
+        if w > 4: road[c, 7 + w] = 1
     return [torch.from_numpy(x) for x in (tile, corner, road)]
 
 
@@ -111,34 +117,39 @@ class Net(nn.Module):
         for l in self.layers: nn.init.normal_(l.proj.weight, std=0.3 / math.sqrt(d)); nn.init.normal_(l.ff2.weight, std=0.3 / math.sqrt(d)); nn.init.zeros_(l.proj.bias); nn.init.zeros_(l.ff2.bias)
         nn.init.normal_(self.query.weight, std=0.3 / math.sqrt(w)); nn.init.normal_(self.misc.weight, std=0.1 / math.sqrt(w)); nn.init.zeros_(self.value.weight)
         # the board's shape
-        nV, nH, ends, hexv = info['corners'], len(info['hexVerts']), info['ends'], info['hexVerts']; self.nV, self.nH, self.nE, self.n = nV, nH, len(ends), info['seats']
+        self.shapes = []
+        for tag, b, seats in (('', info, (2, 3, 4)), ('_big', info.get('big'), (5, 6))):
+            if b: self.board(tag, b['corners'], b['ends'], b['hexVerts'], seats)
+
+    def board(self, tag, nV, ends, hexv, seats):
+        nH = len(hexv); self.shapes.append((tag, nV, nH, len(ends), seats))
         hv = torch.zeros(nH, nV); ev = torch.zeros(len(ends), nV)
         for h, l in enumerate(hexv): hv[h, l] = 1
         for k, l in enumerate(ends): ev[k, l] = 1
-        self.register_buffer('hv', hv, persistent=False); self.register_buffer('vh', hv.t().contiguous(), persistent=False); self.register_buffer('ev', ev, persistent=False); self.register_buffer('ve', ev.t().contiguous(), persistent=False)
-        self.register_buffer('ends', torch.tensor(ends), persistent=False)
-        for n in (3, 4): self.register_buffer(f'pair{n}', torch.from_numpy(pair_kinds(nV, ends, hexv, n)), persistent=False)
+        for k, v in (('hv', hv), ('vh', hv.t().contiguous()), ('ev', ev), ('ve', ev.t().contiguous()), ('ends', torch.tensor(ends))): self.register_buffer(k + tag, v, persistent=False)
+        for n in seats: self.register_buffer(f'pair{n}', torch.from_numpy(pair_kinds(nV, ends, hexv, n)), persistent=False)
 
     def forward(self, x):  # x: bytes [B, length] -> logits [B, moves], logit of winning [B]; the length tells how many players, the same in the whole batch
-        x = x.long(); B = x.shape[0]; nT, nS, nV, nH, nE = len(self.off_t), len(self.off_s), self.nV, self.nH, self.nE; d = self.cfg['d']; nA = self.nA
-        n, rest = divmod(x.shape[1] - nT - 1 - nH - nV - nE - (nV if self.race else 0), nS + nA); assert rest == 0 and n in (3, 4)
+        x = x.long(); B = x.shape[0]; nT, nS = len(self.off_t), len(self.off_s); d = self.cfg['d']; nA = self.nA
+        tag, nV, nH, nE, n = next((t, v, h, e, k) for t, v, h, e, seats in self.shapes for k in seats if x.shape[1] == nT + k * (nS + nA) + 1 + h + v + e + (v if self.race else 0))
         z = nT + n * nS + 1 + nH + nV + nE; x, aid = x[:, :z], x[:, z:]
+        hv, vh, ev, ve, ends = (getattr(self, k + tag) for k in ('hv', 'vh', 'ev', 've', 'ends'))
         a = nT + n * nS; rob, tiles, corners, roads = x[:, a], x[:, a + 1:a + 1 + nH], x[:, a + 1 + nH:a + 1 + nH + nV], x[:, a + 1 + nH + nV:]
         g = Fn.relu(Fn.embedding_bag(x[:, :nT] + self.off_t, self.table.rows(), mode='sum') + self.b_table)
         seat = Fn.embedding_bag((x[:, nT:a].reshape(B * n, nS) + self.off_s), self.seat.rows(), mode='sum') + self.b_seat
         if nA: seat = seat + Fn.embedding_bag(aid[:, :n * nA].reshape(B * n, nA) + self.off_a, self.aid_seat.rows(), mode='sum')
         seat = Fn.relu(seat).view(B, n, -1)
         isrob = Fn.one_hot(rob, nH).to(g.dtype).unsqueeze(2)
-        tile = Fn.relu(self.b_tile + Fn.embedding(tiles, self.tile.rows()) + isrob * self.rob + self.hv @ Fn.embedding(corners, self.corner_tile.rows()))
+        tile = Fn.relu(self.b_tile + Fn.embedding(tiles, self.tile.rows()) + isrob * self.rob + hv @ Fn.embedding(corners, self.corner_tile.rows()))
         more = Fn.embedding(aid[:, n * nA:], self.aid_corner.rows()) if self.race else 0
-        corner = Fn.relu(self.b_corner + more + Fn.embedding(corners, self.corner.rows()) + self.vh @ (Fn.embedding(tiles, self.tile_corner.rows()) + isrob * self.rob_corner) + self.ve @ Fn.embedding(roads, self.road_corner.rows()))
-        tc = self.in_corner(corner); road = Fn.relu(self.b_road + Fn.embedding(roads, self.road.rows()) + self.ev @ self.road_a(tc)); tc = tc + self.road_b(self.ve @ road)
+        corner = Fn.relu(self.b_corner + more + Fn.embedding(corners, self.corner.rows()) + vh @ (Fn.embedding(tiles, self.tile_corner.rows()) + isrob * self.rob_corner) + ve @ Fn.embedding(roads, self.road_corner.rows()))
+        tc = self.in_corner(corner); road = Fn.relu(self.b_road + Fn.embedding(roads, self.road.rows()) + ev @ self.road_a(tc)); tc = tc + self.road_b(ve @ road)
         t = torch.cat([tc, self.in_tile(tile), self.in_seat(seat), self.in_table(g).unsqueeze(1)], 1)
         for l in self.layers: t = l(t, getattr(self, f'pair{n}'))
         t = self.out_norm(t); c, h, s, gg = t[:, :nV], t[:, nV:nV + nH], t[:, nV + nH:nV + nH + n], t[:, -1]
         z = Fn.relu(self.trunk1(torch.cat([gg, s[:, 0], c.mean(1), h.mean(1), s[:, 1:].mean(1), g], 1))); z = z + Fn.relu(self.trunk2(z))
         q = self.query(z).view(B, 7, d, 1) / math.sqrt(d); at = lambda t, k: (t @ q[:, k]).squeeze(2)
-        cr = at(c, 2); out = torch.cat([at(c, 0), at(c, 1), cr[:, self.ends[:, 0]] + cr[:, self.ends[:, 1]] + at(road, 3), at(h, 4), at(s, 5), at(s, 6), self.misc(z)], 1)
+        cr = at(c, 2); out = torch.cat([at(c, 0), at(c, 1), cr[:, ends[:, 0]] + cr[:, ends[:, 1]] + at(road, 3), at(h, 4), at(s, 5), at(s, 6), self.misc(z)], 1)
         return out, self.value(z).squeeze(1)
 
 
