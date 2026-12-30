@@ -120,7 +120,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   await ctx.addInitScript(m => { try { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); for (const k in m) localStorage.setItem(k, JSON.stringify(m[k])); sessionStorage.setItem('seeded', '1'); } } catch (e) {} }, seed);
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto(base); await p.waitForTimeout(1200);
+  await p.goto(base + '#menu'); await p.waitForTimeout(1200);
   const XV = await p.evaluate(() => CatanExpert.VERSION);
   const hardKeys = () => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => /^catan\.bench\.hard/.test(k)).sort().map(k => [k, localStorage.getItem(k)])));
   const hk0 = await hardKeys();

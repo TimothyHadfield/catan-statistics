@@ -301,7 +301,7 @@ function xTapsSVG(c) { // what the expansions let this seat tap now
 }
 // small tiles on a wide map: a tap beside the marks counts for the nearest one within 22 px
 function xNearest(e) {
-  if (!GI.poly || e.target.closest('[data-x],[data-v],[data-e],.hl-hex')) return e.target;
+  if (!GI.poly || e.target.closest('#live [data-x],[data-v],[data-e],.hl-hex')) return e.target;
   let best = e.target, near = 22;
   document.querySelectorAll('#live [data-v], #live [data-e], #live [data-x]:not(.hl-hex)').forEach(el => {
     const r = el.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY);
@@ -778,7 +778,7 @@ function onBoardTap(e) {
   if (app.tab !== 'play') return; // the review board only looks
   const c = current(); if (!c) return;
   const g = c.g, at = g.x ? xNearest(e) : e.target;
-  const xt = g.x && at.closest('[data-x]'); if (xt) { const t = app.xTaps[+xt.dataset.x]; if (t) xRun(t.k, c, t.do); return; }
+  const xt = g.x && at.closest('#live [data-x]'); /* not <body data-x>, the look */ if (xt) { const t = app.xTaps[+xt.dataset.x]; if (t) xRun(t.k, c, t.do); return; }
   const v = at.closest('[data-v]'), ed = at.closest('[data-e]'), hx = at.closest('.hl-hex');
   if (v) {
     const id = +v.dataset.v;
