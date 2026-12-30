@@ -4,12 +4,16 @@
 
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-ep-ai`, branch `ep-ai`, made from main f012b7e. Not merged.
 - Built: the new Hard in `js/x/ep-ai.js` (plays only once a net is embedded in its `TRAINED` line; until then the old Hard plays), the frozen old computer `tests/ep-ai-old.js`, the `ep` kit in `tools/x/kits.cjs`, trick bots, `tools/x/jobs.cjs` (counts the repo's unfinished jobs, cap 18), test `tests/x-ep-ai.test.js` (fails on purpose until a net is in).
-- Round 0 done: `ck-run/ep-g0`, run 52503290796, net `g0b.json` in its report (kept until 01-28).
-- Round 1, `ck-run/ep-g1` (starts by itself as soon as 5 jobs fit; if the branch isn't there, start it with the command below): 24,000 games of g0b against itself, three nets: g1a (from g0b, all games), g1b (from g0b, new games only), g1c (wider 192,48, from nothing, all games), each against three old Hards and three g0b. Next: the best one is the parent of round 2, the same way.
+- **Round 0 done: 58.6% (56.0-61.1) against three old Hards**, 1,440 games (an even share is 25%), no scenario under 50%. Run 52503290796 (`ck-run/ep-g0`), net `g0b.json` in its report (kept until 01-28).
+- **That net is embedded in `js/x/ep-ai.js`** (finished change, not a half one): `tests/x-ep-ai.test.js` passes with it, 3 of 3 (26 wins of 40 against 9 for the old one in the same seat; Easy and Medium the same in 9,772 moves; six players 19 ms a move, slowest 450 ms on a busy laptop). Not done with it yet: the other bars below on new seeds (2, 3, 5, 6 players, trick bots), the slowed Chromium time, the other `x-ep*` tests, the page test.
+- No GitHub run of this branch was going at 07:35 UTC: round 1 waits on the laptop for free jobs, so **if the chat closed before it started, start it by hand** (`git ls-remote origin ck-run/ep-g1` shows whether it did; its run id: `gh run list --branch ck-run/ep-g1`).
+- Left: round 1, round 2 and so on until two in a row gain nothing; two nets averaged against one; embed; all bars; merge main in; tests; page test on port 8491.
+- Round 1, `ck-run/ep-g1`, settings in `tools/x/ep-g1.json`: 24,000 games of g0b against itself, three nets: g1a (from g0b, all games), g1b (from g0b, new games only), g1c (wider 192,48, from nothing, all games), each against three old Hards and three g0b. Next: the best one is the parent of round 2, the same way.
 
 ### Next commands
 ```
-node tools/x/start.cjs ep-g1 settings.json 5 6 nets/g0b.json=<path>   # waits until 5 jobs fit, starts it, waits for the report
+node tools/x/ck-run.cjs get ep-g0                        # unpacks g0b.json to %TEMP%/claude/ck-res/ep-g0
+node tools/x/start.cjs ep-g1 tools/x/ep-g1.json 5 6 nets/g0b.json=<that path>/g0b.json   # waits until 5 jobs fit, starts it, waits for the report
 node tools/x/ck-run.cjs get ep-g1                        # state, or the report (also unpacks the nets to %TEMP%/claude/ck-res/ep-g1)
 node tools/x/ck-embed.cjs a.json b.json --x ep           # at the end
 ```
