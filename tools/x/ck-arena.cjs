@@ -44,7 +44,7 @@ for (let i = from; i < to; i++) try { play(i); } catch (e) { R.bad = (R.bad || 0
 function play(i) {
   seatA = i % n; const g = Math.floor(i / n), rng = mulberry((seed * 100003 + i) * 7919), seats = Array.from({ length: n }, (_, k) => ({ name: 'P' + k, kind: 'cpu', level: 'hard' })), G = KIT.game({ g, n, seed, scen: arg('scen') });
   let st = E.newGame(seats, Object.assign({ first: G.first }, G.rules), (seed * 1000003 + g * 97) >>> 0); st.stats = null;
-  const C = seats.map(() => ({})), up = (p, k, c) => { if (p >= 0) C[p][k] = (C[p][k] || 0) + (c === undefined ? 1 : c); }; let seen = 0, k = 0; const r0 = CG.refused.n;
+  const C = seats.map(() => ({})), up = (p, k, c) => { if (C[p]) C[p][k] = (C[p][k] || 0) + (c === undefined ? 1 : c); }; let seen = 0, k = 0; const r0 = CG.refused.n;
   while (st.phase !== 'over') {
     const L = E.actors(st), p = L[k++ % L.length], [m, ms] = timed(() => CG.game.bot({ state: st }, p, rng));
     if (p === seatA) { R.msA += ms; R.movesA++; if (ms > R.maxA) R.maxA = ms; if (ms > 300) { R.slow++; if (arg('slow') && slow.length < 40) slow.push({ st: JSON.parse(JSON.stringify(Object.assign({}, st, { log: [], hist: undefined, histVp: undefined }))), p, ms, scen: G.name }); } } else { R.msB += ms; R.movesB++; }
