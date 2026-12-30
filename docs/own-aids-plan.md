@@ -97,6 +97,9 @@ Long training, the site, asking for exact joint hands (decided by test 2), aids 
   then lost in 84 of 16,000: **the check can gain 0.53 points at most (0.42 to 0.65)**. Against 3 GS, 3,000 games: 1.9 missed per 100, at most 0.43 (0.25 to 0.74).
   With the check, 1 vs 3 without, 8,000 games: 25.5% (24.6 to 26.5; even 25): fits, too few games to prove so small a gain. Kept: it can only take certain wins.
 - 12-30, **our net shown the true hands**, 1 vs 3, 8,000 games: 25.5% (24.5 to 26.4): no gain seen. It learned on estimates, so this can understate.
+- 12-30, **v4.2 shown hidden cards** (`aids-cheat`, run 52743853996), 1 vs 3 plain v4.2, 4,000 games each: true hands 25.3% (24.0 to 26.7), true development cards **26.5%
+  (25.2 to 27.9)**, both **27.4% (26.1 to 28.8)**. So perfect card counting is worth little (no gain shown; the bar "under 26%" is just missed) and knowing the development
+  cards is worth about 1.5 points at most, more together. Our reading of them is far from perfect, so it can get only a part of that.
 - 12-30, **time of the sure-win search** (busy laptop, 4,746 positions, half with hands made big): half under 0.1 ms, 95% under 7 ms, but 9 s once. The player now stops
   after 2,000 steps (at most 0.6 s there), which finds 86 of 88 wins of played positions. The games above ran without that stop.
 - **For own-wide:** new games made with `data.js` from this branch carry the numbers (`.z`: next, win, dev), and `train.py --aids next,win,dev` learns from standard, other

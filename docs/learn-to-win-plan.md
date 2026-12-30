@@ -9,7 +9,7 @@
 - **The bars were too weak:** the look wrongly stops a net that is 0.5 points up at that point 15% of the time. The exam fails a true +0.5 69% of the time and then shelves the method. A net that lost nothing fails at least one no-loss check 44% of the time. 8 points gets too few choices to blame the method.
 - **If the pilot comes back:** 32,000 games at the look, 64,000 at the exam, no verdict on the method from 8 points, and a reason why it should beat HexN's result.
 - **Next instead:** look-ahead with the teacher setting (`own-deep`), 1 with against 3 without. A pass leads to a plan that copies the look-ahead's choices.
-- **Mark C is answered** (coordinator's reading, `aids-cheat`, run 52743853996): v4.2 seeing true hands 25.3% ±1.35, hands and development cards 27.4% ±1.4.
+- **Mark C is answered** (`aids-cheat`, run 52743853996, checked; 1 against 3 plain v4.2, 4,000 games each): v4.2 seeing true hands 25.3% (24.0-26.7), development cards 26.5% (25.2-27.9), both 27.4% (26.1-28.8).
 
 Written 2026-12-30 on branch `own-aids`. **PLAN ONLY. NOTHING IS BUILT OR STARTED.** The coordinator reviews it and `process-auditor` checks it first.
 This is step 3 of `own-net-plan.md`. [M] = measured, [R] = reasoned or calculated from measured numbers, not seen.
