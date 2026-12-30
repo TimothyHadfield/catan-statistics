@@ -2393,7 +2393,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=19&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=20&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }

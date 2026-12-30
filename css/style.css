@@ -430,7 +430,9 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .btn:active:not(:disabled) { transform: scale(.97); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #0d1424; }
+.btn.primary:hover:not(:disabled) { background: #86b7ff; } /* .btn:hover above would put the dark fill under the dark text */
 .btn.warm { background: var(--accent-warm); border-color: var(--accent-warm); color: #1d1405; }
+.btn.warm:hover:not(:disabled) { background: #f5c273; }
 .btn.ghost { background: transparent; }
 .btn.sm { min-height: 36px; padding: 4px 12px; font-size: 13.5px; border-radius: 9px; }
 .btn.block { width: 100%; }
