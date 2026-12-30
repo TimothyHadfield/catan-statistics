@@ -1,10 +1,10 @@
 {
-  "name": "wide-teacher3",
+  "name": "wide-teacher4",
   "netFrom": 52555582770,
   "work": [
-    { "id": "to8-raw-v42", "kind": "games", "vp": 8, "a": "own-raw", "b": "v42", "ports": "ours", "seed": 3002, "games": 2000 },
-    { "id": "to13-raw-v42", "kind": "games", "vp": 13, "a": "own-raw", "b": "v42", "ports": "ours", "seed": 3003, "games": 2000 },
-    { "id": "wild4-gs-v42", "kind": "games", "n": 4, "wild": "gs", "a": "gs", "b": "v42", "ports": "ours", "seed": 3006, "games": 2000 },
-    { "id": "wild4-own-v42", "kind": "games", "n": 4, "wild": "gs", "a": "own", "b": "v42", "ports": "ours", "seed": 3006, "games": 2000 }
+    { "id": "to13-own-v42", "kind": "games", "vp": 13, "a": "own", "b": "v42", "ports": "ours", "seed": 3003, "games": 2000 },
+    { "id": "p3-raw-gs", "kind": "games", "n": 3, "a": "own-raw", "b": "gs", "ports": "ours", "seed": 3001, "games": 2001 },
+    { "id": "wild3-gs-v42", "kind": "games", "n": 3, "wild": "gs", "a": "gs", "b": "v42", "ports": "ours", "seed": 3006, "games": 2001 },
+    { "id": "terms", "kind": "terms", "seed": 3015, "games": 200 }
   ]
 }
