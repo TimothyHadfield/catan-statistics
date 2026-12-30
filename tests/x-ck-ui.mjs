@@ -226,7 +226,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   await ctx.close();
   if (!scene1 || scene1 === 'games') for (let i = 0; i < 2; i++) { // whole games, from the New game button, 4 and then 6 players
     const o = await openPage(b, n, opts, { n: i ? 6 : 4 }); const q = o.p; await q.goto(url); await q.waitForSelector('#startBtn'); await q.waitForFunction(() => window.CatanEngine.X.uis.ck);
-    await q.waitForTimeout(200); check(/Cities and Knights/.test(await q.innerText('#panel')), `${n}: the new game names the expansion`); if (!i) await shot(q, `${n}-new.png`);
+    await q.waitForTimeout(200); check(/raider ship/.test(await q.innerText('#panel')), `${n}: the new game names the expansion`); if (!i) await shot(q, `${n}-new.png`);
     if (!i) { await q.click('[data-why="game"]'); await q.waitForTimeout(300); const t = await q.innerText('#sheet'); check(/Event die/.test(t) && /Turncoat/.test(t) && !/undefined|\[object/.test(t), `${n}: How to play explains it`); await shot(q, `${n}-rules.png`); await q.click('#sheet [data-close]'); await q.waitForTimeout(300); }
     await q.click('#startBtn'); await q.waitForFunction(() => window.__catan.app.st);
     let r = await game(q, s => s[1] >= 12 && s[2] === 'main' && s[3]); check(r === 'stopped', `${n}: game ${i + 1}, first part: ${r}`); await shot(q, `${n}-game${i + 1}.png`); check(!(await overflow(q)), `${n}: no sideways overflow in play`);
