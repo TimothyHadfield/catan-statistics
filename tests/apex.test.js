@@ -116,3 +116,11 @@ test('the line to another program: one for every seat, a stop and a silence are 
   const ask = Ask.open([process.execPath, f], 3000); assert.strictEqual(ask(0, 'a'), 'a 1'); assert.strictEqual(ask(0, 'b'), 'b 2'); assert.strictEqual(ask(1, 'c'), 'c 1');
   assert.throws(() => ask(1, 'die'), /exit 3.*oh no/s); assert.strictEqual(ask(1, 'd'), 'd 1'); assert.throws(() => ask(0, 'quiet'), e => e.late === true); assert.strictEqual(ask(0, 'e'), 'e 1');
 });
+
+test('the line to another program: a wake-up without an answer never brings back the answer before', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apex-')), f = path.join(dir, 'echo.js'), w = path.join(dir, 'wake.js');
+  fs.writeFileSync(f, "require('readline').createInterface({input:process.stdin}).on('line',l=>setTimeout(()=>console.log(l),2));");
+  fs.writeFileSync(w, "const {workerData:d}=require('worker_threads'),f=new Int32Array(d,0,1),end=Date.now()+20000;while(Date.now()<end&&Atomics.load(f,0)!==-1)Atomics.notify(f,0);"); // wakes the sleeper all the time
+  const ask = Ask.open([process.execPath, f], 5000); assert.strictEqual(ask(0, 'first'), 'first'); const sab = ask.sab, waker = new (require('worker_threads').Worker)(w, { workerData: sab }); waker.unref();
+  const got = []; for (let i = 0; i < 300; i++) got.push(ask(i % 2, 'q' + i)); waker.terminate(); assert.deepStrictEqual(got, got.map((_, i) => 'q' + i));
+});
