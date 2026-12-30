@@ -40,7 +40,7 @@ jobs:
       - id: plan
         run: node tools/own/run-part.js --plan
       - name: Our tests
-        run: node --test tests/own.test.js tests/own-wide.test.js
+        run: node --test tests/own.test.js tests/own-wide.test.js tests/own-aids.test.js
       - name: Weights, pinned and converted
         run: |
           set -e
@@ -81,7 +81,7 @@ jobs:
         if: matrix.part.kind == 'speed'
         run: python3 -m pip install -q --break-system-packages numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - name: The net to play with
-        if: matrix.part.a == 'own' || matrix.part.b == 'own' || matrix.part.who == 'own' || matrix.part.a == 'own-raw' || matrix.part.b == 'own-raw' || matrix.part.student
+        if: startsWith(matrix.part.a, 'own') || startsWith(matrix.part.b, 'own') || matrix.part.who == 'own' || matrix.part.a == 'cheat-own' || matrix.part.student
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/own/fetch.sh nets

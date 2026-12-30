@@ -12,13 +12,15 @@
   const E = node ? require('../engine.js') : root.CatanEngine;
   const AD = node ? require('../adapter.js') : root.CatanGame;
   const N = node ? require('./own-encode.js') : root.CatanOwnEncode;
+  const Wins = node ? require('./own-wins.js') : root.CatanOwnWins;
   const LEADER = 3; // points from winning
 
   const brain = net => ({ net, everyOffer: false, ask(vw, me, sit, notes) { const x = N.encode(vw, me, sit, notes); return net.run(x, E.geo(vw), vw.n); } });
   const notesOf = (ctx, me, n) => { const m = ctx.memory || (ctx.memory = new Map()), k = 'own:' + me; if (!m.has(k)) m.set(k, N.freshNotes(n)); return m.get(k); };
   const cut = (st, me) => (Array.isArray(st.deck) ? AD.seatView({ ...st, hist: undefined, histVp: undefined }, me) : st);
 
-  function make(mind) {
+  // opts.wins: if this turn can be won for certain (js/own/own-wins.js), it is, without asking the net
+  function make(mind, opts) {
     function ask(vw, me, mem, sit, ctx) {
       const A = N.idsOf(vw), legal = N.moves(vw, me, sit), r = mind.ask(vw, me, sit, mem, ctx); let ok = legal;
       if (vw.phase === 'roll') ok = legal.filter(a => a === A.roll || a === A.knight);
@@ -45,6 +47,7 @@
       if (mem.turn !== vw.turns) { mem.turn = vw.turns; mem.draft = { give: N.none(), want: N.none(), n: 0 }; mem.made = 0; }
       if (mind.offers) mem.cap = mind.offers; // a player that holds itself to so many offers a turn at an "open" table
       const D = mem.draft;
+      if (opts && opts.wins) { const w = Wins.solve(vw, me); if (w.win) return w.line[0]; }
       switch (vw.phase) {
         case 'discard': {
           const res = vw.players[me].res.slice(), back = N.none(), s = { draft: D, discard: { res, back, owed: vw.discard[me] } };

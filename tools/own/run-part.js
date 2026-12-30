@@ -20,8 +20,9 @@ const newest = () => { const l = fs.existsSync('nets') ? fs.readdirSync('nets').
 const node = (args, out) => new Promise((ok, no) => { const p = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] }); let s = ''; p.stdout.on('data', d => { s += d; }); p.on('exit', c => (c ? no(new Error(args[0] + ' exit ' + c)) : ok(s))); });
 
 async function part() {
-  const p = JSON.parse(process.env.PART), json = `out/part-${p.id}.json`, net = x => (x === 'own' || x === 'own-raw' ? x + ':' + newest() : x); fs.mkdirSync('out', { recursive: true });
+  const p = JSON.parse(process.env.PART), json = `out/part-${p.id}.json`, net = x => (['own', 'own-raw', 'own-sure', 'cheat-own'].includes(x) ? x + ':' + newest() : x); fs.mkdirSync('out', { recursive: true });
   if (p.kind === 'games') { await require('./games.js').main({ ...p, id: p.of, a: net(p.a), b: net(p.b), procs: CORES, json }); return; }
+  if (p.kind === 'wins') { await require('./wins.js').main({ ...p, id: p.of, a: net(p.a), b: net(p.b), procs: CORES, json }); return; }
   if (p.kind === 'skill') { await require('./skill.js').main({ ...p, id: p.of, who: net(p.who || 'gs'), procs: CORES, json }); return; }
   if (p.kind === 'ask') { await require('./ask.js').main({ ...p, id: p.of, procs: CORES, json }); return; }
   if (p.kind === 'terms') { await require('./terms.js').main({ ...p, id: p.of, procs: CORES, json }); return; }
@@ -43,10 +44,11 @@ async function part() {
 
 function merge(dir) {
   const by = {}; for (const d of fs.readdirSync(dir)) for (const f of fs.readdirSync(path.join(dir, d))) if (/^part-.*\.json$/.test(f)) { const x = JSON.parse(fs.readFileSync(path.join(dir, d, f), 'utf8')); (by[x.kind + ' ' + x.id] = by[x.kind + ' ' + x.id] || []).push(x); }
-  const G = require('./games.js'), S = require('./skill.js'), A = require('./ask.js'), Q = require('./terms.js'), short = x => x.replace(/^(own|own-raw):.*/, '$1'); fs.mkdirSync('all', { recursive: true });
+  const G = require('./games.js'), S = require('./skill.js'), A = require('./ask.js'), Q = require('./terms.js'), short = x => x.replace(/^(own|own-raw|own-sure|cheat-own):.*/, '$1'); fs.mkdirSync('all', { recursive: true });
   for (const k of Object.keys(by).sort()) {
     const l = by[k], x = l[0];
     if (x.kind === 'games') { const rows = l.flatMap(y => y.rows), r = G.sum(rows, x.n); if (new Set(rows.map(y => y[0])).size !== rows.length) throw new Error('games twice'); say(`**${x.id}: one ${short(x.a)} against ${(x.n || 4) - 1} ${short(x.b)}, ${G.tableOf(x)}, ${x.ports} harbours, seed ${x.seed}: ${r.winRate}% (${r.low} to ${r.high}; even ${r.even}), ${r.games} games**\n\n\`${JSON.stringify(r)}\`\n`); }
+    if (x.kind === 'wins') say(`**${x.id}: sure wins of ${short(x.a)}${x.a === x.b ? '' : ' against three ' + short(x.b)}, seed ${x.seed}**\n\n\`${JSON.stringify(require('./wins.js').sum(l.flatMap(y => y.rows)))}\`\n`);
     if (x.kind === 'skill') say(`**${x.id}: ${short(x.who)} against three Hard, the chart's boards**\n\n` + S.table(l.flatMap(y => y.rows), short(x.who)));
     if (x.kind === 'terms') say(`**${x.id}: Good Settler and prices, seed ${x.seed}**\n\n` + Q.table(l.reduce(Q.add, {})));
     if (x.kind === 'ask') { const r = l.reduce(A.add, A.blank()); say(`**${x.id}: Good Settler at v4.2's positions, seed ${x.seed}**\n\n` + A.table(r, l.reduce((a, y) => a + y.games, 0))); }

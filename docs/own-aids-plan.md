@@ -1,0 +1,67 @@
+# Which math aids make our own network stronger?
+
+Written 2026-12-30, before any run. Branch `own-aids`, made from `own-wide` (090039d). Main line: `own-net-plan.md`.
+**Authorized: the three tests below. No long training; the result is a list of aids to keep.**
+
+## Tim's words (12-30)
+"So I think we should branch from the good settler now and start adding advantages or trying new things now, right?" Earlier: "if you're keeping
+track of which cards the opponent is recieving and paying, you can track with a certain level of confidence which cards are in which player's
+hands... would hint at which player to steal from, whether or not they'll be able to beat you to a specific location or build something next
+turn... calculating probability of certain development cards and if they've kept them or not". Goal: nearly impossible for any human to have a
+winning record against.
+
+## Start
+Net under test: S after 30M teacher choices (run 52555582770, 611,952 weights), 26.25% vs 3 GS (even 25%). Not on the site.
+
+## 1. Sure wins
+- **Question:** how often could the net win this turn for certain and doesn't?
+- **Method:** `js/own/own-wins.js`, an exact search from the seat's own view: builds, bank and harbour trades, held cards (one a turn; a monopoly's
+  yield is known: 19 - bank - own hand), Longest Road and Largest Army changing hands, a trade already accepted. Cards drawn or stolen never count.
+  Before the roll only a win on the spot counts (knight, free roads): anything else is looked at again after the roll.
+- **Proof:** the same answer as trying every move in the engine on small cases; every line played out in the engine must win; planted faults must fail.
+- **Count:** 4 of the net at one table, 4,000 games: turns with a sure win, turns that ended without taking it, and games the seat then lost.
+  The last number is the most this fix can gain. Then 1 with the check vs 3 without on the same boards.
+- **Bar:** none. It can't lose games by itself, so any gain is kept if a decision stays fast.
+
+## 2. Cheat tests (test only, `tools/own/cheat.js`, never in `js/`)
+- **Question:** what would better knowledge of hidden cards be worth at most?
+- (a) Our net with the other hands' true cards written over its estimates, 1 vs 3 normal, 8,000 games. It learned from estimates, so this can understate.
+- (b) v4.2 seeing true hands / true dev cards / both, 1 vs 3 normal v4.2, 4,000 games each. Its search uses such knowledge fully. The order of the deck stays hidden.
+- **Reading:** upper bound under 26% = counting cards better isn't worth work for that player.
+
+## 3a. Probe first: what does the net already know? (added by the coordinator, 12-30)
+- The finished net is frozen. On held-out boards a small readout (ridge regression, scored on other boards than it was fitted on) goes from its
+  inner features to each number of the groups below; the dev-card reading is also scored against the true cards.
+- Baseline: the same readout from the raw inputs alone. Reported: share of the spread explained (R2) for both.
+- A number read back nearly perfectly (R2 0.95 or more) leaves the twin test.
+- If jobs are short: build and win chances, rolls to a build, dev-card reading, Longest Road cuts first; the 7 last.
+
+## 3b. Twin networks
+- **Question:** which new inputs tell the net something it doesn't already work out itself?
+- **Data:** the 30M teacher choices already made (artifact `data-keep-standard`, run 52716285262). Each board is **replayed** from the recorded picks through our
+  engine, without any network, so nothing is generated again; the replayed inputs must equal the recorded ones byte for byte. Boards with v4.2 seats
+  (15%) are left out for both twins, since its moves weren't recorded.
+- **Twins:** same start (the net above), data, steps, batches and random seeds; one gets the new inputs. New weights start at zero, so the start is
+  bit-identical. 20M choices each. Two seeds, so luck is visible.
+- **Judged on** held-out boards (about 3,400, never learned from): log-loss of the real winner, paired difference with a 95% interval by board; agreement with GS.
+- **Bar:** the log-loss gain's interval is above 0 in both seeds. Only then: seven more nets, each without one group. A group is kept if leaving it out
+  costs log-loss (interval above 0), or if it is within noise but costs no time; said so either way.
+- **Groups** (`js/own/own-aids.js`, one byte a number, all from the seat's own view):
+  (i) each player's chance to pay for a town, city, road, card on its next turn over the 36 rolls, bank trades included; (ii) rolls until each can pay for each;
+  (iii) for each open corner: rolls until I can build there against the fastest other; (iv) roads still missing for Longest Road, knights for Largest Army,
+  roads a new town could cut off; (v) chance of a 7 before my next turn and the cards it would cost; (vi) chances that a player's dev cards are points or
+  knights, from how long they were held, with the rates measured in the recorded games; (vii) each other player's chance to win on its next turn.
+- **Predicting the winner better is only a filter.** What a kept group must pass before it counts as an improvement (proposed, next stage): the net with it and
+  its twin without it, each alone vs 3 of the same opponent on the same boards, 8,000 games, paired: lower bound of the gain above 0.
+- **Checks:** hidden cards swapped = same numbers; every number checked by hand on a small table; tests seen failing on planted faults; PyTorch = JS.
+- **Time:** p95 of a decision on a phone well under 1 s (laptop at 4x slowdown, measured).
+
+## Seeds and cost
+Seeds 4000-4099 (own-net 2000-2199, own-wide 3000-3199). No new teacher boards. Calculated: sure wins 2 job-hours, cheats 14, replay 4, twins 4 x 4 h,
+groups 7 x 4 h. GitHub only, $0; at most 18 unfinished jobs over all our runs, own-wide first.
+
+## Not planned
+Long training, the site, asking for exact joint hands (decided by test 2), aids for 3 players or other targets (the code takes them, nothing is measured).
+
+## PROGRESS
+- 12-30: plan written.
