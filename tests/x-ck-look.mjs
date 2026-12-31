@@ -1,5 +1,5 @@
 // How Cities and Knights looks and sounds (js/x/ck-ui.js, js/sound-queue.js), headless WebKit, phone 393x659 and laptop 1280x800.
-//   node tests/x-ck-look.mjs <baseUrl> [outDir] [phone|laptop|all] [knights,track,merchant,improve,sounds,old | all]
+//   node tests/x-ck-look.mjs <baseUrl> [outDir] [phone,laptop,tall,big | all = phone,laptop] [knights,track,merchant,improve,sounds,old | all]
 // knights: awake stands (taller than wide), asleep lies (wider than tall), every strength and colour, smaller than the shield
 //          they once were, the tap circle as big as ever. track: the ship's way and the locked robber, never on the board.
 // merchant, improve: what they show and that it fits. sounds: 200 rolls, never two sounds at once. old: a save from before opens.
@@ -139,8 +139,8 @@ const PARTS = {
 export const parts = PARTS;
 
 if (!base) { console.error('usage: node tests/x-ck-look.mjs <baseUrl> [outDir] [phone|laptop|all] [parts]'); process.exit(2); }
-for (const size of ['phone', 'laptop']) {
-  if (sizes !== 'all' && !sizes.split(',').includes(size)) continue; b = await pw.webkit.launch();
+for (const size of sizes === 'all' ? ['phone', 'laptop'] : sizes.split(',')) {
+   b = await pw.webkit.launch();
   for (const k of Object.keys(PARTS)) if (want(k)) await run(size, k, () => PARTS[k](size));
   await b.close();
 }
