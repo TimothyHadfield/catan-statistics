@@ -1,5 +1,5 @@
 // The new-game screens of Seafarers (Tim 2026-12-31), headless WebKit.
-//   node tests/ui.maps.mjs <baseUrl> [outDir] [393|small|1440|all] [cases: shuffle,mixed,menu | all]     (serve the folder first)
+//   node tests/ui.maps.mjs <baseUrl> [outDir] [393|small|1440|all] [cases: shuffle,mixed,menu,onoff | all]     (serve the folder first)
 // shuffle: the button names what it changes: every map, 3 to 6 players, tapped until the drawn board really changed (or never does)
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -96,6 +96,23 @@ const CASES = {
     await p.reload(); await p.waitForTimeout(500); await p.evaluate(() => window.__catan.goTab('home')); const first = await p.evaluate(async () => { const a = performance.now(); window.__catan.goTab('maps'); while (!document.querySelector('.mp')) await new Promise(r => setTimeout(r, 5)); document.querySelector('.maps').getBoundingClientRect(); const b = performance.now(); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); return [b - a, performance.now() - a].map(Math.round); }); check(first[1] < 1500 && ms[1] < 100, `${size}: first time ${first[0]} ms drawn, ${first[1]} ms on screen`);
     // an address of it with another game picked, and with the files missing
     await o.ctx.close(); o = await open(size, { n: 4 }, '#maps'); await o.p.waitForTimeout(200); check(await hash(o.p) === '#menu', `${size}: #maps with the base game: its menu`); return o;
+  },
+  // one kind of on/off button: every on/off control of the new-game box and Settings is lit or crossed off (only the shared kit's own switches stay)
+  async onoff(size) {
+    const all = (p, box) => p.evaluate(b => { const root = document.querySelector(b); const L = [...root.querySelectorAll('input[type="checkbox"], [data-assist]')].filter(e => !e.closest('#fxSet, .pf-ch, [class^="pf-"]'));
+      return L.map(e => { const chip = e.matches('button') ? e : e.nextElementSibling, on = e.matches('button') ? e.getAttribute('aria-pressed') === 'true' : e.checked, c = getComputedStyle(chip), r = chip.getBoundingClientRect(); return { label: chip.textContent.trim(), on, crossed: c.textDecorationLine.includes('line-through'), look: c.backgroundColor + c.borderTopColor + c.borderRadius, h: r.height, out: r.right > innerWidth + 1 || chip.scrollWidth > chip.clientWidth + 2 }; }); }, box);
+    const judge = (L, tag) => { const bad = L.filter(t => !t.label || t.crossed === t.on || t.h < 30 || t.out).map(t => JSON.stringify(t)), lit = new Set(L.filter(t => t.on).map(t => t.look)), dark = new Set(L.filter(t => !t.on).map(t => t.look)); check(L.length && !bad.length && lit.size <= 1 && dark.size <= 1 && ![...lit].some(q => dark.has(q)), `${size}: ${tag}: ${L.map(t => (t.on ? t.label : `(${t.label})`)).join(', ')} ${bad.slice(0, 3)} ${lit.size}/${dark.size}`); };
+    let o; const saved = { n: 4, spotOdds: true, weighted: false, advisor: false, count: true, assists: { table: false }, friendly: true };
+    for (const [tag, x] of [['base', null], ['sea', sea('shores').x], ['sea-ck', { on: { sea: true, ck: true } }], ['tb', { on: { tb: true }, opt: { tb: { events: true } } }], ['ep', { on: { ep: true } }]]) {
+      if (o) await o.ctx.close(); o = await open(size, x ? { ...saved, x } : saved, '#play'); const { p } = o; await p.waitForSelector('#startBtn'); await p.waitForTimeout(700);
+      judge(await all(p, '#panel'), `new game, ${tag}`); check(!(await wide(p)), `${size}: ${tag}: nothing wider than the screen`); await shot(o, 'onoff-' + tag);
+      await p.evaluate(() => window.__catan.goTab('settings')); await p.waitForTimeout(300); judge(await all(p, '#settingsView'), `settings, ${tag}`); check(!(await wide(p)), `${size}: ${tag}: settings no wider than the screen`); await shot(o, 'settings-' + tag);
+    }
+    await o.ctx.close(); o = await open(size, saved, '#settings'); const { p } = o; await p.waitForSelector('#oddsSw', { state: 'attached' });
+    const keep = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('catan.settings')); return [s.spotOdds, s.weighted, s.count, s.friendly, s.assists.table].join(); }), was = await keep();
+    const place = () => p.evaluate(() => JSON.stringify([...document.querySelectorAll('.settings .set-row')].slice(0, 6).map(e => { const r = e.getBoundingClientRect(); return [r.top, r.height].map(Math.round); }))), at = await place();
+    for (const s of ['#oddsSw', '[data-sw="weighted"]', '[data-sw="friendly"]']) await p.click(`label:has(${s})`); check(was === 'true,false,true,true,false' && await keep() === 'false,true,true,false,false', `${size}: saved settings read, a tap flips each: ${was} -> ${await keep()}`); check(await place() === at, `${size}: nothing moves on a tap`);
+    await p.evaluate(() => window.__catan.goTab('play')); await p.waitForSelector('label:has([data-lever="spotOdds"])'); await p.click('label:has([data-lever="spotOdds"])'); check((await keep()).startsWith('true,true'), `${size}: and the ones in the new-game box`); return o;
   },
 };
 for (const size of sizes === 'all' ? Object.keys(SIZE) : [sizes]) for (const id of only === 'all' ? Object.keys(CASES) : only.split(',')) {

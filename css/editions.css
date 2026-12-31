@@ -28,6 +28,12 @@ body:not([data-x="base"])[data-x] #startBtn { background: var(--tint); border-co
 .tog input:checked + span { background: var(--card-hover); border-color: var(--tint); color: var(--text); text-decoration: none; }
 .tog input:focus-visible + span { outline: 2px solid var(--tint); outline-offset: 2px; }
 .tog:active span { transform: scale(.97); }
+/* a row of them; one with a line beside it (js/app.js togRow()): the lines start under each other */
+.set-row > .tog { min-width: 132px; } .set-row > .tog span { flex: 1; }
+.set-row.togs { flex-wrap: wrap; gap: 8px 12px; } .set-row.togs > span { display: inline-flex; align-items: center; gap: 5px; }
+/* the Allowed buttons are the same kind */
+.ng-al .tog span, .ng-al .chip { min-height: 32px; padding: 4px 8px; border-radius: 8px; line-height: 1.2; }
+.ng-al .chip[aria-pressed="true"] { border-color: var(--tint); }
 /* the shuffle button and what belongs to it */
 .ng-bd { display: flex; align-items: stretch; gap: 6px; margin-top: 8px; }
 .ng-bd .seg { flex: 1; min-width: 0; } .ng-bd .seg button { padding: 4px 6px; line-height: 1.25; }

@@ -180,13 +180,14 @@ function xGames() {
 const xGameName = keys => (keys.length ? keys.map(k => XL[k].name).join(' + ') : 'Base game');
 // the one kind of on/off button (Tim 2026-12-31: "buttons that either lighten or are crossed off"): lit = on, crossed off = off
 const tog = (at, label, on) => `<label class="tog"><input type="checkbox" ${at} ${on ? 'checked' : ''}><span>${label}</span></label>`;
+const togRow = (at, label, on, sub) => `<div class="set-row">${tog(at, label, on)}<span class="grow">${sub ? `<span class="sub">${sub}</span>` : ''}</span></div>`; // with a line that says what it does
 function xPicker() {
-  const on = xPicked(), n = seatsN(), sw = (at, v) => `<label class="switch"><input type="checkbox" ${at} ${v ? 'checked' : ''}><span></span></label>`;
+  const on = xPicked(), n = seatsN();
   const row = (name, sub, ctl) => `<div class="set-row"><span class="grow">${name}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>${ctl}</div>`;
   const opts = on.filter(k => xLoaded([k])).map(k => {
     const now = xOptsOf(k, n);
-    return (E.X.uis[k].options || []).map(o => (o.at || (o.show && !o.show(n, now, on)) ? '' : row(esc(o.label), o.sub, !o.values ? sw(`data-xopt="${k}:${o.id}"`, now[o.id])
-      : `<select class="inp" style="min-width:5em" data-xopt="${k}:${o.id}" aria-label="${esc(o.label)}">${xValues(o, n, now).map(([v, l, ok], i) => `<option value="${i}" ${v === now[o.id] ? 'selected' : ''} ${ok === false ? 'disabled' : ''}>${esc(l)}</option>`).join('')}</select>`))).join('');
+    return (E.X.uis[k].options || []).map(o => (o.at || (o.show && !o.show(n, now, on)) ? '' : !o.values ? togRow(`data-xopt="${k}:${o.id}"`, esc(o.label), now[o.id], o.sub && esc(o.sub)) : row(esc(o.label), o.sub,
+      `<select class="inp" style="min-width:5em" data-xopt="${k}:${o.id}" aria-label="${esc(o.label)}">${xValues(o, n, now).map(([v, l, ok], i) => `<option value="${i}" ${v === now[o.id] ? 'selected' : ''} ${ok === false ? 'disabled' : ''}>${esc(l)}</option>`).join('')}</select>`))).join('');
   }).join('');
   return `<div id="xBox">${on.map(k => `<div class="small muted x-sub">${esc(XL[k].sub)} ${why('x:' + k)}</div>`).join('')}${opts}</div>`;
 }
@@ -1607,6 +1608,11 @@ function shuffleHTML() {
   const beside = on.map(k => { const now = xOptsOf(k, n); return (E.X.uis[k].options || []).filter(o => o.at === 'board' && !(o.show && !o.show(n, now, on))).map(o => tog(`data-xopt="${k}:${o.id}"`, esc(o.label), now[o.id])).join(''); }).join('');
   return `<div class="ng-bd"><div class="seg" id="boardSeg" aria-label="Board">${L.length ? `<button aria-pressed="true" data-board="big">${t} <span class="reroll" aria-hidden="true">↻</span></button>` : `<button disabled>${t}</button>`}</div>${beside}</div>`;
 }
+// what you see yourself, of what is allowed (the same settings as the switches at the table); Mine last, so nothing moves when it comes
+function shownHTML() {
+  const L = [['spotOdds', 'Odds'], ['weighted', 'Weighted'], ['advisor', 'Advisor'], ['count', 'Card counting'], ['mine', 'Mine']].filter(([k]) => allowed(LEVER_ASSIST[k] || k) && (k !== 'mine' || opt('weighted')));
+  return L.length ? `<div class="ng-al"><span class="small muted">Shown to you</span>${L.map(([k, l]) => tog(`data-lever="${k}"`, l, S[k])).join('')}</div>` : '';
+}
 function newGamePanel() {
   farFit();
   const n = seatsN(), net = S.seats.slice(1, n).includes('online'), bal = S.balanced && !xOff('balanced');
@@ -1621,7 +1627,7 @@ function newGamePanel() {
       <div class="small muted" style="margin-top:6px">Big board · extra build step after each turn ${why('big')}</div>`
       : `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board">${[['random', bal ? 'Balanced board' : 'Random board'], ['beginner', 'Beginner board']].map(([k, l]) => `<button aria-pressed="${S.board === k}" data-board="${k}"${k === 'random' && S.board === k ? ' aria-label="Deal a new random board"' : ''}>${l}${k === 'random' && S.board === k ? ' <span class="reroll" aria-hidden="true">↻</span>' : ''}</button>`).join('')}</div>`}
     <div class="ng-al"><span class="small muted">Allowed ${why('assists')}</span>${ASSISTS.filter(([k]) => (k !== 'advisor' && k !== 'count') || !xPicked().length).map(([k, l]) => `<button class="chip" data-assist="${k}" aria-pressed="${!(S.assists && S.assists[k] === false)}">${l}</button>`).join('')}</div>
-    <div class="ng-lv">${levers()}${lever('count', 'Card counting')}</div>
+    ${shownHTML()}
     ${houseLine() ? `<div class="small muted" style="margin-top:6px">House rules: ${houseLine()} · <button class="link" data-tab-go="settings">change</button></div>` : ''}
   </div>`;
 }
@@ -2427,20 +2433,15 @@ function settingsPanel() {
   return `<div class="settings">
     <div class="phase"><div class="head"><span class="h">Game</span></div>
       <div class="set-row"><span class="grow">Computer speed</span>${seg('speed', [['normal', 'Normal'], ['fast', 'Fast']])}</div>
-      <div class="set-row"><span class="grow">Spot odds ${why('odds')}</span><label class="switch"><input type="checkbox" id="oddsSw" ${S.spotOdds ? 'checked' : ''}><span></span></label></div>
-      <div class="set-row"><span class="grow">Red odds ${why('oddsAll')}</span><label class="switch"><input type="checkbox" id="oddsAllSw" ${S.oddsAll ? 'checked' : ''}><span></span></label></div>
-      <div class="set-row"><span class="grow">Weighted ${why('weighted')}</span><label class="switch"><input type="checkbox" data-sw="weighted" ${S.weighted ? 'checked' : ''}><span></span></label></div>
-      <div class="set-row"><span class="grow">Mine ${why('mine')}</span><label class="switch"><input type="checkbox" data-sw="mine" ${S.mine ? 'checked' : ''}><span></span></label></div>
-      <div class="set-row"><span class="grow">Advisor ${why('advisor')}</span><label class="switch"><input type="checkbox" data-sw="advisor" ${S.advisor ? 'checked' : ''}><span></span></label></div>
-      <div class="set-row"><span class="grow">Card counting ${why('count')}</span><label class="switch"><input type="checkbox" data-sw="count" ${S.count ? 'checked' : ''}><span></span></label></div>
-      <div class="set-row"><span class="grow">Auto-preference<span class="sub">Offers to you are shown only if they give a resource you don't have or need more of to build or buy something; the rest are declined. ☆ marks those cards. Adds to your own ★ picks.</span></span><label class="switch"><input type="checkbox" data-sw="autoWant" ${S.autoWant ? 'checked' : ''}><span></span></label></div>
-      <div class="set-row"><span class="grow">Easy trade<span class="sub">Trade from your cards: tap ⇄ (players) or 4:1 (bank), tap what you give, "for", tap what you want, then offer.</span></span><label class="switch"><input type="checkbox" data-sw="easyTrade" ${S.easyTrade ? 'checked' : ''}><span></span></label></div>
+      <div class="set-row togs">${[['id="oddsSw"', 'Spot odds', S.spotOdds, 'odds'], ['id="oddsAllSw"', 'Red odds', S.oddsAll, 'oddsAll'], ['data-sw="weighted"', 'Weighted', S.weighted, 'weighted'], ['data-sw="mine"', 'Mine', S.mine, 'mine'], ['data-sw="advisor"', 'Advisor', S.advisor, 'advisor'], ['data-sw="count"', 'Card counting', S.count, 'count']].map(([at, l, v, w]) => `<span>${tog(at, l, v)}${why(w)}</span>`).join('')}</div>
+      ${togRow('data-sw="autoWant"', 'Auto-preference', S.autoWant, 'Offers to you are shown only if they give a resource you don\'t have or need more of to build or buy something; the rest are declined. ☆ marks those cards. Adds to your own ★ picks.')}
+      ${togRow('data-sw="easyTrade"', 'Easy trade', S.easyTrade, 'Trade from your cards: tap ⇄ (players) or 4:1 (bank), tap what you give, "for", tap what you want, then offer.')}
       <div class="set-row"><span class="grow">Live chart<span class="sub">Small chart on the board. Tap it for Stats.</span></span><select class="inp" id="lcSel" aria-label="Live chart"><option value="off" ${liveKey() ? '' : 'selected'}>Off</option>${(window.CatanStats ? window.CatanStats.MEASURES : []).map(([k, l]) => `<option value="${k}" ${liveKey() === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     </div>
     <div class="phase"><div class="head"><span class="h">House rules</span></div>
-      ${xOff('friendly') ? '' : `<div class="set-row"><span class="grow">Friendly robber<span class="sub">Robber can't touch a player on 2 points or fewer.</span></span><label class="switch"><input type="checkbox" data-sw="friendly" ${S.friendly ? 'checked' : ''}><span></span></label></div>`}
-      ${xOff('balanced') ? '' : `<div class="set-row"><span class="grow">Balanced board<span class="sub">Same numbers and same resources never touch.</span></span><label class="switch"><input type="checkbox" data-sw="balanced" ${S.balanced ? 'checked' : ''}><span></span></label></div>`}
-      ${xOff('spread') ? '' : `<div class="set-row"><span class="grow">Spread resources<span class="sub">No 3 or more of one resource touching.</span></span><label class="switch"><input type="checkbox" data-sw="spread" ${S.spread ? 'checked' : ''}><span></span></label></div>`}
+      ${xOff('friendly') ? '' : togRow('data-sw="friendly"', 'Friendly robber', S.friendly, 'Robber can\'t touch a player on 2 points or fewer.')}
+      ${xOff('balanced') ? '' : togRow('data-sw="balanced"', 'Balanced board', S.balanced, 'Same numbers and same resources never touch.')}
+      ${xOff('spread') ? '' : togRow('data-sw="spread"', 'Spread resources', S.spread, 'No 3 or more of one resource touching.')}
       ${xVp() != null ? '' : `<div class="set-row"><span class="grow">Points to win<span class="sub">10 is standard; fewer is a shorter game.</span></span><select class="inp" id="vpSel" aria-label="Points to win">${[8, 9, 10, 11, 12, 13].map(k => `<option value="${k}" ${S.vp === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>`}
       ${xOff('trade') ? '' : `<div class="set-row"><span class="grow">Trading<span class="sub">${tradeNow()[2]}</span></span><select class="inp" id="tradeSel" style="padding-right:28px" aria-label="Trading">${TRADES.map(([k, l]) => `<option value="${k}" ${tradeNow()[0] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
       <div class="small muted" style="margin-top:6px">New games use these. Computers play by them too.</div>

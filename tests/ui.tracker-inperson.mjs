@@ -212,7 +212,7 @@ await section('odds', async () => {
   await fr.click('[data-act=weighted] .switch');
   // the site's own settings do not undo it: change another setting there, Odds stays off
   await page.evaluate(() => __catan.goTab('settings')); // (the tab bar became the main menu, 2026-12-16)
-  await page.click('.set-row:has([data-sw=friendly]) .switch');
+  await page.click('.set-row:has([data-sw=friendly]) .tog');
   const kept = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('catan.settings') || '{}'); return [s.spotOdds, s.friendly].join(); });
   check(kept === 'false,true', `a setting changed in the site keeps Odds off (spotOdds,friendly = ${kept})`);
   await page.evaluate(() => __catan.goTab('tracker'));
