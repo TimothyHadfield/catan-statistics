@@ -1,0 +1,10 @@
+{
+  "parts": [
+    {
+      "id": "pages",
+      "do": "pages",
+      "ref": "06640868fbebed6a7df6b1b6898da1296c07df10",
+      "args": "tests/ui.master.mjs tests/ui.look.mjs"
+    }
+  ]
+}
