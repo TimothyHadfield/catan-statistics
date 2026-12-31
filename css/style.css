@@ -647,6 +647,9 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 @media (min-width: 900px) { .dots { font-size: 16px; } .dots .dr { padding: 2px 0; } .dots .dw { padding-bottom: 2px; } .dots.wt { font-size: 15px; } .dots .dc .ri { width: 22px; height: 22px; } .dots .dn .pc { width: 16px; height: 16px; } }
 .hands .hc .ic-card { margin: 0 3px 0 4px; }
 /* spot odds lever on the play screen while placing a town */
+/* Undo, at the right end of the dice row (the negative margin keeps the row and the title as high as without it) */
+.undo-btn.sm { flex: none; min-height: 40px; margin: -4px 0; }
+@media (max-width: 899px) { .phase:has(.undo-btn) .levers-line .levers { flex: 0 1 auto; flex-wrap: wrap; row-gap: 2px; } .phase:has(.undo-btn) .levers-line #cancelMode { display: none; } } /* Undo cancels */
 .levers { display: inline-flex; align-items: center; gap: 10px; flex: none; }
 .levers-line { display: flex; align-items: center; gap: 10px; overflow: visible; min-height: 22px; }
 /* four levers (with Advisor) don't fit one line beside "Place a town": they wrap, the title stays whole */

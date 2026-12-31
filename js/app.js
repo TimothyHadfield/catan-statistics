@@ -207,7 +207,7 @@ function rulesSheet(key) {
   });
 }
 function bindXPicker(on) {
-  const save = x => { S.x = x; saveSettings(); render(); }; // not a step for the back arrow: that leaves the box
+  const save = x => { S.x = x; saveSettings(); render(); };
   document.querySelectorAll('[data-xopt]').forEach(el => el.addEventListener('change', () => {
     const [k, id] = el.dataset.xopt.split(':'), o = E.X.uis[k].options.find(q => q.id === id), opt = Object.assign({}, S.x.opt);
     opt[k] = Object.assign({}, opt[k], { [id]: o.values ? xValues(o, seatsN(), xOptsOf(k))[+el.value][0] : el.checked });
@@ -363,7 +363,7 @@ function xWaiting(c) {
 function xPanel(c, head) { // an expansion's question to this seat
   const u = xUis(c).find(q => c.g.phase.startsWith(q.k + '.')), p = (u && u.panel && xSafe(u, () => u.panel(c, u.T))) || {}, B = p.buttons || [];
   app.xBtn = B.map(q => Object.assign({}, q, { k: u.k }));
-  return `<div class="phase">${head(esc(p.title || 'Your move'))}${p.text ? `<div class="small muted">${esc(p.text)}</div>` : ''}${p.html || ''}${B.length ? `<div class="row wrap" style="margin-top:8px">${B.map((q, i) => `<button class="btn grow${q.primary ? ' primary' : ''}" data-xb="${i}" ${q.ok === false ? 'disabled' : ''}>${esc(q.label)}</button>`).join('')}</div>` : ''}</div>`;
+  return `<div class="phase">${head(esc(p.title || 'Your move'), undoTop() ? undoBtn() : '')}${p.text ? `<div class="small muted">${esc(p.text)}</div>` : ''}${p.html || ''}${B.length ? `<div class="row wrap" style="margin-top:8px">${B.map((q, i) => `<button class="btn grow${q.primary ? ' primary' : ''}" data-xb="${i}" ${q.ok === false ? 'disabled' : ''}>${esc(q.label)}</button>`).join('')}</div>` : ''}</div>`;
 }
 function xBuilds(c, { left, can, extra, hint }) { // the build buttons, changed by the expansions
   const { g, seat } = c, may = t => E.can(g, seat, t) === true, cost = k => E.costOf(g, seat, k);
@@ -381,7 +381,7 @@ function xBuilds(c, { left, can, extra, hint }) { // the build buttons, changed 
     const out = q.left != null && q.left <= 0, at = q.do ? `data-xb="${i}"` : q.id === 'trade' ? 'id="tradeBtn"' : q.id === 'end' ? 'id="endBtn"' : ['road', 'settle', 'city', 'buy'].includes(q.id) ? `data-build="${q.id}"` : `data-xb="${i}"`;
     return `<button class="bld-btn${app.mode === q.id ? ' on' : ''}${out ? ' out' : ''}${q.id === 'end' ? ' end' : ''}" style="position:relative" ${at} ${q.ok === false || out || (q.ok == null && q.cost) ? 'disabled' : ''}><span>${esc(q.label)}</span>${out ? '<span class="none-left" aria-label="none left">✕ none</span>' : q.sub != null ? `<span class="cost tr">${esc(q.sub)}</span>` : `<span class="cost">${costHTML(q.cost || [])}</span>`}${!out && q.left != null ? `<span class="left" aria-label="${q.left} left">${q.left}</span>` : ''}</button>`;
   };
-  return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow">${hint}</div></div>
+  return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow">${hint}</div>${undoBtn()}</div>
         <div class="builds" style="grid-template-columns:repeat(${L.length > 7 ? Math.ceil(L.length / 2) : L.length},minmax(0,1fr))">${L.map(btn).join('')}</div></div>`;
 }
 
@@ -433,7 +433,6 @@ const hashOf = (tab, arg) => '#' + tab + (arg != null ? '-' + arg : '');
 const trail = [];
 function goTab(id, push = true, arg = null) {
   if (app.tab === id && app.arg === arg) return;
-  if (app.tab === 'settings') for (let i = undo.length - 1; i >= 0; i--) if (undo[i].ui) undo.splice(i, 1); // Back leaves Settings, it doesn't flip switches back
   app.tab = id; app.arg = arg;
   const d = (history.state && history.state.d) || 0;
   if (push === 'replace') { history.replaceState({ tab: id, arg, d }, '', hashOf(id, arg)); trail[d] = { tab: id, arg }; }
@@ -855,23 +854,26 @@ function act(a) {
   changed();
 }
 
-// ------------------------------------------------------------ back (top-left)
-// Takes back your own last step while nothing else has happened since: a switch you flicked, a build
-// choice or sheet you opened, or, in a game on this device, a town / road / city / bank trade before
-// anyone else moves. Rolls, bought cards, robbing and offers reveal new information, and online moves are
+// ------------------------------------------------------------ Undo (at the table) and Back (top left)
+// Two buttons since 2026-12-31 (Tim: "I want to make it only game-wide back button. Basically bringing you to the menu
+// previously ... make a second back button that will make the decision go back"). Back closes the box on top, then
+// leaves. Undo, at the right end of the dice row, takes back your own last step while nothing else has happened since:
+// a build button you picked, or, in a game on this device, a town / road / city / bank trade before anyone else moves.
+// Rolls, bought cards, robbing and offers reveal new information, and online moves are
 // already shared with the other phones (online.js has no take-back), so those can't be undone.
 const UNDO_GAME = ['settle', 'road', 'city', 'bank'];
 const undo = [];
+const undoOn = () => !app.net && !challenge(); // the only tables with an Undo button; it is grey with nothing to take back
+const undoBtn = () => (undoOn() ? `<button class="btn sm undo-btn" id="undoBtn" ${undoTop() || app.mode ? '' : 'disabled'}>Undo</button>` : '');
 function pushUndo(u) { undo.push(u); if (undo.length > 60) undo.shift(); }
 function setSetting(key, val) {
   if (S[key] === val) return;
-  pushUndo({ ui: key, prev: S[key] });
   S[key] = val; saveSettings(); render();
 }
 function undoTop() { // the newest step that can still be taken back; game steps go stale once the game moves on
   while (undo.length) {
     const u = undo[undo.length - 1];
-    if (u.ui || (u.mode && app.mode === u.mode) || (u.after && !app.net && app.st && app.st === u.after)) return u;
+    if ((u.mode && app.mode === u.mode) || (u.after && !app.net && app.st && app.st === u.after)) return u;
     undo.pop();
   }
   return null;
@@ -885,18 +887,16 @@ addEventListener('message', e => {
   if (!f || e.source !== f.contentWindow || !e.data || e.data.catanTracker !== 'canBack') return;
   trackerBack = !!e.data.on; updateBack();
 });
-// With the main menu, the arrow first takes back a step where you are (as before), then goes back a section.
 function canBack() { return sheetOpen() || app.tab !== 'home'; }
 function updateBack() { const b = $('#backBtn'); if (b) b.disabled = !canBack(); }
 function goBack() {
   if (app.tab === 'tracker') { if (!trackerBack) { navBack(); return; } const f = $('#trackerFrame'); if (f && f.contentWindow) f.contentWindow.postMessage({ catanTracker: 'back' }, '*'); return; }
-  if (sheetOpen()) { closeSheet(); return; }
-  if (app.tab !== 'play') { navBack(); return; }
-  if (app.robHex >= 0) { app.robHex = -1; render(); return; }
-  const u = undoTop();
-  if (!u) { if (app.mode) { app.mode = null; render(); return; } navBack(); return; }
+  if (sheetOpen()) closeSheet(); else navBack();
+}
+function undoStep() {
+  if (!undoOn()) return;
+  const u = undoTop(); if (!u) { if (app.mode) { app.mode = null; render(); } return; }
   undo.pop();
-  if (u.ui) { S[u.ui] = u.prev; saveSettings(); render(); return; }
   if (u.mode) { app.mode = null; render(); return; }
   clearTimeout(app.botTimer);
   if (PF) PF.used('undo', slot());
@@ -1506,11 +1506,11 @@ function panelPlay0(c, mineTurn, head, status) {
     else if (g.phase.includes('.')) t = esc(xWaiting(c));
     else if (g.phase === 'build' && g.players[c.toAct[0]]) t = `${esc(g.players[c.toAct[0]].name)}: extra build`;
     else t = `${esc(g.players[c.toAct[0]] ? g.players[c.toAct[0]].name : '')}'s turn`;
-    return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow"><div class="h hs">${t}</div>${status}</div></div>${o ? `<div class="offer small">${offerText(g, o, seat)}</div>` : ''}</div>`;
+    return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow"><div class="h hs">${t}</div>${status}</div>${undoBtn()}</div>${o ? `<div class="offer small">${offerText(g, o, seat)}</div>` : ''}</div>`;
   }
   if (g.phase.includes('.')) return xPanel(c, head);
   switch (g.phase) {
-    case 'setup': return `<div class="phase">${head(g.sub === 'settle' ? 'Place a town' : 'Place a road', `<span class="levers">${levers()}</span>`)}<div class="small muted">${g.sub === 'settle' ? (g.step >= (g.x ? g.players.filter(P => P.kind !== 'none').length : g.n) ? 'Your second town pays its tiles now.' : opt('spotOdds') ? (opt('advisor') ? 'Numbers show Advisor scores.' : 'Numbers show each corner\'s dots.') :'Tap a glowing corner.') : 'Next to the town you just placed.'}${g.sub === 'settle' ? why('odds') : ''}</div></div>`;
+    case 'setup': return `<div class="phase">${head(g.sub === 'settle' ? 'Place a town' : 'Place a road', `<span class="levers">${levers()}</span>`)}<div class="row"><div class="small muted grow">${g.sub === 'settle' ? (g.step >= (g.x ? g.players.filter(P => P.kind !== 'none').length : g.n) ? 'Your second town pays its tiles now.' : opt('spotOdds') ? (opt('advisor') ? 'Numbers show Advisor scores.' : 'Numbers show each corner\'s dots.') :'Tap a glowing corner.') : 'Next to the town you just placed.'}${g.sub === 'settle' ? why('odds') : ''}</div>${undoBtn()}</div></div>`;
     case 'roll': {
       const kn = E.playable(g, seat, 'K') > 0 && !g.devUsed && E.can(g, seat, 'play') === true;
       return `<div class="phase"><div class="row">${diceHTML(g)}<button class="btn warm grow big-btn" id="rollBtn"${E.can(g, seat, 'roll') === true ? '' : ' disabled'}>Roll</button>${kn ? '<button class="btn" data-dev="K">Knight first</button>' : ''}</div>${status}</div>`;
@@ -1528,7 +1528,7 @@ function panelPlay0(c, mineTurn, head, status) {
       const q = (g.x && xAsk(c, u => (u.robbing ? u.robbing(c, u.T) : undefined))) || ['Move the robber', 'Tap a tile. You steal a card from someone there.'];
       return `<div class="phase">${head(q[0])}<div class="small muted">${q[1]}</div></div>`;
     }
-    case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
+    case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, undoBtn() + '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
     case 'trade': {
       const o = g.offer;
       if (o.stage === 'ask' && o.from !== seat && filtered(g, seat, o)) return `<div class="phase">${head('Trade offer')}<div class="small muted">Declined for you: ${isBlocked(seat, o.from) ? 'you blocked ' + esc(g.players[o.from].name) : 'it gives none of what you want'}.</div></div>`;
@@ -1553,7 +1553,7 @@ function panelPlay0(c, mineTurn, head, status) {
       const b = (id, label, cost, ok) => { const n = left[id], out = n <= 0;
         return `<button class="bld-btn${app.mode === id ? ' on' : ''}${ring(id)}${out ? ' out' : ''}" data-build="${id}" ${ok && !out ? '' : 'disabled'} title="${out ? 'None left' : n + ' left'}"><span>${label}</span>${out ? '<span class="none-left" aria-label="none left">✕ none</span>' : `<span class="cost">${costHTML(cost)}</span><span class="left" aria-label="${n} left">${n}</span>`}</button>`; };
       const can = canBuild(g, seat), canR = can.road, canS = can.settle, canC = can.city, canD = can.buy;
-      // placing a town: the two switches take the hint's place (the corners glow; Town again or Back cancels)
+      // placing a town: the two switches take the hint's place (the corners glow; Town again or Undo cancels)
       const hint = app.mode === 'settle' || app.mode === 'road' ?`<div class="last small levers-line"><span class="levers">${levers(false)}</span><button class="link" id="cancelMode">cancel</button></div>`
         : g.x && app.mode && !['city'].includes(app.mode) ? '<div class="last small">Tap a glowing spot · <button class="link" id="cancelMode">cancel</button></div>'
         : app.mode ? `<div class="last small">Tap a ${app.mode === 'road' ? 'glowing edge' : app.mode === 'city' ? 'ringed town' : 'glowing corner'} · <button class="link" id="cancelMode">cancel</button></div>`
@@ -1563,7 +1563,7 @@ function panelPlay0(c, mineTurn, head, status) {
       // Easy trade: the buttons beside your cards replace the Trade button
       if (g.x) return xBuilds(c, { b, left, can, extra, hint });
       const trade = extra || S.easyTrade ? '<span></span>' : '<button class="bld-btn" id="tradeBtn"><span>Trade</span><span class="cost tr">⇄</span></button>';
-      return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow">${hint}</div></div>
+      return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow">${hint}</div>${undoBtn()}</div>
         <div class="builds">${b('road', 'Road', COST.road, canR)}${b('settle', 'Town', COST.settle, canS)}${b('city', 'City', COST.city, canC)}${b('buy', 'Card', COST.dev, canD)}${trade}<button class="bld-btn end" id="endBtn"><span>${extra ? 'Done' : 'End'}</span><span class="cost tr">${extra ? 'pass' : 'turn'}</span></button></div></div>`;
     }
   }
@@ -2441,7 +2441,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=23&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=24&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
@@ -2579,6 +2579,7 @@ function bindPanel() {
   });
   on('[data-xb]', b => { const c = current(), q = app.xBtn[+b.dataset.xb]; if (!c || !q) return; if (q.do) { xRun(q.k, c, q.do); return; } xMode(app.mode === q.id ? null : q.id); });
   on('#xAgain', () => { loadLocal(); render(); });
+  on('#undoBtn', undoStep);
   on('#cancelMode', () => { app.mode = null; render(); });
   on('[data-dev]', b => playDev(b.dataset.dev));
   on('[data-pick]', b => { const c = current(), r = +b.dataset.pick; if (!c || !c.g.discard) return; if (E.sum(app.discard) < c.g.discard[c.seat] && app.discard[r] < c.g.players[c.seat].res[r]) app.discard[r]++; render(); });
