@@ -1,8 +1,11 @@
 # Explorers Hard: net + whole-turn search (branch `ep-ai`)
 
-## WHERE THIS STANDS (2026-12-30, 07:30 UTC): being built, nothing shipped
+## WHERE THIS STANDS (2026-12-31, 00:55 UTC): g1c IS LIVE, round 2 is training
 
-- Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-ep-ai`, branch `ep-ai`, made from main f012b7e. Not merged.
+- **Released: net g1c is the live Hard**, merge c0779ec on main (`ep` v 5, `list.js?v=10`; `app.js?v=86` not touched). All bars below passed. Before the merge: 453/453 unit tests on the merged code; Explorers page tests 236 passed, 0 failed (run before main's v5.1 came in, not again after). After it: the live files are the same as the repo's, and 1,509 moves on the live site in WebKit at 393 px had p95 124 ms, 0 refused, 0 page errors. Not checked: a real iPhone.
+- **Next: round 2 (run 52867916739, started 12-31 00:09 UTC).** Its nets have to beat g1c, the live one: lower bound against three g1c above 25%, then all the bars again on new seeds. `tests/ep-ai-old.js` is still the first Hard, not g1c.
+- The lines below are older; where they say "waiting" or "being gated", the lines above count.
+- Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-ep-ai`, branch `ep-ai`, made from main f012b7e.
 - Built: the new Hard in `js/x/ep-ai.js` (plays only once a net is embedded in its `TRAINED` line; until then the old Hard plays), the frozen old computer `tests/ep-ai-old.js`, the `ep` kit in `tools/x/kits.cjs`, trick bots, `tools/x/jobs.cjs` (counts the repo's unfinished jobs, cap 18), test `tests/x-ep-ai.test.js` (fails on purpose until a net is in).
 - **Round 0 done: 58.6% (56.0-61.1) against three old Hards**, 1,440 games (an even share is 25%), no scenario under 50%. Run 52503290796 (`ck-run/ep-g0`), net `g0b.json` in its report (kept until 01-28).
 - **That net is embedded in `js/x/ep-ai.js`** (finished change, not a half one): `tests/x-ep-ai.test.js` passes with it, 3 of 3 (26 wins of 40 against 9 for the old one in the same seat; Easy and Medium the same in 9,772 moves; six players 19 ms a move, slowest 450 ms on a busy laptop). Not done with it yet: the other bars below on new seeds (2, 3, 5, 6 players, trick bots), the slowed Chromium time, the other `x-ep*` tests, the page test.
@@ -10,10 +13,10 @@
 - **Round 1 done (run 52766781122, `ck-run/ep-g1-2`, 13,500 games, 0 broken): the best net is g1c, 75.9% (73.6-78.0) against three old Hards and 42.8% (40.2-45.3) against three g0b.** Its nets are in the run's report (kept until 01-29). **g1c is now embedded in `js/x/ep-ai.js` and is being gated for release on its own** (Tim wants each finished piece live as it lands; round 2 trains beside it and has to beat g1c). Gate runs `ck-run/ep-gate-1`, `-2`, `-3` (settings `tools/x/ep-gate.json`, seeds 511-515 and 521-524, base branch `ep-base/gate`) wait in the queue above round 2. Speed: `tools/x/webkit.mjs` (393 px, p95 under 1 s aimed for, 1.5 s at most) and `tools/x/slow.mjs` (the bar below). All pass = merge main in, all tests, page tests, `ep` v and list.js v up, merge to main. One missed = not shipped.
 - **Round 2: `ck-run/ep-g2`, settings `tools/x/ep-g2.json`**, parent g1c, waiting in `../keep-busy/queue.json` (base branch `ep-base/g2` = this branch + the workflow + g1c). g2a = from g1c, all games; g2b = from g1c, new games only; g2c = wider 256,64, from nothing, all games. About 3 h once started, no laptop needed. Read it with `node tools/x/ck-run.cjs wait ep-g2`. It reuses games of rounds 0 and 1: round 0's are deleted 01-05.
 - A single broken game is left out, counted and shown in the report; over 2% (and over 3) fails the job.
-- Left: round 2 and so on until two in a row gain nothing; two nets averaged against one; embed; all bars; merge main in; tests; page test on port 8491.
+- Left: round 2 and so on until two in a row gain nothing; two nets averaged against one; then for a better net the same release steps as for g1c.
 - Round 1, `ck-run/ep-g1`, settings in `tools/x/ep-g1.json`: 24,000 games of g0b against itself, three nets: g1a (from g0b, all games), g1b (from g0b, new games only), g1c (wider 192,48, from nothing, all games), each against three old Hards and three g0b. Next: the best one is the parent of round 2, the same way.
 
-### g1c's gates so far
+### g1c's gates (all passed)
 | Bar | Result | |
 |---|---|---|
 | WebKit 393 px on the laptop (load 35-100%), p95 of a move under 1 s aimed for, 1.5 s at most | 4 players 96 ms, longest 422; 6 players 146 ms, longest 579 | passed |
