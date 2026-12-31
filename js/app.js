@@ -200,12 +200,14 @@ function themeKey() {
   if (['play', 'online'].includes(app.tab)) { if (net) return xKeysOfNet(net).join('+') || 'base'; if (app.bench) return 'base'; if (app.st) return app.st.x ? app.st.x.on.join('+') : 'base'; }
   return xPicked().join('+') || 'base';
 }
-// the rules of one game; an expansion's come first, the base game's under them
+// the rules of one game. An expansion: what is new for somebody who knows Catan, in pictures (js/explain.js), and under
+// "Full rules" its whole text, then the base game's
 function rulesSheet(key) {
   const keys = key.split('+').filter(Boolean);
   needX(keys).then(ok => {
     if (!ok) { xSorry(keys); return; }
-    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}`);
+    const news = keys.length && window.CatanExplain ? window.CatanExplain.html(E, keys, k => xOptsOf(k, null, keys)) : '', [a, z] = news ? [`${news}<details class="ex-full"><summary>Full rules</summary>`, '</details>'] : ['', ''];
+    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${a}${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}${z}`);
   });
 }
 function bindXPicker(on) {
