@@ -48,16 +48,24 @@ write('new/l1', 3000, 20001000, comments)
 subprocess.run([sys.executable, os.path.join(OWN, 'train.py'), '--data', D + '/old', '--new', D + '/new', '--init', D + '/first.pt', '--size', 'T', '--total', '60000', '--batch', '256', '--lr', '0.01', '--minutes', '3', '--out', D + '/out/net'], check=True, stdout=subprocess.DEVNULL)
 r = json.load(open(D + '/out/net.json')); a, b = r['judge']['before, boards learned from'], r['judge']['after, boards learned from']; print(json.dumps(r['judge'])); print(r['taught'])
 assert a['changed']['same'] < 5 and b['changed']['same'] > a['changed']['same'] + 20, 'the new moves were not learned'; assert r['judge']['after, boards held out']['changed']['n'] > 50
-# --values: every look has scores for the net's first two moves, the second truly 0.03 better where byte 0 is under 10 and 0.03 worse elsewhere, with noise twice as big
+# --values, the loss by itself: free answers for one question seen in two noisy scores settle on old share x e^(average score / T), nothing else
+class Free(torch.nn.Module):
+    def __init__(self): super().__init__(); self.l = torch.nn.Parameter(torch.zeros(1, 286))
+    def forward(self, x): return self.l.expand(len(x), -1), torch.zeros(len(x))
+free = Free(); opt = torch.optim.Adam(free.parameters(), 0.05); p0 = torch.tensor([0.5, 0.3, 0.2]); v2 = torch.tensor([0, 0.06, -0.05, 0, -0.02, 0.01]) * (-1 if FAULT == 'values' else 1)
+two = (torch.zeros(2, 3), torch.tensor([0, 0, 0, 1, 1, 1]), torch.tensor([4, 9, 250, 4, 9, 250]), p0.repeat(2), torch.zeros(2), v2)
+for _ in range(1500): opt.zero_grad(); T.loss_mix(free, two, torch.ones(2), looks=2)[1].backward(); opt.step()
+want = p0 * torch.exp(torch.tensor([0, 0.02, -0.02]) / 0.01); want /= want.sum(); got = torch.softmax(free.l[0, [4, 9, 250]], 0).detach(); assert (got - want).abs().max() < 0.01, (got, want)
+# --values in a training: every look has scores for the net's first two moves; moves from number 207 on are truly 0.04 better than places, with noise twice as big
 def values(x, p): return p, np.where(np.arange(len(x)) % 2 == 0, 16, 0)
-def scores(name, x, p):  # the .v file beside it
-    o = np.argsort(-p, 1); v = np.zeros(p.shape); k = np.arange(len(x)); v[k, o[:, 1]] = np.where(x[:, 0] < 10, 0.03, -0.03) + rng.normal(0, 0.06, len(x)); v[k % 2 == 1] = 0; np.round(1e4 * v * (-1 if FAULT == 'values' else 1)).astype('<i2').tofile(os.path.join(D, name + '.v')); return o
-for name, first in (('val/l0', 20000040), ('val/l1', 20001000)): vx, vm, vp, _ = write(name, 6000, first, values); order = scores(name, vx, vp)
+def scores(name, x, p, moves_):  # the .v file beside it
+    o = np.argsort(-p, 1); v = np.zeros(p.shape); k = np.arange(len(x)); late = lambda j: moves_[k, o[:, j]] >= 207; v[k, o[:, 1]] = 0.04 * (late(1).astype(float) - late(0)) + rng.normal(0, 0.08, len(x)); v[k % 2 == 1] = 0; np.round(1e4 * v * (-1 if FAULT == 'values' else 1)).astype('<i2').tofile(os.path.join(D, name + '.v')); return o
+for name, first in (('val/l0', 20000040), ('val/l1', 20001000)): vx, vm, vp, _ = write(name, 6000, first, values); order = scores(name, vx, vp, vm)
 subprocess.run(['node', os.path.join(OWN, 'mirror.js'), '--out', D + '/mirrors.json'], check=True)
 subprocess.run([sys.executable, os.path.join(OWN, 'train.py'), '--data', D + '/old', '--new', D + '/val', '--init', D + '/first.pt', '--size', 'T', '--total', '120000', '--batch', '256', '--lr', '0.01', '--minutes', '3', '--values', '1', '--out', D + '/out/val'], check=True, stdout=subprocess.DEVNULL)
 after = Net(info, SIZES['T']); after.load_state_dict(torch.load(D + '/out/val.pt', weights_only=False)['net']); k = np.arange(len(vx))
 with torch.no_grad(): l = after(torch.from_numpy(vx))[0].numpy()[k[:, None], vm]
-near = vp[k, order[:, 1]] > 0.1; up = l[k, order[:, 1]] > l[k, order[:, 0]]; good = vx[:, 0] < 10; a, b = up[near & good].mean(), up[near & ~good].mean(); print('values: second move picked where better, where worse', round(float(a), 2), round(float(b), 2)); assert a > b + 0.3 and a > 0.5, 'the scores were not learned'
+up = l[k, order[:, 1]] > l[k, order[:, 0]]; first, second = vm[k, order[:, 0]] >= 207, vm[k, order[:, 1]] >= 207; look = k % 2 == 0; a, b = up[look & second & ~first].mean(), up[look & first & ~second].mean(); print('values: second move picked where better, where worse', round(float(a), 2), round(float(b), 2)); assert a > b + 0.4 and a > 0.6, 'the scores were not learned'
 # --mirrors: versions drawn evenly, twice the same version is nothing, moves change with the table; --open: the asked share of openings
 M = T.Mirrors(D + '/mirrors.json'); r = T.Rows([T.read(D + '/val/l0', info['length'], 'train')]); b = r.batch(np.arange(400)); fix = lambda k: type('R', (), {'integers': lambda s, lo, hi, n: np.full(n, k)})()
 for k in range(4):
