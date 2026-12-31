@@ -5,7 +5,7 @@
 // Same look as the Stats sheet's chart (js/stats.js, css/stats.css): grid, line, cross, dot, tip.
 (function (root) {
   'use strict';
-  const SKILL_V = 2; // bump with every new js/skill-data.js
+  const SKILL_V = 3; // bump with every new js/skill-data.js
   // [key, name, % ?]; what each one counts: tools/skill-data.js measure()
   const CHARTS = [
     ['win', 'Win rate', 1], ['eff', 'Card efficiency', 1], ['deal', 'Player trades'], ['swap', 'Got per card traded'], ['ahead', 'Trades with one ahead', 1], ['offer', 'Offers made'],

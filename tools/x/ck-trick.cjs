@@ -4,13 +4,15 @@
 // habit: spam   = makes all 3 offers every turn, 1-for-1 (else 2-for-1), whatever helps it at all, and always takes the deal
 //        hater  = the robber (a 7, or a knight) always goes to the next seat's best tile and robs it; in ck it pushes that seat's knights away when it can
 //        hoard  = pays for nothing and never trades with the bank while it holds fewer than 8 cards
+//                 Explorers: the pirate always goes where it stops the most of the next seat's ships, robbing that seat if it can
 //        pirate = Islands: the pirate always goes where it holds the most of the next seat's ships and robs it, a knight every turn it can
+//        gold   = Explorers: offers 1 gold for the card that helps it most, 3 times every turn, whatever it helps, and always takes the deal
 // base:  the player it is apart from the habit: today's Hard of the expansion, or in ck also tests/ck-ai-old.js (the first version)
 'use strict';
 const path = require('path'), ROOT = path.join(__dirname, '../..'), E = require(path.join(ROOT, 'js/engine.js')), AI = require(path.join(ROOT, 'js/ai.js'));
 const xi = process.argv.indexOf('--x'), KIT = require('./kits.cjs').kits[xi < 0 ? 'ck' : process.argv[xi + 1]];
 let habit = 'spam', base = null;
-const PAID = new Set(['road', 'settle', 'city', 'bank', 'buy', 'ck.improve', 'ck.wall', 'ck.recruit', 'ck.activate', 'ck.promote', 'sea.ship', 'sea.wonder']);
+const PAID = new Set(['road', 'settle', 'city', 'bank', 'buy', 'ck.improve', 'ck.wall', 'ck.recruit', 'ck.activate', 'ck.promote', 'sea.ship', 'sea.wonder', 'ep.port', 'ep.ship', 'ep.settler', 'ep.crew', 'ep.buy']);
 
 function worth(g, p, lvl, rng) { return base.judgeH ? base.judgeH(g, p) : base.value(g, p, base.ctx(g, p, lvl, rng)); }
 function spamOffer(st, p, rng) {
@@ -26,6 +28,16 @@ function spamOffer(st, p, rng) {
   }
   return null;
 }
+function goldOffer(st, p, rng) {
+  if (st.offers >= 3 || st.x.ep.gold[p] < 1 || E.can(st, p, 'offer') !== true || !st.players.some((Q, i) => i !== p && E.sum(Q.res) > 0)) return null;
+  const g = base.look(st, p), res = g.players[p].res, made = st.offered || [], gx = { 'ep.gold': 1 }; let best = null, bv = -Infinity; g.x.ep.gold = g.x.ep.gold.slice(); g.x.ep.gold[p]--;
+  for (let b = 0; b < res.length; b++) { const give = res.map(() => 0), get = res.map(() => 0); get[b] = 1; if (made.includes(E.offerKey(give, get, gx))) continue; res[b]++; const v = worth(g, p, 'hard', rng); res[b]--; if (v > bv) { bv = v; best = { t: 'offer', give, get, gx }; } }
+  return best;
+}
+function pirateTo(st, p, t) { // Explorers: where the pirate stops the most of seat t's ships and the fewest of mine
+  const near = E.X.mods.ep.api.tab(st).round, n = (q, h) => st.x.ep.ships.filter(s => s.p === q && near[h].includes(s.e)).length; let best = null, bs = 0;
+  for (const m of E.legal(st, p)) { const c = n(t, m.h), s = c + (m.from === t ? 10 : 0) - 0.5 * n(p, m.h); if ((c || m.from === t) && s > bs) { bs = s; best = m; } } return best;
+}
 function spite(st, p, t, L) { // the robber move that hurts seat t most and me least; robbing t comes first
   const G = E.geo(st), w = AI.weights(st, 'hard'); let best = null, bs = 0;
   const hurt = h => { const r = st.hexRes[h]; let s = 0; if (r >= 0) for (const v of G.hexVerts[h]) { const o = st.vOwner[v], x = E.pips(st.hexNum[h]) * w[r] * st.vLevel[v]; if (o === t) s += x; else if (o === p) s -= 3 * x; } return s; };
@@ -35,13 +47,14 @@ function spite(st, p, t, L) { // the robber move that hurts seat t most and me l
 const held = (st, t, h) => { let c = 0; if (h >= 0) for (let i = 0; i < 6; i++) if (st.x.sea.ship[E.edgeOf(E.geo(st), h, i)] === t) c++; return c; }; // t's ships beside tile h
 function choose(next, st, p, rng) {
   const mine = st.phase === 'main' && st.turn === p, t = (p + 1) % st.n, D = st.x.sea, knight = () => (D && !st.devUsed && E.can(st, p, 'play') === true && E.playable(st, p, 'K') > 0 ? { t: 'play', card: 'K' } : null);
-  if (habit === 'spam') {
-    if (mine) { const o = spamOffer(st, p, rng); if (o) return o; }
+  if (habit === 'spam' || habit === 'gold') {
+    if (mine) { const o = habit === 'gold' ? goldOffer(st, p, rng) : spamOffer(st, p, rng); if (o) return o; }
     if (st.phase === 'trade' && st.offer.from === p && st.offer.stage !== 'ask') { const yes = st.offer.resp.map((x, i) => (x ? i : -1)).filter(i => i >= 0 && i !== p); return yes.length ? { t: 'deal', with: yes.sort((a, b) => E.publicVP(st, a) - E.publicVP(st, b))[0] } : { t: 'cancel' }; }
   } else if (habit === 'hater') {
     if (st.phase === 'robber' && st.turn === p) { const m = spite(st, p, t, E.legal(st, p).filter(x => x.t === 'robber')); if (m) return m; }
     if (st.phase === 'sea.take') { const m = E.legal(st, p).find(x => x.from === t); if (m) return m; }
-    if (mine) {
+    if (st.phase === 'ep.pirate' && st.turn === p) { const m = pirateTo(st, p, t); if (m) return m; }
+    if (mine && KIT.key !== 'ep') {
       const L = E.legal(st, p), on = st.robber >= 0 && E.geo(st).hexVerts[st.robber].some(v => st.vOwner[v] === t);
       const m = D ? !on && knight() : (!on && spite(st, p, t, L.filter(x => x.t === 'ck.chase'))) || L.find(x => x.t === 'ck.displace' && st.x.ck.kn.some(k => k.v === x.to && k.p === t)); if (m) return m;
     }
@@ -53,9 +66,9 @@ function choose(next, st, p, rng) {
     if (mine && !held(st, t, D.pirate)) { const m = knight(); if (m) return m; }
   }
   const m = base.choose(next, st, p, rng);
-  if (habit === 'hoard' && m && (st.phase === 'main' || st.phase === 'build') && PAID.has(m.t) && E.sum(st.players[p].res) < 8) return { t: 'end' };
+  if (habit === 'hoard' && m && (st.phase === 'main' || st.phase === 'build') && PAID.has(m.t) && E.sum(st.players[p].res) < 8) return { t: st.phase === 'main' && st.x.ep && st.x.ep.ships.some(s => s.p === p) ? 'ep.sail' : 'end' };
   return m;
 }
 function setBase(file) { const f = require.resolve(path.join(ROOT, file)); delete require.cache[f]; base = require(f); delete require.cache[f]; }
 setBase(KIT.ai);
-module.exports = { choose, tune(o) { if (o.base) setBase(o.base); if (o.net && base.tune) base.tune({ net: o.net }); if (o.habit) { if (!['spam', 'hater', 'hoard'].concat(KIT.key === 'sea' ? 'pirate' : []).includes(o.habit)) throw new Error('no such habit'); habit = o.habit; } } };
+module.exports = { choose, tune(o) { if (o.base) setBase(o.base); if (o.net && base.tune) base.tune({ net: o.net }); if (o.habit) { if (!['spam', 'hater', 'hoard'].concat(KIT.key === 'sea' ? 'pirate' : KIT.key === 'ep' ? 'gold' : []).includes(o.habit)) throw new Error('no such habit'); habit = o.habit; } } };
