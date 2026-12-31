@@ -34,11 +34,12 @@
         <p><b>The pirates</b> sail round the middle, as far as the lower die says. That is also their strength against every town beside them. More warships than that: pick a card. Fewer: you lose 1 card, and 1 more for each city.</p>
         <p><b>To win</b> you need 10 points and your fortress. There is no robber: a 7 takes a card from any player.</p>` },
   };
-  const ids = () => Object.keys(MAPS).filter(id => K().SC[id]);
+  const x0 = on => ({ ck: (on || []).includes('ck') }); // on = the expansions of that game: Cities and Knights leaves some maps out and plays to 2 more
+  const ids = on => { const L = K().scenariosWith(x0(on)); return Object.keys(MAPS).filter(id => L.includes(id)); };
   const fits = (id, n) => K().seatsFor(id).includes(n), small = id => !K().seatsFor(id).includes(5);
-  const goal = id => K().SC[id].goal, T0 = id => K().SC[id].name;
+  const goal = (id, on) => K().goalOf(id, x0(on)), T0 = id => K().SC[id].name;
   let now = { n: 4, o: { scenario: 'shores' } }; // what Settings is drawing (`show` is asked right before `sub`)
-  const mapSub = () => (small(now.o.scenario) ? 'For 3 or 4 players. ' : '') + MAPS[now.o.scenario].line + ` To ${goal(now.o.scenario)} points.`;
+  const mapSub = () => (small(now.o.scenario) ? 'For 3 or 4 players. ' : '') + MAPS[now.o.scenario].line + ` To ${goal(now.o.scenario, now.on)} points.` + (x0(now.on).ck && ['four', 'fog'].includes(now.o.scenario) ? ' Not the best map for Cities & Knights.' : '');
 
   // ------------------------------------------------------------ drawing
   const f1 = x => +x.toFixed(1), mid = ([[ax, ay], [bx, by]]) => [(ax + bx) / 2, (ay + by) / 2];
@@ -238,8 +239,10 @@
   // under my own hand: my tag, on the upper edge. On a phone the board gives way to the action box: Great works has a line more there,
   // and development cards make the hand higher. On a laptop the players' cards lie under each other: their tag goes to the left, away
   // from the next card's Longest road / Largest army (both together take the whole width, so that card moves down)
+  // with Cities and Knights there are 8 build buttons: still one row on a phone, so the board keeps its size
+  const WITH_CK_CSS = '@media(max-width:899px){.builds:has(>:nth-child(8):last-child){grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:4px}.builds:has(>:nth-child(8):last-child) .bld-btn{font-size:11.5px}.builds:has(>:nth-child(7):last-child) .bld-btn{font-size:12.5px}}@media(min-width:900px) and (min-height:501px){.builds:has(>:nth-child(7):last-child){grid-template-columns:repeat(4,minmax(0,1fr))!important}.ck-bar .ck-tr{width:84px}.ck-bar .ck-cards{width:58px}.ck-bar .ck-ship .t{gap:3px}}'; // laptop: these maps leave the hand 330 px
   const mineOf = c => { const W = X(c.g).wonder, low = (sel, px) => `${sel} .board-wrap.board-wrap{max-height:max(200px,calc(100dvh - ${px}px))}`;
-    return `<style>#mine{position:relative}
+    return `<style>#mine{position:relative}${c.g.x.ck ? WITH_CK_CSS : ''}
       @media(max-width:899px) and (min-height:501px){${W ? low('body.at-table', 355) : ''}${low('body.at-table:has(#mine .devs)', W ? 369 : 344)}}
       @media(min-width:900px) and (min-height:501px){body.at-table .seats .sea-seat{right:auto!important;bottom:-14px!important;left:6px}body.at-table .seats .opp:has(.sea-seat)+.opp:has(.aw+.aw){margin-top:14px}}</style>${tag(wonOf(c.g, c.seat), 'top:-10px')}`; };
 
@@ -270,7 +273,7 @@
       case 'sea.war': return `${who} got a warship`;
       case 'robber': if (!e.pirate) return undefined;
         if (X(g).fleet) return e.from >= 0 ? `${who} took ${e.r >= 0 ? '1 ' + NAME[e.r] : 'a card'} from ${whom(e.from)}` : `${who} took nothing`;
-        return `${who} ${e.h < 0 ? 'sent the pirate away' : 'moved the pirate'}${e.from >= 0 ? ` and robbed ${whom(e.from)}${e.r >= 0 ? ` (1 ${NAME[e.r]})` : ''}` : ''}`;
+        return `${who} ${e.h < 0 ? 'sent the pirate away' : 'moved the pirate'}${e.from >= 0 ? ` and robbed ${whom(e.from)}${e.r >= 0 ? ` (1 ${NAME[e.r] || E.kinds(g)[e.r]})` : ''}` : ''}`;
       default: return undefined;
     }
   }
@@ -311,12 +314,16 @@
   }
 
   // ------------------------------------------------------------ How to play
-  const rulesOf = o => { const id = o && MAPS[o.scenario] ? o.scenario : 'shores', S = K().SC[id]; return `<p><b>${T0(id)}</b>, first to ${goal(id)} points.</p>${MAPS[id].how}
+  const WITH_CK = `<p><b>With Cities &amp; Knights:</b></p><ul><li>Raiders count the cities on all islands, and every awake knight helps.</li>
+    <li>A knight may stand on the coast at your ship and walk along your ships, also out to sea. A knight of somebody else on your line cuts it.</li>
+    <li>The pirate sleeps until the raiders have landed once, like the robber. A knight beside him can chase him away.</li>
+    <li>Road crew and Road closed work on ships too.</li></ul>`;
+  const rulesOf = (o, on) => { const id = o && MAPS[o.scenario] ? o.scenario : 'shores', S = K().SC[id], ck = x0(on).ck; return `<p><b>${T0(id)}</b>, first to ${goal(id, on)} points.</p>${MAPS[id].how}
     <p><b>Ships</b> cost 1 wood and 1 sheep. They are roads on water: each one joins your town or another ship of yours. A road and a ship join only at your own town. You have 15. At the start a town on the coast may get a ship in place of its road.</p>
     <p><b>Moving:</b> once a turn you may move one ship for free, if one end of it is loose and it wasn't built this turn.</p>
     <p>${S.noRoute ? 'There is no <b>longest road</b> on this map.' : '<b>Longest road</b> counts roads and ships together.'}</p>
-    ${['tribe', 'cloth', 'pirates'].includes(id) ? '' : '<p><b>Gold tiles</b> pay any card you like: 1 for a town, 2 for a city.</p>'}
-    ${S.noPirate ? '' : '<p><b>Pirate:</b> on a 7 or with a knight, move the robber or the pirate. The pirate sits on water. No ship can be built or moved beside it, and you rob one player with a ship there.</p>'}`; };
+    ${['tribe', 'cloth', 'pirates'].includes(id) ? '' : `<p><b>Gold tiles</b> pay any ${ck ? 'resource you like, no commodities' : 'card you like'}: 1 for a town, 2 for a city.</p>`}
+    ${S.noPirate ? '' : `<p><b>Pirate:</b> on a 7${ck ? '' : ' or with a knight'}, move the robber or the pirate. The pirate sits on water. No ship can be built or moved beside it, and you rob one player with a ship there.</p>`}${ck ? WITH_CK : ''}`; };
 
   E.X.ui('sea', {
     under(c, T) {
@@ -339,13 +346,13 @@
     cards: { 'sea.war': { name: 'Warship' } },
     options: [
       { id: 'scenario', label: 'Map', def: 'shores', get sub() { return mapSub(); },
-        show: (n, o) => { now = { n, o }; return true; },
-        values: n => ids().map(id => [id, T0(id) + (fits(id, n) ? '' : ' (3-4 players)'), fits(id, n)]) },
+        show: (n, o, on) => { now = { n, o, on }; return true; },
+        values: (n, o, on) => ids(on).map(id => [id, T0(id) + (fits(id, n) ? '' : ' (3-4 players)'), fits(id, n)]) },
       { id: 'mixed', label: 'Mixed board', sub: 'Shuffles the tiles and numbers of this map', def: false, show: (n, o) => o.scenario !== 'world' && !(K().SC[o.scenario] || {}).noMix },
     ],
     off: ['board', 'balanced', 'spread'],
     get seatOff() { const c = root.__catan && root.__catan.current(), S = c && c.g.x && c.g.x.sea && K().SC[scen(c.g)]; return !S || !S.noRoute ? [] : S.noRobber ? ['knights', 'road'] : ['road']; }, // no longest road, no knights on that map
-    vp: o => (K().SC[o.scenario] || K().SC.shores).goal,
+    vp: (o, on) => goal(K().SC[o.scenario] ? o.scenario : 'shores', on),
     rules: rulesOf,
     actions: {
       seaRoad(c, T, e) { T.act({ t: 'road', e: +e }); },

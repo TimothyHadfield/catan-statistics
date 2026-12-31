@@ -18,7 +18,7 @@
   const POINT = ['printing', 'constitution'];             // laid face up at once
   const MEDICINE = [0, 0, 0, 1, 2], FIXED = [0, 2, 6, 8, 12]; // discs Invention can't touch (0 = no disc)
 
-  const X = st => st.x.ck;
+  const X = st => st.x.ck, SEA = st => st.x.sea, sea = () => E.X.mods.sea.tools; // SEA(st): in a game together with Islands
   const seats = st => st.players.map((_, i) => i).filter(i => st.players[i].kind !== 'none');
   const others = (st, p) => seats(st).filter(q => q !== p);
   const hand = (st, p) => E.sum(st.players[p].res);       // also when only the number is known
@@ -78,13 +78,14 @@
   const knightsOf = (st, p) => X(st).kn.filter(k => k.p === p);
   const strength = (st, p) => knightsOf(st, p).reduce((a, k) => a + (k.on ? k.s : 0), 0);
   const cityCount = st => st.vLevel.filter((l, v) => l === 2 && st.vOwner[v] >= 0).length;
-  function recruitSpots(st, p) { // empty corners at p's roads
-    const g = E.geo(st), out = new Set();
-    st.eOwner.forEach((o, e) => { if (o === p) g.E[e].v.forEach(v => { if (st.vOwner[v] < 0 && !knightAt(st, v)) out.add(v); }); });
+  function recruitSpots(st, p) { // empty corners at p's roads (with Islands also at p's ships, but not in open water)
+    const g = E.geo(st), out = new Set(), add = (o, e) => { if (o === p) g.E[e].v.forEach(v => { if (st.vOwner[v] < 0 && !knightAt(st, v)) out.add(v); }); };
+    st.eOwner.forEach(add); if (SEA(st)) { SEA(st).ship.forEach(add); for (const v of out) if (!E.landCorner(st, v)) out.delete(v); }
     return [...out].sort((a, b) => a - b);
   }
   // where p's roads lead from corner v: empty corners, and the knights of others at the end of a way
   function reach(st, p, v) {
+    if (SEA(st)) return reachSea(st, p, v);
     const g = E.geo(st), seen = new Set([v]), q = [v], to = [], foes = [];
     for (let i = 0; i < q.length; i++) for (const e of g.V[q[i]].edges) {
       if (st.eOwner[e] !== p) continue;
@@ -95,6 +96,18 @@
       q.push(u);
     }
     return { to: to.sort((a, b) => a - b), foes };
+  }
+  // the same over roads and ships: a road and a ship join only at p's own building (from the first corner either way is open)
+  function reachSea(st, p, v) {
+    const g = E.geo(st), L = [st.eOwner, SEA(st).ship], seen = new Set([v * 2, v * 2 + 1]), q = [[v, 0], [v, 1]], to = new Set(), foes = new Map();
+    for (const [c, k] of q) for (const e of g.V[c].edges) {
+      if (L[k][e] !== p) continue; const u = g.E[e].v[0] === c ? g.E[e].v[1] : g.E[e].v[0]; if (seen.has(u * 2 + k)) continue; seen.add(u * 2 + k);
+      const o = st.vOwner[u], n = knightAt(st, u);
+      if (o >= 0 ? o !== p : n && n.p !== p) { if (o < 0) foes.set(u, n); continue; }
+      if (o < 0 && !n && u !== v) to.add(u);
+      q.push([u, k]); if (o === p && !seen.has(u * 2 + 1 - k)) { seen.add(u * 2 + 1 - k); q.push([u, 1 - k]); }
+    }
+    return { to: [...to].sort((a, b) => a - b), foes: [...foes.values()] };
   }
   function promoteWhy(st, p, k) {
     if (!k || k.p !== p) return 'Pick one of your knights';
@@ -186,6 +199,8 @@
   }
   const tilesBeside = (st, p) => [...new Set([].concat(...buildings(st, p).map(v => E.geo(st).V[v].hexes)))].sort((a, b) => a - b);
   const canRoad = (st, p) => E.left(st, p, 'road') > 0 && E.legalRoads(st, p).length > 0;
+  const freeShips = (st, p) => (SEA(st) && E.left(st, p, 'sea.ship') > 0 ? sea().shipEdges(st, p) : []);
+  const canLay = (st, p, only) => (only !== 'ship' && canRoad(st, p)) || (only !== 'road' && freeShips(st, p).length > 0); // a road or, with Islands, a ship
   const postSpots = (st, p, s) => { const L = []; for (let l = s; l >= 1; l--) if (E.left(st, p, 'ck.knight' + l) > 0) recruitSpots(st, p).forEach(v => L.push({ v, s: l })); return L; };
   function afterTreason(st, p, k) { // the knight is gone; may p put one in its place?
     lift(st, k); E.log(st, { k: 'ck.desert', p: k.p, v: k.v, s: k.s });
@@ -211,7 +226,7 @@
       list: (st, p) => (E.left(st, p, 'city') > 0 && E.canPay(st.players[p].res, MEDICINE) ? corners(st, p, 1).filter(v => E.cityOk(st, p, v)).map(v => ({ v })) : []), no: 'Needs a settlement, 2 ore and 1 wheat',
       play(st, p, a) { E.take(st, p, 3, 1); E.take(st, p, 4, 2); st.vLevel[a.v] = 2; E.log(st, { k: 'city', p, v: a.v }); E.built(st, p, 'city', a.v); },
     },
-    roads: { list: (st, p) => one(canRoad(st, p)), no: 'No place for a road', play(st, p) { E.ask(st, 'ck.roads', { left: Math.min(2, E.left(st, p, 'road')), why: 'roads' }); } },
+    roads: { list: (st, p) => one(canLay(st, p)), no: 'No place for a road', play(st, p) { E.ask(st, 'ck.roads', { left: Math.min(2, E.left(st, p, 'road') + (SEA(st) ? E.left(st, p, 'sea.ship') : 0)), why: 'roads' }); } },
     smithing: {
       list(st, p) {
         const out = [];
@@ -236,13 +251,16 @@
     monoCom: { list: st => comms(st).map(r => ({ r })), no: 'Pick a commodity', play: (st, p, a) => mono(st, p, a.r, 1) },
 
     diplomacy: {
-      list: st => st.eOwner.map((_, e) => e).filter(e => openRoad(st, e)).map(e => ({ e })), no: 'Only a road with an open end',
-      play(st, p, a) { const q = st.eOwner[a.e]; st.eOwner[a.e] = -1; E.log(st, { k: 'ck.unroad', p, q, e: a.e }); if (q === p && canRoad(st, p)) E.ask(st, 'ck.roads', { left: 1, why: 'diplomacy' }); else E.updateLongest(st); },
+      list: st => st.eOwner.map((_, e) => e).filter(e => openRoad(st, e)).map(e => ({ e })).concat(SEA(st) ? SEA(st).ship.map((_, s) => s).filter(s => sea().loose(st, s)).map(s => ({ s })) : []), no: 'Only a road with an open end',
+      play(st, p, a) { // with Islands an open ship too: your own one comes back as a ship, your own road as a road
+        if (a.s !== undefined) { const q = SEA(st).ship[a.s]; sea().takeShip(st, a.s); E.log(st, { k: 'ck.unroad', p, q, e: a.s, ship: 1 }); if (q === p && canLay(st, p, 'ship')) E.ask(st, 'ck.roads', { left: 1, why: 'diplomacy', only: 'ship' }); else E.updateLongest(st); return; }
+        const q = st.eOwner[a.e]; st.eOwner[a.e] = -1; E.log(st, { k: 'ck.unroad', p, q, e: a.e }); if (q === p && canRoad(st, p)) E.ask(st, 'ck.roads', Object.assign({ left: 1, why: 'diplomacy' }, SEA(st) ? { only: 'road' } : null)); else E.updateLongest(st);
+      },
     },
     encourage: { list: (st, p) => one(knightsOf(st, p).some(k => !k.on)), no: 'All your knights are active', play(st, p) { knightsOf(st, p).forEach(k => { if (!k.on) { k.on = 1; k.rest = 1; } }); } },
     spy: { list: (st, p) => others(st, p).filter(q => nCards(st, q) > 0).map(to => ({ to })), no: 'They have no progress cards', play(st, p, a) { E.ask(st, 'ck.spy', { to: a.to }); } },
     intrigue: {
-      list(st, p) { const g = E.geo(st); return X(st).kn.filter(k => k.p !== p && g.V[k.v].edges.some(e => st.eOwner[e] === p)).map(k => ({ v: k.v })); }, no: 'No knight of another player stands at your roads',
+      list(st, p) { const g = E.geo(st); return X(st).kn.filter(k => k.p !== p && g.V[k.v].edges.some(e => st.eOwner[e] === p || (SEA(st) && SEA(st).ship[e] === p))).map(k => ({ v: k.v })); }, no: 'No knight of another player stands at your roads',
       play(st, p, a) { const k = knightAt(st, a.v); lift(st, k); flee(st, k, a.v); },
     },
     sabotage: { list: (st, p) => one(Object.keys(sabotaged(st, p)).length > 0), no: 'Nobody with as many points has 2 cards', play: (st, p) => askPay(st, 'sabotage', -1, sabotaged(st, p)) },
@@ -273,6 +291,15 @@
   const mine = (st, p, v) => { const k = knightAt(st, v); return k && k.p === p ? k : null; };
   const poor = (st, p, what, text) => (E.affords(st, p, what) ? null : text);
   const tired = (st, p, v) => { const k = mine(st, p, v); return !k ? 'Pick one of your knights' : ready(k) ? null : 'Wake the knight on an earlier turn'; };
+  function robberChase(st, p) {
+    if (!X(st).attacks || st.robber < 0) return []; const K = knightsOf(st, p).filter(k => ready(k) && E.geo(st).V[k.v].hexes.includes(st.robber)); if (!K.length) return [];
+    const T = [].concat(...E.robberHexes(st, p).map(h => { const V = E.victims(st, p, h); return (V.length ? V : [-1]).map(from => ({ h, from })); }));
+    return [].concat(...K.map(k => T.map(t => ({ v: k.v, h: t.h, from: t.from }))));
+  }
+  function pirateChase(st, p) { // Islands: a knight at the pirate's tile
+    const at = SEA(st).pirate; if (!X(st).attacks || !(at >= 0)) return []; const K = knightsOf(st, p).filter(k => ready(k) && E.geo(st).V[k.v].hexes.includes(at)); if (!K.length) return [];
+    const T = sea().pirateMoves(st, p); return [].concat(...K.map(k => T.map(t => ({ v: k.v, h: t.h, from: t.from, pirate: 1 }))));
+  }
   const moves = {
     alchemy: move({
       in: ['roll'], list(st, p) { const out = []; if (!X(st).force && cardsOf(st, p).includes('alchemy')) for (let y = 1; y <= 6; y++) for (let r = 1; r <= 6; r++) out.push({ y, r }); return out; },
@@ -311,13 +338,13 @@
       apply(st, p, a) { const k = knightAt(st, a.v), f = knightAt(st, a.to); lift(st, f); k.v = a.to; k.on = 0; E.log(st, { k: 'ck.displace', p, v: a.v, to: a.to, q: f.p, s: k.s }); flee(st, f, a.to); },
     }),
     chase: move({
-      list(st, p) {
-        if (!X(st).attacks || st.robber < 0) return []; const K = knightsOf(st, p).filter(k => ready(k) && E.geo(st).V[k.v].hexes.includes(st.robber)); if (!K.length) return [];
-        const T = [].concat(...E.robberHexes(st, p).map(h => { const V = E.victims(st, p, h); return (V.length ? V : [-1]).map(from => ({ h, from })); }));
-        return [].concat(...K.map(k => T.map(t => ({ v: k.v, h: t.h, from: t.from }))));
+      list: (st, p) => { const L = robberChase(st, p); return SEA(st) ? L.concat(pirateChase(st, p)) : L; },
+      why(st, p, a) {
+        const P = a.pirate && SEA(st); if (!X(st).attacks) return `The ${P ? 'pirate' : 'robber'} is still asleep`; const t = tired(st, p, a.v); if (t) return t;
+        if (P) return !(P.pirate >= 0 && E.geo(st).V[a.v].hexes.includes(P.pirate)) ? 'This knight is not next to the pirate' : sea().pirateHexes(st, p).includes(a.h) ? 'Pick who to rob' : 'Move the pirate to another sea tile';
+        return !E.geo(st).V[a.v].hexes.includes(st.robber) ? 'This knight is not next to the robber' : E.robberHexes(st, p).includes(a.h) ? 'Pick who to rob' : 'Move the robber to another tile';
       },
-      why: (st, p, a) => (!X(st).attacks ? 'The robber is still asleep' : tired(st, p, a.v) || (!E.geo(st).V[a.v].hexes.includes(st.robber) ? 'This knight is not next to the robber' : E.robberHexes(st, p).includes(a.h) ? 'Pick who to rob' : 'Move the robber to another tile')),
-      apply(st, p, a) { knightAt(st, a.v).on = 0; E.log(st, { k: 'ck.chase', p, v: a.v }); E.robberTake(st, p, a.h, a.from); },
+      apply(st, p, a) { knightAt(st, a.v).on = 0; E.log(st, Object.assign({ k: 'ck.chase', p, v: a.v }, a.pirate ? { pirate: 1 } : null)); if (a.pirate) sea().movePirate(st, p, a); else E.robberTake(st, p, a.h, a.from); },
     }),
     play: move({
       list(st, p, a) { const ids = a ? [a.card] : [...new Set(cardsOf(st, p))]; return [].concat(...ids.filter(id => CARDS[id] && cardsOf(st, p).includes(id)).map(card => CARDS[card].list(st, p).map(x => Object.assign({ card }, x)))); },
@@ -382,11 +409,12 @@
       list: (st, p, d) => postSpots(st, p, d.s).concat([{ v: -1, s: 0 }]),
       apply(st, p, a, d) { if (a.v >= 0) { X(st).kn.push({ p, v: a.v, s: a.s, on: d.on, rest: 0, up: 0 }); E.log(st, { k: 'ck.post', p, v: a.v, s: a.s }); } E.updateLongest(st); E.done(st); },
     },
-    roads: {
-      list: (st, p) => (E.left(st, p, 'road') > 0 ? E.legalRoads(st, p) : []).concat([-1]).map(e => ({ e })),
+    roads: { // data: { left, why, only: 'road' | 'ship' when it can't be the other }. { e } = a road there, { s } = a ship there
+      list: (st, p, d) => (E.left(st, p, 'road') > 0 && d.only !== 'ship' ? E.legalRoads(st, p) : []).concat([-1]).map(e => ({ e })).concat(d.only === 'road' ? [] : freeShips(st, p).map(s => ({ s }))),
       apply(st, p, a, d) {
+        if (a.s !== undefined) { d.left--; sea().freeShip(st, p, a.s); if (d.left < 1 || !canLay(st, p, d.only)) E.done(st); return; }
         if (a.e >= 0) { st.eOwner[a.e] = p; d.left--; E.log(st, { k: 'road', p, e: a.e, free: 1 }); E.built(st, p, 'road', a.e); }
-        E.updateLongest(st); if (a.e < 0 || d.left < 1 || !canRoad(st, p)) E.done(st);
+        E.updateLongest(st); if (a.e < 0 || d.left < 1 || !canLay(st, p, d.only)) E.done(st);
       },
     },
   };
@@ -400,7 +428,7 @@
       askToss(st, others(st, st.turn));
       E.checkWin(st); // a defender point or a point card may be the last one
     },
-    produced(st, t, got) { const left = {}; if (st.bank.slice(0, 5).some(c => c > 0)) seats(st).forEach(p => { if (X(st).lvl[p][SCI] >= 3 && !E.sum(got[p])) left[p] = 1; }); if (Object.keys(left).length) E.ask(st, 'ck.aqua', { left }); },
+    produced(st, t, got) { const left = {}; if (st.bank.slice(0, 5).some(c => c > 0)) seats(st).forEach(p => { if (X(st).lvl[p][SCI] >= 3 && !E.sum(got[p]) && !(SEA(st) && SEA(st).goldN[p])) left[p] = 1; }); if (Object.keys(left).length) E.ask(st, 'ck.aqua', { left }); },
     built(st, p, what, at) { if (what === 'city') X(st).side = X(st).side.filter(v => v !== at); },
     turnEnd(st, p) { const D = X(st); D.fleet = []; D.harbor = D.harbor.map(() => 0); askToss(st, [p]); },
   };

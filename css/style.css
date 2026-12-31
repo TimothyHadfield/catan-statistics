@@ -110,6 +110,12 @@ body.lc-on .top { gap: 7px; }
 .live-chart .lc-v b { display: flex; align-items: center; gap: 3px; font-size: 11.5px; line-height: 1; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
 .live-chart .lc-v b.me { font-weight: 800; }
 .live-chart .lc-v i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+/* phone table before the chart is there (setup, or the chart switched off): Stats and Quit take the version's place,
+   and the logo steps aside for a Challenge / Rated mark, which would push the profile icon off the screen */
+@media (max-width: 899px) {
+  body.at-table:not([data-tab="review"]) .top .ver, body.at-table:not([data-tab="review"]) .top .brand:has(+ [data-pf-mark] .pf-mark) { display: none; }
+  body.at-table .top #quitSlot, body.at-table .top #quitSlot:empty + .me-btn { margin-left: auto; }
+}
 /* phone table: the row of buttons under the panel is gone (2026-12-31), so the bar takes 16 px of that room and the
    values can stand on top of each other; the board keeps its size (268 - 16 below) */
 @media (max-width: 899px) and (min-height: 501px) {
@@ -649,10 +655,12 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 /* spot odds lever on the play screen while placing a town */
 /* Undo, at the right end of the dice row (the negative margin keeps the row and the title as high as without it) */
 .undo-btn.sm { flex: none; min-height: 40px; margin: -4px 0; padding: 4px 7px; }
-/* the message beside Undo (44 px, using the row's own spare room) or under the dice (.fit-w, 30 px): whole, see fitLast() */
+/* the message beside Undo (44 px, using the row's own spare room) or under the dice (.fit-w, 32 px): whole, see fitLast() */
 .last.fit { display: flex; align-items: center; height: 44px; margin: -6px 0; white-space: normal; line-height: 1.1; }
-.last.fit.fit-w { height: 30px; margin: 4px 0 0; }
+.last.fit.fit-w { height: 32px; margin: 6px 0 0; }
 .last.fit > span { min-width: 0; overflow-wrap: anywhere; }
+/* Cities and Knights on a phone: with a city wall there is a fourth number on the seat card; it stays inside */
+@media (max-width: 899px) { body .seats .ck-seat:has(> :nth-child(4)) { gap: 4px; } body .seats.many .ck-seat:has(> :nth-child(4)) { gap: 2px; font-size: 10px; } body .seats.many .ck-seat:has(> :nth-child(4)) .ck-bars { width: 16px; } body .seats.many .ck-seat:has(> :nth-child(4)) .ck-i { width: 8px; height: 8px; } body .seats.many .ck-seat:has(> :nth-child(4)) span { gap: 0; } }
 @media (max-width: 899px) { .phase:has(.undo-btn) .levers-line .levers { flex: 0 1 auto; flex-wrap: wrap; row-gap: 2px; } .phase:has(.undo-btn) .levers-line #cancelMode { display: none; } } /* Undo cancels */
 .levers { display: inline-flex; align-items: center; gap: 10px; flex: none; }
 .levers-line { display: flex; align-items: center; gap: 10px; overflow: visible; min-height: 22px; }
