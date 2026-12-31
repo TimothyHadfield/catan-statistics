@@ -109,10 +109,10 @@
     const ck = X.ck, ships = X.sea ? count(X.sea.ship, x => x) : X.ep ? count(X.ep.ships, x => x.p) : null, gold = (X.tb && X.tb.gold) || (X.ep && X.ep.gold), cloth = X.sea && X.sea.cloth;
     const G = [
       ['overview', 'Overview', [
-        ['vp', 'Points', g.phase === 'over' ? 'Victory points, hidden point cards included.' : 'Points everyone can see. Hidden point cards count once the game is over.'],
+        ['vp', 'Points', g.phase === 'over' ? 'Victory points, hidden point cards included.' : 'Points everyone can see. Hidden point cards join in when the game is over.'],
         ['total', 'Total', 'Collected minus Robber: the cards left after what was blocked, stolen or discarded.', null, 'b'],
         ['hand', 'Cards in hand', 'Cards held.'],
-        (!off.includes('road') || some('len')) && ['len', 'Road length', 'The longest road without a gap.'],
+        (!off.includes('road') || some('len')) && ['len', 'Road length', X.sea ? 'The longest line of roads and ships without a gap.' : 'The longest road without a gap.'],
         S && any(i => eff(i) != null) && ['eff', 'Card efficiency', 'Cards spent on roads, towns, cities and dev cards ÷ cards collected.', eff],
         any(i => luck(i) != null) && ['luck', 'Dice luck', 'Cards the dice gave ÷ the average for the same towns. 100% is average, more is lucky.', luck],
         gold && ['gold', 'Gold', 'Gold coins held.', i => gold[i]],
@@ -147,7 +147,7 @@
         ['city', o.city ? o.city[1][0].toUpperCase() + o.city[1].slice(1) : 'Cities', `${o.city ? esc(o.city[1][0].toUpperCase() + o.city[1].slice(1)) : 'Cities'} on the board.`],
         ships && ['ships', 'Ships', 'Ships on the board.', ships],
         ck && ['ckKn', 'Knights on the board', 'Knights standing on the board, asleep ones too.', count(ck.kn, k => k.p)],
-        ck && ['ckOn', 'Awake knights', 'Strength of the knights that are awake, added up.', i => sum(ck.kn.filter(k => k.p === i && k.on).map(k => k.s))],
+        ck && ['ckOn', 'Knight strength', 'Strength of the awake knights, added up: what counts against the raiders.', i => sum(ck.kn.filter(k => k.p === i && k.on).map(k => k.s))],
         ck && ['ckLvl', 'City improvements', 'Levels bought on the three improvement tracks, added up.', i => sum(ck.lvl[i])],
         ck && ['ckWall', 'City walls', 'Walls under cities.', count(ck.walls, v => g.vOwner[v])],
         ...(!devs ? [] : [
@@ -239,7 +239,7 @@
     el.querySelectorAll('.st-tab').forEach(t => { t.hidden = t.dataset.of !== grp; });
     el.querySelectorAll('.st-tab tr[data-k]').forEach(t => { if (t.dataset.k === r.k) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current'); });
     q('.st-name').innerHTML = r.l; q('.st-tipline').textContent = plain(r.tip);
-    q('.st-note').textContent = r.k === 'vp' && g.phase !== 'over' ? 'shown points only' : r.f ? (g.phase === 'over' ? 'whole game' : 'so far') : 'turn by turn';
+    q('.st-note').textContent = r.f || r.k === 'rolls' ?(g.phase === 'over' ? 'whole game' : 'so far') : 'turn by turn';
     q('.st-legend').innerHTML = r.k === 'rolls' ? lastRolls(c) : r.f ? '' : order.map(p => `<span>${dot(c, p)}${esc(g.players[p].name)}</span>`).join('');
     if (r.k === 'rolls') box.innerHTML = c.o.chart(g);
     else if (r.f) box.innerHTML = barsHTML(c, r);
