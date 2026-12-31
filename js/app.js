@@ -2264,8 +2264,8 @@ function livePlace() {
 // wraps in it, and a long one (several cards at once, a raid) gets smaller until it fits.
 function fitLast() {
   document.querySelectorAll('#panel .last.fit').forEach(el => {
-    const s = el.firstElementChild; el.style.fontSize = '';
-    for (let f = parseFloat(getComputedStyle(el).fontSize); f > 10 && (s.offsetHeight > el.clientHeight || s.offsetWidth > el.clientWidth); ) el.style.fontSize = (f -= .5) + 'px';
+    const s = el.firstElementChild; el.style.fontSize = el.style.lineHeight = '';
+    for (let f = parseFloat(getComputedStyle(el).fontSize); f > 10 && (s.offsetHeight > el.clientHeight - 2 || s.offsetWidth > el.clientWidth); ) { el.style.fontSize = (f -= .5) + 'px'; if (f <= 11) el.style.lineHeight = '1'; }
   });
 }
 // the table's recent events, for the full log sheet
