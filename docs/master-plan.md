@@ -3,7 +3,7 @@
 For the next Claude. Owner: builder `look`. Governing file: `Board and Card Games/docs/48h-plan.md` (the lead edits it). How the look-ahead came to be: `docs/look-live-plan.md`; how it works: `docs/own-deep-plan.md`.
 
 ## Current state (keep this block true)
-- **Written 12-31 03:10, before the first game.** Nothing read.
+- **12-31 03:55: all runs are queued, A5 and A5b first. No strength result read.** Bars below were written before the first game.
 - **Name (job 1):** done on branch `master-look`, waiting for the lead's review and merge. Tim, 12-31: "Let's name this new model Master for now. Grandmaster is saved for our final version that is as perfect as we can get it." Only what a person sees: the chip, the seat choice, the setup line, the My stats row. Stored values stay (`level:'expert', ahead:1`, `catan.ahead`, tag `expert@v5.1-ahead/s30m`), so old games open.
 - **Run tooling:** branch `master-run` (worktree catan-mrun, from `d27d85b`). It fetches GS on GitHub, so it is never merged into main. Reader: `tools/own/master.js`, tests: `tests/master.test.js`.
 - Runs: table "Runs" below. Queue: `keep-busy/queue.json`, started every 10 minutes by itself.
@@ -15,7 +15,7 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 
 ## A2: a better network under Master
 - **Question:** is look-ahead with the new network stronger than look-ahead with today's?
-- **Which network, fixed now:** one candidate only. R2 if R2 beats A in the instant test (run 52940000241, seed 5061, 40,000 games each: lower bound of the paired difference above 0), otherwise A. That number is read by `own-deep`, not chosen here.
+- **Which network, fixed now:** one candidate only. R2 if R2 beats A in the instant test (run 52940000241, seed 5061, 40,000 games each: lower bound of the paired difference above 0), otherwise A. That number is read by `own-deep`, not chosen here. **Read 12-31: R2 minus A = +0.34 (-0.13 to 0.81), so the candidate is net A (`lookA`).**
 - **Games:** each side one seat against three, on the same boards and seats.
 
 | Against three | Boards that exist (today's side, seeds 5091 to 5093) | New boards | Each side |
@@ -61,16 +61,19 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 
 | Run (branch) | What | Jobs | Run id | State |
 |---|---|---|---|---|
-| aside-run/master-tests1 | unit tests of `9533dc5` in 2 parts, page tests `ui.master.mjs` and `ui.look.mjs` with screenshots | 3 | | queued |
-| aside-run/master-screen1 | offline screens mixed and light | 2 | | queued |
-| deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | | queued |
+| aside-run/master-tests1 | unit tests of `9533dc5` in 2 parts, page tests `ui.master.mjs` and `ui.look.mjs` with screenshots | 3 | 52949693611 | 467 unit tests pass; pages pass but one phone check, whose test gave the phone a laptop's timing note |
+| aside-run/master-tests2 | page tests of `0664086` (only that test changed) | 1 | | playing |
+| aside-run/master-screen1 | offline screens mixed and light | 2 | | playing |
+| deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | | playing |
 | deep-run/master-tricks | A5: spammer, hater | 4 | | queued |
 | deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | | queued |
 | deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | | queued |
 | deep-run/master-face-v51a, -v51b | A5b: v5.1 against three look16 | 4 + 4 | | queued |
 | deep-run/master-today-v51a, -v51b | A2, today's side, seed 5110 | 4 + 4 | | queued |
 | deep-run/master-today-gs, -v42 | A2, today's side, seeds 5111 and 5112 | 3 + 3 | | queued |
-| deep-run/master-new-... | A2, the candidate, 16,000 games | 4 each | | after B2 is read |
+| deep-run/master-new-v51a, -v51b | A2, the candidate (net A), seed 5110 | 4 + 4 | | queued |
+| deep-run/master-new-gs, -v42 | A2, the candidate, seeds 5111 and 5112 | 3 + 3 | | queued |
+| deep-run/master-new-old1, -old2 | A2, the candidate, seeds 5091 + 5092, and 5093 | 4 + 3 | | queued |
 
 ## Not verified, and things to know
 - The list of games in My stats says Master from the build tag (`shownFoe` in gamelog.js; the page rewords the kit's list, saved records untouched). It can't tell: a game left early (no tag saved), and which seat was Master at a mixed table with two or more Expert seats. A table of Expert seats of which only some were Master counts as Master. The kit's "Level" filter and its Levels tab still put Master under Expert.
