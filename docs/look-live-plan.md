@@ -117,7 +117,18 @@ Lead's bars of 12-30 night (they replace the older ones: 30% against v5.1, above
 Each is read once, when complete. They run from branch `own-deep` (`deep.yml`, whose player makes the same moves: `tests/own-look.test.js`). Expected job-hours: about 15 at 8 to 12 worlds, 30 at 16, 42 at 24, 55 at 32, all four
 together (12 to 15 for 2,000 games at 32, measured on `own-deep`); above 40 the lead is told first.
 
+## RESULTS, 16 worlds a look, 12-31, each read once when complete, 2,000 games a side
+| test | run | look-ahead | plain v5.1 | difference (95%) | bar |
+|---|---|---|---|---|---|
+| against 3 v5.1 | 52903682285 | 37.2% (35.1 to 39.3) | 25% by symmetry | +12.2 (10.1 to 14.3) | above 0: PASS |
+| against 3 GS | 52903694523 | 37.05% | 24.95% | +12.1 (9.4 to 14.8) | above 0: PASS |
+| against 3 v4.2 | 52905552528 | 45.0% | 38.1% | +6.9 (4.2 to 9.6) | above 0: PASS |
+
+They are games with a fixed 16 worlds, not with the clock itself; the clock gave 16 or more in three looks out of four, but fewer or none in the rest.
+
 ## PROGRESS
+- 12-31: main e7b5ca9 merged (app.js 91, own files 4). v5.1 now also plays the Open table; **the look-ahead stays with Standard trading** (`aheads` in js/expert-client.js, `farRules` in js/app.js), it was never tested elsewhere.
+  Full suite 459 of 459, `ui.look.mjs` and `ui.own-expert.mjs` all pass on the merged code.
 - 12-30: **where a question's time goes (measured, node profile):** the matrix product, the only part with 4-wide arithmetic so far, was 27 to 32%; softmax, norms and copying in plain JS nearly all the rest.
 - 12-30: **whole net in WebAssembly** (`fast-run/b2` = run 52843484822): on the runner 2.85 -> 0.94 ms a question (plain JS 12.9), largest difference 0.00003, no other top choice in 200 positions. It uses
   multiply-and-add in one step where the browser has it, else the plain form (1.11 ms), else `own-net.js`.
