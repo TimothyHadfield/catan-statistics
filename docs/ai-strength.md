@@ -568,7 +568,10 @@ v5.0's network without one hand-made limit: v5.0 made no more offers once somebo
 
 On the site since 12-30: its yardstick (run 52869785206, 300 games a deal) and "By skill level" numbers (run 52874004206: 65.1% +-2.1 vs 3 Hard, 2,000 games; v5.0 64.9%). Real iPhone and strength against people NOT measured.
 
-### Our network at the Open table, and at 13 points and without trades (2026-12-30, v5.0's limits on offers)
+### Our network at the Open table, and at 13 points and without trades (2026-12-30; the table below is v5.0, with its limits on offers)
+**The Open table with 4 players is v5.1's since 2026-12-31** (84749ae): one v5.1 vs 3 v5.0 there won **26.07% (25.40-26.76)** of 16,000 games, fair 25% (run 52864174597, seed 3131).
+v5.1 itself was not played against v4.2 or Hard at the Open table; those numbers are v5.0's.
+
 It never learned these tables, so each had its own gate (bars fixed before: `docs/own-wide-plan.md` on branch `own-wide`). 4 players, through the page's worker.
 | Table | Games | v5.0 | v4.2 on the same boards |
 |---|---|---|---|
