@@ -91,6 +91,7 @@ const GAMES = [
   ...[2, 4, 6].map(n => ['base', n, {}]),
   ...[2, 4, 6].map(n => ['ck', n, { x: { ck: {} }, vp: 13 }]),
   ['sea', 4, { x: { sea: {} } }], ['sea', 6, { x: { sea: {} } }],
+  ...[3, 4, 6].map(n => ['sea+ck', n, { x: { sea: {}, ck: {} } }]), // Seafarers starts at 3 players
   ...[2, 4, 6].map(n => ['ep', n, { x: { ep: { scenario: n > 4 ? 's2' : 's1' } } }]),
   ['tb', 2, { x: { tb: { two: true } } }], ['tb', 4, { x: { tb: {} } }], ['tb', 6, { x: { tb: {} } }],
 ];
@@ -107,7 +108,9 @@ for (const [x, n, rules] of GAMES) test(`${x}, ${n} players: the tables are the 
     g.players.forEach((P, i) => { if (P.kind === 'none') assert.ok(Object.values(r).every(v => v[i] === null), 'neutral seat left out'); });
     for (const G of S.values(g)) for (const q of G.rows) { assert.ok(q.tip && q.l, q.k + ' has a name and an explanation'); who.forEach(i => assert.ok(q.v[i] === null || Number.isFinite(q.v[i]), `${q.k}: ${q.v[i]}`)); }
     const html = S.sheetHTML(g, who[0], () => '#888', c => 'R' + c); assert.ok(!/undefined|NaN|Infinity/.test(html));
-    if (x === 'ck') assert.ok(sum(who.map(i => r.got5[i] + r.got6[i] + r.got7[i])) > 0 || st === mid, 'commodities are shown');
+    if (/sea/.test(x)) same('ships', i => st.x.sea.ship.filter(o => o === i).length);
+    if (/ck/.test(x)) { const K = i => st.x.ck.kn.filter(k => k.p === i); same('ckKn', i => K(i).length); same('ckOn', i => sum(K(i).filter(k => k.on).map(k => k.s))); same('ckLvl', i => sum(st.x.ck.lvl[i])); same('ckWall', i => st.x.ck.walls.filter(v => st.vOwner[v] === i).length); }
+    if (/ck/.test(x)) assert.ok(sum(who.map(i => r.got5[i] + r.got6[i] + r.got7[i])) > 0 || st === mid, 'commodities are shown');
   }
 });
 
