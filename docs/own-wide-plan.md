@@ -1,6 +1,12 @@
 # One network for more kinds of table
 
-## HANDOVER 12-30 evening (the builder and its watchers stopped; nothing below has been merged)
+## SHIPPED 12-31: v5.1 plays the Open table with 4 players (main 84749ae, app.js 88, own files 3)
+- **`wopen-late`, read once, complete: 4,172 of 16,000 = 26.07% (25.40-26.76)**, one v5.1 vs 3 v5.0, seed 3131, run 52864174597 (job 3 from its second attempt, see below). Lower end above 25% = v5.1.
+- On the merged code (main c475c6f in): unit suite 450 of 450. Page, three whole games: Open phone 310 moves (p95 39 ms), Open laptop 217, Standard phone 371; all v5.1, 0 errors, nothing too wide.
+- Standard the same as main's: not played again, since main hadn't changed `js/own/` or `js/ai.js` since the check at d17f86d, and neither had this branch.
+- Still v4.2: 13 points, No trades, Ask or offer, Open with 3 players. Not measured: v5.1 itself against v4.2 or Hard at the Open table, real iPhone, people.
+
+## HANDOVER 12-30 evening (done; kept for the record)
 **Job: ship our network at the Open table.** Its gate is passed (table under "Results so far"). Code: branch `open-ship`, da55851, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-open-ship`,
 `app.js?v=88`, own files v=3. Paths below: this branch (`own-wide`) is `.../wt/catan-own-wide`.
 
