@@ -2623,9 +2623,12 @@ if (PF) {
   // My stats (shared kit) prints the rules as they were saved: show the expansions' names of today instead
   const names = () => document.querySelectorAll('.pf-ov [data-pf-filter="variant"] option, .pf-ov .pf-brk td:first-child, .pf-ov .pf-g p').forEach(n => {
     const t = n.textContent.split(' · ').map(q => CL.shownRules(q, XL)).join(' · '); if (t !== n.textContent) n.textContent = t;
-  });
+  }), foes = () => { // its list of games says "Expert" for a game against Master too: the n-th row is the n-th newest game of the list on screen
+    const rows = document.querySelectorAll('.pf-ov .pf-g'); if (!rows.length || !PF._) return; const l = PF._.filterLog(PF.log(), PF._.view).reverse();
+    rows.forEach((r, i) => r.querySelectorAll('summary span, p').forEach(n => { const w = document.createTreeWalker(n, 4); for (let x; (x = w.nextNode());) { const t = CL.shownFoe(l[i], x.data); if (t !== x.data) x.data = t; } }));
+  }, reword = () => { names(); foes(); };
   let watch = null;
-  PF.onChange(w => { if (w !== 'open' || watch) return; watch = new MutationObserver(names); watch.observe(document.querySelector('.pf-ov'), { childList: true, subtree: true }); names(); });
+  PF.onChange(w => { if (w !== 'open' || watch) return; watch = new MutationObserver(reword); watch.observe(document.querySelector('.pf-ov'), { childList: true, subtree: true }); reword(); });
 }
 const saved = store.get('catan.game', null);
 // a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume
