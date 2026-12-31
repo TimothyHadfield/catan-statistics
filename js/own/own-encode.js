@@ -73,6 +73,18 @@
       }
     }
   }
+  // m = seat q's notes as seen by seat me: the card of a steal counts only if I was part of it too
+  function followAs(st, me, q, m) {
+    for (const e of st.log) {
+      if (!(e.n > m.seen)) continue;
+      const mine = e.k === 'robber' && (e.p === me || e.from === me), his = e.k === 'robber' && (e.p === q || e.from === q);
+      follow({ n: st.n, log: [e] }, e.k !== 'robber' || (mine && his) ? q : -1, m);
+      if (e.k === 'offer' && e.p === q) {
+        if (m.turn !== st.turns) { m.turn = st.turns; m.made = 0; m.draft = { give: none(), want: none(), n: 0 }; }
+        m.made++; m.sig[sigOf({ give: e.give, want: e.get })] = st.turns; m.draft.n += sum(e.give) + sum(e.get) + 1;
+      }
+    }
+  }
   // the notes made to fit what everyone can count: each hand's size, and per kind what is not in the bank or this seat's hand
   function hands(vw, me, m, res, bank) {
     const n = vw.n, total = vw.rules && vw.rules.big ? 24 : 19, out = m.est.map((a, p) => (p === me ? res.slice() : a.map(x => x + 0.03)));
@@ -204,6 +216,6 @@
     return out.sort((a, b) => a - b);
   }
 
-  const api = { SCHEMA, idsOf, size, encode, moves, follow, hands, freshNotes, openOk, sigOf, none };
+  const api = { SCHEMA, idsOf, size, encode, moves, follow, followAs, hands, freshNotes, openOk, sigOf, none };
   if (node) module.exports = api; else root.CatanOwnEncode = api;
 })(typeof window !== 'undefined' ? window : globalThis);

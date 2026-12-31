@@ -5,11 +5,12 @@
 //   XC.move(st, seat, memory, knobs).then(({ a, by, ver, ms }) => ...)   by = 'expert' | 'hard' (fallback), ver = which Expert
 // Own (js/own/own-expert.js) = Expert v5.1: asked when knobs.ver names one of its versions, or no version is named and it covers the game. A move
 // it can't give, or that breaks the rules, is v4.2's (Expert); XC.own counts both. XC.warm() loads its weights ahead of time.
+// Ahead (js/own/look-client.js) = the look-ahead, for a seat marked players[seat].ahead: asked when move() gets a budget; what it can't give is v5.1's.
 (function (root) {
   'use strict';
   const FIRST = 20000; // its weights may still be on their way: wait longer until they are here
   function make(o) {
-    const { Expert, Own, AI } = o, timeoutMs = o.timeoutMs || 4000, capMs = o.capMs || 2500;
+    const { Expert, Own, AI, Ahead } = o, timeoutMs = o.timeoutMs || 4000, capMs = o.capMs || 2500;
     let w = null, broken = false, seq = 0, warmed = null;
     const waiting = new Map(), own = { moves: 0, fell: 0, last: null, ready: false };
     function worker() {
@@ -42,13 +43,27 @@
       if (!Own || own.ready || warmed) return;
       warmed = ask({ warm: true }, 60000).then(d => { own.ready = !!d.ok; warmed = null; });
     }
-    async function move(st, seat, memory, knobs, rng) {
+    /** Does this seat look ahead in this game? */
+    // the seat's view for it; the engine's list of answers to an offer says beforehand who can't pay: nobody may know that of those who answer later
+    function farView(st, seat) {
+      const v = Expert.seatView(Object.assign({}, st, { hist: undefined, histVp: undefined }), seat), O = v.offer, turn = q => (q - O.from + st.n) % st.n;
+      if (O && O.stage === 'ask' && O.resp) v.offer = Object.assign({}, O, { resp: O.resp.map((x, q) => (turn(q) > turn(seat) ? null : x)) }); return v;
+    }
+    const aheads = (st, seat, ver) => !!Ahead && !ver && !!st.players[seat].ahead && st.n === 4 && !(st.rules && st.rules.trade) && Ahead.ok() && owns(st); // Standard trading only
+    async function move(st, seat, memory, knobs, rng, budget) {
       const ctx = { memory, knobs, key: o.key ? o.key(st) : 'game' }, mine = owns(st, knobs && knobs.ver), ver = mine && ((knobs && knobs.ver) || Own.VERSION), t0 = Date.now();
+      const far = !!budget && aheads(st, seat, knobs && knobs.ver); ctx.pub = far;
       if (mine) ctx.knobs = knobs = null; // if it can't, today's v4.2 can
       Expert.observe(st, seat, ctx); // the tracker follows the log on this side
       const view = Expert.seatView(st, seat), key = ctx.key + ':' + seat, notes = mine && memory ? Own.observe(st, seat, ctx) : null;
       const done = more => Object.assign({ ms: Date.now() - t0 }, more), stop = error => done({ a: hard(st, seat, rng), by: 'hard', error });
       const fell = why => { own.fell++; own.last = why; if (typeof console !== 'undefined') console.warn('Expert ' + ver + ' did not play a move:', why); };
+      if (far) {
+        const d = await Ahead.move({ view: farView(st, seat), seat, notes, tracker: memory.get(key) || null, budget, seed: Math.floor(Math.random() * 2147483647) });
+        if (d.gone) return done({ gone: true }); // a newer question took its place
+        if (d.a && legal(st, seat, d.a)) { Own.keep(memory, ctx.key, seat, d.notes); return done({ a: d.a, by: 'expert', ver, ahead: true, think: d.ms, looks: d.looks }); }
+        if (d.a) Ahead.fell++; if (typeof console !== 'undefined') console.warn('The look-ahead did not play a move:', d.error || 'move refused ' + JSON.stringify(d.a));
+      }
       if (!worker()) { // no worker (old browser / Node): think here, with the time cap as a safety net
         if (mine) fell('no worker');
         try { return done({ a: Expert.decide(view, seat, rng || Math.random, Object.assign({}, ctx, { deadline: now() + capMs })), by: 'expert', ver: Expert.VERSION }); }
@@ -68,7 +83,7 @@
       return done({ a: d.a, by: 'expert', ver: (knobs && knobs.ver) || Expert.VERSION, think: d.ms });
     }
     const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    return { move, hard, owns, warm, own, terminate() { if (w) w.terminate(); w = null; } };
+    return { move, hard, owns, aheads, warm, own, terminate() { if (w) w.terminate(); w = null; } };
   }
   const api = { make };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CatanExpertClient = api;

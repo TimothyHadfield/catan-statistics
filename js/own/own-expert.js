@@ -31,6 +31,7 @@
     if (!m) { const s = ctx.saved && ctx.saved[seat]; ctx.memory.set(k, m = { cur: s && s.est && s.est.length === st.n ? copy(s) : N.freshNotes(st.n), past: [] }); }
     if (m.cur.seen > at) { let b = null; while (m.past.length && (!b || b.seen > at)) b = JSON.parse(m.past.pop()); m.cur = b && b.seen <= at ? b : N.freshNotes(st.n); }
     if (m.cur.seen < at) { m.past.push(JSON.stringify(m.cur)); if (m.past.length > KEEP) m.past.shift(); N.follow(st, seat, m.cur); m.cur.seen = at; }
+    if (ctx.pub) { const all = m.cur.pub || (m.cur.pub = Array.from({ length: st.n }, () => N.freshNotes(st.n))); for (let q = 0; q < st.n; q++) if (q !== seat) N.followAs(st, seat, q, all[q]); } // the look-ahead: what this seat knows of the others' notes
     return m.cur;
   }
   /** The notes as they came back with a move (what it offered this turn), unless the table has moved on since. */
@@ -63,6 +64,6 @@
     }, /** The network asked n times about one view, for speed.html. */ ask(view, seat, n) { const m = N.freshNotes(view.n); for (let i = 0; i < n; i++) brain.ask(view, seat, { draft: m.draft }, m); } };
   }
 
-  const api = { VERSION, VERSIONS, WEIGHTS, LIMITS, covers, has: ver => VERSIONS.includes(ver), tag: ver => 'expert@' + (ver || VERSION) + '/s30m', observe, keep, keyOf, buffer, player };
+  const api = { AHEAD: 'expert@' + VERSION + '-ahead/s30m', VERSION, VERSIONS, WEIGHTS, LIMITS, covers, has: ver => VERSIONS.includes(ver), tag: ver => 'expert@' + (ver || VERSION) + '/s30m', observe, keep, keyOf, buffer, player };
   if (node) module.exports = api; else root.CatanOwnExpert = api;
 })(typeof window !== 'undefined' ? window : globalThis);

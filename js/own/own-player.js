@@ -18,10 +18,14 @@
   const notesOf = (ctx, me, n) => { const m = ctx.memory || (ctx.memory = new Map()), k = 'own:' + me; if (!m.has(k)) m.set(k, N.freshNotes(n)); return m.get(k); };
   const cut = (st, me) => (Array.isArray(st.deck) ? AD.seatView({ ...st, hist: undefined, histVp: undefined }, me) : st);
 
-  // limits = [offers a turn, no offers when somebody else has so many points] in place of the usual [2, 8]
-  function make(mind, limits) {
+  // opts = limits, or { quick, whole, limits } (the look-ahead, own-deep.js):
+  // limits = [offers a turn, no offers when somebody else has so many points] in place of the usual [2, 8];
+  // quick = a question with one possible answer isn't put to the net (same moves, no trace of it);
+  // whole = the state given is a made-up world and is read as it is, without the copy of the seat view (the input is the same)
+  function make(mind, opts) {
+    const { quick, whole, limits } = Array.isArray(opts) ? { limits: opts } : opts || {};
     function ask(vw, me, mem, sit, ctx) {
-      const A = N.idsOf(vw), legal = N.moves(vw, me, sit), r = mind.ask(vw, me, sit, mem, ctx); let ok = legal;
+      const A = N.idsOf(vw), legal = N.moves(vw, me, sit); let r = quick ? null : mind.ask(vw, me, sit, mem, ctx), ok = legal;
       if (vw.phase === 'roll') ok = legal.filter(a => a === A.roll || a === A.knight);
       else if (vw.phase === 'main' && !sit.offer && mem.closed === vw.turns) ok = legal.filter(a => !(a >= A.give && a <= A.open) && a !== A.cancel);
       else if (sit.offer && !sit.answering) { // someone said yes: trade with the one furthest from winning
@@ -29,6 +33,7 @@
         if (yes.length) ok = [A.deal + (yes.reduce((a, b) => (key(b) < key(a) ? b : a)) - me + vw.n) % vw.n];
       }
       if (!ok.length) ok = legal;
+      if (quick) { if (ok.length === 1 && ok[0] !== A.open) return ok[0]; r = mind.ask(vw, me, sit, mem, ctx); }
       const top = l => { let b = l[0]; for (const a of l) if (r.logits[a] > r.logits[b]) b = a; return b; };
       if (ok.includes(A.open) && !N.openOk(vw, me, mem)) { if (top(ok) === A.open) mem.closed = vw.turns; ok = ok.filter(a => a !== A.open); }
       let pick = top(ok);
@@ -42,7 +47,7 @@
 
     function choose(st, me, rng, ctx) {
       ctx = ctx || {}; const n = st.n, mem = notesOf(ctx, me, n); N.follow(st, me, mem); if (limits) mem.limits = limits;
-      const vw = cut(st, me), A = N.idsOf(vw), q = sit => ask(vw, me, mem, sit, ctx);
+      const vw = whole ? st : cut(st, me), A = N.idsOf(vw), q = sit => ask(vw, me, mem, sit, ctx);
       if (mem.turn !== vw.turns) { mem.turn = vw.turns; mem.draft = { give: N.none(), want: N.none(), n: 0 }; mem.made = 0; }
       const D = mem.draft;
       switch (vw.phase) {

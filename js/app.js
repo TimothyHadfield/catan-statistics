@@ -54,8 +54,11 @@ const benchBuild = lv => (XO && XO.has(BN.version(lv)) ? XO.tag(BN.version(lv)) 
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
 // Expert v5.1 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
-const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=3';
-const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
+const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=4';
+// The look-ahead (js/own/look-*.js, docs/look-live-plan.md): v5.1 that plays its best moves on before it chooses, for seats with players[i].ahead.
+// Only on a computer that a short timing found fast enough (farFit); all computers' turns between two of yours share one clock.
+const XA = XO && window.CatanLookClient && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look1'), weights: XO.WEIGHTS, limits: XO.LIMITS[XO.VERSION], cores: navigator.hardwareConcurrency || 0 }) : null;
+const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, Ahead: XA, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 // which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one
 const xVer = (st, ver) => (XPC && XPC.owns(st, ver) ? ver || XO.VERSION : ver || XP.VERSION), xPlayed = new Map();
@@ -65,9 +68,18 @@ function ownFollow(st) {
   if (!XPC || !XPC.owns(st, app.bench ? BN.version(app.bench.level) : null)) return;
   XPC.warm();
   const key = st.gid || 'g', all = store.get('catan.own', []), was = all.find(q => q.key === key), seats = {};
-  st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') seats[i] = XO.observe(st, i, { memory: xmem, key, saved: was && was.seats }); });
+  st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') seats[i] = XO.observe(st, i, { memory: xmem, key, saved: was && was.seats, pub: XPC.aheads(st, i) }); });
   store.set('catan.own', (st.phase === 'over' ? [] : [{ key, seats }]).concat(all.filter(q => q.key !== key)).slice(0, 4));
 }
+// is this device fast enough for the look-ahead? Asked once, when a new game for 4 is set up on a computer with a mouse; the answer is kept
+let farAsked = false; const FAR = 'catan.ahead', farRules = () => xNext(4) === XO.VERSION && !gameRules().trade, // Standard trading only: it wasn't tested at an Open table
+  farCan = () => !!XA && store.get(FAR, 0) === 1 && XA.ok();
+function farFit() {
+  if (!XA || farAsked || farCan() || seatsN() !== 4 || xPicked().length || !farRules() || !matchMedia('(hover: hover) and (pointer: fine)').matches) return; farAsked = true;
+  const show = () => { if (document.activeElement && document.activeElement.tagName === 'SELECT') { setTimeout(show, 1000); return; } if (app.setup || !app.st) render(); }; // never under an open list
+  setTimeout(() => XA.fit().then(ok => { if (!hasAhead(app.st)) XA.close(); if (ok) { store.set(FAR, 1); show(); } }), 800);
+}
+const farHere = () => farCan() && seatsN() === 4 && !xPicked().length && farRules(), hasAhead = st => !!st && st.players.some(P => P.ahead);
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
 const challenge = () => !!PF && PF.isChallenge(slot());
 // a challenge game has no Weighted / Mine / Advisor / Card counting (help with the choice); the plain odds on the board stay
@@ -142,7 +154,7 @@ function xCounts(strict) { // how many players the picked expansions allow
   return a.length || strict ? a : base;
 }
 function seatsN() { const a = xCounts(); return a.includes(S.n) ? S.n : a.reduce((b, n) => (Math.abs(n - S.n) < Math.abs(b - S.n) ? n : b)); }
-const seatOf = i => { const v = S.seats[i] || 'medium'; return v === 'expert' && xPicked().length ? 'hard' : v; }; // Expert knows only the base game
+const seatOf = i => { let v = S.seats[i] || 'medium'; if (v === 'ahead' && !farHere()) v = 'expert'; return v === 'expert' && xPicked().length ? 'hard' : v; }; // Expert knows only the base game
 const xOwn = (k, f) => { const v = (E.X.uis[k] || {})[f]; return typeof v === 'function' ? v(xOptsOf(k)) : v; };
 const xOff = id => { const on = xPicked(); return on.length > 0 && xLoaded(on) && on.some(k => (xOwn(k, 'off') || []).includes(id)); };
 const xVp = () => { const on = xPicked(), v = on.length && xLoaded(on) ? on.map(k => xOwn(k, 'vp')).filter(x => x != null) : []; return v.length ? Math.max(...v) : null; };
@@ -920,7 +932,7 @@ function logEnd(s) {
   const d = xLog(g, CL.details(g, me, s ? null : app.st.lk), me), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor', S.count && 'count'].filter(Boolean).join(',');
   const bsl = !s && !!app.bench && sl === benchSlot(app.bench.level);
   if (bsl) Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
-  else if (!s && XP && hasExpert(app.st)) d.x.build = xVer(app.st) === XP.VERSION ? XP.tag({}) : XO.tag(); // which Expert (version / budget / slip / style)
+  else if (!s && XP && hasExpert(app.st)) d.x.build = xVer(app.st) === XP.VERSION ? XP.tag({}) : hasAhead(app.st) ? XO.AHEAD : XO.tag(); // which Expert (version / budget / slip / style)
   PF.recordResult({ mode: s ? 'online' : bsl ? 'benchmark' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: sl, help: challenge() || many ? null : help || null }) });
 }
 // local game loop: save, draw, then let computers move
@@ -948,12 +960,19 @@ function scheduleBots() {
   clearTimeout(app.botTimer);
   const st = app.st; if (!st || st.phase === 'over' || app.net) return;
   const bots = E.actors(st).filter(i => st.players[i].kind === 'cpu');
-  if (!bots.length) return;
+  if (!bots.length) { if (app.clock) app.clock.stop(st, performance.now()); return; }
   const fast = S.speed === 'fast';
   const lastE = st.log.length ? st.log[st.log.length - 1] : null, lastRoll = lastE && lastE.k === 'roll';
   // Normal: each action stays on screen long enough to follow (Tim 2026-11-24); a roll waits for its dice + card flights
-  const delay = S.speed === 'test' ? 1 : fast ? 260 + (lastRoll ? 350 : 0) // 'test' = headless soak runs only
+  let delay = S.speed === 'test' ? 1 : fast ? 260 + (lastRoll ? 350 : 0) // 'test' = headless soak runs only
     : Math.max(lastE ? PACE[lastE.k] || xPace(st, lastE.k) || 900 : 900, (app.fxUntil || 0) - Date.now() + 250);
+  // the look-ahead thinks from now on, during the pause (one question at a time: a redraw doesn't ask again)
+  const far = !app.bench && bots.some(b => XPC && XPC.aheads(st, b)); let job = null;
+  if (far) {
+    const now = performance.now(), ck = app.clock || (app.clock = window.CatanLookClock.make(S.speed === 'test' ? { limit: 1500 } : {})); ck.go(st, now);
+    const short = ck.pause(260 + (lastRoll ? 350 : 0), now); if (fast) delay = short;
+    if (!app.farJob || app.farJob.st !== st) { if (S.speed === 'normal') ck.longer(delay - short); app.farJob = { st, p: XPC.aheads(st, bots[0]) ? XPC.move(st, bots[0], xmem, undefined, undefined, ck.budget(st, bots[0], delay, now)) : null }; } job = app.farJob;
+  }
   app.botTimer = setTimeout(async () => {
     if (app.st !== st || app.net) return;
     let s = st; const moves = [];
@@ -962,9 +981,11 @@ function scheduleBots() {
         let a;
         if (s.x) a = CG.game.bot({ state: s }, b, Math.random); // the expansions' computers, then the base one
         else if (s.players[b].level === 'expert') { // async: the worker thinks; Hard's move if it can't
-          const r = XPC ? await XPC.move(s, b, xmem, app.bench ? BN.expertKnobs(app.bench.level) || undefined : undefined) : null; // a benchmark game: its own Expert version
+          let r = job && job.p && s === st && b === bots[0] ? await job.p : far && XPC.aheads(s, b) ? await XPC.move(s, b, xmem, undefined, undefined, app.clock.budget(s, b, 0, performance.now())) : null;
+          if (r && r.gone) r = null; if (app.st !== st || app.net) return;
+          if (!r) r = XPC ? await XPC.move(s, b, xmem, app.bench ? BN.expertKnobs(app.bench.level) || undefined : undefined) : null; // a benchmark game: its own Expert version
           if (app.st !== st || app.net) return; // the game changed while it thought (undo, new game, quit): drop this move
-          a = r && r.a; if (r) xPlayed.set((s.gid || 'g') + ':' + b, r.by === 'expert' ? 'E ' + r.ver : 'H');
+          a = r && r.a; if (r) xPlayed.set((s.gid || 'g') + ':' + b, r.by !== 'expert' ? 'H' : r.ahead ? 'E ahead' : 'E ' + r.ver);
           try { E.apply(JSON.parse(JSON.stringify(s)), b, a); } catch (e) { if (r) console.warn('Expert move refused, Hard plays it', e.message, r.error || ''); a = XPC ? XPC.hard(s, b) : AI.choose(Object.assign({}, s, { players: s.players.map((P, i) => (i === b ? Object.assign({}, P, { level: 'hard' }) : P)) }), b, Math.random); }
           if (r && r.by !== 'expert') console.warn('Expert fell back to Hard:', r.error);
         } else a = AI.choose(s, b, Math.random);
@@ -1265,7 +1286,7 @@ function ccSheet(i) {
 }
 
 // ------------------------------------------------------------ seats + hand
-const verChip = (g, i) => { const rv = app.tab === 'review' && app.rv, k = app.st && !rv ? (app.st.gid || 'g') + ':' + i : ''; return (k && xPlayed.get(k)) || 'E ' + xVer(g, rv ? BN.version(rv.lv) : app.bench ? BN.version(app.bench.level) : null); };
+const verChip = (g, i) => { const rv = app.tab === 'review' && app.rv, k = app.st && !rv ? (app.st.gid || 'g') + ':' + i : ''; return (k && xPlayed.get(k)) || (!rv && g.players[i].ahead ? 'E ahead' : '') || 'E ' + xVer(g, rv ? BN.version(rv.lv) : app.bench ? BN.version(app.bench.level) : null); };
 function seatsHTML(c) {
   const { g, seat } = c;
   const off = g.x ? xList(g, 'seatOff') : [], cols = off.length ? ` style="grid-template-columns:repeat(${5 - ['dev', 'knights', 'road'].filter(k => off.includes(k)).length},minmax(0,1fr))"` : '';
@@ -1560,10 +1581,11 @@ function seatChoice(i) {
     <option value="easy" ${v === 'easy' ? 'selected' : ''}>Computer · Easy</option>
     <option value="medium" ${v === 'medium' ? 'selected' : ''}>Computer · Medium</option>
     <option value="hard" ${v === 'hard' ? 'selected' : ''}>Computer · Hard</option>
-    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert ${xNext(seatsN())}</option>` : ''}</select>`;
+    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert ${xNext(seatsN())}</option>` : ''}${farHere() ? `<option value="ahead" ${v === 'ahead' ? 'selected' : ''}>Computer · Look-ahead</option>` : ''}</select>`;
 }
 const houseLine = () => [S.friendly && !xOff('friendly') && 'friendly robber', S.balanced && !xOff('balanced') && 'balanced board', S.spread && !xOff('spread') && 'spread resources', tradeNow()[0] !== 'standard' && !xOff('trade') && tradeNow()[1].toLowerCase(), S.vp !== 10 && xVp() == null && S.vp + ' points'].filter(Boolean).join(' · ');
 function newGamePanel() {
+  farFit();
   const n = seatsN(), net = S.seats.slice(1, n).includes('online'), bal = S.balanced && !xOff('balanced');
   const rows = Array.from({ length: n }, (_, i) => `<div class="seat"><i style="background:${colorOf(i)}"></i><span>${E.COLORS[i].name}</span>${seatChoice(i)}</div>`).join('');
   return `<div class="phase">
@@ -1609,10 +1631,11 @@ function startGame() {
   if (app.bench) { clearTimeout(app.botTimer); store.del('catan.bench.active'); app.bench = null; app.rec = []; } // a finished benchmark game was on the table
   if (app.tab === 'online') goTab('play', 'replace'); // a game with no online seats is a game vs computer
   const nH = seats.filter((s, i) => i === 0 || s === 'human').length;
-  const def = seats.map((s, i) => (i === 0 || s === 'human' ? { name: nH > 1 ? E.COLORS[i].name : (i === 0 ? 'You' : E.COLORS[i].name), kind: 'human', level: 'medium' } : { name: E.COLORS[i].name, kind: 'cpu', level: s }));
+  const def = seats.map((s, i) => (i === 0 || s === 'human' ? { name: nH > 1 ? E.COLORS[i].name : (i === 0 ? 'You' : E.COLORS[i].name), kind: 'human', level: 'medium' } : { name: E.COLORS[i].name, kind: 'cpu', level: s === 'ahead' ? 'expert' : s }));
   let st;
   try { st = E.newGame(def, Object.assign(gameRules(),  { first: Math.floor(Math.random() * n), layout: shownLayout() }), newBoardSeed()); }
   catch (err) { if (!pick.length) throw err; toast(err.message); render(); return; } // expansions that can't be played together say so
+  seats.forEach((s, i) => { if (s === 'ahead') st.players[i].ahead = 1; }); if (hasAhead(st)) XA.open();
   // an unfinished game is kept beside the new one; if it can't be saved, no new game starts over it
   const old = savedLocal(); if (old && !keepGame(old)) { toast('No room to save your other game'); return; }
   const sl = freeSlot(old); if (sl !== 'g') st.sl = sl;
@@ -1836,7 +1859,7 @@ function boardPic(g) { // a still copy of the board; its own ids, because the hi
 // the last setup in a few words: "vs 3 Hard", "vs 2 Hard, 1 Easy", "1 friend, 2 Medium"
 function setupLine() {
   const seats = Array.from({ length: seatsN() - 1 }, (_, i) => seatOf(i + 1)), n = k => seats.filter(s => s === k).length, fr = n('human');
-  const cpu = ['expert', 'hard', 'medium', 'easy'].filter(n).map(k => `${n(k)} ${cap(k)}`).join(', ');
+  const cpu = ['ahead', 'expert', 'hard', 'medium', 'easy'].filter(n).map(k => `${n(k)} ${k === 'ahead' ? 'Look-ahead' : cap(k)}`).join(', ');
   const line = n('online') ? 'Online room' : fr ? [plural(fr, 'friend'), cpu].filter(Boolean).join(', ') : 'vs ' + cpu;
   return line;
 }
@@ -2030,7 +2053,7 @@ function netReady() { if (window.CatanNet) return true; toast('Online is still l
 async function makeRoom() {
   if (!netReady() || app.netBusy) return;
   // Expert isn't in online rooms yet (v1): an Expert seat joins the room as a Hard computer
-  const n = seatsN(), seats = Array.from({ length: n }, (_, i) => seatOf(i)).map(s => (s === 'expert' ? 'hard' : s));
+  const n = seatsN(), seats = Array.from({ length: n }, (_, i) => seatOf(i)).map(s => (s === 'expert' || s === 'ahead' ? 'hard' : s));
   const kinds = seats.map((s, i) => (i === 0 ? 'human' : ['easy', 'medium', 'hard'].includes(s) ? 'computer' : 'empty'));
   app.netBusy = true; render();
   const r = await window.CatanNet.createRoom({ name: netName(), seats: kinds, options: { rules: gameRules(), layout: shownLayout(), levels: seats.map(s => (['easy', 'medium', 'hard'].includes(s) ? s : 'medium')) } });
