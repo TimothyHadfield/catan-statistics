@@ -1,0 +1,76 @@
+{
+  "name": "ui-late",
+  "on": {
+    "push": {
+      "branches": [
+        "ui-run/late-offers*"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "page": {
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 40,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "name": "WebKit",
+          "run": "mkdir -p ~/.claude/tools out && cd ~/.claude/tools && npm init -y >/dev/null && npm i playwright@1.56 && npx playwright install --with-deps webkit"
+        },
+        {
+          "name": "Benchmark",
+          "run": "(npx -y http-server@14 . -p 8123 -s -c-1 &) ; sleep 6; node tests/ui.bench-yard.mjs http://127.0.0.1:8123/ out"
+        },
+        {
+          "name": "By skill level",
+          "if": "${{ !cancelled() }}",
+          "run": "node tests/ui.skill.mjs http://127.0.0.1:8123/ out"
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "if": "${{ !cancelled() }}",
+          "with": {
+            "name": "shots",
+            "path": "out/",
+            "retention-days": 14
+          }
+        }
+      ]
+    },
+    "unit": {
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 60,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "run": "node --test tests/*.test.js"
+        }
+      ]
+    }
+  }
+}
