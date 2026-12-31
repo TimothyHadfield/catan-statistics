@@ -1,6 +1,6 @@
 # Offers near the end: Expert v5.1 (branch `late-offers`, from main 79075a9, 2026-12-30)
 
-**Not merged. The condition was: `deep-run/offers3` (run 52782626296, against three v4.2, paired) ends with its lower bound above 0. Met: +0.57 points (0.14 to 1.01).**
+**All gates passed; merged to main 2026-12-30. The first condition was: `deep-run/offers3` (run 52782626296, against three v4.2, paired) ends with its lower bound above 0. Met: +0.57 points (0.14 to 1.01).**
 
 **What changes:** v5.0 made no more offers once somebody else had 8 points. v5.1 is the same network without that one limit. Still two offers a turn, and not the
 same offer again within 4 turns. A person with 8 or more points can refuse as always.
@@ -20,15 +20,15 @@ Trades with the player who has 8 or more (401 in 6,000 games): own win chance +2
 All through the page's own worker (`tests/site-expert.js`, which stops the run on a refused move, an error or a fallback), arena runs from the queue.
 | Gate | Runs | Bar | Result |
 |---|---|---|---|
-| a) 4 players against 3 Hard, v5.1 and v5.0 on the same boards, 16,000 games each, seed 5080 | `v51-hard`, `v50-hard` | v5.1 minus v5.0 (`tests/arena-pair.js`, by board): lower bound above -1.0 | |
-| b) 3 players, v5.1 against 2 v5.0, 16,002 games, seed 5081 | `v51-3p` | lower bound above 32.8% (even 33.3); if it misses, 3 players keep [2, 8] and the rest ships | |
-| c) offer spammer, robber-hater (after a v5.1), seven-hoarder: one against 3 v5.1, 4,000 games each, seeds 5082, 5083, 5084 | `v51-spammer`, `v51-hater`, `v51-hoarder` | upper bound under 10% each | |
-| d) no refused moves, no fallbacks; WebKit 393 px, 95% of moves under 1 s | every run above; run 52833143586 | none; under 1 s | page: no fallbacks, 95% under 11 ms (phone), 14 ms (laptop), slowest 199 ms |
+| a) 4 players against 3 Hard, v5.1 and v5.0 on the same boards, 16,000 games each, seed 5080 | `v51-hard`, `v50-hard` | v5.1 minus v5.0 (`tests/arena-pair.js`, by board): lower bound above -1.0 | **PASS: 66.01% against 65.59%, +0.42 (0.20 to 0.65)** (runs 52834533462, 52840260500) |
+| b) 3 players, v5.1 against 2 v5.0, 16,002 games, seed 5081 | `v51-3p` | lower bound above 32.8% (even 33.3); if it misses, 3 players keep [2, 8] and the rest ships | **PASS: 34.3% (33.5 to 35.0)** (run 52842630903) |
+| c) offer spammer, robber-hater (after a v5.1), seven-hoarder: one against 3 v5.1, 4,000 games each, seeds 5082, 5083, 5084 | `v51-spammer`, `v51-hater`, `v51-hoarder` | upper bound under 10% each | **PASS: spammer 2.95% (2.5 to 3.5), hater 3.6% (3.0 to 4.2), hoarder 0.8% (0.6 to 1.1)** (runs 52844914314, 52846997690, 52853514542) |
+| d) no refused moves, no fallbacks; WebKit 393 px, 95% of moves under 1 s | every run above; run 52833143586 | none; under 1 s | page: no fallbacks, 95% under 11 ms (phone), 14 ms (laptop), slowest 199 ms; again on the code merged with main (a05b66f, run 52855374579): all pass, 95% under 9 ms, slowest 161 ms |
 
 If a, c and d pass, it is merged; if one of them misses, not.
 
 ## To do when it ships
-0. **At the merge: `app.js?v=80` in index.html.** Main took 79 too (ed01810, 12-30), so 79 would leave phones on the old file. Compare every other `?v=` with main again.
+0. **`app.js?v=86` in index.html** (main b563c7c, with 85, is merged into this branch: a05b66f). If main moves again before the ship: merge it again, higher number, tests again, compare every other `?v=`.
 1. The name is v5.1 (coordinator: just the next number; Tim can change it).
 2. Yardstick: `bench-run/<name>` with `{"level":"expert-v5.1","games":300,"deals":"1-20","jobs":4}` (about 195 job-minutes for v5.0), its file into `js/` and index.html. Until then the page says "yardstick pending".
 3. "By skill level": `skill-run/<name>` with `{"levels":"expert-v5.1","games":2000,"jobs":4}`, then `SKILL_V` and `skill.js?v=`.
