@@ -74,7 +74,10 @@
   function at(c, T, xy, o) {
     const U = T.U; let best = null, near = 1;
     const L = list(c, T, o);
-    L.forEach(q => { if (!q.r) return; const d = (q.line ? toLine(xy, q.line) : Math.hypot(xy[0] - q.xy[0], xy[1] - q.xy[1])) / (q.r * U); if (d < near) { near = d; best = q; } });
+    L.forEach(q => { // a finger on a piece means the piece, not the road that starts under it
+      if (!q.r) return; let d = (q.line ? toLine(xy, q.line) : Math.hypot(xy[0] - q.xy[0], xy[1] - q.xy[1])) / (q.r * U); if (!q.line && d < .7) d -= 1;
+      if (d < near) { near = d; best = q; }
+    });
     if (!best) { // the tile under the finger: a hexagon with a corner at the top
       best = L.find(q => { if (q.h === undefined || q.r) return false; const x = Math.abs(xy[0] - q.xy[0]) / U, y = Math.abs(xy[1] - q.xy[1]) / U; return x <= .867 && y <= 1 - x / Math.sqrt(3); });
     }

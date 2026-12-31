@@ -25,6 +25,7 @@ function check(st, seat, seen) {
   const same = JSON.stringify(st), L = look(st, seat), { g, G, T, tap } = L, own = p => (p === seat ? 'Your' : `${g.players[p].name}'s`);
   const all = I.list(L.c, T, L.o); all.forEach(q => { const s = `${q.t} / ${(q.d || []).join(' ')}`; assert.ok(q.t && !/undefined|NaN|null|\[object|^ |  /.test(s), s); assert.ok(s.length < 175, `too long: ${s}`); seen.add(q.t.replace(/P\d's|Your/, 'X').replace(/[\d ]+$/, '')); });
   g.vOwner.forEach((p, v) => { if (p >= 0) assert.ok(tap(T.pt(v)).t.startsWith(own(p)), `corner ${v}: ${tap(T.pt(v)).t}`); });
+  G.E.forEach((ed, e) => ed.v.forEach((v, i) => { if (g.vOwner[v] < 0) return; const a = T.pt(v), b = T.pt(ed.v[1 - i]), q = tap([a[0] + (b[0] - a[0]) * .2, a[1] + (b[1] - a[1]) * .2]); assert.ok(!(g.x && g.x.ep ? / road$/ : / (road|ship|warship)$/).test(q.t), `on the building at ${v}, a little along edge ${e}: ${q.t}`); }));
   g.eOwner.forEach((p, e) => { const q = p >= 0 && tap(L.mid(e)); if (q && !/knight|wagon|Barbarian|ship/.test(q.t)) assert.ok(q.t.startsWith(own(p)), `edge ${e}: ${q.t}`); });
   L.ports.forEach(p => { const q = tap(p.at); assert.ok(/harbour|irate|ship|Unexplored|cloth/i.test(q.t), `harbour: ${q.t}`); });
   g.hexRes.forEach((r, h) => { const [x, y] = T.hexAt(h), q = tap([x, y - .25 * U]); assert.ok(q, `tile ${h}`); if (r >= 0 && g.hexNum[h] && /tile/.test(q.t) && !/Conquered/.test(q.t)) assert.ok(q.t.startsWith(cap(L.o.res[r])) && q.t.endsWith(String(g.hexNum[h])), q.t); });
