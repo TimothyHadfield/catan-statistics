@@ -48,6 +48,8 @@ Read (each once, only when complete; `$s` = an empty folder, the old runs' `part
 **TRICK BOTS: ALL THREE PASS (one bot against 3 A, 4,000 games each, each read once 12-31 after it was complete; bar: upper bound under 10%, even is 25%):** spammer **3.0%** (2.6 to 3.6; run 52953579116), robber-hater **2.8%** (2.3 to 3.3; 52958840278),
 seven-hoarder **0.7%** (0.5 to 1.0; 52963923188). No game timed out. The A the hater goes for wins 21.2%, the other two about 38%: he can still pick who loses.
 **3 PLAYERS: PASS (run 52985328495, read once 12-31 after it was complete): one A against 2 v5.1 wins 35.4% (34.7 to 36.2) of 16,002 games, even is 33.3%; bar: lower bound above 32.8%.** No game timed out.
+**OPEN TABLE: PASS (run 52988390158, read once 12-31 after it was complete): one A against 3 v5.1 wins 27.1% (26.4 to 27.8) of 16,000 games, even is 25%; bar: lower bound above 25%.** No game timed out.
+**SO NET A HAS PASSED EVERY SHIP BAR.** Ship branch `v5.2` (worktree `.../wt/catan-v52`), tested at e70b05a on main 59514ef: 528 unit tests, page runs 53009065272 and 53013322307. Next: auditor, then the lead merges, then yardstick (`bench.yml`), skill level (`skill.yml`) and live check.
 `r2-full` = 52940000241 (training, then its games against A's on 5061).
 The governing plan is now `Board and Card Games/docs/48h-plan.md` (outside this repo); this work is its track B.
 
