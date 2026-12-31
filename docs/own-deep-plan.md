@@ -45,6 +45,8 @@ Read (each once, only when complete; `$s` = an empty folder, the old runs' `part
 **STEP 1, 3 GS: PASS (run 52935447359 with 52875337691, read once 12-31 10:38 UTC): A 30.24% (29.26 to 31.22), v5.1 27.02% (26.11 to 27.93), difference +3.21 (1.96 to 4.46), 8,000 games each; bar above 0.**
 **STEP 1, 3 v4.2: PASS (runs 52935466090 + 52938890914 with the old games, read once 12-31 11:02 UTC): A 39.59% (38.81 to 40.37), v5.1 37.45% (36.68 to 38.22), difference +2.14 (1.21 to 3.08), 16,000 games each; bar above 0.**
 **So all three bars of step 1 are passed. The remaining ship tests are queued** (base a-gates 1fdd59f; arena runs): `a-3p` (5100, 4 jobs), `a-spammer` (5101, 2), `a-hater` (5102, target 1, 2), `a-hoarder` (5103, 2), `a-open` (5104, 4 jobs). Then one speed check, then stop and report.
+**TRICK BOTS: ALL THREE PASS (one bot against 3 A, 4,000 games each, each read once 12-31 after it was complete; bar: upper bound under 10%, even is 25%):** spammer **3.0%** (2.6 to 3.6; run 52953579116), robber-hater **2.8%** (2.3 to 3.3; 52958840278),
+seven-hoarder **0.7%** (0.5 to 1.0; 52963923188). No game timed out. The A the hater goes for wins 21.2%, the other two about 38%: he can still pick who loses.
 `r2-full` = 52940000241 (training, then its games against A's on 5061).
 The governing plan is now `Board and Card Games/docs/48h-plan.md` (outside this repo); this work is its track B.
 
