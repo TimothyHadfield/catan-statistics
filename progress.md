@@ -181,8 +181,7 @@ Catan is a playable base game vs computer, 3–6 players, with online rooms and 
 
 ## NOT verified
 - 2026-12-03 additions: real iPhone and real online room (headless WebKit 393 + 6 laptop sizes, local games only). Wants/blocks per game in memory: a reload forgets them.
-- Phones with no dev cards: top of the Dice/Stats/Quit bar peeks out above the hand (pre-existing, seen 12-03).
-- 6 players on laptops ≤720 px tall: dice chart only ~50 px unless the table is folded.
+- 12-31 table layout: real iPhone. 6-player Cities & Knights on a laptop ~620 px tall has no room beside the board, so the small graph stays in the top bar there.
 - Stats: lines with equal values overlap; old saves start charts at the next turn.
 - Hard computer: no human games; iPhone speed estimated; win-odds model fitted on old Hard.
 - In-person: real iPhone, thumb size of harbour chips, 30-tile Standard harbour order vs a real frame, 320 px.
