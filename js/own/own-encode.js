@@ -99,6 +99,8 @@
   const lt = (v, r) => (v < 0 ? 0 : v > r - 1 ? r - 1 : Math.round(v));
   const affords = h => (E.canPay(h, E.COST.road) ? 1 : 0) + (E.canPay(h, E.COST.settle) ? 2 : 0) + (E.canPay(h, E.COST.city) ? 4 : 0) + (E.canPay(h, E.COST.dev) ? 8 : 0);
   const sigOf = d => d.give.join() + '>' + d.want.join();
+  // an Open table (house rule Trading) has no limit of 3 offers a turn; the network learned with one, so it never reads more than 2 used
+  const isOpen = vw => !!vw.rules && vw.rules.trade === 'open', usedOf = vw => (isOpen(vw) ? Math.min(OFFERS, vw.offers || 0) : vw.offers || 0);
   // may this draft be put on the table now? Two offers a turn, nobody else at 8 points, the same offer not again within 4 turns.
   // m.limits = [offers a turn, points at which somebody stops them]: another version's limits (own-expert.js)
   function openOk(vw, me, m) {
@@ -118,7 +120,7 @@
     const phase = s.answering ? 'answer' : s.steal ? 'steal' : of ? 'partner' : setup ? (vw.sub === 'settle' ? 'town' : 'road') + (vw.step < n ? 1 : 2) : vw.phase;
     five(res); five(held.map((c, i) => (i === 1 ? c : c - young[i]))); five(young); put(E.vp(vw, me)); for (let r = 0; r < 5; r++) put(E.rate(vw, me, r));
     five(DECK.map((c, i) => c - out[i] - held[i])); put(count(vw.deck)); five(bank); put(PHASES.indexOf(phase)); put(vw.dice ? vw.dice[0] + vw.dice[1] : 0);
-    put(vw.turns); put(vw.devUsed && !setup ? 1 : 0); put(vw.phase === 'roads' ? vw.freeRoads : 0); put(vw.offers || 0); put(openOk(vw, me, m) ? 1 : 0); put(m.closed === vw.turns ? 1 : 0);
+    put(vw.turns); put(vw.devUsed && !setup ? 1 : 0); put(vw.phase === 'roads' ? vw.freeRoads : 0); put(usedOf(vw)); put(openOk(vw, me, m) ? 1 : 0); put(m.closed === vw.turns ? 1 : 0);
     five(of ? zero : d.give); five(of ? zero : d.want); put(d.n); five(of ? of.give : zero); five(of ? of.get : zero); put(of ? 1 + rel(of.from) : 0);
     put(vw.longest.len); put(vw.army.size); put(rel(vw.order[0])); put(s.discard ? s.discard.owed : 0);
     put(affords(res)); { const k = of ? (of.from === me ? 1 : -1) : 1, G = of ? of.give : d.give, W = of ? of.get : d.want; put(affords(res.map((c, r) => c - k * G[r] + k * W[r]))); }
@@ -196,7 +198,7 @@
         if (E.roadsLeft(vw, me) > 0 && E.canPay(P.res, E.COST.road)) roads(E.legalRoads(vw, me));
         for (let a = 0; a < 5; a++) if (P.res[a] >= E.rate(vw, me, a)) for (let b = 0; b < 5; b++) if (b !== a && vw.bank[b] > 0) out.push(A.bank + a * 5 + b);
         let most = 0; for (let q = 0; q < n; q++) if (q !== me) most = Math.max(most, E.sum(vw.players[q].res));
-        for (const a of draftMoves(A, res, s.draft, most)) if (a === A.cancel || vw.offers < 3) out.push(a);
+        for (const a of draftMoves(A, res, s.draft, most)) if (a === A.cancel || vw.offers < 3 || isOpen(vw)) out.push(a);
       }
     }
     return out.sort((a, b) => a - b);

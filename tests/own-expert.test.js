@@ -20,7 +20,8 @@ const quiet = async f => { const w = console.warn; console.warn = () => {}; try 
 test('v5.1 plays the base game to 10 points with Standard trading; v4.2 all the rest', () => {
   assert.strictEqual(Own.covers(game(4)), true);
   for (const r of [{ balanced: true }, { spread: true }, { board: 'beginner' }]) assert.strictEqual(Own.covers(game(4, r)), true, JSON.stringify(r));
-  for (const r of [{ vp: 9 }, { vp: 11 }, { friendly: true }, { trade: 'none' }, { trade: 'ask' }, { trade: 'open' }]) assert.strictEqual(Own.covers(game(4, r)), false, JSON.stringify(r));
+  assert.strictEqual(Own.covers(game(4, { trade: 'open' })), true, 'an Open table, measured there'); assert.strictEqual(Own.covers(game(3, { trade: 'open' })), false, 'not with 3 players');
+  for (const r of [{ vp: 9 }, { vp: 11 }, { vp: 13 }, { friendly: true }, { trade: 'none' }, { trade: 'ask' }, { vp: 13, trade: 'open' }, { friendly: true, trade: 'open' }]) assert.strictEqual(Own.covers(game(4, r)), false, JSON.stringify(r));
   for (const n of [5, 6]) assert.strictEqual(Own.covers(game(n)), false, n + ' players');
   assert.strictEqual(Own.covers(Object.assign(game(4), { x: { on: ['sea'] } })), false, 'expansion');
   assert.strictEqual(Own.covers(AD.seatView(game(4), 0)), true, 'the same from a seat');
@@ -51,6 +52,30 @@ test('through the page: a whole game of v5.1, its own moves, none of them v4.2\'
   assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.moves, k); assert.strictEqual(X.own.fell, 0); assert.ok(offers.some(x => x));
   assert.deepStrictEqual(loaded().filter(f => /^nets\/|own-net/.test(f)), ['own/own-net.js', 'nets/expert-net-w-v5.0.js'], 'its files, once');
   assert.ok(sent.filter(m => m.view).every(m => typeof m.view.deck === 'number' && m.view.players.every((P, i) => i === m.seat || typeof P.res === 'number')), 'only the seat\'s view leaves the page');
+});
+
+test('Open table: whole games through the page, every move its own and allowed', async () => {
+  const { X } = page(), memory = new Map(), made = {}; let st = game(4, { trade: 'open' }, 32), k = 0;
+  for (; st.phase !== 'over' && k < 3000; k++) {
+    const p = E.actors(st)[0], r = await X.move(st, p, memory); assert.strictEqual(r.by + r.ver, 'expert' + Own.VERSION, r.error); made[r.a.t] = (made[r.a.t] || 0) + 1;
+    st = E.apply(st, p, r.a); for (let q = 0; q < 4; q++) Own.observe(st, q, { memory, key: 'game' });
+  }
+  assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.fell, 0); assert.ok(made.offer > 0 && made.ask > 0 && made.answer > 0, JSON.stringify(made));
+});
+
+test('Open table: an ask is answered with a price the network itself would take, or a pass; its pick too', () => {
+  const ai = Own.player(W), asks = { price: 0, pass: 0, pick: 0, none: 0 }; let st = game(4, { trade: 'open' }, 51); const notes = [0, 1, 2, 3].map(() => N.freshNotes(4)), rng = mulberry(9);
+  for (let i = 0; i < 4000 && asks.price + asks.pass < 60; i++) {
+    if (st.phase === 'over') { st = game(4, { trade: 'open' }, 52 + i); notes.forEach((_, q) => { notes[q] = N.freshNotes(4); }); }
+    const p = E.actors(st)[0], v = AD.seatView(st, p); let a;
+    if (st.phase === 'main' && !(st.offered || []).some(x => /^0,0,0,0,0/.test(x))) { const r = Math.floor(rng() * 5), get = [0, 0, 0, 0, 0]; get[r] = 1; if (E.can(st, p, 'ask') === true && E.sum(st.players[p].res) > 1) a = { t: 'ask', get }; }
+    if (!a) a = ai.choose(v, p, notes[p]).a;
+    if (st.phase === 'trade' && st.offer.ask && st.offer.stage === 'ask') {
+      if (a.want) { asks.price++; const o = { from: st.offer.from, give: a.want, get: st.offer.get, resp: [0, 1, 2, 3].map(q => (q === p ? null : false)), stage: 'ask' }; assert.strictEqual(ai.choose(Object.assign({}, v, { offer: o, rules: Object.assign({}, v.rules, { trade: undefined }) }), p, J(notes[p])).a.yes, true); } else { asks.pass++; assert.strictEqual(a.yes, false); }
+    } else if (st.phase === 'trade' && st.offer.ask) asks[a.t === 'deal' ? 'pick' : 'none']++;
+    st = E.apply(st, p, a); for (let q = 0; q < 4; q++) N.follow(st, q, notes[q]);
+  }
+  assert.ok(asks.price > 5 && asks.pass > 5 && asks.pick + asks.none > 3, JSON.stringify(asks));
 });
 
 test('v5.0 and v5.1 still play every move they shipped with, v5.0 also through the page when a benchmark names it', async () => {

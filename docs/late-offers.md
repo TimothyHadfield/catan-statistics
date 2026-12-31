@@ -33,4 +33,5 @@ If a, c and d pass, it is merged; if one of them misses, not.
 2. Yardstick: `bench-run/<name>` with `{"level":"expert-v5.1","games":300,"deals":"1-20","jobs":4}` (about 195 job-minutes for v5.0), its file into `js/` and index.html. **Done 12-30: run 52869785206** (156 job-minutes).
 3. "By skill level": `skill-run/<name>` with `{"levels":"expert-v5.1","games":2000,"jobs":4}`, then `SKILL_V` and `skill.js?v=`. **Done 12-30: run 52874004206**, both 3 now.
 4. `node tools/own-versions.js v5.1`, so its moves are recorded too. Rows in `docs/ai-strength.md` and `progress.md`.
+- The Open table with 4 players: **Done 12-31 (84749ae, app.js 88, own files 3).** One v5.1 vs 3 v5.0 there: 26.07% (25.40 to 26.76) of 16,000 games (run 52864174597), so v5.1 plays it under the same name.
 5. After the merge: Tim opens speed.html on his iPhone once; that number decides whether look-ahead at the openings can run on it.
