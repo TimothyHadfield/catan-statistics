@@ -1,0 +1,38 @@
+{
+  "name": "keep round 0's games (52503290796, deleted 01-05) for 60 more days",
+  "on": {
+    "push": {
+      "branches": [
+        "ep-keep/**"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read",
+    "actions": "read"
+  },
+  "jobs": {
+    "keep": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 30,
+      "steps": [
+        {
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          },
+          "run": "gh run download 52503290796 -R TimothyHadfield/catan-statistics -n data-0 -D data-0 && ls -l data-0"
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "data-0",
+            "path": "data-0/",
+            "retention-days": 60,
+            "compression-level": 4,
+            "if-no-files-found": "error"
+          }
+        }
+      ]
+    }
+  }
+}
