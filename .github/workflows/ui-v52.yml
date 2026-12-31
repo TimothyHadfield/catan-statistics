@@ -1,0 +1,52 @@
+{
+  "name": "v5.2 before the ship: how long the page stands still on the phone, v5.1 and v5.2 by turns with one and the same script",
+  "on": {
+    "push": {
+      "branches": [
+        "ui-run/v52-*"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "test": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 60,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "fetch-depth": 0,
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "run": "mkdir -p ~/.claude/tools && npm i --prefix ~/.claude/tools playwright && (cd ~/.claude/tools && npx playwright install --with-deps webkit)"
+        },
+        {
+          "run": "git worktree add ../old 924d2eb && (nohup python3 -m http.server 8099 --bind 127.0.0.1 > /dev/null 2>&1 &) && (nohup python3 -m http.server 8098 --bind 127.0.0.1 --directory ../old > /dev/null 2>&1 &) && sleep 2 && curl -sf http://127.0.0.1:8098/ > /dev/null && curl -sf http://127.0.0.1:8099/ > /dev/null"
+        },
+        {
+          "run": "for i in 0 1 2 3 4 5 6 7 8; do for s in main:8098 v52:8099; do timeout 300 node tests/ui.own-expert.mjs http://127.0.0.1:${s#*:}/ '' phone 2>&1 | grep p50 | sed \"s/^/${s%:*} $i /\" | tee -a still.txt; done; done; cat still.txt"
+        },
+        {
+          "if": "always()",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "still",
+            "path": "still.txt",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}
