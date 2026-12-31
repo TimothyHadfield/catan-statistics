@@ -3,7 +3,8 @@
 // Headless WebKit, a real mid-game save vs computers ({speed:'test'}). Full run: 4 and 6 players at 393x659 and
 // 1280x800; placement only: 3 players on the phone, 3/4/6 players at 1280x800, 1440x900, 1366x700, 1920x1080.
 //   - laptop (Tim 2026-12-18: "just the empty space above the opponents boards that is a nice square-like space"):
-//     the chart fills the room above the first opponent box, inside that column, square-ish (width/height 0.6-1.6),
+//     the chart fills the room above the first opponent box, in that column (plus the empty strip beside the board's
+//     own box), width/height 0.6-1.7; the boxes stand at the bottom of the column (Tim 2026-12-31),
 //     overlapping nothing (top bar, opponents and their tags, zoom buttons, board, panel, hand, the text under them);
 //     the top bar keeps its logo/title/version; the opponents, board, panel and hand are where they are with it Off
 //   - phone (opponents in a row, no room above them): in the top bar (back arrow .. Stats button), logo steps aside
@@ -80,12 +81,14 @@ for (const [nm, opts, n, full] of runs) {
     const o1 = m.opps[0], free = o1.t - m.seats.t; // the room above the first opponent box
     check(!m.inTop && m.el.t >= m.top.b - 0.5, `${tag}: not in the top bar, under it (chart ${R(m.el)}, bar bottom ${Math.round(m.top.b)})`);
     check(m.el.b <= o1.t - 9 && m.tags.every(t => !ov(t, m.el)), `${tag}: above the first opponent box and its tags (chart bottom ${Math.round(m.el.b)}, box top ${Math.round(o1.t)})`);
-    check(m.el.l >= m.seats.l - 0.5 && m.el.r <= m.seats.r + 0.5, `${tag}: inside the opponents' column (${Math.round(m.el.l)}..${Math.round(m.el.r)} in ${Math.round(m.seats.l)}..${Math.round(m.seats.r)})`);
+    check(m.el.l >= m.seats.l - 0.5 && m.el.r <= Math.max(m.seats.r, m.board.l) + 0.5, `${tag}: left of the board's own box (${Math.round(m.el.l)}..${Math.round(m.el.r)}; column ${Math.round(m.seats.l)}..${Math.round(m.seats.r)}, board from ${Math.round(m.board.l)})`);
     const hits = [['top bar', [m.top]], ['opponent', m.opps], ['zoom', m.zoom], ['board', [m.board, m.frame]], ['panel', [m.panel]], ['hand', [m.mine]], ['text under the boxes', m.netbar]].filter(([, a]) => a.some(x => ov(x, m.el))).map(x => x[0]);
     check(!hits.length, `${tag}: overlaps nothing ${hits.join(', ')}`);
     const asp = m.el.w / m.el.h;
-    check(asp >= 0.6 && asp <= 1.6, `${tag}: square-ish ${Math.round(m.el.w)}x${Math.round(m.el.h)} (w/h ${asp.toFixed(2)}; room above the boxes ${Math.round(free)} px tall)`);
-    check(m.el.h >= Math.min(free - 26, 200) && m.el.w >= Math.min(m.seats.w, 1.5 * m.el.h) - 2, `${tag}: fills the room (${Math.round(m.el.h)} of ${Math.round(free)} px tall, ${Math.round(m.el.w)} of ${Math.round(m.seats.w)} wide)`);
+    check(asp >= 0.6 && asp <= 1.7, `${tag}: square-ish ${Math.round(m.el.w)}x${Math.round(m.el.h)} (w/h ${asp.toFixed(2)}; room above the boxes ${Math.round(free)} px tall)`);
+    check(m.el.h >= Math.min(free - 26, 1.6 * m.el.w - 3) && m.el.w >= m.seats.w - 2, `${tag}: fills the room (${Math.round(m.el.h)} of ${Math.round(free)} px tall, ${Math.round(m.el.w)} of ${Math.round(m.seats.w)} wide)`);
+    const low = m.opps[m.opps.length - 1].b;
+    check(low <= m.seats.b && low >= m.seats.b - 14, `${tag}: the opponents' boxes stand at the bottom (${Math.round(low)} of ${Math.round(m.seats.b)})`);
     check(m.brand && m.ver, `${tag}: the top bar keeps its logo, title and version`);
   } else {
     check(m.inTop && m.el.t >= m.top.t - 0.5 && m.el.b <= m.top.b + 0.5, `${tag}: inside the top bar ${JSON.stringify(m.el)} bar ${JSON.stringify(m.top)}`);

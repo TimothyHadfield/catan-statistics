@@ -167,7 +167,7 @@ body.lc-on .top { gap: 7px; }
   /* 2026-12-03 (Tim: "Condense the boards ... so that they all fit virtically stacked ... none of them are hidden"):
      one row of 5 numbers (points, cards, dev, knights, road); Longest road / Largest army are tags on the top edge;
      if the column is still too short it scrolls instead of hiding a card ("safe" keeps the top reachable) */
-  body.at-table .seats { flex-direction: column; justify-content: safe center; gap: 10px; padding: 12px 0 8px; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+  body.at-table .seats { flex-direction: column; justify-content: safe flex-end; gap: 10px; padding: 12px 0 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
   body.at-table .seats .opp, body.at-table .seats.many .opp { flex: none; position: relative; padding: 6px 8px 6px; border-top-width: 4px; border-radius: 11px; }
   body.at-table .opp-n, body.at-table .seats.many .opp-n { font-size: 15px; gap: 6px; }
   body.at-table .opp-n .pc { width: 12px; height: 12px; }
@@ -192,7 +192,7 @@ body.lc-on .top { gap: 7px; }
   body.at-table .side-chart > .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; font-size: 11px; }
   /* the line with the room code / benchmark count / expansion sits under the opponents, so the right column has room for the chart */
   body.at-table .play { position: relative; }
-  body.at-table .seats { padding-bottom: 52px; }
+  body.at-table:has(.netbar) .seats { padding-bottom: 36px; }
   body.at-table .panel-col > .netbar { position: absolute; left: 10px; bottom: 8px; width: 184px; margin: 0; gap: 4px; }
   body.at-table .netbar .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* end screen: the board keeps its full size (the phone-only height cap shrank it here too); compact score rows */

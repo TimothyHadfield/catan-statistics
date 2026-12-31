@@ -2228,9 +2228,11 @@ function liveChart(c) {
   const n = c.g.players.filter(P => P.kind !== 'none').length; el.dataset.n = n; el.style.setProperty('--lc-rows', n > 4 ? 3 : n); // phone top bar: one under the other, 5-6 players in two columns
   livePlace();
 }
-// Where the live chart goes (Tim 2026-12-18: "just the empty space above the opponents boards that is a nice
-// square-like space"): on the laptop table (opponents in a column left of the board) it fills the room above the
-// first opponent box (absolute in #playView, so nothing else moves), square-ish, bottom edge just over that box.
+// Where the live chart goes. On the laptop table the opponents' boxes stand at the bottom of the column left of the
+// board and the chart takes the room over them (Tim 2026-12-31: "if you have more space on the left side ... move the
+// opponent's boxes down and then make the stats graph bigger aswell, but not to the point where it covers the board").
+// It is absolute in #playView, so nothing else moves; as wide as the column plus whatever is empty beside the board's
+// own box (so a zoomed board isn't covered either), and at most 1.6 times as tall as wide.
 // Too little room there (< 80 px, e.g. 6 players on a short screen), the phone, or no column: the top bar.
 function livePlace() {
   const el = $('#liveChart'); if (!el || el.hidden) return;
@@ -2241,14 +2243,14 @@ function livePlace() {
     const top = s.top - P.top + 10, bot = f.top - P.top - 14; // 14: clear of the Longest road / Largest army tags
     const avail = Math.floor(bot - top);
     if (avail >= 80) {
-      const h = Math.min(avail, Math.round(s.width * 1.25)), w = Math.min(Math.floor(s.width), Math.round(h * 1.6));
-      box = { l: s.left - P.left + (s.width - w) / 2, t: bot - h, w, h };
+      const room = Math.max(s.width, $('#boardWrap').getBoundingClientRect().left - s.left - 8), h = Math.min(avail, Math.round(room * 1.6));
+      box = { l: s.left - P.left, t: top, w: Math.floor(Math.min(room, Math.max(s.width, h * 1.6))), h };
     }
   }
   if (box) {
     if (el.parentNode !== pv) pv.append(el);
     el.classList.add('lc-side'); document.body.classList.remove('lc-on');
-    el.style.setProperty('--lc-fs', Math.max(10, Math.min(16, Math.floor((box.h - 14) / el.dataset.n) - 2)) + 'px'); // one value per line, all in the box's height
+    el.style.setProperty('--lc-fs', Math.max(10, Math.min(18, Math.floor((box.h - 14) / el.dataset.n) - 2)) + 'px'); // one value per line, all in the box's height
     Object.assign(el.style, { left: box.l + 'px', top: box.t + 'px', width: box.w + 'px', height: box.h + 'px' });
   } else {
     if (el.previousElementSibling !== $('#backBtn')) $('#backBtn').after(el);
@@ -2441,7 +2443,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=24&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=25&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
