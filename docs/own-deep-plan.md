@@ -41,6 +41,18 @@ as `audit-judge.js` counts them (score of the net's pick minus score of the old 
 Read (each once, only when complete; `$s` = an empty folder, the old runs' `part-*` beside it): `gh run download RUN -R TimothyHadfield/catan-statistics -p "part-*" -D $s/RUN`, then
 `node tools/own/ship.js --same $s/OLD $s/REPLAY`; `node tools/own/ship.js --minus A old --against gs --games 8000 $s/SHIP-GS $s/OLD` (v42: 16000, hard: 40000; it refuses an incomplete set); R1-R4: `node tools/own/judge.js --read judge-judge.json`.
 **Replay (52935413555): all 3 x 400 games identical in every number, so plain v5.1's old games on 5073, 5074 and 5075 are used.**
+**STEP 2, FIRST HALF (run 52935429766, read once 12-31; 38,268 looks on 3,333 boards A-half never saw):**
+| Net | Points a look | Openings | Later | Changed move found |
+|---|---|---|---|---|
+| A-half (3M draws) | 0.064 (0.042 to 0.086) | 0.40 | 0.002 | 21.8% |
+| R1 (1M) | 0.0918 (0.072 to 0.112) | 0.48 | 0.023 | 19.1% |
+| **R2 (unsure changes teach the old move)** | **0.0919 (0.073 to 0.111)** | 0.45 | 0.027 | 17.9% |
+| R3 (T 0.04) | 0.044 (0.029 to 0.060) | 0.26 | 0.006 | 10.1% |
+| R4 (quarter, 0.5M) | 0.080 (0.062 to 0.098) | 0.43 | 0.017 | 18.7% |
+- **Bar cleared: R2 minus A-half +0.028 (0.012 to 0.044).** R2 is the best of three, picked on the very looks that judge it. R1 is the same (R2 minus R1 0.000, -0.013 to 0.013); R2 goes on only because the rule says "the best" (by 0.00007).
+- **R1 minus R4 +0.012 (-0.003 to 0.027): not above 0, so more labels are not shown to be worth buying.** 0.09 of look-ahead's own 1.09 (optimistic): all of these nets take over very little, nearly all of it at the openings.
+- Next, fixed before it runs: `copy-run/r2-full` (`round2/full.json`): R2 on all 75,926 looks, 2M draws, then it and A against 3 v5.1, 40,000 games each, seed 5061.
+
 If step 1 passes: test branch `a-gates` (from main e7b5ca9, never to be merged) plays net A through the page's own worker as `tests/site-expert.js:expert:A`; arena-run entries on it with the seeds above.
 The merge jobs' summaries show win rates too: not to be read before all of an opponent's games are in.
 

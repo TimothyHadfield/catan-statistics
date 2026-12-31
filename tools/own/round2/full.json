@@ -1,0 +1,6 @@
+{ "name": "r2-full", "netFrom": 52555582770, "net": "net-52555582770-3",
+  "parts": [
+    { "id": "R2-full", "kind": "train", "arm": "look", "sure": 2, "oldFrom": 52860226196, "labelsFrom": [52880653818, 52900258312], "minutes": 200, "args": "--size S --total 2000000 --lr 0.0003 --shares 0.3,0.1,0.6" } ],
+  "then": [
+    { "id": "R2-full-games", "kind": "games", "a": "R2-full", "b": "old", "seed": 5061, "games": 40000, "jobs": 2, "minutes": 200 },
+    { "id": "A-games", "kind": "games", "a": "A", "b": "old", "netsFrom": 52916520136, "seed": 5061, "games": 40000, "jobs": 2, "minutes": 200 } ] }
