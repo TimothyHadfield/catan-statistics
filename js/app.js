@@ -257,7 +257,7 @@ function xTools(k, c) {
   const game = (app.net ? 'net' + app.net.code : (app.st && app.st.gid) || '') + ':' + c.seat;
   if (c.seat >= 0 && xMem.game !== game) { xMem.game = game; xMem.m = {}; }
   return {
-    U, pt, hexPts, colorOf, resIcon, costHTML, esc, FX, act, render, toast, get frame() { return GI; },
+    U, pt, hexPts, colorOf, resIcon, costHTML, esc, FX, act, render, toast, tell, get frame() { return GI; },
     hexAt: h => [G.HEXES[h].x * U, G.HEXES[h].y * U], edgeAt: e => G.E[e].v.map(pt),
     name: p => (p === c.seat ? 'You' : (c.g.players[p] || {}).name || ''),
     sheet: xSheet, closeSheet: then => closeSheet(false, typeof then === 'function' ? then : undefined),
@@ -474,7 +474,9 @@ function closeSheet(fromPop, then) {
 }
 $('#sheetBack').addEventListener('click', () => closeSheet());
 let toastT = 0;
-function toast(msg) { if (app.hush) return; const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
+function toast(msg, ms) { if (app.hush) return; const t = $('#toast'); t.textContent = msg; t.classList.remove('tell'); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || 2400); }
+// what you tapped on the board: its name, then the detail
+function tell(title, detail) { const t = $('#toast'); toast(title, 5000); if (app.hush || !detail) return; t.innerHTML = `<b>${esc(title)}</b> ${esc(detail)}`; t.classList.add('tell'); }
 // Online: this device's save of the game failed (online.js snap.problem). It stays said until a save gets
 // through; online.js tries again every 5 s. Being offline or a lost room are not failed saves.
 let unsaved = '';
@@ -565,6 +567,15 @@ function drawStatic(g) {
   $('#board').classList.toggle('big', GI.big);
   $('#static').innerHTML = staticHTML(g);
 }
+function portAt(g, p) { // where the token of a harbour lies
+  const [a, b] = G.E[p.e].v, [ax, ay] = pt(a), [bx, by] = pt(b), mx = (ax + bx) / 2, my = (ay + by) / 2;
+  // the token sits square out from its coast edge, so both corners are equally far from it and the
+  // corner markers (spot odds) never cover it (pointing it from the board centre put it on one corner)
+  let ox = ay - by, oy = bx - ax; const len = Math.hypot(ox, oy); ox /= len; oy /= len;
+  if (GI.poly) { const [sx, sy] = xPortSide(g, p, mx, my); if (ox * sx + oy * sy < 0) { ox = -ox; oy = -oy; } }
+  else if (ox * mx + oy * my < 0) { ox = -ox; oy = -oy; }
+  return [mx + ox * 0.76 * U, my + oy * 0.76 * U]; // far enough out that the piers show between token and corners
+}
 // the empty board as SVG (also the picture on the main menu); needs G set to the board of g
 function staticHTML(g) {
   const big = GI.big, tk = TK();
@@ -575,13 +586,7 @@ function staticHTML(g) {
   h += `<polygon class="frame" points="${sea}" /><polygon points="${sea}" fill="url(#seaG)"/><polygon points="${sea}" fill="url(#waves)"/>`;
   // harbours: two piers and a token
   g.ports.forEach(p => {
-    const [a, b] = G.E[p.e].v, [ax, ay] = pt(a), [bx, by] = pt(b), mx = (ax + bx) / 2, my = (ay + by) / 2;
-    // the token sits square out from its coast edge, so both corners are equally far from it and the
-    // corner markers (spot odds) never cover it (pointing it from the board centre put it on one corner)
-    let ox = ay - by, oy = bx - ax; const len = Math.hypot(ox, oy); ox /= len; oy /= len;
-    if (GI.poly) { const [sx, sy] = xPortSide(g, p, mx, my); if (ox * sx + oy * sy < 0) { ox = -ox; oy = -oy; } }
-    else if (ox * mx + oy * my < 0) { ox = -ox; oy = -oy; }
-    const tx = mx + ox * 0.76 * U, ty = my + oy * 0.76 * U; // far enough out that the piers show between token and corners
+    const [a, b] = G.E[p.e].v, [ax, ay] = pt(a), [bx, by] = pt(b), [tx, ty] = portAt(g, p);
     const r = E.kinds(g).indexOf(p.type);
     h += `<g class="port"><path d="M${ax},${ay}L${tx},${ty}M${bx},${by}L${tx},${ty}" class="pier"/>
       <circle cx="${tx}" cy="${ty}" r="${0.38 * U}" class="ptok" ${r >= 0 ? `style="stroke:${RES_COL[r]}"` : ''}/>
@@ -834,8 +839,16 @@ function onBoardTap(e) {
   if (hx) {
     const h = +hx.dataset.h, vs = E.victims(g, c.seat, h);
     if (vs.length <= 1) return act({ t: 'robber', h, from: vs.length ? vs[0] : -1 });
-    app.robHex = h; render();
+    app.robHex = h; render(); return;
   }
+  if (!e.target.closest('[data-xdo]')) whatIs(c, e); // not a legal spot: say what it is (a knight or the barbarians' way answers by itself)
+}
+// Tim 2026-12-31: "when you click on anything on the catan board there should be a message at the top as to what it is and any
+// detail about it". The texts: js/board-info.js. It only looks, it never plays a move.
+function whatIs(c, e) {
+  const g = c.g, uis = xUis(c), off = uis.map(u => u.seatOff || []), name = uis.map(u => u.cityName).find(Boolean);
+  const q = window.CatanInfo.at(c, xTools('', c), toSvg(e.clientX, e.clientY), { res: RES, tok: TK(), uis, ports: g.ports.map(p => ({ type: p.type, e: p.e, at: portAt(g, p) })), cityName: name && name[0], noRoute: off.some(L => L.includes('road')) });
+  if (q) tell(q.t, q.d);
 }
 
 // ------------------------------------------------------------ moves

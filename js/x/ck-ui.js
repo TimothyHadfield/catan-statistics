@@ -482,6 +482,16 @@
     }
     return { t: 'The barbarians attacked', nums: [['Barbarians', a.barb, '#ff9d8a'], ['Knights', a.def, '#6ee7a8']], d: S, good: a.win };
   }
+  // tap anything on the board (js/board-info.js). A knight and the barbarians' way answer their own tap (actions below)
+  const ownOf = (c, p) => (p === c.seat ? 'Your' : `${(c.g.players[p] || {}).name}'s`);
+  function info(c, T) {
+    const g = c.g, D = X(g), U = T.U, out = [];
+    D.metro.forEach((m, k) => { if (m) out.push({ v: m.v, t: `${ownOf(c, m.p)} ${TRACK[k].name.toLowerCase()} metropolis`, pts: 4, d: ["Barbarians can't take it."] }); });
+    D.walls.forEach(v => out.push({ v, d: ['City wall: 2 more cards are safe from a 7.'] }));
+    D.side.forEach(v => { if (g.vLevel[v] === 1 && g.vOwner[v] >= 0) out.push({ v, t: `${ownOf(c, g.vOwner[v])} fallen city`, d: ['Counts as a town until it is built up again.'] }); });
+    if (D.merch.p >= 0) { const [x, y] = T.hexAt(D.merch.h), me = D.merch.p === c.seat, r = g.hexRes[D.merch.h]; out.push({ xy: [x + U * .57, y + U * .06], r: .42, t: `${ownOf(c, D.merch.p)} merchant`, d: [r >= 0 ? `${me ? 'You trade' : 'They trade'} ${E.kinds(g)[r]} 2:1 with the bank.` : 'No cards to trade on a desert.', `Worth 1 point to ${me ? 'you' : 'them'}.`] }); }
+    return out;
+  }
   function notice(c, T, e, newer, o) {
     const g = c.g, me = c.seat, who = p => (g.players[p] || {}).name, here = (k, f) => newer.find(q => q.k === k && f(q)), d = E.phaseData(g), mustI = k => g.phase === k && c.toAct.includes(me);
     if (e.k === 'ck.attack') { const D = X(g).last; return attackNote(g, D && D.barb === e.barb && D.def === e.def ? D : e, me); }
@@ -560,7 +570,7 @@
     ckKnight(c, T, v) {
       const k = K.knightAt(c.g, +v); if (!k) return;
       if (k.p === c.seat && building(c)) { T.S.play = null; T.S.kn = T.S.kn === k.v ? null : k.v; T.setMode(null); return; }
-      T.toast(`${k.p === c.seat ? 'Your' : T.name(k.p) + '\'s'} knight: strength ${k.s}, ${k.on ? 'awake' : 'asleep'}`);
+      T.tell(`${ownOf(c, k.p)} knight`, `Strength ${k.s}, ${k.on ? 'awake: it fights the barbarians.' : 'asleep: it doesn\'t fight until it is woken with 1 wheat.'}`);
     },
     ckRob(c, T, i) { const m = (T.S.rob || [])[+i]; T.closeSheet(() => { if (m) send(T, m); }); },
     ckAway(c, T) { const m = moves(c, 'chase').find(q => q.v === T.S.kn && q.h < 0); if (m) send(T, m); },
@@ -591,7 +601,7 @@
       paper: { name: 'Paper', col: TRACK[0].col, icon: KINDS.paper },
     },
     draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText, impRoof, impRows, payIcon }, // for In-person play (tracker.html)
-    over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, notice, actions,
+    over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, notice, info, actions,
     cards: Object.fromEntries(Object.keys(CARDS).map(id => [id, { name: cName(id) }])),
     seatOff: ['dev', 'knights'],
     noTown: (g, v) => !!K.knightAt(g, v), // nobody builds where a knight stands: no odds on top of it

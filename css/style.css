@@ -549,6 +549,7 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .sheet-h .h { flex: 1; }
 .why { color: var(--text); margin: 4px 0 10px; }
 .toast { position: fixed; left: 50%; top: calc(var(--head) + 8px); transform: translateX(-50%); background: #2b3247; border: 1px solid var(--line); color: var(--text); padding: 8px 14px; border-radius: 10px; z-index: 70; font-size: 14px; max-width: calc(100vw - 32px); box-shadow: 0 6px 18px rgba(0,0,0,.4); pointer-events: none; }
+.toast.tell { width: max-content; max-width: min(calc(100vw - 32px), 400px); line-height: 1.35; } .toast.tell b { display: block; }
 /* the notice in the middle of the board (js/notice.js); under an open sheet */
 .notice { position: fixed; transform: translateY(-50%); z-index: 36; display: flex; flex-direction: column; background: rgba(15,17,23,.97); border: 2px solid #ff9d8a; border-radius: 14px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.6); font-size: 15px; line-height: 1.35; text-align: center; }
 .notice.calm { border-color: #6ee7a8; } .notice.pass { pointer-events: none; }
