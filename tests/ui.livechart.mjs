@@ -171,18 +171,18 @@ for (const [nm, opts, n, full] of runs) {
   // 5. tap it: Stats on Points
   if (await p.evaluate(() => window.__catan.current().g.phase !== 'over')) {
     await p.click('#liveChart'); await p.waitForTimeout(400);
-    const sh = await p.evaluate(() => { const s = document.querySelector('#sheet'); return { open: !s.hidden, h: (s.querySelector('.h') || {}).textContent, pick: (s.querySelector('.st-pick') || {}).value, dice: !!s.querySelector('#diceLive .chart'), dots: !!s.querySelector('#diceLive .dots'), count: !!s.querySelector('#diceLive [data-lever="count"]') }; });
+    const sh = await p.evaluate(() => { const s = document.querySelector('#sheet'); return { open: !s.hidden, h: (s.querySelector('.h') || {}).textContent, pick: (s.querySelector('.st-full') || { dataset: {} }).dataset.k, dice: !!s.querySelector('.st-groups [data-grp="dice"]'), dots: !!s.querySelector('#diceLive .dots'), count: !!s.querySelector('#diceLive [data-lever="count"]') }; });
     check(sh.open && sh.h === 'Stats this game' && sh.pick === 'vp', `${tag}: tap opens Stats on Points ${JSON.stringify(sh)}`);
-    check(sh.count && sh.dice === !lap && sh.dots === !lap, `${tag}: Stats has Card counting${lap ? '; the dice chart and the table stay at the side' : ', the dice chart and the dots table'}`);
+    check(sh.count && sh.dice && sh.dots, `${tag}: Stats has Card counting, the Dice group and the dots table`);
     if (out && n === 4) await p.screenshot({ path: path.join(out, `tap-${tag}.png`) });
     // Tim 2026-12-17: "if you go into the graph and change the category of what it's graphing it should change on
     // the mini board aswell": pick Cards in hand in the sheet, close it; the mini chart and the setting follow
-    await p.selectOption('#sheet .st-pick', 'hand'); await p.waitForTimeout(200);
+    await p.click('#sheet .st-tab:not([hidden]) tr[data-k="hand"]'); await p.waitForTimeout(200);
     await p.evaluate(() => document.querySelector('#sheet [data-close]').click()); await p.waitForTimeout(300);
     const sy = await p.evaluate(() => ({ k: (document.querySelector('#liveChart .lc-k') || {}).textContent, saved: JSON.parse(localStorage.getItem('catan.settings') || '{}').liveChart }));
     check(sy.k === 'Cards in hand' && sy.saved === 'hand', `${tag}: Stats drop-down -> mini chart and setting follow ${JSON.stringify(sy)}`);
     await p.click('#statsBtn'); await p.waitForTimeout(300);
-    check(await p.evaluate(() => document.querySelector('#sheet .st-pick').value) === 'hand', `${tag}: Stats opens on the live chart's measure`);
+    check(await p.evaluate(() => document.querySelector('#sheet .st-full').dataset.k) === 'hand', `${tag}: Stats opens on the live chart's measure`);
     await p.evaluate(() => document.querySelector('#sheet [data-close]').click()); await p.waitForTimeout(300);
     await p.evaluate(() => window.__catan.goTab('settings')); await p.waitForTimeout(300);
     check(await p.evaluate(() => document.querySelector('#lcSel').value) === 'hand', `${tag}: Settings "Live chart" shows the same measure`);
@@ -194,8 +194,8 @@ for (const [nm, opts, n, full] of runs) {
     await p.evaluate(() => window.__catan.goTab('settings')); await p.waitForTimeout(300);
     const sv = await p.evaluate(geom);
     check(!sv.el && sv.brand && sv.ver, `${tag}: Settings shows the normal logo and title, no chart`);
-    const set = await p.evaluate(() => { const s = document.querySelector('#lcSel'); s.scrollIntoView({ block: 'center' }); return { v: s.value, opts: s.options.length }; });
-    check(set.v === 'vp' && set.opts === 15, `${tag}: Settings "Live chart" picker (${set.v}, ${set.opts} choices)`);
+    const set = await p.evaluate(() => { const s = document.querySelector('#lcSel'); s.scrollIntoView({ block: 'center' }); return { v: s.value, opts: s.options.length, all: window.CatanStats.MEASURES.length }; });
+    check(set.v === 'vp' && set.opts === set.all + 1 && set.opts >= 15, `${tag}: Settings "Live chart" picker (${set.v}, ${set.opts} choices)`);
     if (out) await p.screenshot({ path: path.join(out, `setting-${tag}.png`) });
     await p.selectOption('#lcSel', 'got'); await p.evaluate(() => window.__catan.goTab('play')); await p.waitForTimeout(300);
     check(await p.evaluate(() => (document.querySelector('#liveChart .lc-k') || {}).textContent) === 'Collected', `${tag}: picking Collected shows Collected`);
@@ -206,7 +206,7 @@ for (const [nm, opts, n, full] of runs) {
     check(Math.abs(off.board.h - m.board.h) < 1 && Math.abs(off.board.w - m.board.w) < 1, `${tag}: the board is the same size with the chart on (${Math.round(m.board.w)}x${Math.round(m.board.h)}) and off (${Math.round(off.board.w)}x${Math.round(off.board.h)})`);
     // Off stays off when the Stats drop-down changes
     await p.click('#statsBtn'); await p.waitForTimeout(300);
-    await p.selectOption('#sheet .st-pick', 'got'); await p.evaluate(() => document.querySelector('#sheet [data-close]').click()); await p.waitForTimeout(300);
+    await p.click('#sheet .st-groups [data-grp="income"]'); await p.click('#sheet .st-tab:not([hidden]) tr[data-k="got"]'); await p.evaluate(() => document.querySelector('#sheet [data-close]').click()); await p.waitForTimeout(300);
     check(await p.evaluate(() => { const el = document.querySelector('#liveChart'); return (!el || el.hidden) && JSON.parse(localStorage.getItem('catan.settings')).liveChart === 'off'; }), `${tag}: with Off, the Stats drop-down doesn't turn it on`);
   }
   check(!errs.length, `${tag}: no page errors ${errs.join(' | ')}`);
