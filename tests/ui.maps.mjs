@@ -112,7 +112,7 @@ const CASES = {
       for (const [was, want] of [[null, 'Normal'], ['fast', 'Fast']]) { // null = nothing saved, and Fast saved (this file's own 'test' speed is neither)
         const q = await open(size, { ...saved, ...(x ? { x } : {}), speed: was }, '#settings'); await q.p.waitForSelector('#fxSet .seg'); await q.p.waitForTimeout(400);
         const G = await q.p.evaluate(() => [...document.querySelectorAll('#settingsView .seg')].map(s => [...s.querySelectorAll('button')].map(b => { const c = getComputedStyle(b); return { t: b.textContent, on: b.getAttribute('aria-pressed') === 'true', look: [c.color, c.backgroundColor, c.boxShadow] }; })));
-        check(G.length === 2 && G.every(s => { const on = s.filter(b => b.on), off = s.find(b => !b.on); return on.length === 1 && on[0].look.every((v, i) => v !== off.look[i]) && on[0].look[2] !== 'none'; }) && G[0].find(b => b.on).t === want, `${size}: ${tag}: Computer speed ${was || 'never saved'}: ${JSON.stringify(G.map(s => s.filter(b => b.on)))}`);
+        check(G.length === 3 && G.every(s => { const on = s.filter(b => b.on), off = s.find(b => !b.on); return on.length === 1 && on[0].look.every((v, i) => v !== off.look[i]) && on[0].look[2] !== 'none'; }) && G[0].find(b => b.on).t === want, `${size}: ${tag}: Computer speed ${was || 'never saved'}: ${JSON.stringify(G.map(s => s.filter(b => b.on)))}`);
         if (!was) { await shot(q, 'speed-' + tag); await q.p.evaluate(() => document.querySelector('#fxSet').scrollIntoView({ block: 'center' })); await shot(q, 'sound-' + tag); } await q.ctx.close();
       }
       check(!(await wide(p)), `${size}: ${tag}: settings no wider than the screen`); await shot(o, 'settings-' + tag);
