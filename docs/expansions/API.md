@@ -170,7 +170,7 @@ Return a move, or `next()` to let the expansion before you, and at the bottom th
 
 ## 8. Page file: `E.X.ui(key, {...})`
 All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state this seat may see: other hands are numbers, the deck is a number). For the still picture on the menu `seat` is -1. `T` = tools:
-- drawing: `U` (svg units per tile radius) · `pt(v)` `hexAt(h)` = `[x, y]` · `edgeAt(e)` = `[[x, y], [x, y]]` · `hexPts(h)` · `colorOf(p)` · `resIcon(r)` · `costHTML(cost)` · `esc(text)` · `name(p)` ("You" or the player's name)
+- drawing: `U` (svg units per tile radius) · `pt(v)` `hexAt(h)` = `[x, y]` · `edgeAt(e)` = `[[x, y], [x, y]]` · `hexPts(h)` · `frame` (the board picture's own box and measures, for pieces in the open sea) · `colorOf(p)` · `resIcon(r)` · `costHTML(cost)` · `esc(text)` · `name(p)` ("You" or the player's name)
 - doing: `act(move)` · `render()` · `toast(text)` · `sheet(html, onMount)` (starts with `<div class="sheet-h"><span class="h">Title</span><button class="btn sm ghost" data-close>Close</button></div>`; called again while one is open it replaces what is in it) · `closeSheet(then)` (`then()` runs once it is gone: open the next one there) · `mode` / `setMode(id)` (the build button that is on; `null` = none) · `mark(what, id)` (a ring for a moment: `what` = `'v'`, `'e'`, `'h'`) · `FX`
 - `pickCards({ title, count, from, onDone })` = a sheet to pick exactly `count` cards out of `from` (list per kind, default the seat's own hand); `onDone(cards)` gets a list per kind. `any: true` = any number up to `count`.
 - `S` = your own page memory for this game (an object, empty at first; not saved)
