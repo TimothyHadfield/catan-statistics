@@ -63,7 +63,7 @@ const PARTS = {
   async track(size) {
     const look = p => p.evaluate(() => {
       const $ = s => document.querySelector(s), shown = e => !!e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none', tr = $('#live .ck-track, #board .ck-track'), sea = $('#board polygon.frame'), box = (sea.ownerSVGElement || sea).getBoundingClientRect(), way = $('#mine .ck-ship svg.way');
-      const out = { board: shown(tr), bar: shown(way), robber: !!$('#board .robber:not([data-xdo])'), left: tr && tr.dataset.left, text: ($('#mine .ck-ship') || {}).innerText || '', pic: way ? way.textContent.trim() : '', hits: 0, outside: false, wayH: way ? way.getBoundingClientRect().height : 0, sideways: document.documentElement.scrollWidth - innerWidth };
+      const out = { board: shown(tr), bar: shown(way), robber: !!$('#board .robber:not([data-xdo])'), left: tr && tr.dataset.left, text: ($('#mine .ck-ship') || {}).innerText || '', pic: way ? way.textContent.trim() : '', hits: 0, outside: false, wayH: way ? way.getBoundingClientRect().height : 0, sideways: document.documentElement.scrollWidth - innerWidth, cut: [...document.querySelectorAll('#mine .ck-b')].filter(b => { const r = b.getBoundingClientRect(); return r.right > innerWidth || [...b.querySelectorAll('span, b')].some(e => { const q = e.getBoundingClientRect(); return q.width && (q.right > r.right - 1 || q.left < r.left + 1); }); }).map(b => b.dataset.xdo).join() };
       if (out.board) {
         const f = tr.querySelector('.ck-tf'), r = f.getBoundingClientRect(), q = box.width ? box : r, m = f.getScreenCTM().inverse(), ms = sea.getScreenCTM().inverse(); out.size = [r.width, r.height].map(Math.round); out.outside = r.left < q.left - 6 || r.right > q.right + 6 || r.top < q.top - 6;
         const tiles = [...document.querySelectorAll('#board .tok, #board .ck-kn, #board .port')].map(e => e.getBoundingClientRect());
@@ -76,7 +76,7 @@ const PARTS = {
     for (const [n, sea] of [[4], [6], [2], [4, 'shores'], [6, 'shores']]) {
       const name = `${size} ${n} players${sea ? ' with islands' : ''}`, st = position(n, sea), o = await open(size, st), a = await look(o.p); await o.shot(`track-${n}${sea ? '-sea' : ''}`);
       check(wide ? a.board && !a.bar : !a.board && a.bar, `${name}: the track is ${wide ? 'beside the board' : 'the bar'} ${JSON.stringify(a.size || a.wayH)}`);
-      check(wide ? a.left === '3' && /3 steps/.test(a.text) : a.pic === '3', `${name}: 3 steps to go can be read`); check(!a.robber, `${name}: the robber is not on the tiles yet`);
+      check(wide ? a.left === '3' && /3 steps/.test(a.text) : a.pic === '3', `${name}: 3 steps to go can be read`); check(!a.cut, `${name}: the bar's words fit in their buttons ${a.cut}`); check(!a.robber, `${name}: the robber is not on the tiles yet`);
       check(!a.hits && !a.outside && !a.zoom && a.sideways <= 0, `${name}: nothing covered, nothing sticks out ${JSON.stringify([a.hits, a.outside, a.zoom, a.sideways, a.pics])}`); check(!/raider/i.test(a.text), `${name}: barbarians, not raiders`); check(!o.errs.length, `${name}: no page errors ${o.errs}`);
       if (n === 4) {
         await o.p.click(wide ? '#board .ck-track' : '#mine .ck-ship'); await o.p.waitForTimeout(400); check(/Barbarians/.test(await o.p.innerText('.sheet')), `${name}: a tap opens the details`);
