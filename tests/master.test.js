@@ -1,5 +1,5 @@
 // The tools of docs/master-plan.md: which network a player gets, who the robber-hater goes for, and the reader of the results.
-//   node --test tests/master.test.js     (FAULT=net|target|pool: each must fail)
+//   node --test tests/master.test.js     (FAULT=net|target|pool|cut: each must fail)
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), M = require('../tools/own/master.js'), D = require('../tools/own/deep-part.js'), G = require('../tools/own/games.js'), { mulberry } = require('./arena.js'), FAULT = process.env.FAULT;
 
@@ -25,6 +25,13 @@ test('A2: 16,000 games a side; the pooled difference is the average over all gam
   assert.ok(Math.abs(r.pooled.difference - 100 * d / 16000) < 0.006, JSON.stringify(r)); assert.ok(r.pass && r.each.v42.difference === 0 && r.pooled.low > 0);
   const same = M.pooled(parts({ plain: 0, gs: 0, v42: 0 }, 3), 'lookA', 'look16'); assert.ok(!same.pass);
   l[3].rows.pop(); assert.throws(() => M.pooled(l, 'lookA', 'look16'), /not complete/);
+});
+test('A4: the entries, cut into jobs, play every game of its bar once a side, on either network; at most 4 jobs a run', () => {
+  const { entries } = require('../tools/own/entries.js');
+  for (const [net, a, t] of [['old', 'lookD', 'look16'], ['new', 'lookDA', 'lookA']]) {
+    const E = entries('3918707', 'a4', net), l = []; for (const e of E) { assert.ok(e.jobs <= 4); for (const p of D.split(e.config.parts)) { assert.ok(e.config.players[p.a.slice(4)].limits); assert.strictEqual(e.config.players[p.a.slice(4)].net, net === 'new' ? 'A' : undefined); l.push({ a: p.a + ':x', b: p.b, seed: p.seed, rows: Array.from({ length: p.range[1] - p.range[0] }, (_, i) => [p.range[0] + i, p.a.endsWith(a) ? (i % 4 ? 1 : 0) : i % 2, 0, 0, 0, 0, 0, 0, 0]) }); } }
+    if (FAULT === 'cut') l[0].rows.pop(); const r = M.pooled(l, a, t, M.A4); assert.deepStrictEqual(Object.values(r.each).map(e => e.games), [8000, 4000, 4000]);
+  }
 });
 test('A2: worse for sure against one opponent = not passed, whatever the sum says', () => {
   const l = parts({ plain: 0.2, gs: 0.2, v42: 0 }, 4); for (const x of l) if (x.b === 'v42' && x.a.startsWith('own@lookA')) x.rows.forEach(r => { if (r[0] % 10 === 0) r[1] = 0; });

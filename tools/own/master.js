@@ -4,11 +4,13 @@
 //   node tools/own/master.js --one A B SEED GAMES DIR [DIR ...]         one A against three B: win rate, with the wider of the two 95% intervals
 //   node tools/own/master.js --minus A B X Y SEED GAMES DIR ...         one A against three B minus one X against three Y, same boards and seats
 //   node tools/own/master.js --pooled NEW TODAY DIR ...                 the bar of A2: NEW minus TODAY against v5.1, GS and v4.2 (SETS below)
+//   node tools/own/master.js --a4 lookD look16 DIR ...                  the same bar for A4 (or lookDA lookA, on net A)
 // Players: look16 (today's look-ahead), lookA ..., plain (v5.1), gs, v42, or a bot's file. DIR = folders with part-*.json of deep.yml.
 'use strict';
 const fs = require('fs'), path = require('path'), G = require('./games.js');
 // games = every game both sides must have; weight = the share in the pooled difference, fixed before the first game
 const SETS = [{ b: 'plain', weight: 0.5, seeds: { 5091: 2000, 5110: 6000 } }, { b: 'gs', weight: 0.25, seeds: { 5092: 2000, 5111: 2000 } }, { b: 'v42', weight: 0.25, seeds: { 5093: 2000, 5112: 2000 } }];
+const A4 = [{ b: 'plain', weight: 0.5, seeds: { 5120: 8000 } }, { b: 'gs', weight: 0.25, seeds: { 5121: 4000 } }, { b: 'v42', weight: 0.25, seeds: { 5122: 4000 } }]; // same sizes and weights
 const under = d => fs.readdirSync(d).flatMap(f => { const q = path.join(d, f); return fs.statSync(q).isDirectory() ? under(q) : /^part-.*\.json$/.test(f) ? [q] : []; });
 const short = x => x.replace(/^own@/, '').replace(/^tests\/bots\//, '').replace(/(\.js)?:.*$/, '');
 const read = dirs => dirs.flatMap(under).map(f => JSON.parse(fs.readFileSync(f, 'utf8'))).filter(x => x.kind === 'games' && x.rows.length);
@@ -30,7 +32,7 @@ function pooled(l, a, t, sets) {
   const all = ci(m, Math.sqrt(v)); return { pooled: all, each, pass: all.low > 0 && Object.values(each).every(e => e.high >= 0) };
 }
 function count(l) { const by = {}; for (const x of l) { const k = `${short(x.a)} vs ${short(x.b)}, seed ${x.seed}`; (by[k] = by[k] || []).push(...x.rows.map(r => r[0])); } return Object.entries(by).map(([k, g]) => { g.sort((a, b) => a - b); const holes = []; for (let i = 0; i <= g[g.length - 1]; i += 4) if (!g.includes(i)) holes.push(i); return `${k}: ${g.length} games, ${g[0]} to ${g[g.length - 1]}, first missing boards (first game of each): ${holes.slice(0, 12).join(' ') || 'none'}${holes.length > 12 ? ' ... ' + holes.length : ''}`; }).join('\n'); }
-module.exports = { SETS, same, pooled, rowsOf, diff, rate, short, whole };
+module.exports = { SETS, A4, same, pooled, rowsOf, diff, rate, short, whole };
 if (require.main === module) {
   const v = process.argv.slice(3), say = x => console.log(typeof x === 'string' ? x : JSON.stringify(x, null, 1)), full = (l, a, b, s, n) => whole(rowsOf(l, a, b, s), { [s]: n }, `${a} against ${b}`);
   if (process.argv[2] === '--count') say(count(read(v)));
@@ -38,5 +40,6 @@ if (require.main === module) {
   else if (process.argv[2] === '--one') say(rate(full(read(v.slice(4)), v[0], v[1], +v[2], +v[3])));
   else if (process.argv[2] === '--minus') { const l = read(v.slice(6)), X = full(l, v[0], v[1], +v[4], +v[5]), Y = full(l, v[2], v[3], +v[4], +v[5]), d = diff(X, Y); say({ first: rate(X), second: rate(Y), ...ci(d.m, d.se) }); }
   else if (process.argv[2] === '--pooled') say(pooled(read(v.slice(2)), v[0], v[1]));
+  else if (process.argv[2] === '--a4') say(pooled(read(v.slice(2)), v[0], v[1], A4));
   else throw new Error('see the top of this file');
 }
