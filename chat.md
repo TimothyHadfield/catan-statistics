@@ -101,3 +101,10 @@
 - **Decided (plainest, Tim's call):** counts so far are bars, not lines; opening a group doesn't move the small graph, tapping a row does; the dice chart and dots table show in the sheet on the laptop too, since the sheet covers the ones at the side; everyone's cards and Card counting sit under Overview, the dots table under Income.
 - **Verified:** `tests/stats-groups.test.js` (24, all failed on the old code): a game worked out by hand, base and every expansion with the players each allows, both big expansions together, old saves. `tests/ui.stats.mjs` taps every row of every group in ten games at 393x852 and 1440x900. Ran on GitHub (Linux letters are wider, which found two cut-off names).
 - **Open:** real iPhone, a real online room, a phone on its side; Tim's picks above.
+
+## 2026-12-31 — six page checks that failed only with wide letters (builder, branch page-tests)
+- **Asked (manager):** for each failure in `ui.names` (2), `ui.livechart` (3) and `ui.skill` (1): is the page wrong or the test? Compared 442b842 with 924d2eb in both letter widths; none fails with the laptop's own letters.
+- **Page was wrong, fixed:** at 320 px the profile icon left the screen before the first roll (new with the Stats and Quit buttons); at 320 px with a game going the longest name stuck out of its card and one touched the "?" (already so in 442b842); "Ore + wheat + sheep dots" was cut on the skill charts, and so was their "100%" (already so in 442b842; the name also at 360 px with the laptop's letters).
+- **Test was wrong, fixed:** the live chart takes all the room Stats and Quit leave; the check wanted a fixed 175 px, now two fifths of the screen.
+- **Versions:** style.css 56, stats.css 4, editions.css 3.
+- **Verified:** the three tests pass on the laptop with its own letters and with wide ones; screenshots looked at.
