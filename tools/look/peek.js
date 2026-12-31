@@ -56,6 +56,7 @@ function play(m) {
     return one.a;
   }
   return (async () => {
+    await Ahead.open(); // the time it takes to start would come off the first question's budget, a few ms more or less each time
     let st = K.newGame((m.seed * 100003 + Math.floor(m.g / 4)) >>> 0); st.players[seat].ahead = 1;
     while (st.phase !== 'over' && (!m.most || r.moves < m.most)) {
       const p = D.actor(st), a = p === seat ? await guarded(st) : plain.choose(st, p, null, ctx[p]); st = E.apply(st, p, a);
