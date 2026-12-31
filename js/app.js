@@ -261,7 +261,7 @@ function xTools(k, c) {
     hexAt: h => [G.HEXES[h].x * U, G.HEXES[h].y * U], edgeAt: e => G.E[e].v.map(pt),
     name: p => (p === c.seat ? 'You' : (c.g.players[p] || {}).name || ''),
     sheet: xSheet, closeSheet: then => closeSheet(false, typeof then === 'function' ? then : undefined),
-    get mode() { return app.mode; }, setMode: xMode, mark: xMark, pickCards: o => xPick(c, o), S: c.seat < 0 ? {} : xMem.m[k] || (xMem.m[k] = {}),
+    get mode() { return app.mode; }, setMode: xMode, pref: (id, v) => { const P = S.xp || {}; if (v === undefined) return P[k + '.' + id]; S.xp = Object.assign({}, P, { [k + '.' + id]: v }); return saveSettings(); }, /* kept with the settings of this device */ mark: xMark, pickCards: o => xPick(c, o), S: c.seat < 0 ? {} : xMem.m[k] || (xMem.m[k] = {}),
   };
 }
 const xUis = c => (c.g.x ? c.g.x.on.filter(k => E.X.uis[k]).map(k => Object.assign(Object.create(E.X.uis[k]), { k, T: xTools(k, c) })) : []);
@@ -474,9 +474,10 @@ function closeSheet(fromPop, then) {
 }
 $('#sheetBack').addEventListener('click', () => closeSheet());
 let toastT = 0;
-function toast(msg, ms) { if (app.hush) return; const t = $('#toast'); t.textContent = msg; t.classList.remove('tell'); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || 2400); }
+let toastHold = 0; // what must be read first keeps the place at the top until then
+function toast(msg, ms) { if (app.hush) return; if (toastHold > Date.now()) { clearTimeout(toastT); toastT = setTimeout(() => toast(msg, ms), toastHold - Date.now()); return; } const t = $('#toast'); t.textContent = msg; t.classList.remove('tell'); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || 2400); }
 // what you tapped on the board: its name, then the detail
-function tell(title, detail) { const t = $('#toast'); toast(title, 5000); if (app.hush || !detail) return; t.innerHTML = `<b>${esc(title)}</b> ${esc(detail)}`; t.classList.add('tell'); }
+function tell(title, detail) { const t = $('#toast'); toastHold = 0; toast(title, 5000); if (app.hush || !detail) return; t.innerHTML = `<b>${esc(title)}</b> ${esc(detail)}`; t.classList.add('tell'); }
 // Online: this device's save of the game failed (online.js snap.problem). It stays said until a save gets
 // through; online.js tries again every 5 s. Being offline or a lost room are not failed saves.
 let unsaved = '';
@@ -858,7 +859,7 @@ function act(a) {
   if (c.online) {
     if (app.net.sending) return;
     app.net.sending = true;
-    window.CatanNet.act(StandIn.act(a, app.net, () => PF.log(), true)).then(r => { if (app.net) app.net.sending = false; if (!r.ok && !r.stale) toast(r.message); else if (r.stale) toast(r.message); });
+    window.CatanNet.act(StandIn.act(a, app.net, () => PF.log(), true)).then(r => { if (app.net) app.net.sending = false; if (!r.ok) { if (app.ending) { app.ending = app.endSaid = null; toastHold = 0; } toast(r.message); } });
     afterMyMove(a); return;
   }
   const before = app.st;
@@ -868,6 +869,25 @@ function act(a) {
   if ((app.st.x ? xUndo(a, before, app.st) : UNDO_GAME.includes(a.t)) && app.st.phase !== 'over' && !challenge()) pushUndo({ before, after: app.st, inMode: app.mode });
   afterMyMove(a);
   changed();
+}
+
+// ------------------------------------------------------------ End turn
+// An expansion may have something to do first, one move at a time (atEnd: auto improve). Every move is an ordinary one of this
+// seat, said at the top. Online each waits until the table has it, and then onNet() comes back here.
+function endTurn() {
+  const c = current(); app.mode = null; app.ending = null; if (!c) return;
+  const first = c.g.x && c.g.phase === 'main' && c.g.turn === c.seat && c.toAct.includes(c.seat) ? xAsk(c, u => (u.atEnd ? u.atEnd(c, u.T) : null)) : null;
+  if (!first) { act({ t: 'end' }); return; }
+  if (first.say) { const L = app.endSaid && app.endSaid.turn === c.g.turns ? app.endSaid.L : []; L.push(first.say); app.endSaid = { turn: c.g.turns, L }; tell(first.title, L.join(' ')); toastHold = Date.now() + 3500; }
+  if (!first.do) { if (first.then) first.then(); return; } // it needs you first
+  const n = c.g.logN; act(first.do);
+  if (c.online) { app.ending = { turns: c.g.turns, n, until: Date.now() + 15000 }; return; }
+  const z = current(); if (z && z.g.logN !== n && z.g.phase === 'main' && z.g.turn === c.seat && z.seat === c.seat) endTurn();
+}
+function endOn() { // online: the move before the end is in
+  const q = app.ending, c = q && current(); if (!q) return;
+  if (!c || !c.online || c.g.turns !== q.turns || c.g.phase !== 'main' || Date.now() > q.until) { app.ending = null; return; }
+  if (c.g.log.some(e => e.n > q.n && e.p === c.seat)) endTurn(); // mine, not somebody's answer to a trade
 }
 
 // ------------------------------------------------------------ Undo (at the table) and Back (top left)
@@ -2161,7 +2181,7 @@ function onNet(s) {
   if (was && was.pub && s.pub && was.pub.logN !== s.pub.logN) app.net.sending = false;
   if (s.pub && s.pub.x && app.mode && (['road', 'settle', 'city'].includes(app.mode) || xDef('moves', app.mode)) && !xCanMake(app.mode)) app.mode = null; // the move just made used up the cards
   if (s.pub && app.tab === 'online') { goTab('play', 'replace'); return; } // the room's game started: the table
-  render();
+  render(); endOn();
 }
 function hookNet() {
   const N = window.CatanNet; if (!N || app.netHooked) return;
@@ -2175,6 +2195,17 @@ function hookNet() {
 addEventListener('catannet', hookNet);
 
 // ------------------------------------------------------------ trade sheet
+// why a card trades at its rate, "Wheat 2:1 (wheat harbour)" (Tim 2026-12-31). Expansions tell theirs with rateWhy(c, r)
+function rateWhy(c, r, rate) {
+  const P = E.portsOf(c.g, c.seat); if (rate > 3) return '';
+  return rate === 2 && P.has(E.RES[r]) ? RES[r] + ' harbour' : (c.g.x && xAsk(c, u => (u.rateWhy ? u.rateWhy(c, r, rate) : null))) || (rate === 3 && P.has('any') ? '3:1 harbour' : '');
+}
+function rateLine(c, rates) {
+  const by = {}; rates.forEach((q, r) => { const y = rateWhy(c, r, q); if (y) (by[q + '|' + y] = by[q + '|' + y] || []).push(r); });
+  const L = Object.keys(by).sort(), n = rates.length; let told = 0;
+  const T = L.map(k => { const [q, y] = k.split('|'), rs = by[k]; told += rs.length; const name = rs.length > 2 && told === n ? (rs.length === n ? 'Everything' : 'The rest') : rs.map((r, i) => (i ? RES_NAME[r].toLowerCase() : RES_NAME[r])).join(', '); return `<span>${esc(name)} ${q}:1 (${esc(y)})</span>`; });
+  return `<div class="bk-why">${T.length ? T.join('') : '<span>Everything 4:1: no harbour yet</span>'}</div>`;
+}
 function tradeSheet() {
   const c = current(); if (!c) return;
   const { g, seat } = c, P = g.players[seat];
@@ -2190,7 +2221,7 @@ function tradeSheet() {
   const askOk = asking && E.sum(app.get) > 0 && !some(wx) && left > 0 && E.can(g, seat, 'ask') === true;
   const html = `<div class="sheet-h"><span class="h">Trade</span>${why('trade')}<button class="btn sm ghost" data-close>Done</button></div>
     <div class="cap">Bank &amp; harbours</div>
-    <div class="bank-row"${cols}>${bankRow}</div>
+    <div class="bank-row"${cols}>${bankRow}</div>${rateLine(c, rates)}
     <div class="bank-row"${cols}>${getRow}</div>${g.rules.trade === 'none' ? '' : `
     <div class="sep"></div>
     <div class="cap">Offer to players</div>${asks ? '<div class="small muted" style="margin:-2px 0 6px">Pick only "Get" to ask: they name what they want for it.</div>' : ''}
@@ -2611,7 +2642,7 @@ function bindPanel() {
   on('#leaveBtn', async () => { if (PF && !(await PF.confirmQuit('online'))) return; if (PF) PF.abandon('online'); leaveRoom(); });
   on('[data-cc]', b => ccSheet(+b.dataset.cc));
   on('#rollBtn', () => act({ t: 'roll' }));
-  on('#endBtn', () => { app.mode = null; act({ t: 'end' }); });
+  on('#endBtn', endTurn);
   on('#tradeBtn', () => { app.bankGive = -1; tradeSheet(); });
   // Easy trade steps
   on('[data-etgo]', b => { app.et = { kind: b.dataset.etgo, step: 'give', give: zero(), get: zero() }; app.mode = null; render(); });

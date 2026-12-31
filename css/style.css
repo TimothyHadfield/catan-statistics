@@ -539,6 +539,7 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .bank-g .ri { width: 20px; height: 20px; }
 .bank-g.on { border-color: var(--accent-warm); background: #2a2416; }
 .bank-g:disabled { opacity: .35; }
+.bk-why { display: flex; flex-wrap: wrap; gap: 0 12px; margin: -2px 0 7px; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .ri { display: block; }
 
 /* sheet + toast */

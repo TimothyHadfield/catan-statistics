@@ -107,12 +107,12 @@
 .ck-imp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .ck-col { display: flex; flex-direction: column; gap: 4px; text-align: center; font-size: 12px; line-height: 1.25; min-width: 0; }
 .ck-roof { height: 44px; margin-bottom: -4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; padding-bottom: 3px; background: var(--k); color: #14110d; clip-path: polygon(50% 0, 100% 48%, 100% 100%, 0 100%, 0 48%); font-size: 13.5px; line-height: 1; } .ck-roof .ck-i { width: 17px; height: 17px; }
 .ck-lvls { border: 2px solid var(--k); border-top: 0; border-radius: 0 0 6px 6px; background: #1a1d28; overflow: hidden; } .ck-l { position: relative; display: grid; grid-template-columns: 31px minmax(0, 1fr); column-gap: 4px; align-content: center; height: 42px; padding: 3px 4px; text-align: left; border-top: 1px solid #39405a; line-height: 1.1; color: #c3c9da; }
-.ck-l:first-child { border-top: 0; } .ck-l.l5, .ck-l.l4 { height: 58px; } .ck-l.l3 { height: 71px; } .ck-bl { width: 31px; height: 27px; grid-row: 1 / 3; align-self: center; } .ck-l .nm { font-size: 11.5px; font-weight: 700; white-space: nowrap; letter-spacing: -.01em; align-self: end; } .ck-l .pr { display: flex; align-items: center; gap: 1px; font-size: 13px; padding-top: 1px; } .ck-l .pr .ri, .ck-col .go .ri, .ck-col .ck-hv .ri { width: 15px; height: 15px; }
-.ck-l .mo { grid-column: 1 / 3; font-size: 11px; line-height: 1.15; padding-top: 3px; display: flex; align-items: center; gap: 1px; white-space: nowrap; } .ck-l .mo .ck-who { overflow: hidden; text-overflow: ellipsis; margin-right: 3px; } .ck-l.l3 .mo { white-space: normal; min-height: 2.3em; } .ck-l .mo .ck-i { flex: none; width: 12px; height: 12px; margin-left: -2px; color: var(--k); }
+.ck-l:first-child { border-top: 0; } .ck-l.l5 { height: 58px; } .ck-l.l3, .ck-l.l4 { height: 71px; } .ck-bl { width: 31px; height: 27px; grid-row: 1 / 3; align-self: center; } .ck-l .nm { font-size: 11.5px; font-weight: 700; white-space: nowrap; letter-spacing: -.01em; align-self: end; } .ck-l .pr { display: flex; align-items: center; gap: 1px; font-size: 13px; padding-top: 1px; } .ck-l .pr .ri, .ck-col .go .ri, .ck-col .ck-hv .ri { width: 15px; height: 15px; }
+.ck-l .mo { grid-column: 1 / 3; font-size: 11px; line-height: 1.15; padding-top: 3px; display: flex; align-items: center; gap: 1px; white-space: nowrap; } .ck-l .mo .ck-who { overflow: hidden; text-overflow: ellipsis; margin-right: 3px; } .ck-l.l3 .mo, .ck-l.l4 .mo { white-space: normal; min-height: 2.3em; } .ck-l .mo .ck-i { flex: none; width: 12px; height: 12px; margin-left: -2px; color: var(--k); }
 .ck-rd { background: #c8262f; color: #fff; border-radius: 3px; padding: 2px 4px; font: 700 11px/1 system-ui, sans-serif; white-space: nowrap; } .ck-l .ck-rd { margin-left: auto; } .ck-l.on .ck-rd:not(.now) { opacity: .4; }
 .ck-l:not(.on):not(.next) .ck-bl { opacity: .5; } .ck-l.on { background: color-mix(in srgb, var(--k) 34%, #1a1d28); color: #fff; } .ck-l.on .ok { font-size: 11.5px; } .ck-l.next { color: #fff; box-shadow: 0 0 0 2px ${GOLD} inset; background: #2b2718; }
 .ck-key { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin: -2px 0 6px; } .ck-col .go { display: flex; align-items: center; gap: 3px; font-size: 14px; } .ck-col .ck-hv { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--muted); min-height: 1.3em; }
-.ck-col .btn { padding: 4px 2px; min-height: 44px; width: 100%; flex-direction: column; gap: 2px; } .ck-col .btn .cost { display: flex; gap: 2px; justify-content: center; }
+.ck-col .btn { padding: 4px 2px; min-height: 44px; width: 100%; flex-direction: column; gap: 2px; } .ck-col .btn.ck-auto { flex-direction: row; min-height: 40px; font-size: 13px; opacity: .75; } .ck-col .btn.ck-auto[aria-pressed="true"] { opacity: 1; background: var(--k); border-color: var(--k); color: #14110d; } .ck-col .btn .cost { display: flex; gap: 2px; justify-content: center; }
 .ck-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .ck-kinds.k3 { grid-template-columns: repeat(3, 1fr); } .ck-kinds.k5 { grid-template-columns: repeat(5, 1fr); } .ck-kinds .btn { min-height: 48px; padding: 4px; flex-direction: column; gap: 1px; font-size: 12px; } .ck-kinds .ri { width: 22px; height: 22px; }
 .ck-pick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .ck-pick .btn { min-width: 48px; min-height: 44px; padding: 3px 8px; } .ck-pick .ri { width: 21px; height: 21px; }
 .ck-give { display: flex; gap: 4px; margin-top: 2px; } .ck-give .btn { flex: 1 1 0; max-width: 72px; min-width: 0; min-height: 46px; padding: 2px 0; flex-direction: column; gap: 1px; position: relative; font-size: 13px; line-height: 1; } .ck-give .ri { width: 22px; height: 22px; } .ck-give em { position: absolute; top: 2px; right: 3px; font-style: normal; font-weight: 800; color: #ffb0a4; font-size: 12px; }
@@ -367,6 +367,26 @@
       return `<div class="ck-l l${i}${on ? ' on' : next ? ' next' : ''}" data-l="${i}"><svg viewBox="0 0 28 24" class="ck-bl" aria-hidden="true"><g fill="var(--k)" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round">${BLD[k][i - 1]}</g></svg><div class="nm">${t.levels[i - 1]}</div><div class="pr">${on ? '<b class="ok">built</b>' : `<b>${Math.max(0, i - (next ? o.off || 0 : 0))}</b>${payIcon(k)}`}<span class="ck-rd${i === o.l ? ' now' : ''}">1–${i + 1}</span></div>${more ? `<div class="mo">${more}</div>` : ''}</div>`;
     }).join('') + '</div>';
   }
+  // auto improve (Tim 2026-12-31: "an auto improve switch where if you get the commodities to improve that type, it automatically
+  // pays for it at the end of your turn"): the tracks that are lit, kept with the settings of this device for each player's name
+  const autoOf = (c, T) => ((T.pref('auto') || {})[(c.g.players[c.seat] || {}).name] || []);
+  function atEnd(c, T) { // the page asks this again and again when End turn is tapped, until there is nothing left to pay for
+    const g = c.g, p = c.seat, D = X(g), auto = autoOf(c, T); if (!auto.length) return null;
+    const L = moves(c, 'improve').filter(m => auto.includes(m.k));
+    for (const k of auto) {
+      const W = L.filter(m => m.k === k), l = D.lvl[p][k] + 1; if (!W.length) continue;
+      const what = `${TRACK[k].levels[l - 1]} (${TRACK[k].name.toLowerCase()} ${l}) for ${l} ${K.PAYS[k]}.`;
+      if (W.length === 1) return { title: 'Auto improve', say: `You built ${what}`, do: W[0] };
+      if (T.S.autoAsk === g.turns + ':' + k) continue; // asked already: End turn now ends it
+      T.S.autoAsk = g.turns + ':' + k;
+      return { title: 'Auto improve', say: `Tap the city for your ${TRACK[k].name.toLowerCase()} metropolis, or End turn to wait.`, then: () => { T.S.kn = T.S.play = null; T.S.imp = { k }; T.setMode('ck.improve'); } };
+    }
+    return null;
+  }
+  function rateWhy(c, r, rate) {
+    const g = c.g, D = X(g), p = c.seat; if (rate !== 2) return null;
+    return D.merch.p === p && g.hexRes[D.merch.h] === r ? 'your merchant' : g.turn === p && D.fleet.includes(r) ? `${cName('fleet')} card` : r >= 5 ? 'trade level 3' : null;
+  }
   function improveSheet(c, T, card) { // card = played with Crane, 1 cheaper
     const g = c.g, p = c.seat, D = X(g), off = card ? 1 : 0, L = card ? moves(c, 'play').filter(m => m.card === card) : moves(c, 'improve');
     const col = (t, k) => {
@@ -374,9 +394,10 @@
       const rows = impRows(k, { l, off, own, holder: m && !own ? T.esc(T.name(m.p)) : '', last: !!m && D.lvl[m.p][k] > 4 }), have = g.players[p].res[E.kindAt(g, K.PAYS[k])] || 0;
       return `<div class="ck-col" style="--k:${t.col}" data-track="${k}" data-level="${l}">${impRoof(k)}${rows}
         <button class="btn${ok ? ' primary' : ''}" data-xdo="ckDoImp:${k}${card ? ':' + card : ''}" aria-label="${next > 5 ? t.name + ' is complete' : `Build ${t.levels[next - 1]}: ${price} ${K.PAYS[k]}`}" ${ok ? '' : 'disabled'}>${next > 5 ? 'Complete' : `<span class="go">Build <b>${price}</b>${payIcon(k)}</span>`}</button>
-        <div class="ck-hv">${ok || next > 5 || !building(c) || !why || /^Need \d/.test(why) ? `You have ${have}${payIcon(k)}` : T.esc(why)}</div></div>`;
-    };
-    T.sheet(`${head(card ? `${cName(card)} card: 1 cheaper` : 'Improve your cities')}<div class="ck-key"><span class="ck-rd">1–2</span>on the red die, with this colour rolled: a card${building(c) ? '' : ' · build on your turn'}</div><div class="ck-imp">${TRACK.map(col).join('')}</div>`);
+        <div class="ck-hv">${ok || next > 5 || !building(c) || !why || /^Need \d/.test(why) ? `You have ${have}${payIcon(k)}` : T.esc(why)}</div>
+        ${card || next > 5 ? '' : `<button class="btn ck-auto" data-xdo="ckAuto:${k}" aria-pressed="${auto.includes(k)}" aria-label="Auto improve ${t.name}">Auto</button>`}</div>`;
+    }, auto = autoOf(c, T);
+    T.sheet(`${head(card ? `${cName(card)} card: 1 cheaper` : 'Improve your cities')}<div class="ck-key"><span class="ck-rd">1–2</span>on the red die, with this colour rolled: a card${building(c) ? '' : ' · build on your turn'}</div><div class="ck-imp">${TRACK.map(col).join('')}</div>${card ? '' : '<div class="ck-key" style="margin:7px 0 0">Auto, when lit: End turn first builds what you can pay for</div>'}`);
   }
   function rowHTML(id, btn, note, sea) { return `<div class="ck-row" style="--k:${TRACK[K.DECK[id]].col}"><div class="grow"><b>${cName(id)}</b><div class="small muted">${cText(id, sea)}${note ? `<br><i>${note}</i>` : ''}</div></div>${btn}</div>`; }
   function cardSheet(c, T) { // own cards to look at and play; or the ones to put back, or a spied hand to take from
@@ -566,6 +587,7 @@
   const actions = {
     ckShip: (c, T) => shipSheet(c, T),
     ckImprove: (c, T) => improveSheet(c, T),
+    ckAuto(c, T, k) { const n = c.g.players[c.seat].name, A = autoOf(c, T), on = A.includes(+k) ? A.filter(q => q !== +k) : A.concat(+k).sort(); T.pref('auto', Object.assign({}, T.pref('auto'), { [n]: on })); improveSheet(c, T); },
     ckCards: (c, T) => cardSheet(c, T),
     ckKnight(c, T, v) {
       const k = K.knightAt(c.g, +v); if (!k) return;
@@ -601,7 +623,7 @@
       paper: { name: 'Paper', col: TRACK[0].col, icon: KINDS.paper },
     },
     draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText, impRoof, impRows, payIcon }, // for In-person play (tracker.html)
-    over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, notice, info, actions,
+    over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, notice, info, atEnd, rateWhy, actions,
     cards: Object.fromEntries(Object.keys(CARDS).map(id => [id, { name: cName(id) }])),
     seatOff: ['dev', 'knights'],
     noTown: (g, v) => !!K.knightAt(g, v), // nobody builds where a knight stands: no odds on top of it

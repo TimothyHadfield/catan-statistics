@@ -379,7 +379,7 @@
   }
 
   E.X.ui('ep', {
-    goods: { gold: { name: 'gold', icon: I.gold } }, tiles, defs: DEFS, under, over, taps, buttons, panel, waiting, seat, mine, describe, fx, notice, info, rules, actions,
+    goods: { gold: { name: 'gold', icon: I.gold } }, tiles, defs: DEFS, under, over, taps, buttons, panel, waiting, seat, mine, describe, fx, notice, info, rateWhy: () => 'for everybody', rules, actions,
     extra: c => (c.g.phase === 'main' || c.g.phase === 'build' ? `<i class="ep-on${c.g.phase === 'main' && mineShips(c).length ? ' ep-ready' : ''}" hidden></i>` : ''), // ready: Sail is the next step, not End
     cityName: ['port town', 'port towns'], seatOff: ['dev', 'knights', 'road'], off: ['board', 'friendly'], pace: { 'ep.step': 330, 'ep.found': 1000, 'ep.lair': 1600, 'ep.nets': 900, 'ep.chase': 900, 'ep.raid': 700, 'ep.deliver': 800, 'ep.trade': 800, 'ep.land': 800 },
     vp: o => (A.SCEN[o.scenario] || A.SCEN.s1).goal,
