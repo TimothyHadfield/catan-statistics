@@ -1,0 +1,5 @@
+{ "name": "gs-faces", "netFrom": 52555582770, "net": "net-52555582770-3",
+  "parts": [
+    { "id": "gs-faces-A", "kind": "games", "a": "gs", "b": "A", "netsFrom": 52916520136, "seed": 5140, "games": 8000, "jobs": 2, "minutes": 240 },
+    { "id": "gs-faces-old", "kind": "games", "a": "gs", "b": "old", "seed": 5140, "games": 8000, "jobs": 2, "minutes": 240 } ],
+  "then": [] }

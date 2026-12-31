@@ -1,6 +1,6 @@
 # Learning from the look-ahead's comments (tools/own/train.py --new, tools/own/keep.py), with a tiny net and made-up rows.
 #   python tests/own-train.py         FAULT=mask (the old rows teach their move everywhere), FAULT=file (a byte cut off), FAULT=values (scores with the wrong sign),
-#   FAULT=mirror (moves not changed with the table) must fail
+#   FAULT=scores (wrong sign in the training's scores only, so the loss's own check passes and the training's must catch it), FAULT=mirror (moves not changed with the table) must fail
 import json, os, shutil, subprocess, sys, tempfile
 import numpy as np
 import torch
@@ -59,7 +59,7 @@ want = p0 * torch.exp(torch.tensor([0, 0.02, -0.02]) / 0.01); want /= want.sum()
 # --values in a training: every look has scores for the net's first two moves; moves from number 207 on are truly 0.04 better than places, with noise twice as big
 def values(x, p): return p, np.where(np.arange(len(x)) % 2 == 0, 16, 0)
 def scores(name, x, p, moves_):  # the .v file beside it
-    o = np.argsort(-p, 1); v = np.zeros(p.shape); k = np.arange(len(x)); late = lambda j: moves_[k, o[:, j]] >= 207; v[k, o[:, 1]] = 0.04 * (late(1).astype(float) - late(0)) + rng.normal(0, 0.08, len(x)); v[k % 2 == 1] = 0; np.round(1e4 * v * (-1 if FAULT == 'values' else 1)).astype('<i2').tofile(os.path.join(D, name + '.v')); return o
+    o = np.argsort(-p, 1); v = np.zeros(p.shape); k = np.arange(len(x)); late = lambda j: moves_[k, o[:, j]] >= 207; v[k, o[:, 1]] = 0.04 * (late(1).astype(float) - late(0)) + rng.normal(0, 0.08, len(x)); v[k % 2 == 1] = 0; np.round(1e4 * v * (-1 if FAULT in ('values', 'scores') else 1)).astype('<i2').tofile(os.path.join(D, name + '.v')); return o
 for name, first in (('val/l0', 20000040), ('val/l1', 20001000)): vx, vm, vp, _ = write(name, 6000, first, values); order = scores(name, vx, vp, vm)
 subprocess.run(['node', os.path.join(OWN, 'mirror.js'), '--out', D + '/mirrors.json'], check=True)
 subprocess.run([sys.executable, os.path.join(OWN, 'train.py'), '--data', D + '/old', '--new', D + '/val', '--init', D + '/first.pt', '--size', 'T', '--total', '120000', '--batch', '256', '--lr', '0.01', '--minutes', '3', '--values', '1', '--out', D + '/out/val'], check=True, stdout=subprocess.DEVNULL)

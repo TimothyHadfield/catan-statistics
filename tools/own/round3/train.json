@@ -1,0 +1,4 @@
+{ "name": "r3-train", "netFrom": 52916520136, "net": "net-A",
+  "parts": [
+    { "id": "A2nd", "kind": "train", "arm": "look", "sure": 2, "oldFrom": 52860226196, "labelsFrom": ["RUN OF labels1", "RUN OF labels2"], "minutes": 200, "args": "--size S --total 2000000 --lr 0.0003 --shares 0.3,0.1,0.6" } ],
+  "then": [] }

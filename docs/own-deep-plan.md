@@ -1,6 +1,30 @@
 # Own network, deeper: where it loses win chance, and played-out look-ahead on top
 
-## AFTER THE AUDIT (12-31, 08:50 UTC; written before any game of it; rules over everything below)
+## NOW (12-31 evening; rules over everything below)
+**Net A is live as Expert v5.2 (main ae73e86).** B4 ended without a gain. The auditor's verdict on track B: GO WITH CHANGES. It replaces every condition for B5 further down.
+
+**1. The table a person faces (written before any game of it; a measurement, NOT a ship bar).** One GS against three v5.2 (net A) and one GS against three v5.1, same boards and seats, **seed 5140, 8,000 games each** (`round2/gs-faces.json`,
+`copy-run/gs-faces`, 4 jobs). GS is the strongest player we have that isn't ours, so it stands in for a strong person: 25% is an even share, the further below, the nearer to Tim's goal. Read once, when all 16,000 games are there:
+`node tools/own/ship.js --faces gs A old --games 8000 DIR`. GS plays on GitHub runners only.
+
+**2. Track B from here**
+- **No more recipes, and no more labels from the v5.0 network.** The offline judge (points a look, points a game) is no longer a gate: it errs both ways (A-half minus B: +0.86 promised, +2.63 played; R2 cleared its bar offline and missed in games).
+  **Nets are chosen by games only: 160,000 each, about 6 job-hours for a pair, about +-0.24.**
+- **One second-generation round, ONLY if A2 (net A under Master) passes its own bar** (`master-plan.md`, branch `master-look`; its builder reads it, the coordinator says so here). **Nothing of it is launched before that word.**
+  | Step | What, fixed now | Config in `tools/own/round3/` | Job-hours |
+  |---|---|---|---|
+  | Hidden cards | the look-ahead with net A, seed 5142, 24 games: 0 different answers, both planted faults caught. Otherwise no training | `labels1.json` (`peek-A`) | about 1 |
+  | Labels | net A plays and answers, the look-ahead on net A comments: about 75,000 new looks from 6,672 games, boards 22,000,000 to 22,006,671. Search as for R2's labels (32 worlds, 4 moves, 2 rounds, halving; Master's fixed form has 16) | `labels1.json`, `labels2.json` | about 13 |
+  | Training | starts from net A, R2's recipe unchanged: 2M draws, rate 0.0003, shares 0.3/0.1/0.6, unsure changes teach the old move. Only the new labels | `train.json` (fill in the two label runs) | 1 |
+  | Games | the new net and A, one against 3 v5.1, **seed 5141, 160,000 games each** | `games.json` (fill in the training run) | about 6 |
+- **Bar: new net minus A, paired by board, lower bound above 0. Read once.** If it wins, it still runs all of step 1's bars before it could ship (seeds 5106 to 5109 for the arena tests).
+- **If A2 misses, or this round misses, track B closes.**
+- Known limits, said beforehand: the look-ahead changes fewer picks if A already took some over; the labeler stops itself under 8% or over 35%. The old GS rows (60%) are the same ones A learned with.
+
+**3. Was the learn-from-scores test ever seen to fail?** (auditor's question) Yes, in part: run 52958522105 (`own-tests/b4-3`, 12-31 11:46 UTC, before B4 trained) planted `FAULT=values`, and the test failed at the loss by itself
+(0.25/0.02/0.73 instead of 0.18/0.81/0.01); `mirror`, `mask` and `file` were caught too. But that first check stopped the script, so **the short training after it, the part rewritten after it had failed once, had never been seen to fail.** New fault for exactly that: `FAULT=scores` (being run).
+
+## AFTER THE AUDIT (12-31, 08:50 UTC; written before any game of it)
 Tim: "I really want you to keep working on improveing the catan expert as much as you possibly can"; goal: "nearly impossible to have a winning record against in the long run, no matter the human."
 **Audit of training round 1: GO WITH CHANGES, accepted by the lead.** Its scripts, run again 12-31 with the same numbers: `node tools/own/audit-judge.js S` (S holds `nets/net-A`, `nets/net-A-half`, `nets/net-B` of run 52916520136 and
 `labels/` = the `part-*` of runs 52880653818 and 52900258312), `node tools/own/audit-repeat.js MAP` (the `part-*` of the leak maps 52773404450 and 52773439149).

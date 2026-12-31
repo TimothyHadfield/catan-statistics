@@ -1,0 +1,4 @@
+{ "name": "r3-labels2", "netFrom": 52916520136, "net": "net-A",
+  "parts": [
+    { "id": "labels3b", "kind": "label", "from": 22003336, "games": 3336, "jobs": 3, "minutes": 240, "openings": 0.3 } ],
+  "then": [] }
