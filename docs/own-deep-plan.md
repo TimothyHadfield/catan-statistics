@@ -22,7 +22,8 @@
 - Known limits, said beforehand: the look-ahead changes fewer picks if A already took some over; the labeler stops itself under 8% or over 35%. The old GS rows (60%) are the same ones A learned with.
 
 **3. Was the learn-from-scores test ever seen to fail?** (auditor's question) Yes, in part: run 52958522105 (`own-tests/b4-3`, 12-31 11:46 UTC, before B4 trained) planted `FAULT=values`, and the test failed at the loss by itself
-(0.25/0.02/0.73 instead of 0.18/0.81/0.01); `mirror`, `mask` and `file` were caught too. But that first check stopped the script, so **the short training after it, the part rewritten after it had failed once, had never been seen to fail.** New fault for exactly that: `FAULT=scores` (being run).
+(0.25/0.02/0.73 instead of 0.18/0.81/0.01); `mirror`, `mask` and `file` were caught too. But that first check stopped the script, so **the short training after it, the part rewritten after it had failed once, had never been seen to fail.** Done now, on the laptop
+(12-31 12:41 local time, test at b6e461d): the new `FAULT=scores` turns the sign of the training's scores only. Clean: the better second move is picked 82%, the worse one 3%, "all good". With the fault: 10% and 58%, and the test fails at that check, after the loss's own check passed.
 
 ## AFTER THE AUDIT (12-31, 08:50 UTC; written before any game of it)
 Tim: "I really want you to keep working on improveing the catan expert as much as you possibly can"; goal: "nearly impossible to have a winning record against in the long run, no matter the human."
