@@ -9,7 +9,12 @@ Every commit ends with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
 **Done today:** v5.1 live (merge 7760f6b, all gates passed). Look-ahead vs 3 GS **+10.9 points (8.2 to 13.6): PASS**. Openings tests 1 and 2 pass. Old GS choices kept until 2027-03-30 (run 52860226196). Mix calculated: keeps 20.1 of 20.1 points (needs 18.4).
 
 **UPDATE 01:45 UTC, 12-31: LOOK-AHEAD VS 3 v4.2: PASS. 45.9% with, 39.1% without, difference +6.8 points (4.0 to 9.5), 2,000 games each, seed 5052, read once.** 17.4 job-hours, 44.9 of the 48 for all three parts.
-**So ALL conditions of the training round are met. FIRST STEP FOR THE NEXT BUILDER: step 1 below (`copy-run/r1-labels`).** Not started here only because the coordinator said "start no new work" before the chat reset.
+**So ALL conditions of the training round are met, and STEP 1 IS RUNNING: `copy-run/r1-labels` = run 52880653818** (setup job passed 01:44 UTC; 3 label jobs of 150 minutes, so done at about 04:30 UTC).
+**EXACT NEXT STEP when it has finished well:** (1) `gh run download 52880653818 -R TimothyHadfield/catan-statistics -p "part-*" -D $s/labels`, `node tools/own/copy-part.js --merge $s/labels`: 65,000 looks or more, changed between 8 and 35%, openings about 15% of
+the looks, no Hard tables. (2) Queue step 2, with the content of `tools/own/round1/train.json` as `config` (the labels' run id is already in it), on top of `keep-busy/queue.json`:
+`{ "run": "copy-run/r1-train", "base": "SHA of origin/own-deep", "file": ".github/copy-run.json", "jobs": 3, "after": [52880653818], "config": ... }`, then run keep_busy.py. Then step 3 below. A label job that failed: its boards again
+(labels-0 = from 20,000,000, labels-1 = 20,020,000, labels-2 = 20,040,000) as a new run, `"games": 20000, "jobs": 1`; both run ids in `labelsFrom` (only finished parts are fetched).
+All of test 3 is running now too: `open3a` = 52875337691, `open3b` = 52880648076, `open3c` = 52870407561. The queue is empty.
 `bench-run/expert-v5.1` and `skill-run/expert-v5.1` have finished well too; their numbers are not on the site yet (how: below).
 
 ### Still playing or queued: what each decides (the lines for v4.2, bench-run and skill-run are done, see above)

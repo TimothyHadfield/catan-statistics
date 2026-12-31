@@ -1,6 +1,6 @@
 { "name": "r1-train", "netFrom": 52555582770, "net": "net-52555582770-3",
   "parts": [
-    { "id": "A", "kind": "train", "arm": "look", "oldFrom": 52860226196, "labelsFrom": ["LABELS_RUN"], "minutes": 300, "args": "--size S --total 3000000 --lr 0.0003 --shares 0.3,0.1,0.6" },
-    { "id": "A-half", "kind": "train", "arm": "look", "half": 1, "oldFrom": 52860226196, "labelsFrom": ["LABELS_RUN"], "minutes": 300, "args": "--size S --total 3000000 --lr 0.0003 --shares 0.3,0.1,0.6" },
-    { "id": "B", "kind": "train", "arm": "own", "oldFrom": 52860226196, "labelsFrom": ["LABELS_RUN"], "minutes": 300, "args": "--size S --total 3000000 --lr 0.0003 --shares 0.3,0.1,0.6" } ],
+    { "id": "A", "kind": "train", "arm": "look", "oldFrom": 52860226196, "labelsFrom": [52880653818], "minutes": 300, "args": "--size S --total 3000000 --lr 0.0003 --shares 0.3,0.1,0.6" },
+    { "id": "A-half", "kind": "train", "arm": "look", "half": 1, "oldFrom": 52860226196, "labelsFrom": [52880653818], "minutes": 300, "args": "--size S --total 3000000 --lr 0.0003 --shares 0.3,0.1,0.6" },
+    { "id": "B", "kind": "train", "arm": "own", "oldFrom": 52860226196, "labelsFrom": [52880653818], "minutes": 300, "args": "--size S --total 3000000 --lr 0.0003 --shares 0.3,0.1,0.6" } ],
   "then": [ { "id": "exam", "kind": "exam", "nets": ["A", "A-half", "B"], "mapFrom": [52773404450, 52773439149] } ] }
