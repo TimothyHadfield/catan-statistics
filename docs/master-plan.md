@@ -72,7 +72,7 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 | v4.2 | 5132 | 4,000 (at 8 worlds the gain was only +4.35, 1.5 to 7.2) |
 
 - **Cost:** about 20 job-hours, from A1's 8.8 for two tests of 2,000.
-- **Also written down, no bar:** questions to the network a look, a move and a round (average and longest). With Tim's number (questions a second on the iPhone) they give the seconds a round.
+- **Also written down, no bar:** questions to the network a look, a move and a round (average and longest). With Tim's number (questions a second on the iPhone) they give the seconds a round. `games.js` counts a look, a move and a game today, **not yet a round: add that before the first A7 game** (counting only, moves unchanged, shown by a replay).
 - **Check against A1** (`docs/look-live-plan.md`: 91,580 and 117,660 looks of real games, other data than the screen's): 8 worlds everywhere won +12.4 (10.3 to 14.5) against v5.1 and +4.35 (1.5 to 7.2) against v4.2; 8 minus 16 worlds is +0.2 (-2.8 to 3.2) and -2.6 (-6.5 to 1.4), not settled.
   - Agrees: openings are 5 to 6% of the looks and 32 to 41% of the gain, and lookL spends its extra worlds there.
   - Doesn't use: discard, victim, robber's tile, before the roll and end of turn are 30 to 34% of the looks for 5 to 9% of the gain. lookL still looks there, at 8 worlds and 1 turn. If it passes but is too slow on the phone, dropping those is the first cut, as a new form with its own games. The form is not changed now.
