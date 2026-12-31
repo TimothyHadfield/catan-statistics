@@ -52,7 +52,7 @@
   const asked = (g, phase) => { const f = g.x.ask.find(q => q.phase === phase); return f ? Object.keys(f.data.left).map(Number) : []; };
 
   // ------------------------------------------------------------ a roll
-  // who collects what (after the raiders: a city that just fell pays as a town), or the hand limits on a 7
+  // who collects what (after the barbarians: a city that just fell pays as a town), or the hand limits on a 7
   function gains(s, r) {
     const { g, order } = engine(s), t = r.d[0] + r.d[1], out = { got: {}, pick: [] };
     if (t === 7) { out.limit = {}; order.forEach((c, p) => { out.limit[c] = E.handLimit(g, p); }); return out; }
@@ -91,7 +91,7 @@
     ck.rolls = s.ck.rolls.slice(0, -1).concat([r]);
     return { settlements, ck };
   }
-  // the last roll comes off again, with what the raiders did; everything done on the board since stays
+  // the last roll comes off again, with what the barbarians did; everything done on the board since stays
   function undo(s) {
     const history = s.history.slice(0, -1), e = last(s.ck); if (!s.history.length || !e || e.i !== history.length) return { history };
     const o = { rolls: s.ck.rolls.slice(0, -1) }, L = e.land; let settlements = s.settlements;
