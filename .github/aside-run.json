@@ -1,0 +1,1 @@
+{ "parts": [ { "id": "c1list", "do": "screen", "maps": "52773404450 52773439149", "args": "--max-old-space-size=6000 tools/own/c1.js --list" } ] }
