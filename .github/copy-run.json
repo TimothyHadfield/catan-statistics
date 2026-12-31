@@ -1,0 +1,41 @@
+{
+  "name": "ship-replay",
+  "netFrom": 52555582770,
+  "net": "net-52555582770-3",
+  "parts": [
+    {
+      "id": "replay-gs",
+      "kind": "games",
+      "a": "old",
+      "b": "gs",
+      "seed": 5073,
+      "from": 3800,
+      "games": 400,
+      "jobs": 1,
+      "minutes": 60
+    },
+    {
+      "id": "replay-v42",
+      "kind": "games",
+      "a": "old",
+      "b": "v42",
+      "seed": 5074,
+      "from": 3800,
+      "games": 400,
+      "jobs": 1,
+      "minutes": 60
+    },
+    {
+      "id": "replay-hard",
+      "kind": "games",
+      "a": "old",
+      "b": "hard",
+      "seed": 5075,
+      "from": 3800,
+      "games": 400,
+      "jobs": 1,
+      "minutes": 60
+    }
+  ],
+  "then": []
+}
