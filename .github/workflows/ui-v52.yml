@@ -1,0 +1,78 @@
+{
+  "name": "v5.2 before the ship: unit and page tests",
+  "on": {
+    "push": {
+      "branches": [
+        "ui-run/v52-*"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "test": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 120,
+      "strategy": {
+        "fail-fast": false,
+        "matrix": {
+          "include": [
+            {
+              "part": "units",
+              "tests": ""
+            },
+            {
+              "part": "own",
+              "tests": "own-expert bench-versions speed names"
+            },
+            {
+              "part": "rest",
+              "tests": "bench bench-yard expert skill livechart master look"
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "fetch-depth": 0,
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "run": "mkdir -p ~/.claude/tools shots old-shots && npm i --prefix ~/.claude/tools playwright && (cd ~/.claude/tools && npx playwright install --with-deps chromium webkit)"
+        },
+        {
+          "run": "git worktree add ../old 924d2eb&& (nohup python3 -m http.server 8099 --bind 127.0.0.1 > /dev/null 2>&1 &) && (nohup python3 -m http.server 8098 --bind 127.0.0.1 --directory ../old > /dev/null 2>&1 &) && sleep 2 && curl -sf http://127.0.0.1:8098/ > /dev/null && curl -sf http://127.0.0.1:8099/ > /dev/null"
+        },
+        {
+          "if": "matrix.part == 'units'",
+          "name": "every unit test file",
+          "run": "set -o pipefail; node --test --test-concurrency=2 --test-reporter=spec tests/*.test.js tests/*.test.mjs | tee units.txt"
+        },
+        {
+          "if": "matrix.part != 'units'",
+          "name": "page tests; one that fails is run on main too",
+          "run": "bad=0; set -o pipefail\nfor t in ${{ matrix.tests }}; do echo \"== $t\"; if ! timeout 2400 node tests/ui.$t.mjs http://127.0.0.1:8099/ shots 2>&1 | tee $t.txt; then bad=1; echo \"== $t FAILED; the same on main\"; (cd ../old && timeout 1500 node tests/ui.$t.mjs http://127.0.0.1:8098/ $GITHUB_WORKSPACE/old-shots 2>&1 | tee $GITHUB_WORKSPACE/main-$t.txt) || true; fi; done; exit $bad"
+        },
+        {
+          "if": "always()",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "${{ matrix.part }}",
+            "path": "*.txt\nshots\nold-shots",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}
