@@ -331,6 +331,13 @@
     if ((e.p === c.seat && ['ep.found', 'ep.nets', 'ep.chase', 'ep.trade'].includes(e.k)) || e.k === 'ep.lair' || (e.k === 'ep.pirate' && e.gold && e.from === c.seat)) T.toast(describe(c.g, e, c.seat, T.name(e.p)));
     return true;
   }
+  // the notice in the middle (js/notice.js): gold taken from you (cards: the page's own robbery notice), and a hideout you fought for
+  function notice(c, T, e) {
+    const me = c.seat, g = c.g; if (me < 0) return null;
+    if (e.k === 'ep.pirate' && e.gold && e.from === me && e.p !== me) return { t: `${g.players[e.p].name} robbed you with the pirate`, d: ['You had no cards, so you lost 1 gold.'] };
+    if (e.k === 'ep.lair' && e.who.includes(me)) { const s = fight(g, e, me); return { t: 'Hideout taken', good: true, d: [`${s[0].toUpperCase()}${s.slice(1)}.`, 'You got 2 gold and moved up 1 step.', e.hero === me ? 'You won the fight: 1 step more.' : ''].filter(Boolean) }; }
+    return null;
+  }
 
   // ============================================================ Settings and How to play
   const SC = {
@@ -353,7 +360,7 @@
   }
 
   E.X.ui('ep', {
-    goods: { gold: { name: 'gold', icon: I.gold } }, tiles, defs: DEFS, under, over, taps, buttons, panel, waiting, seat, mine, describe, fx, rules, actions,
+    goods: { gold: { name: 'gold', icon: I.gold } }, tiles, defs: DEFS, under, over, taps, buttons, panel, waiting, seat, mine, describe, fx, notice, rules, actions,
     extra: c => (c.g.phase === 'main' || c.g.phase === 'build' ? `<i class="ep-on${c.g.phase === 'main' && mineShips(c).length ? ' ep-ready' : ''}" hidden></i>` : ''), // ready: Sail is the next step, not End
     cityName: ['port town', 'port towns'], seatOff: ['dev', 'knights', 'road'], off: ['board', 'friendly'], pace: { 'ep.step': 330, 'ep.found': 1000, 'ep.lair': 1600, 'ep.nets': 900, 'ep.chase': 900, 'ep.raid': 700, 'ep.deliver': 800, 'ep.trade': 800, 'ep.land': 800 },
     vp: o => (A.SCEN[o.scenario] || A.SCEN.s1).goal,

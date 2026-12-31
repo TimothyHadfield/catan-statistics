@@ -19,7 +19,7 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 const S = Object.assign({ n: 4, seats: ['human', 'medium', 'medium', 'medium', 'medium', 'medium'], board: 'random', speed: 'normal', spotOdds: true, oddsAll: false, weighted: false, mine: false, advisor: false, count: false, netName: '', assists: {},
-  friendly: false, balanced: false, spread: false, vp: 10, trade: 'standard', liveChart: 'vp' }, store.get('catan.settings', {}));
+  friendly: false, balanced: false, spread: false, vp: 10, trade: 'standard', liveChart: 'vp', wait: 'big' }, store.get('catan.settings', {}));
 while (S.seats.length < 6) S.seats.push('medium');
 if (![2, 3, 4, 5, 6].includes(S.n)) S.n = 4; // 2 only with an expansion that allows it (seatsN())
 if (!(S.vp >= 8 && S.vp <= 13)) S.vp = 10;
@@ -474,7 +474,7 @@ function closeSheet(fromPop, then) {
 }
 $('#sheetBack').addEventListener('click', () => closeSheet());
 let toastT = 0;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
+function toast(msg) { if (app.hush) return; const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
 // Online: this device's save of the game failed (online.js snap.problem). It stays said until a save gets
 // through; online.js tries again every 5 s. Being offline or a lost room are not failed saves.
 let unsaved = '';
@@ -841,6 +841,7 @@ function onBoardTap(e) {
 // ------------------------------------------------------------ moves
 function act(a) {
   const c = current(); if (!c) return;
+  if (NT && NT.seen() > 1000) NT.done(c.seat); // you moved on: what it said was read
   if (c.online) {
     if (app.net.sending) return;
     app.net.sending = true;
@@ -900,7 +901,7 @@ function undoStep() {
   const u = undoTop(); if (!u) { if (app.mode) { app.mode = null; render(); } return; }
   undo.pop();
   if (u.mode) { app.mode = null; render(); return; }
-  clearTimeout(app.botTimer);
+  clearTimeout(app.botTimer); if (NT) NT.clear(); // what it told may be taken back
   if (PF) PF.used('undo', slot());
   app.st = u.before; app.mode = u.inMode || null; app.robHex = -1; // back where you were: Town still chosen, tap again
   FX.play('slide');
@@ -962,12 +963,15 @@ function scheduleBots() {
   clearTimeout(app.botTimer);
   const st = app.st; if (!st || st.phase === 'over' || app.net) return;
   const bots = E.actors(st).filter(i => st.players[i].kind === 'cpu');
+  if (bots.length && ntHolds()) { app.held = app.held || performance.now(); return; } // render() goes on once it is confirmed
+  const held = app.held ? performance.now() - app.held : 0; app.held = 0; if (held && app.clock) app.clock.longer(held); // reading it is nobody's thinking time
   if (!bots.length) { if (app.clock) app.clock.stop(st, performance.now()); return; }
   const fast = S.speed === 'fast';
   const lastE = st.log.length ? st.log[st.log.length - 1] : null, lastRoll = lastE && lastE.k === 'roll';
   // Normal: each action stays on screen long enough to follow (Tim 2026-11-24); a roll waits for its dice + card flights
   let delay = S.speed === 'test' ? 1 : fast ? 260 + (lastRoll ? 350 : 0) // 'test' = headless soak runs only
     : Math.max(lastE ? PACE[lastE.k] || xPace(st, lastE.k) || 900 : 900, (app.fxUntil || 0) - Date.now() + 250);
+  if (held) delay = Math.min(delay, 400);
   // the look-ahead thinks from now on, during the pause (one question at a time: a redraw doesn't ask again)
   const far = !app.bench && bots.some(b => XPC && XPC.aheads(st, b)); let job = null;
   if (far) {
@@ -999,18 +1003,54 @@ function scheduleBots() {
   }, delay);
 }
 
+// ------------------------------------------------------------ the notice in the middle (js/notice.js)
+// "Wait for me" in Settings (Tim 2026-12-31: "maybe this should be a setting you can set so that you need to confirm all
+// attacks or big moments before it automatically moves by them"). Against computers the game waits for OK; the moves
+// themselves stay the same. Online it is only on your own screen and nobody waits for it.
+const NT = window.CatanNotice || null, WAITS = [['big', 'Big moments'], ['all', 'Everything'], ['never', 'Never']];
+const waitMode = () => (S.speed === 'test' ? 'never' : WAITS.some(w => w[0] === S.wait) ? S.wait : 'big'); // 'test' = headless runs
+const ntHolds = () => !!NT && !app.net && waitMode() !== 'never' && NT.open(app.viewer);
+if (NT) NT.setup({ over: () => (app.tab === 'play' && app.coverFor < 0 && document.body.classList.contains('at-table') ? $('#boardWrap').getBoundingClientRect() : null), ok: () => render() });
+const SMALL_NOT = ['roll', 'gain', 'end', 'ask', 'offer', 'answer', 'nodeal', 'pass', 'win']; // never worth an OK, even with Everything
+function ntNote(c, e, newer, lost) { // what this entry says in the middle, or null
+  const { g, seat } = c, o = { res: RES, card: k => devName(g, k), lost, acts: c.toAct };
+  const big = (g.x && xAsk(c, u => (u.notice ? u.notice(c, u.T, e, newer, o) : undefined))) || NT.base(g, seat, e, newer, o); if (big) return big;
+  if (waitMode() !== 'all' || seat < 0 || !(e.p >= 0) || e.p === seat || SMALL_NOT.includes(e.k)) return null;
+  const s = describe(g, e, seat); return s ? { t: s, small: 1 } : null;
+}
+function ntOthers(c, from, mono) { // pass-the-phone: what happened to the other people here waits until they have the phone
+  if (app.net || humans(app.st).length < 2) return; const was = [xMem.game, xMem.m];
+  humans(app.st).filter(i => i !== c.seat).forEach(i => {
+    const g = CG.seatView(app.st, i), newer = g.log.filter(e => e.n > from), lost = mono && g.stats ? g.stats[i].monoLost - mono[i] : 0;
+    NT.add(i, newer.map(e => ntNote({ g, seat: i, toAct: E.actors(app.st), online: false }, e, newer, lost)).filter(q => q && !q.small));
+  });
+  [xMem.game, xMem.m] = was;
+}
+function ntDraw() {
+  if (!NT) return; NT.setup({ wait: waitMode() !== 'never' });
+  const c = current(); if (!c || c.g.phase === 'over') NT.clear(); else NT.show(c.seat, app.ntAt || 0);
+  if (app.held && !ntHolds()) scheduleBots();
+}
+
 // ------------------------------------------------------------ effects from what changed
 function fxStep(c) {
   const g = c.g, newer = g.log.filter(e => e.n > app.logN);
   const first = app.logN === 0 && g.log.length && !app.freshGame;
-  app.logN = g.logN || 0; app.freshGame = false;
+  const from = app.logN; app.logN = g.logN || 0; app.freshGame = false;
+  if (NT) { NT.game(c.online ? 'net' + app.net.code : slot() + ((app.st || {}).gid || '')); NT.setup({ wait: waitMode() !== 'never' }); }
   // "Lost to monopoly" counts the screen last saw, per seat (the −N mark compares with them)
   const mono = app.monoSeen; app.monoSeen = g.stats ? g.stats.map(s => s.monoLost) : null;
   if (first || !newer.length) return;
   if (window.CatanSteals && app.coverFor < 0) window.CatanSteals.handMarks(g, c.seat, newer, mono ? mono[c.seat] : null).forEach(m => handMark(m.r, m.d));
   const slow = S.speed === 'normal'; // Fast (and the headless 'test' speed) keep the quick effects
   const lastRoll = newer.map(e => e.k).lastIndexOf('roll'); // after a catch-up, only the newest roll plays
-  newer.forEach((e, i) => {
+  const lost = mono && g.stats && c.seat >= 0 ? g.stats[c.seat].monoLost - mono[c.seat] : 0, notes = [];
+  newer.forEach((e, i) => { // what the middle says isn't said again at the top
+    const q = NT ? ntNote(c, e, newer, lost) : null; if (q) notes.push(q);
+    app.hush = !!q; try { effect(e, i); } finally { app.hush = false; }
+  });
+  if (NT) { if (notes.length) { NT.add(c.seat, notes); app.ntAt = lastRoll < 0 ? 0 : slow ? app.fxUntil - 600 : Date.now() + 700; } ntOthers(c, from, mono); }
+  function effect(e, i) {
     const other = e.p !== c.seat;
     if (g.x && xAsk(c, u => (u.fx && u.fx(c, u.T, e) === true ? true : undefined))) return;
     if (e.k === 'gain') { // the cards of a roll that had to wait for a question
@@ -1058,7 +1098,7 @@ function fxStep(c) {
       const at = mine ? $('#mine') : document.querySelector(`.opp[data-p="${e.p}"]`);
       if (at) setTimeout(() => FX.celebrate({ kind: 'big', at, colors: [colorOf(e.p), '#f5d76e', '#fff'] }), 350);
     } else if (e.k === 'end' && g.turn === c.seat && g.players[c.seat].kind !== 'cpu') FX.play('turn');
-  });
+  }
 }
 // ---- Normal-speed table effects: overlay layers only (nothing in the page moves or resizes), taps pass through
 const still = () => !FX.settings.animations || matchMedia('(prefers-reduced-motion: reduce)').matches; // fade only
@@ -2351,6 +2391,7 @@ function settingsPanel() {
   return `<div class="settings">
     <div class="phase"><div class="head"><span class="h">Game</span></div>
       <div class="set-row"><span class="grow">Computer speed</span>${seg('speed', [['normal', 'Normal'], ['fast', 'Fast']])}</div>
+      <div class="set-row set-col"><span class="grow">Wait for me<span class="sub">What stays on screen until you tap OK. Big moments: attacks, and anything done to you.</span></span>${seg('wait', WAITS)}</div>
       <div class="set-row"><span class="grow">Spot odds ${why('odds')}</span><label class="switch"><input type="checkbox" id="oddsSw" ${S.spotOdds ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Red odds ${why('oddsAll')}</span><label class="switch"><input type="checkbox" id="oddsAllSw" ${S.oddsAll ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Weighted ${why('weighted')}</span><label class="switch"><input type="checkbox" data-sw="weighted" ${S.weighted ? 'checked' : ''}><span></span></label></div>
@@ -2377,7 +2418,7 @@ function settingsPanel() {
 // ------------------------------------------------------------ render
 function render() {
   if (app.price && !askedMe(current())) closeSheet(); // the ask is over while you were naming a price
-  renderMain(); updateBack();
+  renderMain(); updateBack(); ntDraw();
 }
 // Trade preferences (Tim 2026-12-03): the resources you want, per seat on this device for this game.
 // An offer to you that gives you none of them is declined for you and never shown.
@@ -2437,7 +2478,7 @@ function fitHand() {
 // same test as the CSS laptop layout (@media (min-width: 900px) and (min-height: 501px))
 const wideTable = () => matchMedia('(min-width: 900px) and (min-height: 501px)').matches;
 let wasWide = null;
-addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); fitLast(); } catch (e) {} });
+addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); fitLast(); ntDraw(); } catch (e) {} });
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab; document.body.dataset.x = themeKey();

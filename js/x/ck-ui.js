@@ -118,7 +118,6 @@
 .ck-give { display: flex; gap: 4px; margin-top: 2px; } .ck-give .btn { flex: 1 1 0; max-width: 72px; min-width: 0; min-height: 46px; padding: 2px 0; flex-direction: column; gap: 1px; position: relative; font-size: 13px; line-height: 1; } .ck-give .ri { width: 22px; height: 22px; } .ck-give em { position: absolute; top: 2px; right: 3px; font-style: normal; font-weight: 800; color: #ffb0a4; font-size: 12px; }
 .ck-dice { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 4px 0 10px; } .ck-dice .btn { padding: 0; min-height: 46px; font-size: 18px; font-weight: 800; } .ck-dice.y .btn.on { background: #eebc3d; color: #2a1d05; } .ck-dice.r .btn.on { background: #c8262f; color: #fff; }
 .ck-tab { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .ck-tab th { font-size: 11px; color: var(--muted); font-weight: 600; } .ck-tab th, .ck-tab td { padding: 5px 3px; text-align: center; border-bottom: 1px solid var(--line); } .ck-tab td:first-child, .ck-tab th:first-child { text-align: left; } .ck-tab .ck-bars { width: 46px; display: inline-block; vertical-align: middle; } .ck-tab .pc { display: inline-block; margin-right: 5px; } .ck-tab .no { color: #ff9d8a; font-weight: 700; }
-.ck-news { position: fixed; z-index: 35; pointer-events: none; background: rgba(15,17,23,.97); border: 2px solid var(--k); border-radius: 12px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; line-height: 1.3; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.55); transition: opacity .3s; } .ck-news .ck-i { width: 30px; height: 30px; color: var(--k); } .ck-news b { font-size: 16px; }
 #board .ck-kn, #board .ck-track { cursor: pointer; } #board .ck-tf { fill: var(--frame, #6b4a2b); stroke: var(--frame-edge, #3a2614); stroke-width: 9; stroke-linejoin: round; } .ck-ship b.left { display: none; }
 @media (max-width: 899px), (max-height: 500px) { #board .ck-track { display: none; } }
 @media (min-width: 900px) and (min-height: 501px) { #mine .ck-ship svg.way { display: none; } #mine .ck-ship b.left { display: block; } }
@@ -126,7 +125,7 @@
 .ck-sel { fill: none; stroke: #fff; stroke-width: 2; }
 @media (max-width: 899px) { body.at-table:not(.game-over):has(.ck-bar) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 346px); } .bld-btn .cost { gap: 1px; } }
 @media (min-width: 900px) { .dfx-dice:has(.ck-die) { --die-size: 60px; gap: 12px; } }
-@media (min-width: 900px) and (min-height: 501px) { .ck-bar { justify-content: flex-end; } .ck-ship { flex: 0 1 230px; min-width: max-content; } .ck-tr { width: 120px; } .ck-cards { width: 66px; } .ck-seat { gap: 11px; padding-top: 5px; font-size: 14px; } .ck-seat .ck-bars { width: 44px; height: 16px; } .ck-seat .ck-i { width: 14px; height: 14px; } .ck-news { flex-direction: column; text-align: center; } }`;
+@media (min-width: 900px) and (min-height: 501px) { .ck-bar { justify-content: flex-end; } .ck-ship { flex: 0 1 230px; min-width: max-content; } .ck-tr { width: 120px; } .ck-cards { width: 66px; } .ck-seat { gap: 11px; padding-top: 5px; font-size: 14px; } .ck-seat .ck-bars { width: 44px; height: 16px; } .ck-seat .ck-i { width: 14px; height: 14px; } }`;
   if (typeof document !== 'undefined' && !document.getElementById('ckCss')) { const s = document.createElement('style'); s.id = 'ckCss'; s.textContent = CSS; document.head.appendChild(s); }
 
   // ------------------------------------------------------------ helpers
@@ -213,6 +212,7 @@
     D.metro.forEach((m, k) => { if (m) s += metroSVG(T, m.v, k); });
     D.walls.forEach(v => { s += wallSVG(T, v); });
     D.side.forEach(v => { if (g.vLevel[v] === 1 && g.vOwner[v] >= 0) { const [x, y] = T.pt(v), U = T.U; s += `<path d="M${x - U * .06},${y - U * .24}l${U * .1},${U * .16}l${-U * .12},${U * .1}l${U * .1},${U * .18}" fill="none" stroke="${INK}" stroke-width="2"/>`; } });
+    if (T.S.mN !== g.logN) { T.S.merch = T.S.mNow; T.S.mNow = D.merch.p; T.S.mN = g.logN; } // whose it was before what is new (notice())
     if (D.merch.p >= 0) s += stallSVG(T, D.merch.h, D.merch.p);
     D.kn.forEach(k => { s += knightSVG(T, k, !!sel && sel.v === k.v); });
     const b = bothAt(c, T); if (b) { const [[ax, ay], [bx, by]] = T.edgeAt(b.e), q = (m, n) => (m + (n - m) * .28).toFixed(1); s += `<line x1="${q(ax, bx)}" y1="${q(ay, by)}" x2="${q(bx, ax)}" y2="${q(by, ay)}" stroke="#ffe08a" stroke-width="13" stroke-linecap="round"/>`; }
@@ -468,15 +468,46 @@
     }
     return undefined;
   }
-  // the attack in a few words, over the players' row for three seconds; taps go through it
-  let newsT = 0;
-  function news(c, a) {
-    const at = document.getElementById('seats'), r = at && at.getBoundingClientRect(); if (!r || !r.width) return;
-    let b = document.getElementById('ckNews'); if (!b) { b = document.createElement('div'); b.id = 'ckNews'; b.className = 'ck-news'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
-    const [x, y] = attackText(c.g, a, c.seat), pick = c.g.phase === 'ck.pillage';
-    b.style.cssText = `left:${r.left + 6}px;top:${r.top + 6}px;width:${r.width - 12}px;min-height:${Math.min(64, r.height - 6)}px;--k:${a.win ? '#6ee7a8' : '#ff9d8a'};opacity:1`;
-    b.innerHTML = `${ic(a.win ? SHIELD : SHIP)}<div><b></b><div class="d"></div></div>`; b.querySelector('b').textContent = x; b.querySelector('.d').textContent = y || (pick ? 'The weakest defenders lose a city.' : '');
-    clearTimeout(newsT); newsT = setTimeout(() => { b.style.opacity = 0; newsT = setTimeout(() => b.remove(), 350); }, 3200);
+  // ---- the notice in the middle (js/notice.js): every attack, and what is done to this seat. Things this seat chose itself
+  // (which city falls, which cards to give) are not told again
+  function attackNote(g, a, me) {
+    const d = E.phaseData(g), Nm = p => (p === me ? 'You' : g.players[p].name), L = L0 => { const N = L0.slice().sort((p, q) => (q === me) - (p === me)).map(Nm); return N.length > 1 ? N.slice(0, -1).join(', ') + ' and ' + N[N.length - 1] : N[0]; };
+    const S = [`${a.win ? 'The knights' : 'The barbarians'} won.`], lost = [...new Set((a.lost || []).map(q => q.p))], due = g.phase === 'ck.pillage' && d ? Object.keys(d.left).map(Number) : [], rest = lost.filter(p => p !== me), wait = due.filter(p => p !== me);
+    if (a.win) { if (a.hero >= 0) S.push(`${Nm(a.hero)} fought hardest and ${a.hero === me ? 'get' : 'gets'} 1 point.`); else if ((a.tied || []).length) S.push(`${L(a.tied)} fought hardest: a progress card each.`); } else {
+      if (lost.includes(me)) S.push('You lost a city: it is a town again.'); if (due.includes(me)) S.push('You must give up a city. Pick which one next.');
+      if (rest.length) S.push(`${L(rest)} lost a city.`); if (wait.length) S.push(`${L(wait)} must give up a city.`); if (!lost.length && !due.length) S.push('Nobody had a city to lose.');
+    }
+    return { t: 'The barbarians attacked', nums: [['Barbarians', a.barb, '#ff9d8a'], ['Knights', a.def, '#6ee7a8']], d: S, good: a.win };
+  }
+  function notice(c, T, e, newer, o) {
+    const g = c.g, me = c.seat, who = p => (g.players[p] || {}).name, here = (k, f) => newer.find(q => q.k === k && f(q)), d = E.phaseData(g), mustI = k => g.phase === k && c.toAct.includes(me);
+    if (e.k === 'ck.attack') { const D = X(g).last; return attackNote(g, D && D.barb === e.barb && D.def === e.def ? D : e, me); }
+    if (me < 0) return null;
+    const left = kn => (!kn ? 'Pick where it goes.' : kn.to < 0 ? 'It had nowhere to go: you lost it.' : 'It moved to another corner.'), mine = q => q.p === me;
+    const isM = q => q.k === 'ck.play' && q.card === 'merchant', before = isM(e) ? g.log.filter(q => q.n < e.n && isM(q)).pop() : null, merch = before ? before.p : T.S.merch; // whose the merchant was
+    if (e.p === me) { // cards and knights that went without a question
+      const by = e.k === 'ck.give' ? (e.why === 'sabotage' ? g.turn : e.to) : g.turn, forced = here('ck.play', q => q.p === by && q.p !== me);
+      if (e.k === 'ck.give' && by !== me && (e.why === 'guild' || forced)) { const q = own(g, e, 'gave'); return { t: `${who(by)} played ${cName(e.why)}`, d: [`You lost ${q ? cardsText(g, q.cards) : plural(e.c, 'card')}.`] }; }
+      if (e.k === 'ck.desert' && forced) return { t: `${who(by)} played ${cName('treason')}`, d: [`You lost a knight, strength ${e.s}.`] };
+      return null;
+    }
+    const N = who(e.p);
+    switch (e.k) {
+      case 'ck.displace': return e.q === me ? { t: `${N}'s knight drove yours away`, d: [left(here('ck.flee', mine))] } : null;
+      case 'ck.metro': return e.from === me ? { t: `${N} took your ${TRACK[e.track].name.toLowerCase()} metropolis`, d: ['You lose its 2 points.'] } : null;
+      case 'ck.unroad': return e.q === me ? { t: `${N} played ${cName('diplomacy')}`, d: [`They removed one of your ${e.ship ? 'ships' : 'roads'}.`] } : null;
+      case 'ck.spy': { const q = own(g, e, 'taken'); return e.to === me && e.c ? { t: `${N} played ${cName('spy')}`, d: [`They took ${q ? `your ${cName(q.card)} card` : 'one of your progress cards'}.`] } : null; }
+      case 'ck.swap': { const q = own(g, e, 'swap'); return e.to === me && e.ok ? { t: `${N} played ${cName('harbor')}`, d: q ? [`You gave 1 ${kindName(g, q.gave).toLowerCase()} and got 1 ${kindName(g, q.got).toLowerCase()}.`] : ['They swapped a card with you.'] } : null; }
+      case 'ck.play': {
+        const t = `${N} played ${cName(e.card)}`;
+        if (e.card === 'merchant' && merch === me) return { t, d: ['You lose the merchant: its point and its 2:1 trade.'] };
+        if (e.card === 'intrigue') { const kn = here('ck.flee', q => q.p === me && q.v === e.v), ask = mustI('ck.flee') && d.from === e.v; return kn || ask ? { t, d: ['Your knight had to leave its corner.', left(kn)] } : null; }
+        if (e.card === 'treason' && e.to === me && mustI('ck.desert')) return { t, d: ['One of your knights deserts.', 'Pick which one.'] };
+        if ((e.card === 'sabotage' || e.card === 'wedding') && mustI('ck.pay') && d.why === e.card) return { t, d: [e.card === 'sabotage' ? `Give back ${plural(d.left[me], 'card')}: half of your hand.` : `Give them ${plural(d.left[me], 'card')} of your choice.`] };
+        if ((e.card === 'monoRes' || e.card === 'monoCom') && o.lost > 0) return { t: `${t}: ${kindName(g, e.r).toLowerCase()}`, d: [`You lost ${o.lost} ${kindName(g, e.r).toLowerCase()}.`] };
+      }
+    }
+    return null;
   }
   // our own three sounds, short and soft: a wave as the ship moves on, two low drums when the barbarians win, two notes when they are held off
   if (root.FX) {
@@ -490,8 +521,8 @@
     const spot = v => { if (other && v >= 0) T.mark('v', v); };
     switch (e.k) {
       case 'ck.event': if (e.f === 'ship') T.FX.play('ckShip'); break;
-      case 'ck.attack': T.FX.play(e.win ? 'ckHeld' : 'ckRaid'); news(c, X(g).last || e); break;
-      case 'ck.fall': T.mark('v', e.v); break; // the news above already says whose city it was
+      case 'ck.attack': T.FX.play(e.win ? 'ckHeld' : 'ckRaid'); T.S.atk = g.logN; break; // the notice says the rest
+      case 'ck.fall': T.mark('v', e.v); if (other && T.S.atk !== g.logN) say(line()); break; // the city somebody picked after the attack
       case 'ck.draw': case 'ck.point': if (!other) { T.FX.play('cardFlip'); say(line()); } break;
       case 'ck.metro': T.FX.play('ding'); say(line()); T.mark('v', e.v); break;
       case 'ck.improve': T.FX.play('chip'); break;
@@ -557,7 +588,8 @@
       paper: { name: 'Paper', col: TRACK[0].col, icon: KINDS.paper },
     },
     draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText, impRoof, impRows, payIcon }, // for In-person play (tracker.html)
-    over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, actions,
+    over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, notice, actions,
+    cards: Object.fromEntries(Object.keys(CARDS).map(id => [id, { name: cName(id) }])),
     seatOff: ['dev', 'knights'],
     noTown: (g, v) => !!K.knightAt(g, v), // nobody builds where a knight stands: no odds on top of it
     pace: { 'ck.attack': 3600, 'ck.fall': 3600, 'ck.play': 1500, 'ck.recruit': 1200, 'ck.wall': 1100, 'ck.metro': 1900, 'ck.improve': 1200, 'ck.move': 1200, 'ck.displace': 1500, 'ck.flee': 1200, 'ck.chase': 900 },

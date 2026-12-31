@@ -154,7 +154,7 @@ async function step(p, s, name) {
   if (s.chase) { await board(p, 'h'); await calm(p); const rob = p.locator('#sheet [data-xdo^="ckRob"]'); if (await rob.count()) { await p.waitForTimeout(300); if (out) await shot(p, `${p.size}-rob.png`); await press(p, rob.first()); } return undefined; }
   if (s.land) { // roll until the ship comes; nobody else moves meanwhile
     for (let i = 0; i < 40; i++) { const done = await p.evaluate(() => { const X = window.__catan; if (X.app.st.x.ck.attacks > 0 && X.app.st.log.some(e => e.k === 'ck.attack')) return true; if (X.app.st.phase !== 'roll') { const s = JSON.parse(window.__start); s.seed = (s.seed + 977 * (window.__try = (window.__try || 0) + 1)) >>> 0; s.dseed = (s.dseed + 977 * window.__try) >>> 0; X.app.st = s; X.render(); } return false; }); if (done) break; await press(p, p.locator('#rollBtn')); await p.waitForTimeout(60); }
-    if (!(await p.locator('#ckNews').count())) throw new Error('no news of the attack'); if (out) await shot(p, `${p.size}-attack.png`);
+    try { await p.waitForSelector('#notice', { timeout: 2500 }); } catch (e) { throw new Error('no news of the attack'); } if (out) await shot(p, `${p.size}-attack.png`);
   }
 }
 async function openPage(b, n, opts, extra) {

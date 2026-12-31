@@ -542,7 +542,31 @@
   // ============================================================ put together
   const part = (c, f, ...a) => on(c.g).map(q => (q[f] ? q[f](c, ...a) || '' : '')).join('');
   const inPhase = (c, table) => { const k = c.g.phase.slice(3); for (const q of on(c.g)) if (q[table] && q[table][k]) return q[table][k]; return null; };
+  // the notice in the middle (js/notice.js): attacks, and what somebody else did to this seat
+  function notice(c, T, e, newer) {
+    const g = c.g, me = c.seat, D = S(g), nmN = p => (p === me ? 'You' : (g.players[p] || {}).name), N = nmN(e.p);
+    const and = L => (L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0]);
+    if (e.k === 'tb.attack' && D.attack) {
+      const now = h => newer.some(q => q.k === 'tb.conquered' && q.h === h), full = e.hit.filter(now), nums = [...new Set(e.hit.map(h => g.hexNum[h]))];
+      const mine = E.geo(g).V.map((_, v) => v).filter(v => g.vOwner[v] === me && F.lost(g, v) && E.geo(g).V[v].hexes.some(now)).length;
+      return { t: 'Barbarians landed', nums: [[`More on the coast`, e.hit.length, '#ff9d8a']], d: [e.hit.length ? `On the ${nums.length > 1 ? 'tiles' : 'tile'} ${and(nums)}.` : 'No tile had room for them.', full.length ? `${plural(full.length, 'tile')} conquered: no cards from there.` : '', mine ? `You lost the use of ${plural(mine, 'building')}.` : ''].filter(Boolean) };
+    }
+    if (e.k === 'tb.victory') {
+      const got = Object.keys(e.got).filter(p => e.got[p]).map(p => `${nmN(+p)} ${e.got[p]}`), own = e.gone.filter(k => k.p === me).length, rest = [...new Set(e.gone.filter(k => k.p !== me).map(k => nmN(k.p)))];
+      return { t: 'The knights won', good: true, nums: [['Barbarians beaten', e.c, '#ff9d8a']], d: [`Prisoners: ${got.join(', ')}.`, own ? `You lost ${plural(own, 'knight')} and got gold for it.` : '', rest.length ? `${and(rest)} lost a knight.` : '', e.freed ? 'The tile is free again.' : ''].filter(Boolean) };
+    }
+    if (me < 0) return null;
+    if (e.k === 'tb.event' && e.ev === 'quake' && g.phase === 'tb.quake' && c.toAct.includes(me)) return { t: evText(g).quake[0], d: ['One of your roads is damaged.', 'Pick which one.'] };
+    if (e.p === me) return e.k === 'tb.boot' && e.from >= 0 && e.from !== me ? { t: `${nmN(e.from)} gave you the old boot`, d: ['You need 1 point more to win.'] } : null;
+    if (e.k === 'tb.steal' && e.from === me) {
+      const L = D.me && D.me.last, q = L && L.n === e.n ? L.cards : null, k = {}; (q || []).forEach(r => { k[r] = (k[r] || 0) + 1; });
+      const why = { fish: 'They paid with fish.', force: 'They paid with tokens.', barb: 'They moved a barbarian to your road.' }[e.why] || (stealWhy(g, e.why) ? `Event: ${stealWhy(g, e.why)}.` : '');
+      return { t: `${N} took ${plural(e.c, 'card')} from you`, d: [e.c ? `You lost ${q ? and(Object.keys(k).map(r => `${k[r]} ${RES[r]}`)) : plural(e.c, 'card')}.` : 'You had no cards to take.', why].filter(Boolean) };
+    }
+    return null;
+  }
   E.X.ui('tb', {
+    notice,
     cards: { 'tb.road': { name: 'Road building' }, 'tb.knight': { name: 'Knight' }, 'tb.swift': { name: 'Swift journey' } },
     under: (c, T) => part(c, 'under', T),
     over: (c, T) => part(c, 'over', T) + pathTaps(c, T),
