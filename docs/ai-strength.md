@@ -555,6 +555,19 @@ with the same 16-bit weights, 5,121 positions: largest difference 0.00004, same 
 Speed: WebKit (laptop) at 393 px p95 84 ms, 1280 px 126 ms; first move waits for the weights (2.4 s at most here). Chromium, the
 worker's code slowed (asked 4x, 6-7x measured): p95 221 ms, loading 1.4 s. Real iPhone NOT measured. Strength against people NOT measured.
 
+### v5.1 (2026-12-30): offers near the end too (`expert@v5.1/s30m`)
+v5.0's network without one hand-made limit: v5.0 made no more offers once somebody else had 8 points. All about it, runs included: `docs/late-offers.md`.
+| Table | Games | Result |
+|---|---|---|
+| One v5.1 vs 3 v5.0 | 40,000 twice | **26.6% (26.1-27.0)** and **26.5% (26.0-26.9)**, fair 25% |
+| vs 3 v4.2, same boards as v5.0 | 8,000 each | 37.5% against 36.9%: +0.6 (0.1-1.0) |
+| vs 3 Good Settler, same boards | 8,000 each | 26.7% against 25.3%: +1.3 (0.9-1.8) |
+| vs 3 Hard, same boards (page's worker) | 16,000 each | 66.0% against 65.6%: +0.4 (0.2-0.7) |
+| One v5.1 vs 2 v5.0 (3 players, page's worker) | 16,002 | 34.3% (33.5-35.0), fair 33.3% |
+| Trick bots vs 3 v5.1: offer spammer, hater, hoarder | 4,000 each | 3.0%, 3.6%, 0.8% |
+
+Its yardstick (`bench-run/expert-v5.1`) and "By skill level" numbers (`skill-run/expert-v5.1`) follow. Real iPhone and strength against people NOT measured.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
