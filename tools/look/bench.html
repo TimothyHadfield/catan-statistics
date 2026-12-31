@@ -6,7 +6,7 @@
 <script src="../../js/engine.js"></script><script src="../../js/ai.js"></script><script src="../../js/adapter.js"></script>
 <script src="../../js/weights.js"></script><script src="../../js/expert-net.js"></script><script src="../../js/expert-net-w.js"></script><script src="../../js/expert.js"></script>
 <script src="../../js/own/own-encode.js"></script><script src="../../js/own/own-net.js"></script><script src="../../js/own/own-fast-code.js"></script><script src="../../js/own/own-fast.js"></script>
-<script src="../../js/own/own-player.js"></script><script src="../../js/own/own-deep.js"></script><script src="../../js/own/own-look.js"></script><script src="../../js/own/own-expert.js"></script>
+<script src="../../js/own/own-player.js"></script><script src="../../js/own/own-deep.js"></script><script src="../../js/own/look-clock.js"></script><script src="../../js/own/own-look.js"></script><script src="../../js/own/look-client.js"></script><script src="../../js/expert-client.js"></script><script src="../../js/own/own-expert.js"></script>
 <script src="../../js/nets/expert-net-w-v5.0.js"></script>
 <script>
 const E = CatanEngine, D = CatanOwnDeep, X = CatanOwnExpert, LIMITS = X.LIMITS['v5.1'], mulberry = a => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -31,6 +31,24 @@ async function bench(o) {
   }
   for (const w of crew) w.terminate(); for (const r of out) r.over = Math.round(r.over);
   return { form: forms[0], workers: o.workers, seed: o.seed, cores: navigator.hardwareConcurrency, rounds: out };
+}
+// the way the site plays (js/app.js scheduleBots): js/expert-client.js, js/own/look-client.js and one clock for the round, with the real pauses
+async function site(o) {
+  const L = CatanLookClient.make({ worker: () => new Worker('../../js/own/look-lead.js'), weights: X.WEIGHTS, limits: LIMITS, cores: o.workers ? o.workers * 2 : navigator.hardwareConcurrency }), t0 = performance.now(), rate = await L.open(), opened = Math.round(performance.now() - t0);
+  const C = CatanExpertClient.make({ Expert: CatanExpert, Own: X, Ahead: L, AI: CatanAI, E, worker: () => new Worker('../../js/expert-worker.js?own=2&net=4'), timeoutMs: 6000, key: () => 'g' }); C.warm();
+  const plain = X.player(CatanExpertNets['v5.0']), memory = new Map(), notes = CatanOwnEncode.freshNotes(4), clock = CatanLookClock.make(o.limit ? { limit: o.limit } : {}), out = [];
+  let st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: i ? 'cpu' : 'human', level: 'expert' })), {}, o.seed), R = null, stood = 0, last = performance.now(); st.players.forEach((P, i) => { if (i) P.ahead = 1; });
+  const beat = setInterval(() => { const n = performance.now(); stood = Math.max(stood, n - last - 10); last = n; }, 10), mine = s => (s.phase === 'setup' ? s.order[s.step] : s.turn) === 0;
+  const close = () => { if (R) { R.ms = Math.round(performance.now() - R.t); delete R.t; if (R.moves) out.push(R); R = null; } };
+  while (st.phase !== 'over' && out.length < o.rounds) {
+    const p = D.actor(st); let a; if (mine(st)) close(); else if (!R) R = { turn: st.turns, setup: st.phase === 'setup', t: performance.now(), moves: 0, looks: [], questions: 0, pause: 0, fell: 0, most: 0 };
+    if (p === 0) { clock.stop(st, performance.now()); a = plain.choose(E.view ? CatanGame.seatView(st, 0) : st, 0, notes).a; } else {
+      const t = performance.now(), roll = st.log.length && st.log[st.log.length - 1].k === 'roll'; clock.go(st, t); const pause = clock.pause(260 + (roll ? 350 : 0), t), r = await C.move(st, p, memory, null, null, clock.budget(st, p, pause, t)), ms = performance.now() - t;
+      if (ms < pause) await new Promise(f => setTimeout(f, pause - ms)); a = r.a; if (R) { R.moves++; R.pause += pause; R.most = Math.max(R.most, Math.round(ms)); if (!r.ahead) R.fell++; for (const l of r.looks || []) { R.looks.push(l); R.questions += l[4] || 0; } }
+    }
+    st = E.apply(st, p, a); CatanOwnEncode.follow(st, 0, notes); for (let s = 1; s < 4; s++) { CatanExpert.observe(st, s, { memory, key: 'g' }); X.observe(st, s, { memory, key: 'g', pub: true }); }
+  }
+  close(); clearInterval(beat); const got = { site: true, form: L.form, rate, opened, stood: Math.round(stood), fell: L.fell, why: L.last, seed: o.seed, cores: navigator.hardwareConcurrency, rounds: out }; L.close(); C.terminate(); return got;
 }
 // one question alone, best of so many tries
 function question(slow, n) { const buf = X.buffer(CatanExpertNets['v5.0']), net = slow ? CatanOwnNet.load(buf, { simd: true }) : CatanOwnFast.best(buf), st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: 'cpu' })), {}, 5), x = CatanOwnEncode.encode(st, 0, { draft: { give: [0, 0, 0, 0, 0], want: [0, 0, 0, 0, 0], n: 0 } }, CatanOwnEncode.freshNotes(4)); let b = 1e9; for (let i = 0; i < n; i++) { const t = performance.now(); for (let j = 0; j < 10; j++) net.run(x, E.geo(st), 4); b = Math.min(b, (performance.now() - t) / 10); } return +b.toFixed(3); }

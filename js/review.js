@@ -69,8 +69,8 @@
   // Expert is split by version (Tim 2026-12-16: "differentiate which Expert version"): the version comes from the
   // game's build tag (x.build "expert@v3.2/b32/..."), written for every finished Expert game. A game without one
   // (given up before the end, or older) stays under plain "Expert".
-  const xver = q => { const m = q && q.x && typeof q.x.build === 'string' && /^expert@(v\d+(?:\.\d+)*)/.exec(q.x.build); return m ? m[1] : null; };
-  const vnum = v => v.slice(1).split('.').map(Number);
+  const xver = q => { const m = q && q.x && typeof q.x.build === 'string' && /^expert@(v\d+(?:\.\d+)*(?:-ahead)?)/.exec(q.x.build); return m ? m[1] : null; };
+  const vnum = v => (v.slice(1).replace('-ahead', '.1')).split('.').map(Number);
   const vcmp = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
   /** filter: 'all' | 'challenge' (challenge + benchmark games) | 'regular'. Even = sum over games of 1 / players. */
   function vsLevels(records, filter) {
@@ -94,7 +94,7 @@
     const row = (id, name, a) => ({ id, name, games: a.games, wins: a.wins, pct: a.wins / a.games, even: a.even, diff: a.wins - a.even });
     const vers = Object.keys(acc).filter(k => k.startsWith('expert-')).map(k => k.slice(7)).sort(vcmp);
     const order = [];
-    LV.forEach(([id, name]) => { if (id === 'expert') vers.forEach(v => order.push(['expert-' + v, 'Expert ' + v])); order.push([id, name]); });
+    LV.forEach(([id, name]) => { if (id === 'expert') vers.forEach(v => order.push(['expert-' + v, 'Expert ' + v.replace('-ahead', ', looks ahead')])); order.push([id, name]); });
     const rows = order.filter(([id]) => acc[id]).map(([id, name]) => row(id, name, acc[id]));
     const t = rows.reduce((s, r) => ({ games: s.games + r.games, wins: s.wins + r.wins, even: s.even + r.even }), { games: 0, wins: 0, even: 0 });
     return { rows, total: t.games ? row('all', 'All', t) : null, skipped };

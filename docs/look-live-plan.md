@@ -12,6 +12,15 @@
 
 A question: 2.0 to 2.4 a ms with 6 workers, 1.9 with 4. One game per setting, so the longest round is not well known. **The stop rule (about 8 worlds within 15 s) is met: go on.**
 
+## THE CLOCK (built 12-30 night; `js/own/look-clock.js`)
+- **One budget for a whole round** (all computers' turns between two of the human's): thinking may use up to 13.0 s, pauses of the usual length included; from there on the network's own move, and the pauses get shorter towards 14.5 s.
+  Answers to the human's own offer: 2.5 s in all. The time a human takes doesn't count. At Normal the longer pauses don't count: same thinking as at Fast.
+- Every look gets the pause of its move, during which thinking costs nothing, plus a share of what is left: its weight against the looks still expected (3 seats x 2.5; a town counts 3, answers and roads 0.7). Out of that time and the speed
+  measured so far comes the **number of worlds, 8 to 32**; under 8 there is no look. A look that runs late is decided from the worlds that are complete (4 at least).
+- **Where it runs:** the page only keeps the clock (`look-client.js`); one worker leads (`look-lead.js`), up to 6 play the made-up tables (`look-worker.js`). No answer in time, a crash, a refused move: Expert v5.1 plays that move. Three
+  in a row: no look-ahead any more in this visit.
+- `node tools/look/bench.mjs --runs "site/0:SEED/all"` plays exactly this, with real pauses.
+
 ## HANDOVER 12-30 evening (steps 1 to 5 below it are being done now, see PROGRESS)
 **Where it stood then:** the player with workers and the fast net are built and tested; no valid timing existed yet, and the clock, the hidden-information check, the picker and the arena weren't started.
 Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-look`, branch `look-live`. Never merge it before the lead's review.
