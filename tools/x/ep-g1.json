@@ -1,0 +1,18 @@
+{
+ "x": "ep",
+ "data": { "jobs": 3, "games": 13500, "args": "--mix 0.15 --keep 0.25 --eps 0.05 --gift 0.05 --seed 31 --ap net=nets/g0b.json" },
+ "reuse": [52503290796],
+ "train": [
+  { "name": "g1a", "args": "--h 128,32 --epochs 6 --lr 0.0007 --td 0.3 --from nets/g0b.json" },
+  { "name": "g1b", "args": "--h 128,32 --epochs 6 --lr 0.0007 --td 0.3 --from nets/g0b.json --fresh" },
+  { "name": "g1c", "args": "--h 192,48 --epochs 8 --lr 0.0015 --td 0.3" }
+ ],
+ "arena": [
+  { "name": "g1a", "args": "--seed 301 --stats --ap net=nets/g1a.json", "games": 1440, "jobs": 1 },
+  { "name": "g1b", "args": "--seed 301 --stats --ap net=nets/g1b.json", "games": 1440, "jobs": 1 },
+  { "name": "g1c", "args": "--seed 301 --stats --ap net=nets/g1c.json", "games": 1440, "jobs": 1 },
+  { "name": "g1a-parent", "args": "--seed 302 --stats --ap net=nets/g1a.json --b js/x/ep-ai.js --bp net=nets/g0b.json", "games": 1440, "jobs": 1 },
+  { "name": "g1b-parent", "args": "--seed 302 --stats --ap net=nets/g1b.json --b js/x/ep-ai.js --bp net=nets/g0b.json", "games": 1440, "jobs": 1 },
+  { "name": "g1c-parent", "args": "--seed 302 --stats --ap net=nets/g1c.json --b js/x/ep-ai.js --bp net=nets/g0b.json", "games": 1440, "jobs": 1 }
+ ]
+}
