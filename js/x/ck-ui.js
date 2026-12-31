@@ -165,9 +165,12 @@
     const [x, y] = T.pt(v), U = T.U, w = U * .2, t = y - U * .78, b = y + U * .28;
     return `<g class="ck-metro"><path d="M${x - w},${b}V${t + U * .14}h${-U * .06}V${t}h${w * .55}v${U * .08}h${w * .5}V${t}h${w * .5}v${U * .08}h${w * .5}V${t}h${w * .55}v${U * .14}h${-U * .06}V${b}Z" fill="${TRACK[k].col}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/><path d="M${x - w * .5},${b}v${-U * .2}a${w * .5},${w * .5} 0 0 1 ${w},0v${U * .2}z" fill="${INK}"/><circle cx="${x}" cy="${y - U * .32}" r="${U * .08}" fill="#fff3c4" stroke="${INK}"/></g>`;
   }
-  function stallSVG(T, h, p) { // the market stall, right of the number
-    const [hx, hy] = T.hexAt(h), U = T.U, x = hx + U * .56, y = hy - U * .02, w = U * .24, col = T.colorOf(p);
-    return `<g class="ck-stall"><path d="M${x - w * .8},${y}V${y + U * .3}H${x + w * .8}V${y}" fill="#6b4a2c" stroke="${INK}" stroke-width="1"/><path d="M${x - w},${y}l${w * .3},${-U * .22}h${w * 1}l${w * .3},${U * .22}z" fill="${col}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/><path d="M${x - w * .33},${y}l${w * .1},${-U * .22}h${w * .46}l${w * .1},${U * .22}z" fill="#fff6df"/></g>`;
+  // the merchant: a man in a wide hat and a robe in his owner's colour, a coin in his hand and a sack beside him, right of the
+  // number; the tile he trades for has a rim in the same colour
+  function stallSVG(T, h, p) {
+    const [hx, hy] = T.hexAt(h), U = T.U, col = T.colorOf(p), rim = T.hexPts(h).map(([a, b]) => (hx + (a - hx) * .86).toFixed(1) + ',' + (hy + (b - hy) * .86).toFixed(1)).join(' ');
+    return `<g class="ck-stall" data-h="${h}" aria-label="Merchant"><polygon points="${rim}" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linejoin="round"/><polygon points="${rim}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>
+      <g transform="translate(${hx + U * .57},${hy + U * .06})scale(${U * .042})" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"><ellipse cx="0" cy="9" rx="8.6" ry="1.8" fill="rgba(0,0,0,.4)" stroke="none"/><path d="M-5.6,9Q-9.6,8.6 -8.8,5.2Q-8.2,3 -6.6,2.4L-7.4,.8H-4.4L-5,2.4Z" fill="#c79a5b"/><path d="M-5.2,9Q-5.4,.2 -2.4,-1.4H2.4Q5.4,.2 5.2,9Z" fill="${col}"/><path d="M-4.6,5.2H4.6" stroke="${GOLD}" stroke-width="1.6"/><circle cx="0" cy="-3.6" r="2.9" fill="#edc9a0"/><path d="M-6.6,-5.2Q0,-7.4 6.6,-5.2Q0,-3 -6.6,-5.2Z" fill="#5b3a1e"/><path d="M-3.2,-5.8Q-3,-10.4 0,-10.4Q3,-10.4 3.2,-5.8Q0,-4.8 -3.2,-5.8Z" fill="#5b3a1e"/><path d="M-3,-6.6Q0,-5.6 3,-6.6" fill="none" stroke="${GOLD}" stroke-width="1.3"/><circle cx="6.4" cy="1.4" r="3" fill="#f5cf52"/><path d="M6.4,-.1v3" stroke="#8f640c" stroke-width="1.1"/></g></g>`;
   }
   function over(c, T) {
     const g = c.g, D = X(g), sel = picked(c, T), a = aiming(T); let s = trackSVG(g, T);
