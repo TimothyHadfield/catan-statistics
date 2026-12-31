@@ -6,6 +6,9 @@
 
 1. **Read `wopen-late`** (run **52864174597**, seed 3131, 16,000 games, 3 play jobs; still playing at 18:00 local, started 16:42). Read it once, only when complete:
    `node tools/own/open-late.js` (from this branch). It prints the result and the rule's answer. Never cancel or re-run it to get another number.
+   **12-30, 20:43 local: play job 3 of 3 (games 10,672 to 16,000) timed out at the workflow's 240 minutes and saved nothing** (the other two took 157). It was re-run
+   on the lead's word, same games, seed and code, **before any win count was read**. If it times out again: don't judge on 10,672 games, find the stuck or slow game
+   (smaller jobs over that range with progress lines); a game that never ends would be a bug on the site too.
 2. **The rule, fixed before the first game:** lower end of the 95% interval above 25% = Open ships as **v5.1**, as `open-ship` stands. Otherwise Open ships with the limits [2, 8] and the
    label **v5.0** at that table only: NOT built; build it, redo the page checks and send the lead the screenshots before any merge.
 
