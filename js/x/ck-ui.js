@@ -7,6 +7,36 @@
   const E = root.CatanEngine, K = E.X.mods.ck.tools;
   const X = g => g.x.ck, INK = '#15110d', GOLD = '#f2c14e';
 
+  const KINDS = { // the three commodities, 20x20
+    cloth: '<path d="M3 6q3-3 7 0t7 0v9q-3 3-7 0t-7 0z" fill="#f6e3c0" stroke="#7a4d12" stroke-width="1"/><path d="M3 9q3-3 7 0t7 0M3 12q3-3 7 0t7 0" fill="none" stroke="#c0453b" stroke-width="1"/>',
+    coin: '<circle cx="12" cy="12" r="5" fill="#c9962a" stroke="#5f430c" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="#f0c64c" stroke="#5f430c" stroke-width="1"/><path d="M8 5l2 2L8 11 5 8z" fill="#a8780f"/>',
+    paper: '<path d="M4 2h8l3 3v11H4z" fill="#fbf6e8" stroke="#4d4a3d" stroke-width="1" stroke-linejoin="round"/><path d="M12 2V6H16" fill="#d8d0b8" stroke="#4d4a3d" stroke-width="1"/><path d="M6 8h6M6 11h6M6 13h4" stroke="#5b7f94" stroke-width="1"/>',
+  };
+  // what each level builds, 28x24, in the track's colour (var(--k)): [track][level - 1]
+  const BLD = [
+    [
+      `<path d="M4 3h14q3 0 3 3v13q0 3-3 3H7q-3 0-3-3z" fill="#f6ead0"/><path d="M8 9h7M8 12.5h7M8 16h5" fill="none"/><path d="M26.5 1.5Q18 5 15.5 16.5Q24 13 26.5 1.5Z"/>`,
+      `<path d="M3.5 22V12h21v10z" fill="#f6ead0"/><path d="M11.5 7V2.5h5V7z" fill="#f6ead0"/><path d="M1.5 13.4L14 5l12.5 8.4z"/><path d="M12 22v-5h4v5z" fill="${INK}"/><path d="M6 16h3v3H6zM19 16h3v3h-3z" fill="#9fd3ea"/>`,
+      `<path d="M1.5 7h25v15h-4v-6a3.2 3.2 0 0 0-6.4 0v6h-4.2v-6a3.2 3.2 0 0 0-6.4 0v6h-4z" fill="#f6ead0"/><path d="M1.5 5.5q3.1-3.4 6.2 0t6.2 0 6.2 0 6.4 0V9h-25z" fill="#5fb4e6"/>`,
+      `<path d="M5 22v-8h18v8z" fill="#f6ead0"/><path d="M4 14a10 10 0 0 1 20 0z"/><path d="M13.6 10.6l8.6-9 3.2 2.8-8.6 9z" fill="#f6ead0"/><path d="M12 22v-5h4v5z" fill="${INK}"/>`,
+      `<path d="M4 9h20v10H4z" fill="#f6ead0"/><path d="M7.5 10v8.5M11.8 10v8.5M16.2 10v8.5M20.5 10v8.5" stroke-width="1.8"/><path d="M1.5 9.4L14 1.6l12.5 7.8zM1.5 19h25v3h-25z"/><circle cx="14" cy="6.4" r="1.6" fill="${GOLD}"/>`,
+    ],
+    [
+      `<path d="M5 10v12M23 10v12" stroke-width="1.8"/><path d="M4 16h20v4H4z" fill="#a9743f"/><circle cx="9" cy="14.2" r="1.9" fill="#d9534a"/><circle cx="14" cy="14.2" r="1.9" fill="#7fbf5a"/><circle cx="19" cy="14.2" r="1.9" fill="#d9534a"/><path d="M5.5 2.5h17l3.5 8H2z"/><path d="M9.8 2.5L8 10.5h4l.6-8zM15.4 2.5l.6 8h4l-1.8-8z" fill="#f6ead0"/>`,
+      `<path d="M2.5 22V9.5h23V22z" fill="#f6ead0"/><path d="M1 10.4L14 2.4l13 8z"/><path d="M7.5 22v-8.5h13V22z" fill="#a9743f"/><path d="M7.5 13.5l13 8.5M20.5 13.5L7.5 22" fill="none"/>`,
+      `<path d="M3.5 22V9h21v13z" fill="#f6ead0"/><path d="M1.5 9.8L14 1.4l12.5 8.4z"/><path d="M14 11v9M11 20h6M7.5 12.4h13" fill="none"/><path d="M7.5 12.4L5 17.2h5zM20.5 12.4L18 17.2h5z" fill="${GOLD}"/>`,
+      `<path d="M14 6V.9l5.4 1.7L14 4.3" fill="#d9534a"/><path d="M2.5 22V11h23v11z" fill="#f6ead0"/><path d="M1 11.6l4-6.2h18l4 6.2z"/><path d="M5 22v-4.6a2.2 2.2 0 0 1 4.4 0V22zM11.8 22v-4.6a2.2 2.2 0 0 1 4.4 0V22zM18.6 22v-4.6a2.2 2.2 0 0 1 4.4 0V22z" fill="${INK}"/>`,
+      `<path d="M14 5V.8l5.4 1.6L14 4" fill="#d9534a"/><path d="M3 22v-9h22v9z" fill="#f6ead0"/><path d="M1.2 13.6Q9 11 14 4q5 7 12.8 9.6z"/><path d="M14 4q-1.4 5.4-4.6 9.6h9.2Q15.4 9.4 14 4z" fill="#f6ead0"/><path d="M11 22v-3.600a3 3 0 0 1 6 0V22z" fill="${INK}"/><path d="M6 15v7M22 15v7" stroke-width="1.8"/>`,
+    ],
+    [
+      `<path d="M3 14q0-5.5 4-5.500t4 5.500zM17 14q0-5.5 4-5.500t4 5.500zM10 13q0-6 4-6t4 6z"/><circle cx="7" cy="6.6" r="2.5" fill="#edc9a0"/><circle cx="21" cy="6.6" r="2.5" fill="#edc9a0"/><circle cx="14" cy="4.6" r="2.5" fill="#edc9a0"/><path d="M6 18v4M22 18v4" stroke-width="1.8"/><ellipse cx="14" cy="15.8" rx="12" ry="3.8" fill="#a9743f"/>`,
+      `<path d="M5 11h18v8H5z" fill="#f6ead0"/><path d="M9 11.500v7M14 11.500v7M19 11.500v7" stroke-width="2.2"/><path d="M2.5 11.400L14 4l11.5 7.400zM2.5 19h23v3h-23z"/>`,
+      `<path d="M3 22V6h4v3h4.500V6h5v3H21V6h4v16z"/><path d="M9.5 12.500l9 7.500M18.5 12.500l-9 7.5" stroke-width="3.4"/><path d="M9.5 12.500l9 7.500M18.5 12.500l-9 7.5" stroke="#eef2f8" stroke-width="1.5"/>`,
+      `<path d="M14 8V2l5 1.5-5 1.6" fill="#d9534a"/><path d="M2 22v-9h24v9z" fill="#f6ead0"/><path d="M8 13a6 6 0 0 1 12 0z"/><path d="M5.5 14v7.500M9.8 14v7.500M18.2 14v7.500M22.5 14v7.5" stroke-width="1.6"/><path d="M12.4 22v-5h3.2v5z" fill="${INK}"/>`,
+      `<path d="M5 22V12h18v10z" fill="#f6ead0"/><path d="M2 22V9h5v13zM21 22V9h5v13zM10.8 22V7h6.400v15z" fill="#f6ead0"/><path d="M1 9.400l3.5-6 3.5 6zM20 9.400l3.5-6 3.5 6zM9.6 7.400L14 .9l4.4 6.500z"/><path d="M12.4 22v-5h3.2v5z" fill="${INK}"/>`,
+    ],
+  ];
+
   // ------------------------------------------------------------ names and texts
   const BASE = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
   const TRACK = [
@@ -74,10 +104,15 @@
 .ck-die { width: var(--die-size); height: var(--die-size); border-radius: 18%; display: grid; place-items: center; flex: none; background: #232838; border: 1px solid currentColor; box-shadow: 0 2px 4px rgba(0,0,0,.45); } .ck-die .ck-i { width: 72%; height: 72%; }
 .ck-x { margin: 5px 0 -4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.3; } .ck-x .grow { flex: 1; min-width: 8em; }
 .ck-x .btn, .ck-row .btn { min-height: 42px; } .ck-row { display: flex; align-items: center; gap: 8px; padding: 6px 0 6px 9px; border-left: 4px solid var(--k); margin-bottom: 6px; background: rgba(255,255,255,.03); border-radius: 6px; } .ck-row .grow { flex: 1; min-width: 0; line-height: 1.3; }
-.ck-imp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ck-col { border: 1px solid var(--line); border-top: 4px solid var(--k); border-radius: 10px; padding: 7px 6px; display: flex; flex-direction: column; gap: 5px; text-align: center; font-size: 12px; line-height: 1.25; }
-.ck-col .n { font-weight: 750; font-size: 14px; display: flex; gap: 4px; align-items: center; justify-content: center; color: var(--k); } .ck-lv { display: flex; gap: 3px; justify-content: center; } .ck-lv i { width: 13px; height: 8px; border-radius: 2px; background: #39405a; } .ck-lv i.on { background: var(--k); }
-.ck-col .nx { font-weight: 700; min-height: 1.25em; } .ck-col .br { min-height: 3.9em; color: var(--muted); } .ck-col .btn { padding: 4px 2px; min-height: 44px; width: 100%; flex-direction: column; gap: 2px; } .ck-col .btn .cost { display: flex; gap: 2px; justify-content: center; }
-.ck-red { display: inline-flex; gap: 2px; } .ck-red i { width: 15px; height: 15px; border-radius: 3px; background: #c8262f; color: #fff; font: 700 10px/15px system-ui, sans-serif; text-align: center; } .ck-red i.no { opacity: .25; }
+.ck-imp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .ck-col { display: flex; flex-direction: column; gap: 4px; text-align: center; font-size: 12px; line-height: 1.25; min-width: 0; }
+.ck-roof { height: 44px; margin-bottom: -4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; padding-bottom: 3px; background: var(--k); color: #14110d; clip-path: polygon(50% 0, 100% 48%, 100% 100%, 0 100%, 0 48%); font-size: 13.5px; line-height: 1; } .ck-roof .ck-i { width: 17px; height: 17px; }
+.ck-lvls { border: 2px solid var(--k); border-top: 0; border-radius: 0 0 6px 6px; background: #1a1d28; overflow: hidden; } .ck-l { position: relative; display: grid; grid-template-columns: 31px minmax(0, 1fr); column-gap: 4px; align-content: center; height: 42px; padding: 3px 4px; text-align: left; border-top: 1px solid #39405a; line-height: 1.1; color: #c3c9da; }
+.ck-l:first-child { border-top: 0; } .ck-l.l5, .ck-l.l4 { height: 58px; } .ck-l.l3 { height: 71px; } .ck-bl { width: 31px; height: 27px; grid-row: 1 / 3; align-self: center; } .ck-l .nm { font-size: 11.5px; font-weight: 700; white-space: nowrap; letter-spacing: -.01em; align-self: end; } .ck-l .pr { display: flex; align-items: center; gap: 1px; font-size: 13px; padding-top: 1px; } .ck-l .pr .ri, .ck-col .go .ri, .ck-col .ck-hv .ri { width: 15px; height: 15px; }
+.ck-l .mo { grid-column: 1 / 3; font-size: 11px; line-height: 1.15; padding-top: 3px; display: flex; align-items: center; gap: 2px; white-space: nowrap; } .ck-l.l3 .mo { white-space: normal; min-height: 2.3em; } .ck-l .mo .ck-i { width: 12px; height: 12px; color: var(--k); }
+.rd { background: #c8262f; color: #fff; border-radius: 3px; padding: 2px 4px; font: 700 11px/1 system-ui, sans-serif; white-space: nowrap; } .ck-l .rd { margin-left: auto; } .ck-l.on .rd:not(.now) { opacity: .4; }
+.ck-l:not(.on):not(.next) .ck-bl { opacity: .5; } .ck-l.on { background: color-mix(in srgb, var(--k) 34%, #1a1d28); color: #fff; } .ck-l.on .ok { font-size: 11.5px; } .ck-l.next { color: #fff; box-shadow: 0 0 0 2px ${GOLD} inset; background: #2b2718; }
+.ck-key { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin: -2px 0 6px; } .ck-col .go { display: flex; align-items: center; gap: 3px; font-size: 14px; } .ck-col .ck-hv { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--muted); min-height: 1.3em; }
+.ck-col .btn { padding: 4px 2px; min-height: 44px; width: 100%; flex-direction: column; gap: 2px; } .ck-col .btn .cost { display: flex; gap: 2px; justify-content: center; }
 .ck-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .ck-kinds.k3 { grid-template-columns: repeat(3, 1fr); } .ck-kinds.k5 { grid-template-columns: repeat(5, 1fr); } .ck-kinds .btn { min-height: 48px; padding: 4px; flex-direction: column; gap: 1px; font-size: 12px; } .ck-kinds .ri { width: 22px; height: 22px; }
 .ck-pick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .ck-pick .btn { min-width: 48px; min-height: 44px; padding: 3px 8px; } .ck-pick .ri { width: 21px; height: 21px; }
 .ck-give { display: flex; gap: 4px; margin-top: 2px; } .ck-give .btn { flex: 1 1 0; max-width: 72px; min-width: 0; min-height: 46px; padding: 2px 0; flex-direction: column; gap: 1px; position: relative; font-size: 13px; line-height: 1; } .ck-give .ri { width: 22px; height: 22px; } .ck-give em { position: absolute; top: 2px; right: 3px; font-style: normal; font-weight: 800; color: #ffb0a4; font-size: 12px; }
@@ -319,19 +354,28 @@
       <table class="ck-tab"><tr><th>If they land now</th><th>Awake</th><th>Knights</th><th>Tracks</th><th></th></tr>${K.seats(g).map(p => `<tr><td>${dot(T, p)}${T.esc(T.name(p))}</td><td><b>${o.by[p]}</b></td><td>${K.knightsOf(g, p).reduce((a, k) => a + k.s, 0)}</td><td>${barsSVG(g, p)}</td><td>${end(p)}</td></tr>`).join('')}</table>
       ${D.last ? `<p class="small muted" style="margin:10px 0 0">Last time: ${T.esc(attackText(g, D.last, c.seat).join(' '))}</p>` : '<p class="small muted" style="margin:10px 0 0">The robber is locked up until they have landed once.</p>'}`);
   }
+  // the improvement board: one column a track, level 5 at the top. A level shows its building, its price, the numbers of the red die
+  // that bring a card from then on, and what else it gives. o = { l: level now, off: cheaper by, own: the metropolis is yours,
+  // holder: the name of another player who has it, last: that player is at level 5 }. Also on the In-person page
+  const payIcon = k => `<svg viewBox="0 0 20 20" class="ri" aria-hidden="true">${KINDS[K.PAYS[k]]}</svg>`;
+  const impRoof = k => `<div class="ck-roof">${ic(ICON[k])}<b>${TRACK[k].name}</b></div>`;
+  function impRows(k, o) {
+    const t = TRACK[k], tower = '<svg viewBox="0 0 20 20" class="ck-i" aria-hidden="true"><path d="M5 18V7H4V2h3v2h2V2h2v2h2V2h3v5h-1v11z" fill="currentColor"/></svg>';
+    return '<div class="ck-lvls">' + [5, 4, 3, 2, 1].map(i => {
+      const on = i <= o.l, next = i === o.l + 1, more = i === 3 ? t.third : i === 4 ? tower + (o.own ? 'Yours: 2 points' : o.holder ? `${o.holder} has it` : 'Metropolis: 2 points') : i === 5 ? (o.own ? (on ? 'Yours for good' : 'Keeps it yours') : o.holder ? (o.last ? '' : tower + 'Takes it over') : tower + 'Keeps it yours') : '';
+      return `<div class="ck-l l${i}${on ? ' on' : next ? ' next' : ''}" data-l="${i}"><svg viewBox="0 0 28 24" class="ck-bl" aria-hidden="true"><g fill="var(--k)" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round">${BLD[k][i - 1]}</g></svg><div class="nm">${t.levels[i - 1]}</div><div class="pr">${on ? '<b class="ok">built</b>' : `<b>${Math.max(0, i - (next ? o.off || 0 : 0))}</b>${payIcon(k)}`}<span class="rd${i === o.l ? ' now' : ''}">1–${i + 1}</span></div>${more ? `<div class="mo">${more}</div>` : ''}</div>`;
+    }).join('') + '</div>';
+  }
   function improveSheet(c, T, card) { // card = played with Scaffolding, 1 cheaper
     const g = c.g, p = c.seat, D = X(g), off = card ? 1 : 0, L = card ? moves(c, 'play').filter(m => m.card === card) : moves(c, 'improve');
     const col = (t, k) => {
       const l = D.lvl[p][k], next = l + 1, m = D.metro[k], own = m && m.p === p, ok = L.some(q => q.k === k), why = K.improveWhy(g, p, k, off), price = Math.max(0, next - off);
-      const brings = next > 5 ? 'Nothing left to build' : K.winsMetro(g, p, k, next) ? '<b style="color:#ffe9a8">Metropolis: 2 points, safe from barbarians</b>' : next === 3 ? t.third : 'More progress cards';
-      const reds = Math.min(5, next) + 1;
-      return `<div class="ck-col" style="--k:${t.col}"><div class="n">${ic(ICON[k])}${t.name}</div><div class="ck-lv">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= l ? 'on' : ''}"></i>`).join('')}</div>
-        <div class="nx">${next > 5 ? t.levels[4] : t.levels[next - 1]}</div><div class="br">${brings}${own ? '<br>Metropolis yours' : m ? `<br>${T.esc(T.name(m.p))}: metropolis` : ''}</div>
-        <div>Card on red<br><span class="ck-red">${[1, 2, 3, 4, 5, 6].map(i => `<i class="${i <= reds ? '' : 'no'}">${i}</i>`).join('')}</span></div>
-        <button class="btn${ok ? ' primary' : ''}" data-xdo="ckDoImp:${k}${card ? ':' + card : ''}" ${ok ? '' : 'disabled'}>${next > 5 ? 'Top' : `<span>${price} ${K.PAYS[k]}</span>`}</button>
-        ${ok || next > 5 ? '' : `<div class="small muted">${T.esc(!building(c) ? 'On your turn' : why && !/^Need \d/.test(why) ? why : `You have ${g.players[p].res[E.kindAt(g, K.PAYS[k])] || 0}`)}</div>`}</div>`;
+      const rows = impRows(k, { l, off, own, holder: m && !own ? T.esc(T.name(m.p)) : '', last: !!m && D.lvl[m.p][k] > 4 }), have = g.players[p].res[E.kindAt(g, K.PAYS[k])] || 0;
+      return `<div class="ck-col" style="--k:${t.col}" data-track="${k}" data-level="${l}">${impRoof(k)}${rows}
+        <button class="btn${ok ? ' primary' : ''}" data-xdo="ckDoImp:${k}${card ? ':' + card : ''}" aria-label="${next > 5 ? t.name + ' is complete' : `Build ${t.levels[next - 1]}: ${price} ${K.PAYS[k]}`}" ${ok ? '' : 'disabled'}>${next > 5 ? 'Complete' : `<span class="go">Build <b>${price}</b>${payIcon(k)}</span>`}</button>
+        <div class="ck-hv">${ok || next > 5 || !building(c) || !why || /^Need \d/.test(why) ? `You have ${have}${payIcon(k)}` : T.esc(why)}</div></div>`;
     };
-    T.sheet(`${head(card ? cName(card) : 'Improve your cities')}<div class="ck-imp">${TRACK.map(col).join('')}</div>`);
+    T.sheet(`${head(card ? cName(card) : 'Improve your cities')}<div class="ck-key"><span class="rd">1–2</span>on the red die, with this colour rolled: a card${building(c) ? '' : ' · build on your turn'}</div><div class="ck-imp">${TRACK.map(col).join('')}</div>`);
   }
   function rowHTML(id, btn, note, sea) { return `<div class="ck-row" style="--k:${TRACK[K.DECK[id]].col}"><div class="grow"><b>${cName(id)}</b><div class="small muted">${cText(id, sea)}${note ? `<br><i>${note}</i>` : ''}</div></div>${btn}</div>`; }
   function cardSheet(c, T) { // own cards to look at and play; or the ones to put back, or a spied hand to take from
@@ -502,11 +546,11 @@
 
   E.X.ui('ck', {
     kinds: {
-      cloth: { name: 'Cloth', col: TRACK[1].col, icon: '<path d="M3 6q3-3 7 0t7 0v9q-3 3-7 0t-7 0z" fill="#f6e3c0" stroke="#7a4d12" stroke-width="1"/><path d="M3 9q3-3 7 0t7 0M3 12q3-3 7 0t7 0" fill="none" stroke="#c0453b" stroke-width="1"/>' },
-      coin: { name: 'Coin', col: TRACK[2].col, icon: '<circle cx="12" cy="12" r="5" fill="#c9962a" stroke="#5f430c" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="#f0c64c" stroke="#5f430c" stroke-width="1"/><path d="M8 5l2 2L8 11 5 8z" fill="#a8780f"/>' },
-      paper: { name: 'Paper', col: TRACK[0].col, icon: '<path d="M4 2h8l3 3v11H4z" fill="#fbf6e8" stroke="#4d4a3d" stroke-width="1" stroke-linejoin="round"/><path d="M12 2V6H16" fill="#d8d0b8" stroke="#4d4a3d" stroke-width="1"/><path d="M6 8h6M6 11h6M6 13h4" stroke="#5b7f94" stroke-width="1"/>' },
+      cloth: { name: 'Cloth', col: TRACK[1].col, icon: KINDS.cloth },
+      coin: { name: 'Coin', col: TRACK[2].col, icon: KINDS.coin },
+      paper: { name: 'Paper', col: TRACK[0].col, icon: KINDS.paper },
     },
-    draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText }, // for In-person play (tracker.html)
+    draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText, impRoof, impRows, payIcon }, // for In-person play (tracker.html)
     over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, actions,
     seatOff: ['dev', 'knights'],
     noTown: (g, v) => !!K.knightAt(g, v), // nobody builds where a knight stands: no odds on top of it

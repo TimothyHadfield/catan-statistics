@@ -207,7 +207,7 @@
         .ck-pad .e.on { background: #39405a; border-color: currentColor; box-shadow: 0 0 0 1px currentColor inset; }
         .ck-sheetrow { display: flex; align-items: center; gap: 8px; min-height: 46px; border-top: 1px solid var(--line); font-size: 14px; } .ck-sheetrow .grow { flex: 1; } .ck-sheetrow .btn { min-width: 44px; min-height: 40px; padding: 0; font-size: 18px; } .ck-sheetrow b { min-width: 1.4em; text-align: center; }
         .ck-who { display: flex; gap: 10px; margin-bottom: 10px; } .ck-who .ip-col { width: 40px; height: 40px; font-size: 15px; }
-        .ip-sheet .ck-col .btn { min-height: 44px; } .ip-sheet .ck-col .btn.ghost { min-height: 40px; } .ip-sheet .ck-col .br { min-height: 3.9em; } .ip-sheet ul { margin: 0 0 10px; padding-left: 18px; list-style: disc; } .ip-sheet li { margin: 4px 0; line-height: 1.35; font-size: 14px; }
+        .ip-sheet .ck-col .btn { min-height: 44px; } .ip-sheet .ck-col .btn.ghost { min-height: 40px; } .ip-sheet ul { margin: 0 0 10px; padding-left: 18px; list-style: disc; } .ip-sheet li { margin: 4px 0; line-height: 1.35; font-size: 14px; }
         .ck-switch { min-height: 40px; font-size: 14px; padding: 0 12px; gap: 9px; color: var(--text); background: rgba(16,18,27,.92); border: 1px solid var(--line); border-radius: 10px; } .ck [data-act="close"], .ck [data-close] { min-height: 40px; }
         @media (max-width: 1023px) { .ck-b2 { display: none; } }
         @media (max-width: 385px) { .ip .ck-tr { width: 64px; } }
@@ -329,16 +329,15 @@ const CkPlayer = ({ S, me, setMe, act, onClose }) => {
     return (
         <Sheet title={<span data-total={P.all}>{nameOf(colors, me)}: {P.all} of {TC.WIN} points</span>} onClose={onClose} act="ck-player">
             <div className="ck-who">{colors.map(({ c, name }) => <button key={c} className="ip-col" aria-pressed={c === me} onClick={() => setMe(c)} style={{ backgroundColor: COLOR_HEX[c] }} aria-label={nameOf(colors, c)} data-who={c}>{name ? name[0].toUpperCase() : ''}</button>)}</div>
+            <div className="ck-key"><span className="rd">1–2</span>on the red die, with this colour rolled: a card</div>
             <div className="ck-imp">{CD.TRACK.map((t, k) => {
                 const l = L[k], m = ck.metro[k], up = l < 5 ? TC.up(S, me, k) : { why: '' };
-                const brings = l > 4 ? 'Top level' : up.ck && up.ck.metro[k] !== m ? <b style={{ color: '#ffe9a8' }}>Metropolis: 2 points, safe from barbarians</b> : l === 2 ? t.third : `Card on red 1 to ${Math.min(5, l + 1) + 1}`;
+                const rows = CD.impRoof(k) + CD.impRows(k, { l, own: !!m && m.c === me, holder: m && m.c !== me ? nameOf(colors, m.c).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`) : '', last: !!m && TC.lvlOf(ck, m.c)[k] > 4 });
                 return (
                     <div key={k} className="ck-col" style={{ '--k': t.col }} data-track={k} data-level={l}>
-                        <div className="n"><Html className="contents" h={CD.ic(CD.ICON[k])}/>{t.name}</div>
-                        <div className="ck-lv">{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= l ? 'on' : ''}/>)}</div>
-                        <div className="nx">{l ? t.levels[l - 1] : 'None yet'}</div>
-                        <button className="btn primary" disabled={!!up.why || l > 4} onClick={() => act(up)} data-act="up">{l > 4 ? 'Top' : `+ ${t.levels[l]}`}</button>
-                        <div className="br">{up.why || brings}{m && <><br/>{m.c === me ? 'Metropolis yours' : `Metropolis: ${nameOf(colors, m.c)}`}</>}</div>
+                        <Html as="div" h={rows}/>
+                        <button className="btn primary" disabled={!!up.why || l > 4} onClick={() => act(up)} data-act="up">{l > 4 ? 'Complete' : `+ ${t.levels[l]}`}</button>
+                        {up.why ? <div className="ck-hv">{up.why}</div> : null}
                         <button className="btn ghost" disabled={!l} onClick={() => act(TC.down(S, me, k))} aria-label={`${t.name}: one level down`} data-act="down">−</button>
                     </div>
                 );
