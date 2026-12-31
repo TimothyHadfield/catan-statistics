@@ -2438,7 +2438,7 @@ function settingsPanel() {
       ${xOff('friendly') ? '' : togRow('data-sw="friendly"', 'Friendly robber', S.friendly, 'Robber can\'t touch a player on 2 points or fewer.')}
       ${xOff('balanced') ? '' : togRow('data-sw="balanced"', 'Balanced board', S.balanced, 'Same numbers and same resources never touch.')}
       ${xOff('spread') ? '' : togRow('data-sw="spread"', 'Spread resources', S.spread, 'No 3 or more of one resource touching.')}
-      ${xVp() != null ? '' : `<div class="set-row"><span class="grow">Points to win<span class="sub">10 is standard; fewer is a shorter game.</span></span><select class="inp" id="vpSel" aria-label="Points to win">${[8, 9, 10, 11, 12, 13].map(k => `<option value="${k}" ${S.vp === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>`}
+      ${xVp() != null ? '' : `<div class="set-row"><span class="grow">Points to win<span class="sub">10 is standard; fewer is a shorter game.</span></span><select class="inp" id="vpSel" style="padding-right:28px" aria-label="Points to win">${[8, 9, 10, 11, 12, 13].map(k => `<option value="${k}" ${S.vp === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>`}
       ${xOff('trade') ? '' : `<div class="set-row"><span class="grow">Trading<span class="sub">${tradeNow()[2]}</span></span><select class="inp" id="tradeSel" style="padding-right:28px" aria-label="Trading">${TRADES.map(([k, l]) => `<option value="${k}" ${tradeNow()[0] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
       <div class="small muted" style="margin-top:6px">New games use these. Computers play by them too.</div>
     </div>

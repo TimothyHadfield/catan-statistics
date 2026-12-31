@@ -43,12 +43,13 @@ const CASES = {
   },
   // Mixed board: beside the shuffle button, on for who never chose, gone where it means nothing; who chose keeps the choice
   async mixed(size) {
-    const sel = '[data-xopt="sea:mixed"]', look = p => p.evaluate(s => { const m = document.querySelector(s), b = document.querySelector('#boardSeg').getBoundingClientRect(), r = m && m.closest('label').getBoundingClientRect(); return { on: m && m.checked, beside: !!r && r.left >= b.right && r.top < b.bottom && r.bottom > b.top && r.right <= innerWidth, says: document.querySelector('#boardSeg').textContent.trim(), box: [b.left, b.top, b.height].map(Math.round).join() }; }, sel);
+    const sel = '[data-xopt="sea:mixed"]', look = p => p.evaluate(s => { const m = document.querySelector(s), b = document.querySelector('#boardSeg').getBoundingClientRect(), r = m && m.closest('label').getBoundingClientRect(); return { on: m && m.checked, beside: !!r && r.left >= b.right && r.top < b.bottom && r.bottom > b.top && r.right <= innerWidth, says: document.querySelector('#boardSeg').textContent.trim(), box: [b.left, b.top - document.querySelector('#startBtn').getBoundingClientRect().top, b.height].map(Math.round).join() }; }, sel);
+    const seen = (o, name) => o.p.evaluate(() => document.querySelector('#boardSeg').scrollIntoView({ block: 'center' })).then(() => shot(o, name));
     const start = async p => { await p.click('#startBtn'); await p.waitForTimeout(300); return p.evaluate(() => window.__catan.app.st.rules.x.sea); };
     for (const ck of [false, true]) { // never chose (only a map)
       const s = sea('shores'); if (ck) s.x.on.ck = true; const o = await open(size, { n: 4, ...s }, '#play'), { p } = o; await p.waitForSelector(sel, { state: 'attached' }); await p.waitForTimeout(200);
-      const a = await look(p); check(a.on === true && a.beside && /^Shuffle tiles, numbers, ports/.test(a.says) && !(await wide(p)), `${size}: ${ck ? 'with Cities & Knights: ' : ''}never chose: on, beside the button ${JSON.stringify(a)}`); await shot(o, 'mixed-on' + (ck ? '-ck' : ''));
-      await p.click(`label:has(${sel})`); await p.waitForTimeout(200); const z = await look(p); check(z.on === false && z.box === a.box && /can't be shuffled/.test(z.says), `${size}: one tap: off, nothing moves ${JSON.stringify(z)}`); await shot(o, 'mixed-off' + (ck ? '-ck' : ''));
+      const a = await look(p); check(a.on === true && a.beside && /^Shuffle tiles, numbers, ports/.test(a.says) && !(await wide(p)), `${size}: ${ck ? 'with Cities & Knights: ' : ''}never chose: on, beside the button ${JSON.stringify(a)}`); await seen(o, 'mixed-on' +(ck ? '-ck' : ''));
+      await p.click(`label:has(${sel})`); await p.waitForTimeout(200); const z = await look(p); check(z.on === false && z.box === a.box && /can't be shuffled/.test(z.says), `${size}: one tap: off, nothing moves ${JSON.stringify(z)}`); await seen(o, 'mixed-off' +(ck ? '-ck' : ''));
       await p.reload(); await p.waitForSelector(sel, { state: 'attached' }); await p.waitForTimeout(200); check((await look(p)).on === false, `${size}: and stays off after a reload`);
       const r = await start(p); check(r.mixed === false && r.scenario === 'shores', `${size}: the game starts as printed ${JSON.stringify(r)}`); check(!o.errs.length, `${size}: no page errors ${o.errs.slice(0, 3)}`); await o.ctx.close();
     }
@@ -60,7 +61,7 @@ const CASES = {
   async menu(size) {
     const rects = p => p.evaluate(() => { const v = document.querySelector('#pageView'), L = [...document.querySelectorAll('.mp')], bad = [];
       if (v.scrollHeight > v.clientHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1) bad.push('scrolls');
-      L.forEach(e => { const r = e.getBoundingClientRect(), t = e.querySelector('b').textContent, s = e.querySelector('svg').getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push(t + ' off screen'); if (s.height < 40 || s.width < 60) bad.push(`${t}: picture ${Math.round(s.width)}x${Math.round(s.height)}`);
+      L.forEach(e => { const r = e.getBoundingClientRect(), t = e.querySelector('b').textContent, s = e.querySelector('svg').getBoundingClientRect(); const g = e.parentElement, scrolls = innerWidth < 380 && g.scrollHeight > g.clientHeight; if (r.left < 0 || r.right > innerWidth || (r.bottom > innerHeight && !scrolls) || g.getBoundingClientRect().bottom > innerHeight) bad.push(t + ' off screen'); if (s.height < 40 || s.width < 60) bad.push(`${t}: picture ${Math.round(s.width)}x${Math.round(s.height)}`);
         e.querySelectorAll('b, small, small span').forEach(q => { const z = q.getBoundingClientRect(); if (z.right > r.right + 0.5 || z.bottom > r.bottom + 0.5 || z.top < s.top || q.scrollWidth > q.clientWidth + 1 && q.clientWidth) bad.push(`"${q.textContent}" cut off`); }); }); return bad; });
     const cards = p => p.$$eval('.mp', L => L.map(e => ({ name: e.querySelector('b').textContent, text: e.querySelector('.mp-tx').innerText.replace(/\s+/g, ' '), hexes: e.querySelectorAll('.hex').length, now: e.getAttribute('aria-pressed') === 'true' })));
     const hash = p => p.evaluate(() => location.hash);

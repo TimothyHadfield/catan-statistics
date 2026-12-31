@@ -39,7 +39,7 @@
   const fits = (id, n) => K().seatsFor(id).includes(n), small = id => !K().seatsFor(id).includes(5);
   const goal = (id, on) => K().goalOf(id, x0(on)), T0 = id => K().SC[id].name;
   // what is special about a map, on its card in the map menu (players and points stand beside it)
-  const NOTE = { shores: e => `+${e} on each new island`, four: e => `Start anywhere, +${e} per new island`, fog: () => 'Hidden tiles to discover', desert: e => `+${e} past the desert`, world: () => 'New islands every game',
+  const NOTE = { shores: e => `+${e} on each new island`, four: () => 'Start on any island', fog: () => 'Hidden tiles to discover', desert: e => `+${e} past the desert`, world: () => 'New islands every game',
     tribe: () => 'Points and cards lie at sea', cloth: () => '2 cloth = 1 point', wonders: () => 'Or finish a great work', pirates: () => 'Take your fortress back' };
   const noteOf = id => NOTE[id](K().SC[id].each);
   let now = { n: 4, o: { scenario: 'shores' } }; // what Settings is drawing (`show` is asked right before `sub`)
