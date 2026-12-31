@@ -3,9 +3,11 @@
 For the next Claude. Owner: builder `look`. Governing file: `Board and Card Games/docs/48h-plan.md` (the lead edits it). How the look-ahead came to be: `docs/look-live-plan.md`; how it works: `docs/own-deep-plan.md`.
 
 ## Current state (keep this block true)
-- **12-31 07:05: A5 passed (all three trick bots). A5b and A2 are playing or queued, nothing of them read.** Bars below were written before the first game.
-- **Name (job 1):** done on branch `master-look`, 467 unit tests and both page tests pass, waiting for the lead's merge. Tim, 12-31: "Let's name this new model Master for now. Grandmaster is saved for our final version that is as perfect as we can get it." Only what a person sees: the chip, the seat choice, the setup line, the My stats row. Stored values stay (`level:'expert', ahead:1`, `catan.ahead`, tag `expert@v5.1-ahead/s30m`), so old games open.
-- **Run tooling:** branch `master-run` (worktree catan-mrun, from `d27d85b`). It fetches GS on GitHub, so it is never merged into main. Reader: `tools/own/master.js`, tests: `tests/master.test.js`.
+- **12-31 13:00: A5 passed (all three trick bots). A5b: three of its four runs complete, v51b playing. A2 playing or queued. Nothing of either is read.** Bars below were written before the first game. A5b is read once when all four are there, A2 once when every today-* and new-* run is; then an auditor looks.
+- **Prepared for after A2, not queued:** A4's entries for both outcomes, C1's tool and entries (sections A4 and C1; `tools/own/entries.js` on branch `master-next`). C2 is a plan only.
+- Expert v5.2 (net A) is live since 12-31. Master stays on v5.0's network until A2 says otherwise: `MASTER.weights` and `.tag` in `js/own/look-client.js`.
+- **Name (job 1):** merged and live (main 9011df3). Tim, 12-31: "Let's name this new model Master for now. Grandmaster is saved for our final version that is as perfect as we can get it." Only what a person sees: the chip, the seat choice, the setup line, the My stats row. Stored values stay (`level:'expert', ahead:1`, `catan.ahead`, tag `expert@v5.1-ahead/s30m`), so old games open.
+- **Run tooling:** branch `master-run` (worktree catan-mrun, from `d27d85b`). It fetches GS on GitHub, so it is never merged into main. Its head `3918707` is the base of every queued A2 and A5b run: don't move it. New tools go on `master-next` (same worktree, built on it). Reader: `tools/own/master.js`, tests: `tests/master.test.js`.
 - Runs: table "Runs" below. Queue: `keep-busy/queue.json`, started every 10 minutes by itself.
 
 ## Players
@@ -57,10 +59,39 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
   - Exact numbers: `tools/own/sets/mixed.json` and `light.json` on `master-run`; both are plain `plans` for own-deep.js, no new code.
 - **Order, fixed now:** A4 is played after A2 is read, both sides with the network A2 leaves under Master. Seeds 5120 to 5122, both sides new.
 
-## A6, A7, C1, C2: not started
-- A6: 3 players, Open table, friendly robber and house rules v5.1 covers, one at a time, 2,000 a side, once, paired gain above 0, round under 15 s. Seeds 5123 to 5129.
-- A7: next section.
-- C1: random decisions from won and lost games of Master and v5.1, at most five leaks. C2: a "Master" level in the Benchmark, own series, replays store the moves, laptop only.
+- **A4's queue entries, ready and not queued:** `node tools/own/entries.js 3918707 a4 old` (A2 fails: `look16` against `lookD`) or `... a4 new` (A2 passes: `lookA` against `lookDA`, both on net A). 14 runs, at most 4 jobs each, 32,000 games, about 120 job-hours (today's costs; lookD asks 99% as much on the stored looks). Read once: `master.js --a4 lookD look16 DIRS` or `--a4 lookDA lookA DIRS`; it refuses a set with a hole. The entries and the bar are tested against each other (`tests/master.test.js`, branch `master-next`).
+
+## A6: not started
+- 3 players, Open table, friendly robber and house rules v5.1 covers, one at a time, 2,000 a side, once, paired gain above 0, round under 15 s. Seeds 5123 to 5129.
+
+## C1: which decisions still lose games (written 12-31, before any of its games)
+- **Question:** where do Master and v5.1 still give away win chance, and does it show again on new boards? Answer: at most five leaks each. No strength number comes out of this.
+- **Which games:** four of the same player at the table, exactly as in the strength tests, so every game has one winner and three losers and both kinds are always there. Nothing is chosen by result.
+- **Which decisions:** drawn by chance (from the game's number) per kind out of all four seats' decisions, about 24 a game; how many of each kind is fixed in `WANT_C1` (leak.js). The draw does not look at who won; that is only written beside each one.
+- **What a decision costs:** every answer worth a thought (up to 6, openings 10, and always the one given) is played on from the same 64 made-up tables (openings 96) to the end. Best answer picked on one half of the tables, its lead over the answer given scored on the other half: the network's win chance at the player's 4th next turn, real wins beside it. Times how often the kind comes up = **win points a seat and game**.
+- **v5.1: its list comes from older maps, the new games must confirm it.** The same rule on the 938 games of 52773404450 and 52773439149 (read long ago; run 53027708277, a folder = a half) gives these five, win points a seat and game (95%): **which cards to offer 4.98 (3.19 to 6.77), what to build 4.95 (3.66 to 6.24), first town 3.31 (2.52 to 4.10), bank trade 2.16 (0.98 to 3.34), second town 2.10 (1.72 to 2.49)**. The new games draw only these five kinds (17.5 a game). **Confirmed = above 0 with 2.33 standard errors (one side, five looks) and real wins the same way.**
+- **Master: what counts as a leak that repeats (fixed; 6 groups and 16 kinds = 22 looks):** (1) above 0 on all games with the interval widened for 22 looks (3.05 standard errors in place of 1.96), (2) above 0 in each of the two halves, which are different seeds, and (3) real wins point the same way. Listed by size, at most five; a kind that passes stands in for its group. Everything else is "not shown", never "no leak".
+- **Won and lost games** are shown side by side, and why it went wrong (did not look / the better answer was not among those tried / tried it and chose another). Both are descriptions, tested nowhere.
+
+| Player | Seeds and games | Runs, jobs | Job-hours |
+|---|---|---|---|
+| Master, on the network A2 leaves | 5150: 172, 5151: 172 (the two halves) | 2 runs of 4 | about 24, reckoned |
+| v5.1 | 5152: 120 | 1 run of 2 | about 6, reckoned |
+
+- **Read once a player, when its games are complete:** `node tools/own/c1.js --read own@look16 5150:172 5151:172 DIRS` (or `own@lookA`) and `--confirm "offer cards,build,town1,bank,town2" own@plain 5152:120 DIRS`; both refuse a hole. `--count` shows only which games are there; the run's own summary prints no result either.
+- **What it can't see:** the tables are played on by the same network, so an error it makes everywhere looks like no error. Reckoned from the older maps' errors, Master's games show a leak from about 1 point a seat and game (openings), 1.5 to 2 (bank, tile, end, dev) or 3 (building, offers) up; smaller ones stay "not shown".
+- **Tool:** `tests/c1.test.js` (4 tests; 5 planted faults each fail it): the map plays the very same game as the strength tests' table, a planted leak is found, one in a single half is not, none where there is none.
+- **Entries, ready and not queued:** `node tools/own/entries.js 984850f c1 old|new` on `master-next`. Being tried on seed 5199 with real networks: runs 53027346352 (`lookA`) and 53028233547 (v5.1), 8 games each, for the true cost only.
+
+## C2: Master as a level in the Benchmark (plan only, no page code yet)
+- **What Tim gets:** "Master" beside the other levels: the same 20 deals, his points against three Masters, its own score line. Laptop only, like the look-ahead itself.
+- **Its own series for each version:** level id `master-<version>` (the version from `MASTER.tag`, today v5.1), so keys `catan.bench.master-v5.1`, `.game` and `.r<deal>`. A new Master starts a new series beside the old one, as Expert's versions do. Existing keys, Hard's format and Expert's series are not touched.
+- **Replays:** `.r<deal>` keeps every move already (deal, level, build, moves) and the engine rebuilds the game from them. So a Master replay needs no computer at all and opens on the phone too.
+- **To change:** `js/bench.js` (`version`, `label`, `cpuLevel` and the list of levels learn the new id; seats get `ahead:1`) and `js/app.js` (the look-ahead is switched off in Benchmark games today, `far = !app.bench && ...`; let it through for this level only). On a phone or a slow laptop the level is not offered.
+- **Fairness:** the site thinks by the clock, so a slower laptop plays a slightly weaker Master. For a series that compares games of different days, **a fixed amount (16 worlds, as measured) is better than the clock**; the longest round must stay under 15 s on Tim's laptop, or it is 8 worlds.
+- **The yardstick** (what four Masters score on the same deals, `bench.yml`): v5.1's was 300 games on each of 20 deals. With Master in all four seats that is about 79 job-hours; 100 games a deal is 26. **Proposal: 100 games on deals 1 to 10 first (13 job-hours), deals 11 to 20 when he gets there.** It is wider by 1.7 times than v5.1's 300. Over 40 job-hours needs a review first.
+- **Tests:** a finished game replays to the same end; Hard's and Expert's stored games read the same before and after; a phone never shows the level; the yardstick's file has the version in it.
+- **Order:** after A2 (and A4 if it is played), so that the first series is not of a Master that is replaced within days.
 
 ## A7: the phone form (written 12-31, before any of its games)
 - **Built and measured only. Not switched on for phones** before Tim's speed.html number from the iPhone.
@@ -90,9 +121,9 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 | deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | 52950850918 | read: 144 of 144 games the same in every recorded number, so today's old side counts |
 | deep-run/master-tricks | A5: spammer, hater | 4 | 52953504846 | read |
 | deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | 52953538472 | hoarder read; GS part complete, read it with A5b |
-| deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | 52960777360, - | gs1 playing, gs2 queued |
-| deep-run/master-face-v51a, -v51b | A5b: v5.1 against three look16 | 4 + 4 | 52965424355, - | v51a playing, v51b queued |
-| deep-run/master-today-v51a, -v51b | A2, today's side, seed 5110 | 4 + 4 | | queued |
+| deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | 52960777360, 53004644682 | complete, not read |
+| deep-run/master-face-v51a, -v51b | A5b: v5.1 against three look16 | 4 + 4 | 52965424355, 53011909189 | v51a complete, v51b playing, not read |
+| deep-run/master-today-v51a, -v51b | A2, today's side, seed 5110 | 4 + 4 | 53020441112, - | v51a playing, v51b queued |
 | deep-run/master-today-gs, -v42 | A2, today's side, seeds 5111 and 5112 | 3 + 3 | 52970934371, 52972460639 | playing |
 | deep-run/master-new-v51a, -v51b | A2, the candidate (net A), seed 5110 | 4 + 4 | | queued |
 | deep-run/master-new-gs, -v42 | A2, the candidate, seeds 5111 and 5112 | 3 + 3 | | queued |
@@ -103,7 +134,6 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 - **Download results only with `gh run download ID -p 'part-*'`.** A plain download of a deep-run also brings `gs-flat`, GS's weights, which may never be on the laptop. It happened once (12-31 04:05, run 52950850918, scratch folder); deleted within minutes, never used or committed. **Cause fixed in `master-run` `3918707`:** each job that plays GS converts the weights itself (`tools/gs-web/weights.sh`, 5 seconds) and must get the sums in `weights.sha256`; artifacts hold results only. Same bytes as before (run 52954358530). Every run from A5b on uses it; `master-hoard` still made the old artifact, which lapses after a day.
 - 8 worlds against three v5.1, played: 37.4% (35.3 to 39.5), 2,000 games, run 52943875656 (builder `look-live`); 16 worlds had 37.2% on other boards. For A7; A4's candidate stays as fixed.
 - **Nothing heavy on the laptop** (it ran out of commit memory at 03:27): unit tests and screens go to GitHub, `aside-run/**` with `.github/aside-run.json` on `master-run`. A local job over 200 MB or a minute needs 4 GB free; browser tests one at a time with the lock `wt/_slots/slot1.lock`.
-- Master's network, offer limits and tag are named in `js/own/look-client.js` (`MASTER`). `AHEAD` in own-expert.js is no longer used by the page.
-- Nothing is measured against people.
+- Master's network, offer limits and tag are named in `js/own/look-client.js` (`MASTER`).- Nothing is measured against people.
 - When a second look-ahead ships, My stats would show two rows called "Master" (its name is made from "ends with -ahead"): give the row a version then.
 - A Master seat whose worker dies plays today's Expert; the chip then says "E v5.1".
