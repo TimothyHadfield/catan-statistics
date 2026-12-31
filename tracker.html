@@ -15,8 +15,8 @@
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script src="js/engine.js?v=16"></script>
     <!-- Cities and Knights: Online play's own rules and drawings, fed the In-person table by tracker-ck.js -->
-    <script src="js/x/ck.js?v=5"></script>
-    <script src="js/x/ck-ui.js?v=5"></script>
+    <script src="js/x/ck.js?v=6"></script>
+    <script src="js/x/ck-ui.js?v=6"></script>
     <script src="js/tracker-board.js?v=7"></script>
     <script src="js/weights.js?v=4"></script>
     <script src="js/advisor.js?v=2"></script>
@@ -299,7 +299,7 @@ const landText = (L, colors) => {
 const list = N => (N.length > 1 ? N.slice(0, -1).join(', ') + ' and ' + N[N.length - 1] : N[0]);
 
 const CkHelp = ({ onClose }) => (
-    <Sheet title="Cities and Knights here" onClose={onClose} act="ck-help">
+    <Sheet title="Cities &amp; Knights here" onClose={onClose} act="ck-help">
         <b>What it does</b>
         <ul>
             <li><b>Every roll, 3 taps in any order:</b> yellow die, red die, event die (green gate = Science, yellow = Trade, blue = Politics). It then shows who collects what, who draws a card, and moves the raiders. ◀ next to Improve takes the roll back.</li>
@@ -393,7 +393,7 @@ const PastGames = ({ onClose }) => {
             <Sheet title={when(g.at)} onClose={onClose} act="game">
                 <button className="btn sm ghost" onClick={() => setOpen(null)} data-act="list">‹ Past games</button>
                 {g.ck ? (<>
-                <p className="small muted mt-2">Cities and Knights. The raiders landed {g.ck.landed === 1 ? 'once' : `${g.ck.landed} times`}.</p>
+                <p className="small muted mt-2">Cities &amp; Knights. The raiders landed {g.ck.landed === 1 ? 'once' : `${g.ck.landed} times`}.</p>
                 <table data-detail="ck">
                     <thead><tr><th>Player</th><th>Points</th><th>Tracks</th><th>Towns</th><th/></tr></thead>
                     <tbody>{g.players.map(p => (
@@ -1132,7 +1132,7 @@ return (<>
 <datalist id="ip-recent">{recentNames.map(n => <option key={n} value={n}/>)}</datalist>
 {colors.length < 2 && <span className="small" style={{color: 'var(--bad)'}}>Pick at least 2</span>}
 </div>
-<label className="odds-lever ck-switch" data-act="ck">Cities and Knights<span className="switch sm"><input type="checkbox" role="switch" checked={!!ck} onChange={toggleCk}/><span/></span></label>
+<label className="odds-lever ck-switch" data-act="ck">Cities &amp; Knights<span className="switch sm"><input type="checkbox" role="switch" checked={!!ck} onChange={toggleCk}/><span/></span></label>
 <div className="flex gap-3">
 <button onClick={startNew(randomBoard)} disabled={colors.length < 2} className="btn warm big-btn px-6 text-xl" data-act="random">Random</button>
 <button onClick={startNew(manualBoard)} disabled={colors.length < 2} className="btn big-btn px-6 text-xl" data-act="manual">Manual</button>
