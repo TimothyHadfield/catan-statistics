@@ -1,0 +1,88 @@
+# Master: the look-ahead computer (tracks A2 to A7 and C of the 48-hour plan)
+
+For the next Claude. Owner: builder `look`. Governing file: `Board and Card Games/docs/48h-plan.md` (the lead edits it). How the look-ahead came to be: `docs/look-live-plan.md`; how it works: `docs/own-deep-plan.md`.
+
+## Current state (keep this block true)
+- **12-31 03:55: all runs are queued, A5 and A5b first. No strength result read.** Bars below were written before the first game.
+- **Name (job 1):** done on branch `master-look`, 467 unit tests and both page tests pass, waiting for the lead's merge. Tim, 12-31: "Let's name this new model Master for now. Grandmaster is saved for our final version that is as perfect as we can get it." Only what a person sees: the chip, the seat choice, the setup line, the My stats row. Stored values stay (`level:'expert', ahead:1`, `catan.ahead`, tag `expert@v5.1-ahead/s30m`), so old games open.
+- **Run tooling:** branch `master-run` (worktree catan-mrun, from `d27d85b`). It fetches GS on GitHub, so it is never merged into main. Reader: `tools/own/master.js`, tests: `tests/master.test.js`.
+- Runs: table "Runs" below. Queue: `keep-busy/queue.json`, started every 10 minutes by itself.
+
+## Players
+- **look16** = today's Master at a fixed amount of thinking: v5.1's network (run 52555582770, artifact net-52555582770-3, sha256 1a8ef284...2704), 16 worlds, 4 moves, 2 rounds, halving, all decisions. The site thinks by the clock (8 to 32 worlds).
+- **plain** = Expert v5.1. **gs** = the strongest public computer (its code and weights only on GitHub). **v42** = Expert v4.2.
+- **lookA / lookR2** = look16 with net A (run 52916520136, artifact net-A, sha256 1a945372...f64c) or net R2 under it. Everything else the same. The look-ahead asks this network for its own moves, for everybody's moves in the played-out worlds and for the value.
+
+## A2: a better network under Master
+- **Question:** is look-ahead with the new network stronger than look-ahead with today's?
+- **Which network, fixed now:** one candidate only. R2 if R2 beats A in the instant test (run 52940000241, seed 5061, 40,000 games each: lower bound of the paired difference above 0), otherwise A. That number is read by `own-deep`, not chosen here. **Read 12-31: R2 minus A = +0.34 (-0.13 to 0.81), so the candidate is net A (`lookA`).**
+- **Games:** each side one seat against three, on the same boards and seats.
+
+| Against three | Boards that exist (today's side, seeds 5091 to 5093) | New boards | Each side |
+|---|---|---|---|
+| v5.1 | 5091: 2,000 | 5110: 6,000 | 8,000 |
+| GS | 5092: 2,000 | 5111: 2,000 | 4,000 |
+| v4.2 | 5093: 2,000 | 5112: 2,000 | 4,000 |
+
+- Today's side of 5091, 5092 and 5093 was played in runs 52903682285, 52903694523 and 52905552528 and was read then (37.2, 37.05 and 45.0%). It is used again only if a replay of 48 games of each, with the tooling of this branch, gives **every recorded number the same**. If one number differs, today's side is played again there. Knowing today's side says nothing about the difference; the candidate has played none of these boards.
+- **Bar:** pooled difference D = 0.5 x (vs v5.1) + 0.25 x (vs GS) + 0.25 x (vs v4.2), which is the plain average over the 16,000 games. Its variance is the same weights squared times each difference's variance, a board's four games counting as one draw. **Pass = lower 95% bound of D above 0 AND no opponent whose upper bound is below 0.** Read once, when all 32,000 games are there (`master.js --pooled` refuses a set with a hole).
+- If it passes: ship rule of the 48-hour plan (hidden cards, longest round under 15 s, unit and page tests, lead). If not: today's network stays, and it is not run again.
+
+## A5: trick bots against three Masters
+- One of `tests/bots/trade-spammer.js` (seed 5113), `robber-hater.js` (5114, it goes for the seat after its own), `seven-hoarder.js` (5115) against three look16. 500 games each, on Hard's moves otherwise.
+- **Bar: upper 95% bound under 10%, each bot.** Both intervals (Wilson, by board) are worked out and the wider one counts. Above it: find the hole and fix it before anything else ships.
+
+## A5b: the table a person faces
+- One GS (seed 5116) and one v5.1 (seed 5117) against three look16, 2,000 each. The same GS on the same boards against three v5.1 (5116, 2,000). One v5.1 against three v5.1 needs no games: it is 25% by symmetry (in 2,000 games it would come out between 23 and 27).
+- **Bar: upper bound under 25%, each challenger.** Reported as the distance to Tim's goal: how often a strong challenger still wins against three Masters, and how much that is below what it wins against three v5.1.
+
+## A3 and A4: fewer questions, better settings
+- **A3 (no new games):** from the stored looks and the leak maps. Start = 8 worlds at all looks. A choosy rule or picked worlds must beat it at equal questions.
+- **A4:** screened offline with `settings()` in `tools/own/leak.js` on leak maps 52773404450 and 52773439149, today's exact form first: 6 moves, the choosy rule, picked worlds, combinations. **One** candidate is fixed here, then tested at A2's sizes and with A2's bar on seeds 5120 (v5.1), 5121 (GS), 5122 (v4.2). "3 turns on" is dropped.
+- **EXPLORATORY: about 55 settings were tried on the same maps, so the best numbers below are flattered. Say so wherever they are quoted. Nothing is shown until the one candidate meets fresh boards.**
+- **First screen, 12-31 03:15 to 03:25 (laptop, `tools/own/screen.js` and `share.js` on `master-run`, 938 self-play games, 9,389 decisions).** Points a seat and game, all kinds added up; by the win output, then by real wins. A sum over kinds in self-play, **not a win rate**.
+  - Today 17.6, 60,000 questions. 8 worlds: -2.3 for 50%. 6 moves: +0.95 (0.4 to 1.6) for 107%, so little. 1 turn on: the same by the win output for half the questions, but less by real wins (-1.6).
+  - **Openings and building give half of the points (9.2 of 17.6) for 16% of the questions;** end of turn, discard and tile give almost none for theirs.
+  - **Trusting the network less (c 0.003 to 0.005 in place of 0.01) costs nothing:** +0.8 to +1.3, by real wins +1.4 to +2.6. With 32 worlds it helps more.
+  - **Together (openings and building: 10 moves, up to 95% sure, 32 worlds; everything else 16 worlds, 1 turn; c 0.005): +3.8 (2.1 to 5.3) for 85% of today's questions,** by real wins +2.5 (-0.5 to 5.5).
+  - Light form (the same idea with 16 and 8 worlds, c 0.01): +2.9 (1.4 to 4.3) over 8 worlds everywhere with 90% of its questions, by real wins +2.5 (0.3 to 4.6). **A3's bar is met on stored looks**, a little flattered since the split was thought of on the same games; shares chosen on four fifths of the games and scored on the rest give 17.8 against 15.3 at 50%.
+  - The choosy rule (drop an answer that is clearly behind) is worth little by itself: +0.25 for 87%.
+  - Picked worlds can't be judged from these maps (they hold results, not the worlds). Left out.
+- **Rules, fixed 03:35 before reading `aside-run/master-screen1` (sets `mixed.json`, `light.json`):** A4's candidate = the setting with at most 105% of today's questions and the highest average of the two gains (win output, real wins); if a simpler one (no choosy rule) is within 0.3, the simpler one. The light form (A7) = the same with at most the questions of 8 worlds, and its lower bound against 8 worlds above 0.
+- **Read 12-31 03:58 (run 52950791723). By now about 85 different settings were tried on these maps: exploratory, the winner of many is flattered.**
+  - **A4's candidate = `lookD`** (set "D ..., c 0.003"): openings and building 32 worlds, 2 turns; everything else 16 worlds, 1 turn; everywhere up to 10 moves, share at least 1%, no look above 95%, c 0.003, halving. +5.4 (3.2 to 7.5) over today by the win output, +4.0 (0.4 to 7.8) by real wins, for 99% of the questions. Second within the limit: A, c 0.003 (+4.1, +3.5, 85%). The choosy rule needs 134% and more: out.
+  - **Light form (A7) = `lookL`** (set "openings 32, building 16, rest 8 at 1 turn, c 0.003"): over 8 worlds everywhere +4.6 (3.1 to 6.1), real wins +4.5 (2.2 to 6.8), 97% of its questions. **A3's bar is met on stored looks**, nothing played yet.
+  - Exact numbers: `tools/own/sets/mixed.json` and `light.json` on `master-run`; both are plain `plans` for own-deep.js, no new code.
+- **Order, fixed now:** A4 is played after A2 is read, both sides with the network A2 leaves under Master. Seeds 5120 to 5122, both sides new.
+
+## A6, A7, C1, C2: not started
+- A6: 3 players, Open table, friendly robber and house rules v5.1 covers, one at a time, 2,000 a side, once, paired gain above 0, round under 15 s. Seeds 5123 to 5129.
+- A7: the phone form from A3, built and measured, **not switched on**.
+- C1: random decisions from won and lost games of Master and v5.1, at most five leaks. C2: a "Master" level in the Benchmark, own series, replays store the moves, laptop only.
+
+## Runs
+Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5.1), 7.4 (GS), 9.8 (v4.2) job-hours. All parts save every minute and stop by themselves at 300 minutes; a piece that is missing is played again by its game numbers, nothing else.
+
+| Run (branch) | What | Jobs | Run id | State |
+|---|---|---|---|---|
+| aside-run/master-tests1 | unit tests of `9533dc5` in 2 parts, page tests `ui.master.mjs` and `ui.look.mjs` with screenshots | 3 | 52949693611 | 467 unit tests pass; pages pass but one phone check, whose test gave the phone a laptop's timing note |
+| aside-run/master-tests2 | page tests of `0664086` (only that test changed) | 1 | 52950728737 | all pass, both widths |
+| aside-run/master-screen1 | offline screens mixed and light | 2 | 52950791723 | read, see A4 |
+| deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | 52950850918 | playing |
+| deep-run/master-tricks | A5: spammer, hater | 4 | | queued |
+| deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | | queued |
+| deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | | queued |
+| deep-run/master-face-v51a, -v51b | A5b: v5.1 against three look16 | 4 + 4 | | queued |
+| deep-run/master-today-v51a, -v51b | A2, today's side, seed 5110 | 4 + 4 | | queued |
+| deep-run/master-today-gs, -v42 | A2, today's side, seeds 5111 and 5112 | 3 + 3 | | queued |
+| deep-run/master-new-v51a, -v51b | A2, the candidate (net A), seed 5110 | 4 + 4 | | queued |
+| deep-run/master-new-gs, -v42 | A2, the candidate, seeds 5111 and 5112 | 3 + 3 | | queued |
+| deep-run/master-new-old1, -old2 | A2, the candidate, seeds 5091 + 5092, and 5093 | 4 + 3 | | queued |
+
+## Not verified, and things to know
+- The list of games in My stats says Master from the build tag (`shownFoe` in gamelog.js; the page rewords the kit's list, saved records untouched). It can't tell: a game left early (no tag saved), and which seat was Master at a mixed table with two or more Expert seats. A table of Expert seats of which only some were Master counts as Master. The kit's "Level" filter and its Levels tab still put Master under Expert.
+- **Nothing heavy on the laptop** (it ran out of commit memory at 03:27): unit tests and screens go to GitHub, `aside-run/**` with `.github/aside-run.json` on `master-run`. A local job over 200 MB or a minute needs 4 GB free; browser tests one at a time with the lock `wt/_slots/slot1.lock`.
+- Master's network, offer limits and tag are named in `js/own/look-client.js` (`MASTER`). `AHEAD` in own-expert.js is no longer used by the page.
+- Nothing is measured against people.
+- When a second look-ahead ships, My stats would show two rows called "Master" (its name is made from "ends with -ahead"): give the row a version then.
+- A Master seat whose worker dies plays today's Expert; the chip then says "E v5.1".

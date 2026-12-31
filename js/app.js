@@ -56,8 +56,10 @@ const benchBuild = lv => (XO && XO.has(BN.version(lv)) ? XO.tag(BN.version(lv)) 
 // Expert v5.1 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
 const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=4';
 // The look-ahead (js/own/look-*.js, docs/look-live-plan.md): v5.1 that plays its best moves on before it chooses, for seats with players[i].ahead.
+// People see it as "Master" (Tim 2026-12-31; "Grandmaster" is kept for the final version). Everything stored still says "ahead".
 // Only on a computer that a short timing found fast enough (farFit); all computers' turns between two of yours share one clock.
-const XA = XO && window.CatanLookClient && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look1'), weights: XO.WEIGHTS, limits: XO.LIMITS[XO.VERSION], cores: navigator.hardwareConcurrency || 0 }) : null;
+// Its network is named in look-client.js (MASTER), so a new Expert doesn't change it.
+const MASTER = (window.CatanLookClient || {}).MASTER, XA = XO && MASTER && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look1'), weights: MASTER.weights, limits: MASTER.limits, cores: navigator.hardwareConcurrency || 0 }) : null;
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, Ahead: XA, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 // which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one
@@ -932,7 +934,7 @@ function logEnd(s) {
   const d = xLog(g, CL.details(g, me, s ? null : app.st.lk), me), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor', S.count && 'count'].filter(Boolean).join(',');
   const bsl = !s && !!app.bench && sl === benchSlot(app.bench.level);
   if (bsl) Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
-  else if (!s && XP && hasExpert(app.st)) d.x.build = xVer(app.st) === XP.VERSION ? XP.tag({}) : hasAhead(app.st) ? XO.AHEAD : XO.tag(); // which Expert (version / budget / slip / style)
+  else if (!s && XP && hasExpert(app.st)) d.x.build = xVer(app.st) === XP.VERSION ? XP.tag({}) : hasAhead(app.st) && MASTER ? MASTER.tag : XO.tag(); // which Expert (version / budget / slip / style)
   PF.recordResult({ mode: s ? 'online' : bsl ? 'benchmark' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: sl, help: challenge() || many ? null : help || null }) });
 }
 // local game loop: save, draw, then let computers move
@@ -985,7 +987,7 @@ function scheduleBots() {
           if (r && r.gone) r = null; if (app.st !== st || app.net) return;
           if (!r) r = XPC ? await XPC.move(s, b, xmem, app.bench ? BN.expertKnobs(app.bench.level) || undefined : undefined) : null; // a benchmark game: its own Expert version
           if (app.st !== st || app.net) return; // the game changed while it thought (undo, new game, quit): drop this move
-          a = r && r.a; if (r) xPlayed.set((s.gid || 'g') + ':' + b, r.by !== 'expert' ? 'H' : r.ahead ? 'E ahead' : 'E ' + r.ver);
+          a = r && r.a; if (r) xPlayed.set((s.gid || 'g') + ':' + b, r.by !== 'expert' ? 'H' : r.ahead ? 'Master' : 'E ' + r.ver);
           try { E.apply(JSON.parse(JSON.stringify(s)), b, a); } catch (e) { if (r) console.warn('Expert move refused, Hard plays it', e.message, r.error || ''); a = XPC ? XPC.hard(s, b) : AI.choose(Object.assign({}, s, { players: s.players.map((P, i) => (i === b ? Object.assign({}, P, { level: 'hard' }) : P)) }), b, Math.random); }
           if (r && r.by !== 'expert') console.warn('Expert fell back to Hard:', r.error);
         } else a = AI.choose(s, b, Math.random);
@@ -1286,7 +1288,7 @@ function ccSheet(i) {
 }
 
 // ------------------------------------------------------------ seats + hand
-const verChip = (g, i) => { const rv = app.tab === 'review' && app.rv, k = app.st && !rv ? (app.st.gid || 'g') + ':' + i : ''; return (k && xPlayed.get(k)) || (!rv && g.players[i].ahead ? 'E ahead' : '') || 'E ' + xVer(g, rv ? BN.version(rv.lv) : app.bench ? BN.version(app.bench.level) : null); };
+const verChip = (g, i) => { const rv = app.tab === 'review' && app.rv, k = app.st && !rv ? (app.st.gid || 'g') + ':' + i : ''; return (k && xPlayed.get(k)) || (!rv && g.players[i].ahead ? 'Master' : '') || 'E ' + xVer(g, rv ? BN.version(rv.lv) : app.bench ? BN.version(app.bench.level) : null); };
 function seatsHTML(c) {
   const { g, seat } = c;
   const off = g.x ? xList(g, 'seatOff') : [], cols = off.length ? ` style="grid-template-columns:repeat(${5 - ['dev', 'knights', 'road'].filter(k => off.includes(k)).length},minmax(0,1fr))"` : '';
@@ -1581,7 +1583,7 @@ function seatChoice(i) {
     <option value="easy" ${v === 'easy' ? 'selected' : ''}>Computer · Easy</option>
     <option value="medium" ${v === 'medium' ? 'selected' : ''}>Computer · Medium</option>
     <option value="hard" ${v === 'hard' ? 'selected' : ''}>Computer · Hard</option>
-    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert ${xNext(seatsN())}</option>` : ''}${farHere() ? `<option value="ahead" ${v === 'ahead' ? 'selected' : ''}>Computer · Look-ahead</option>` : ''}</select>`;
+    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert ${xNext(seatsN())}</option>` : ''}${farHere() ? `<option value="ahead" ${v === 'ahead' ? 'selected' : ''}>Computer · Master</option>` : ''}</select>`;
 }
 const houseLine = () => [S.friendly && !xOff('friendly') && 'friendly robber', S.balanced && !xOff('balanced') && 'balanced board', S.spread && !xOff('spread') && 'spread resources', tradeNow()[0] !== 'standard' && !xOff('trade') && tradeNow()[1].toLowerCase(), S.vp !== 10 && xVp() == null && S.vp + ' points'].filter(Boolean).join(' · ');
 function newGamePanel() {
@@ -1859,7 +1861,7 @@ function boardPic(g) { // a still copy of the board; its own ids, because the hi
 // the last setup in a few words: "vs 3 Hard", "vs 2 Hard, 1 Easy", "1 friend, 2 Medium"
 function setupLine() {
   const seats = Array.from({ length: seatsN() - 1 }, (_, i) => seatOf(i + 1)), n = k => seats.filter(s => s === k).length, fr = n('human');
-  const cpu = ['ahead', 'expert', 'hard', 'medium', 'easy'].filter(n).map(k => `${n(k)} ${k === 'ahead' ? 'Look-ahead' : cap(k)}`).join(', ');
+  const cpu = ['ahead', 'expert', 'hard', 'medium', 'easy'].filter(n).map(k => `${n(k)} ${k === 'ahead' ? 'Master' : cap(k)}`).join(', ');
   const line = n('online') ? 'Online room' : fr ? [plural(fr, 'friend'), cpu].filter(Boolean).join(', ') : 'vs ' + cpu;
   return line;
 }
@@ -2621,9 +2623,12 @@ if (PF) {
   // My stats (shared kit) prints the rules as they were saved: show the expansions' names of today instead
   const names = () => document.querySelectorAll('.pf-ov [data-pf-filter="variant"] option, .pf-ov .pf-brk td:first-child, .pf-ov .pf-g p').forEach(n => {
     const t = n.textContent.split(' · ').map(q => CL.shownRules(q, XL)).join(' · '); if (t !== n.textContent) n.textContent = t;
-  });
+  }), foes = () => { // its list of games says "Expert" for a game against Master too: the n-th row is the n-th newest game of the list on screen
+    const rows = document.querySelectorAll('.pf-ov .pf-g'); if (!rows.length || !PF._) return; const l = PF._.filterLog(PF.log(), PF._.view).reverse();
+    rows.forEach((r, i) => r.querySelectorAll('summary span, p').forEach(n => { const w = document.createTreeWalker(n, 4); for (let x; (x = w.nextNode());) { const t = CL.shownFoe(l[i], x.data); if (t !== x.data) x.data = t; } }));
+  }, reword = () => { names(); foes(); };
   let watch = null;
-  PF.onChange(w => { if (w !== 'open' || watch) return; watch = new MutationObserver(names); watch.observe(document.querySelector('.pf-ov'), { childList: true, subtree: true }); names(); });
+  PF.onChange(w => { if (w !== 'open' || watch) return; watch = new MutationObserver(reword); watch.observe(document.querySelector('.pf-ov'), { childList: true, subtree: true }); reword(); });
 }
 const saved = store.get('catan.game', null);
 // a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume
