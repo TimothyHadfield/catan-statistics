@@ -1,7 +1,19 @@
 # Look-ahead on the site, on a laptop
 
-## HANDOVER 12-30 evening (the builder and its watchers stopped)
-**Where it stands:** the player with workers and the fast net are built and tested; **no valid timing exists yet**, and the clock, the hidden-information check, the picker and the arena aren't started.
+## TIMING, 12-30 20:53 to 21:04 (Tim's laptop, plugged in, headless Chrome 159, `tools/look/bench.mjs`, whole rounds, pauses included)
+| form | rounds | average | longest |
+|---|---|---|---|
+| 32 worlds, fast net, 4 workers, seed 7001 | 20 | 14.0 s | 37.1 s (35.3 s of it thinking) |
+| 32 worlds, today's JS on 1 core | 4 | 27.0 s | 60.2 s (59.6 s thinking) |
+| 16 worlds, 6 workers, seed 7001 | 14 | 5.9 s | 8.6 s |
+| 8 worlds, 4 workers, seed 7001 | 12 | 4.2 s | 5.8 s |
+| 8 worlds, 6 workers, seed 7001 | 12 | 4.3 s | 6.2 s |
+| 8 worlds, 6 workers, seed 7002 | 15 | 5.9 s | 13.3 s (22 looks, 32 moves; 9.4 s of it pauses) |
+
+A question: 2.0 to 2.4 a ms with 6 workers, 1.9 with 4. One game per setting, so the longest round is not well known. **The stop rule (about 8 worlds within 15 s) is met: go on.**
+
+## HANDOVER 12-30 evening (steps 1 to 5 below it are being done now, see PROGRESS)
+**Where it stood then:** the player with workers and the fast net are built and tested; no valid timing existed yet, and the clock, the hidden-information check, the picker and the arena weren't started.
 Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-look`, branch `look-live`. Never merge it before the lead's review.
 
 **Next step, before anything else: time whole rounds on Tim's laptop.** From the worktree, in the background:
