@@ -3,11 +3,11 @@
 // (Expert's tracker) live here, in the caller's Map, and travel to the worker with each question.
 //   const XC = CatanExpertClient.make({ Expert, Own, AI, E, worker: () => new Worker('js/expert-worker.js?v=1'), timeoutMs: 4000 });
 //   XC.move(st, seat, memory, knobs).then(({ a, by, ver, ms }) => ...)   by = 'expert' | 'hard' (fallback), ver = which Expert
-// Own (js/own/own-expert.js) = Expert v5.0: asked when knobs.ver names it, or no version is named and it covers the game. A move
+// Own (js/own/own-expert.js) = Expert v5.1: asked when knobs.ver names one of its versions, or no version is named and it covers the game. A move
 // it can't give, or that breaks the rules, is v4.2's (Expert); XC.own counts both. XC.warm() loads its weights ahead of time.
 (function (root) {
   'use strict';
-  const FIRST = 20000; // v5.0's weights may still be on their way: wait longer until they are here
+  const FIRST = 20000; // its weights may still be on their way: wait longer until they are here
   function make(o) {
     const { Expert, Own, AI } = o, timeoutMs = o.timeoutMs || 4000, capMs = o.capMs || 2500;
     let w = null, broken = false, seq = 0, warmed = null;
@@ -36,28 +36,28 @@
       });
     }
     const legal = (st, seat, a) => { try { o.E.apply(JSON.parse(JSON.stringify(st)), seat, a); return true; } catch (e) { return false; } };
-    /** Does v5.0 play this game? ver = the version a benchmark names, if any. */
-    const owns = (st, ver) => !!Own && (ver ? ver === Own.VERSION : Own.covers(st));
+    /** Does our own network play this game? ver = the version a benchmark names, if any. */
+    const owns = (st, ver) => !!Own && (ver ? Own.has(ver) : Own.covers(st));
     function warm() {
       if (!Own || own.ready || warmed) return;
       warmed = ask({ warm: true }, 60000).then(d => { own.ready = !!d.ok; warmed = null; });
     }
     async function move(st, seat, memory, knobs, rng) {
-      const ctx = { memory, knobs, key: o.key ? o.key(st) : 'game' }, mine = owns(st, knobs && knobs.ver), t0 = Date.now();
-      if (mine) ctx.knobs = knobs = null; // if v5.0 can't, today's v4.2 can
+      const ctx = { memory, knobs, key: o.key ? o.key(st) : 'game' }, mine = owns(st, knobs && knobs.ver), ver = mine && ((knobs && knobs.ver) || Own.VERSION), t0 = Date.now();
+      if (mine) ctx.knobs = knobs = null; // if it can't, today's v4.2 can
       Expert.observe(st, seat, ctx); // the tracker follows the log on this side
       const view = Expert.seatView(st, seat), key = ctx.key + ':' + seat, notes = mine && memory ? Own.observe(st, seat, ctx) : null;
       const done = more => Object.assign({ ms: Date.now() - t0 }, more), stop = error => done({ a: hard(st, seat, rng), by: 'hard', error });
-      const fell = why => { own.fell++; own.last = why; if (typeof console !== 'undefined') console.warn('Expert ' + Own.VERSION + ' did not play a move:', why); };
+      const fell = why => { own.fell++; own.last = why; if (typeof console !== 'undefined') console.warn('Expert ' + ver + ' did not play a move:', why); };
       if (!worker()) { // no worker (old browser / Node): think here, with the time cap as a safety net
         if (mine) fell('no worker');
         try { return done({ a: Expert.decide(view, seat, rng || Math.random, Object.assign({}, ctx, { deadline: now() + capMs })), by: 'expert', ver: Expert.VERSION }); }
         catch (e) { return stop(String(e && e.message || e)); }
       }
       const q = { view, seat, knobs: knobs || null, key: ctx.key, tracker: memory ? memory.get(key) || null : null, capMs, seed: Math.floor(Math.random() * 2147483647) };
-      let d = await ask(mine ? Object.assign({ own: true, notes }, q) : q, mine && !own.ready ? Math.max(FIRST, timeoutMs) : timeoutMs);
+      let d = await ask(mine ? Object.assign({ own: true, notes, ver }, q) : q, mine && !own.ready ? Math.max(FIRST, timeoutMs) : timeoutMs);
       if (mine) {
-        if (d.a && d.ver === Own.VERSION) {
+        if (d.a && d.ver === ver) {
           own.ready = true;
           if (legal(st, seat, d.a)) { own.moves++; if (memory) Own.keep(memory, ctx.key, seat, d.notes); return done({ a: d.a, by: 'expert', ver: d.ver, think: d.ms }); }
           fell('move refused ' + JSON.stringify(d.a)); d = await ask(q, timeoutMs);

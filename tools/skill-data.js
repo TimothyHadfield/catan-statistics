@@ -13,7 +13,7 @@
 const fs = require('fs'), path = require('path'), { fork } = require('child_process');
 const E = require('../js/engine.js'), AI = require('../js/ai.js'), AD = require('../js/adapter.js'), B = require('../js/bench.js'), XP = require('../js/expert.js');
 const Own = require('../js/own/own-expert.js'), ROOT = path.join(__dirname, '..');
-const LEVELS = ['easy', 'medium', 'hard'].concat(Object.keys(B.KEPT).map(B.expertId), B.expertId(Own.VERSION));
+const LEVELS = ['easy', 'medium', 'hard'].concat(Object.keys(B.KEPT).map(B.expertId), Own.VERSIONS.map(B.expertId));
 const SEED = 20261227;
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -84,7 +84,7 @@ function computer(id) {
   if (made[id]) return made[id];
   const ver = B.version(id);
   if (!ver) return (made[id] = { level: id, choose: AI.choose, observe: null });
-  if (ver === Own.VERSION) return (made[id] = Object.assign({ level: 'expert' }, require('../tests/site-expert.js'))); // our own network, through the site's worker
+  if (Own.has(ver)) { const S = require('../tests/site-expert.js'); return (made[id] = Object.assign({ level: 'expert' }, S, { choose: (st, p, rng, ctx) => S.choose(st, p, rng, Object.assign({}, ctx, { knobs: { ver } })) })); } // our own network, through the site's worker
   if (!B.kept(ver)) throw new Error(id + ' is not kept (js/bench.js KEPT)');
   let X = XP;
   if (ver !== XP.VERSION) { const W = require(`../js/nets/expert-net-w-${ver}.js`); X = XP.make(E, AI, AD, ver, require('../js/expert-net.js'), () => W); }

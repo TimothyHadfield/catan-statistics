@@ -99,10 +99,11 @@
   const lt = (v, r) => (v < 0 ? 0 : v > r - 1 ? r - 1 : Math.round(v));
   const affords = h => (E.canPay(h, E.COST.road) ? 1 : 0) + (E.canPay(h, E.COST.settle) ? 2 : 0) + (E.canPay(h, E.COST.city) ? 4 : 0) + (E.canPay(h, E.COST.dev) ? 8 : 0);
   const sigOf = d => d.give.join() + '>' + d.want.join();
-  // may this draft be put on the table now? Two offers a turn, nobody at 8 points, the same offer not again within 4 turns
+  // may this draft be put on the table now? Two offers a turn, nobody else at 8 points, the same offer not again within 4 turns.
+  // m.limits = [offers a turn, points at which somebody stops them]: another version's limits (own-expert.js)
   function openOk(vw, me, m) {
-    if (m.made >= OFFERS) return false;
-    for (let q = 0; q < vw.n; q++) if (q !== me && E.publicVP(vw, q) >= NEAR) return false;
+    const [most, near] = m.limits || [OFFERS, NEAR]; if (m.made >= most) return false;
+    for (let q = 0; q < vw.n; q++) if (q !== me && E.publicVP(vw, q) >= near) return false;
     const last = m.sig[sigOf(m.draft)]; return !(last !== undefined && vw.turns - last <= REPEAT);
   }
 
