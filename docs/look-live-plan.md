@@ -13,7 +13,7 @@
 A question: 2.0 to 2.4 a ms with 6 workers, 1.9 with 4. One game per setting, so the longest round is not well known. **The stop rule (about 8 worlds within 15 s) is met: go on.**
 
 ## THE CLOCK (built 12-30 night; `js/own/look-clock.js`)
-- **One budget for a whole round** (all computers' turns between two of the human's): thinking may use up to 13.0 s, pauses of the usual length included; from there on the network's own move, and the pauses get shorter towards 14.5 s.
+- **One budget for a whole round** (all computers' turns between two of the human's): thinking may use up to 12.8 s, pauses of the usual length included; from there on the network's own move, and the pauses get shorter towards 14.2 s.
   Answers to the human's own offer: 2.5 s in all. The time a human takes doesn't count. At Normal the longer pauses don't count: same thinking as at Fast.
 - Every look gets the pause of its move, during which thinking costs nothing, plus a share of what is left: its weight against the looks still expected (3 seats x 2.5; a town counts 3, answers and roads 0.7). Out of that time and the speed
   measured so far comes the **number of worlds, 8 to 32**; under 8 there is no look. A look that runs late is decided from the worlds that are complete (4 at least).
@@ -75,18 +75,21 @@ at most 12 looks a move). There it won 39.05% (36.93 to 41.21) against three v5.
 **File versions (lead, 12-30):** main b563c7c has `app.js?v=85` and `net.js?v=7`; v5.1 takes 86 or higher. This branch goes above whatever v5.1 lands on. No merge before the lead's review.
 
 ## Bars, fixed before any game
-The time-limited form plays with a fixed number of worlds and questions, set to what the laptop manages when quiet. No arena game before the results of `t32p` against GS and v4.2 are in.
+The strength games play the form a laptop really gets: v5.1's settings with the look-ahead at a FIXED number of worlds a look. **Rule, written before the timing was read (12-30 21:40): the number is the
+25th percentile of the worlds of all looks in the three whole quiet games (`site/0:7001..7003/all`; a look that got no time counts as 0), rounded down to a multiple of 4.** So three looks out of four on the laptop get more.
+Lead's bars of 12-30 night (they replace the older ones: 30% against v5.1, above 0 against Hard, 15 job-hours). 95% intervals, on the same boards and seats as plain v5.1:
 
-| test | games | passes if |
-|---|---|---|
-| one against 3 v5.1 | 2,000 | lower end of the 95% interval above 30% (even = 25%) |
-| minus v5.1, same boards, against 3 v4.2 | to fit in 15 job-hours | lower end above 0 |
-| the same against 3 GS | the same | lower end above 0 |
-| the same against 3 Hard | the same | lower end above 0 |
-| longest round, laptop quiet, Fast, with pauses | 5 whole games | at most 15 s |
-| hidden information | as `peek.js` | nothing different; both planted leaks caught |
+| test | seed | games | passes if |
+|---|---|---|---|
+| one against 3 plain v5.1 (plain = 25% exactly, the same player four times) | 5091 | 2,000 | lower end above 25%, that is the gain above 0 |
+| minus plain v5.1, against 3 GS | 5092 | 2,000 each | lower end above 0 |
+| minus plain v5.1, against 3 v4.2 | 5093 | 2,000 each | lower end above 0 |
+| minus plain v5.1, against 3 Hard | 5094 | 2,000 each | lower end above -1 |
+| longest round, laptop quiet, Fast, with pauses | 7001-7003 | 3 whole games | at most 15 s |
+| hidden information, `tools/look/peek.js` | 5090 | 20 | nothing different; all three planted leaks caught |
 
-Each is read once, when complete.
+Each is read once, when complete. They run from branch `own-deep` (`deep.yml`, whose player makes the same moves: `tests/own-look.test.js`). Expected job-hours: about 15 at 8 to 12 worlds, 30 at 16, 42 at 24, 55 at 32, all four
+together (12 to 15 for 2,000 games at 32, measured on `own-deep`); above 40 the lead is told first.
 
 ## PROGRESS
 - 12-30: **where a question's time goes (measured, node profile):** the matrix product, the only part with 4-wide arithmetic so far, was 27 to 32%; softmax, norms and copying in plain JS nearly all the rest.
