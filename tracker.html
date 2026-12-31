@@ -15,7 +15,7 @@
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script src="js/engine.js?v=17"></script>
     <!-- Cities and Knights: Online play's own rules and drawings, fed the In-person table by tracker-ck.js -->
-    <script src="js/x/ck.js?v=7"></script>
+    <script src="js/x/ck.js?v=8"></script>
     <script src="js/x/ck-ui.js?v=8"></script>
     <script src="js/tracker-board.js?v=7"></script>
     <script src="js/weights.js?v=4"></script>
@@ -49,8 +49,19 @@
         .ip-panel { grid-area: panel; } .ip-side { grid-area: side; min-height: 0; } .ip-pad { grid-area: pad; }
         .ip-edit { grid-area: board; justify-self: end; align-self: start; margin: 4px; z-index: 2; }
         .ip-strip { display: flex; align-items: center; gap: 6px; background: rgba(15,17,23,.82); border: 1px solid var(--line); border-radius: 9px; padding: 3px 6px; }
-        .ip .back-btn { margin: 0; width: 30px; height: 30px; }
-        .ip-bar { gap: 4px; }
+        /* Undo: Online play's button (.undo-btn); Back is the site's own arrow */
+        .ip .undo-btn { margin: 0; min-height: 32px; padding: 4px 8px; } .ip .ip-board .undo-btn { min-height: 36px; padding: 4px 12px; }
+        /* on/off = lit or crossed off, as in the new-game box (.tog in editions.css) */
+        .tog { position: relative; display: inline-flex; flex: none; cursor: pointer; }
+        .tog input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+        .tog span { display: grid; place-items: center; min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); color: var(--muted); font-weight: 650; font-size: 13px; line-height: 1.2; text-decoration: line-through; white-space: nowrap; }
+        .tog input:checked + span { background: var(--card-hover); border-color: var(--tint); color: var(--text); text-decoration: none; }
+        .tog input:focus-visible + span { outline: 2px solid var(--tint); outline-offset: 2px; }
+        .tog:active span { transform: scale(.97); }
+        .ip .dw .tog span { min-height: 26px; padding: 2px 8px; font-size: 12.5px; }
+        .ip .dw .tog::after { content: ''; position: absolute; inset: -5px -2px; } /* a finger's height */
+        /* six colours or harbour kinds, Undo and Settlement / Road / Port share one line */
+        .ip-bar { gap: 2px; } .ip-bar .undo-btn { padding: 4px; margin-right: 3px; font-size: 12.5px; } .ip .ip-bar .seg button { padding: 3px; font-size: 12px; } .ip-bar .seg { white-space: nowrap; }
         .ip-col { width: 20px; height: 20px; border-radius: 50%; flex: none; padding: 0; border: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
         .ip-col[aria-pressed="true"] { box-shadow: 0 0 0 2px #0f1117, 0 0 0 4px var(--accent-warm); }
         /* playing colours: the number = turn order (start screen), the letter = the player's name (bar) */
@@ -69,7 +80,7 @@
         .ip .dots.wn .dc .ri { width: 18px; height: 18px; }
         .ip .dots.wn .dr { padding: 1px 0; line-height: 1.25; } /* phone: shorter rows so 4 players' chances show without scrolling */
         .ip .dots.wn .dn { gap: 3px; } .ip .dots.wn .dn .pc { width: 10px; height: 10px; }
-        @media (max-width: 360px) { .ip .dots.wn .dr { grid-template-columns: 28px repeat(6, 19px) 31px; } .ip .dots.wn.nm .dr { grid-template-columns: 40px repeat(6, 19px) 31px; }
+        @media (max-width: 360px) { .ip .dots.wn .dr { grid-template-columns: 28px repeat(5, 19px) 25px 28px; } .ip .dots.wn.nm .dr { grid-template-columns: 36px repeat(5, 19px) 25px 28px; } .ip .dots.wn.wt .dr:not(.dh) { font-size: 11px; } .ip .dots.wn.wt .dt .dc { font-size: 10px; } .ip-sum .bar b { font-size: 8.5px; letter-spacing: -.3px; }
             .ip .dots.wn, .ip .dots.wn.wt { font-size: 12.5px; } .ip .dots.wn .dc .ri { width: 16px; height: 16px; } }
         /* Finish: phone = bottom-right corner of the board area (outside the sea frame, covers no corner) */
         .ip-fin { grid-area: board; justify-self: end; align-self: end; margin: 4px; z-index: 2; }
@@ -92,19 +103,18 @@
         .ip .seg { padding: 2px; gap: 2px; }
         .ip .seg button { padding: 3px 6px; font-size: 13px; min-height: 28px; }
         .ip-bld .btn.sm { padding: 4px 5px; font-size: 11.5px; min-height: 32px; }
-        .ip-bld .back-btn { width: 24px; }
         .ip .chart { height: 64px; gap: 2px; margin: 0 0 3px; }
         .ip .bar b { font-size: 9.5px; line-height: 1.1; }
         .ip .dots .dr { grid-template-columns: 34px repeat(6, 25px); }
         .ip .dots { font-size: 14px; } .ip .dots.wt { font-size: 12.5px; }
         .ip .phase { padding: 6px 8px; }
         /* side panels (Tim 2026-11-30: "you have to scroll on the side menu, showing space ineffeciency"): nothing in
-           them scrolls. The switches (Odds, Weighted, Mine, Advisor) share one line; Mine keeps its place while
+           them scrolls. The buttons (Odds, Weighted, Mine, Advisor) share one line; Mine keeps its place while
            Weighted is off, so nothing moves on a tap.
            Phone: one box: the switches across it, then the table and the dice chart side by side (the chart is as
            tall as the table). Computer: table box over chart box; the chart gives up height when the column is short. */
         .ip .dots .dw { gap: 6px; flex-wrap: nowrap; justify-content: space-between; }
-        .ip .dots .dw .odds-lever.off { visibility: hidden; }
+        .ip .dots .dw .tog.off { visibility: hidden; }
         .ip-ch { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
         .ip-ch > [data-chart] { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         .ip-ch .ip-cap { flex: none; } .ip-cap .ip-tot { white-space: nowrap; }
@@ -152,10 +162,10 @@
             .ip .dots .dn .nm { font-size: 13.5px; }
             .ip-pick .ip-col { width: 38px; height: 38px; }
             .ip-names { grid-template-columns: repeat(2, 150px); }
-            .ip-col { width: 28px; height: 28px; }
-            .ip .seg button { padding: 5px 10px; font-size: 14px; min-height: 32px; }
+            .ip-bar { gap: 3px; } .ip-bar .undo-btn { font-size: 13.5px; }
+            .ip-col { width: 26px; height: 26px; }
+            .ip .ip-bar .seg button { padding: 5px 10px; font-size: 14px; min-height: 32px; }
             .ip-bld .btn.sm { padding: 4px 10px; font-size: 13.5px; min-height: 36px; }
-            .ip-bld .back-btn { width: 30px; }
             .ip-side { overflow: hidden; display: flex; flex-direction: column; }
             .ip-sum { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
             .ip-sum .phase + .phase { margin-top: 0; }
@@ -175,14 +185,16 @@
         .ip.ck { grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: auto minmax(0, 1fr) auto auto auto; column-gap: 4px;
                  grid-template-areas: "bar bar bar" "modes board tools" "ship ship ship" "side side side" "pad pad pad"; }
         .ip.ck > * { margin-bottom: 6px; } .ip.ck > .ip-pad { margin-bottom: 0; }
-        .ck .ip-bar { padding: 2px 6px; gap: 6px; } .ip.ck .back-btn { width: 40px; height: 40px; }
+        .ck .ip-bar { padding: 2px 6px; gap: 6px; } .ip.ck .undo-btn { min-height: 40px; min-width: 44px; padding: 0 5px; }
         .ck .ip-bar .ip-col { width: 40px; height: 40px; font-size: 16px; margin: 0 auto; } .ck .ip-bar .ip-col.ip-pt { font-size: 12px; } .ck .ip-bar .ip-col.ip-pt .ri { width: 22px; height: 22px; }
         .ckm, .ckt { display: flex; flex-direction: column; gap: 4px; } .ckm { grid-area: modes; } .ckt { grid-area: tools; }
         .ckm .btn, .ckt .btn { min-height: 40px; padding: 0; font-size: 11.5px; border-radius: 9px; flex-direction: column; gap: 1px; line-height: 1; } .ckm .btn { flex: 0 1 46px; }
         .ckm .btn svg { width: 18px; height: 18px; } .ckm .btn[aria-pressed="true"] { border-color: var(--accent-warm); box-shadow: 0 0 0 1px var(--accent-warm) inset; background: var(--card-hover); }
         .ckt .btn.std { font-size: 10px; }
-        .ip .ck-bar { grid-area: ship; margin-top: 0; justify-content: stretch; } .ip .ck-b { min-height: 46px; } .ip .ck-ship { flex: 1 1 0; padding: 3px 6px; } .ip .ck-ship .t { gap: 3px; font-size: 11px; } .ip .ck-ship .t b { font-size: 12px; }
+        .ip .ck-bar { grid-area: ship; margin-top: 0; justify-content: stretch; } .ip .ck-b { min-height: 46px; } .ip .ck-ship { flex: 1 1 0; min-width: 0; padding: 3px 6px; } .ip .ck-ship .t { gap: 3px; font-size: 11px; } .ip .ck-ship .t b { font-size: 12px; }
         .ck-ship .who { display: inline-flex; align-items: center; gap: 2px; } .ck-ship .who .pc { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+        .ck-ship .who.many { gap: 0; } .ck-ship .who.many .pc { width: 8px; height: 8px; } .ck-ship .who.many .pc + .pc { margin-left: -4px; } .ck-ship .who.many .pc:last-of-type { margin-right: 3px; }
+        .ck-ship .wd { font-style: normal; } .ck-ship .wi { display: none; } .ck-ship .wi .ck-i { width: 12px; height: 12px; }
         .ip .ck-tr { width: 70px; border-width: 2px; align-items: stretch; text-align: center; }
         .ck-undo { flex: none; width: 88px; flex-direction: row; align-items: center; justify-content: center; gap: 3px; padding: 3px 2px; } .ck-undo:disabled { opacity: .4; } .ck-undo > svg { width: 16px; height: 20px; flex: none; }
         .d1 { width: 20px; height: 20px; border-radius: 4px; display: grid; place-items: center; font: 800 13px/1 system-ui, sans-serif; flex: none; } .d1.y { background: #eebc3d; color: #2a1d05; } .d1.r { background: #c8262f; color: #fff; }
@@ -197,30 +209,34 @@
         .ck-got { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: 650; } .ck-got span { display: inline-flex; align-items: center; gap: 1px; } .ck-got .ri { width: 16px; height: 16px; } .ck-got .ck-i { width: 14px; height: 14px; } .ck-got .say { color: var(--accent-warm); font-size: 12px; }
         .ck-strip { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; margin-bottom: 3px; font-size: 12.5px; line-height: 1.2; } .ck-strip .grow { flex: 1; min-width: 0; } .ck-strip .btn { min-width: 40px; min-height: 40px; padding: 0 6px; font-size: 12.5px; }
         .ck-strip .btn[aria-pressed="true"] { background: var(--card-hover); border-color: var(--accent-warm); }
-        .ck-box .dots { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 12px; } .ip .ck-box .dots .dw { justify-content: flex-start; gap: 14px; align-items: center; height: 24px; padding: 0; flex: none; } .ck-box .dw .odds-lever { position: relative; } .ck-box .dw .odds-lever::after { content: ''; position: absolute; inset: -4px -5px -16px; }
+        .ck-box .dots { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 12px; } .ip .ck-box .dots .dw { justify-content: flex-start; gap: 14px; align-items: center; height: 24px; padding: 0; flex: none; } .ip .ck-box .dw .tog span { min-height: 24px; padding: 0 9px; } .ip .ck-box .dw .tog::after { inset: -4px -5px -16px; }
         .ip .ck-box .dots .dr { grid-template-columns: 44px repeat(9, minmax(0, 1fr)); gap: 1px; padding: 0; line-height: 1; flex: 0 1 20px; min-height: 0; } .ip .ck-box .dots .dr.dh { flex: 0 0 18px; }
         .ip .ck-box .dots .dc .ri { width: 16px; height: 16px; } .ck-box .dots .dn { gap: 3px; } .ip .ck-box .dots .dn .pc { width: 10px; height: 10px; border-radius: 50%; } .ip .ck-box .dots .dn .nm { font-size: 11px; line-height: 1.3; }
         .ck-dt { flex: 1; min-height: 0; display: flex; flex-direction: column; } .ck-dt > [data-chart] { flex: 1; min-height: 0; display: flex; flex-direction: column; } .ip .ck-dt .chart { flex: 1; height: auto; min-height: 0; }
         .ck-dt { position: relative; } .ck-dt .clr { position: absolute; right: 0; bottom: 0; min-height: 40px; padding: 0 10px; font-size: 12px; color: var(--bad); } .ck-dt .ip-cap { height: 40px; display: flex; align-items: center; gap: 4px; }
-        .ck-pad { grid-template-columns: repeat(6, minmax(0, 1fr)) 3px repeat(2, minmax(0, 1fr)); gap: 5px; } .ip .ck-pad .btn { min-height: 46px; } .ip .ck-pad .btn b { font-size: 20px; }
+        .ck-pad { grid-template-columns: repeat(6, minmax(0, 1fr)) 3px repeat(2, minmax(0, 1.15fr)); gap: 5px; } .ip .ck-pad .btn { min-height: 46px; } .ip .ck-pad .btn b { font-size: 20px; }
         .ck-pad .y { color: #f2c95a; } .ck-pad .r { color: #ff9b94; } .ck-pad .y.on { background: #eebc3d; color: #2a1d05; } .ck-pad .r.on { background: #c8262f; color: #fff; } .ck-pad .e { font-size: 10.5px; gap: 2px; } .ck-pad .e .ck-i { width: 20px; height: 20px; }
         .ck-pad .e.on { background: #39405a; border-color: currentColor; box-shadow: 0 0 0 1px currentColor inset; }
         .ck-sheetrow { display: flex; align-items: center; gap: 8px; min-height: 46px; border-top: 1px solid var(--line); font-size: 14px; } .ck-sheetrow .grow { flex: 1; } .ck-sheetrow .btn { min-width: 44px; min-height: 40px; padding: 0; font-size: 18px; } .ck-sheetrow b { min-width: 1.4em; text-align: center; }
         .ck-who { display: flex; gap: 10px; margin-bottom: 10px; } .ck-who .ip-col { width: 40px; height: 40px; font-size: 15px; }
         .ip-sheet .ck-col .btn { min-height: 44px; } .ip-sheet .ck-col .btn.ghost { min-height: 40px; } .ip-sheet ul { margin: 0 0 10px; padding-left: 18px; list-style: disc; } .ip-sheet li { margin: 4px 0; line-height: 1.35; font-size: 14px; }
-        .ck-switch { min-height: 40px; font-size: 14px; padding: 0 12px; gap: 9px; color: var(--text); background: rgba(16,18,27,.92); border: 1px solid var(--line); border-radius: 10px; } .ck [data-act="close"], .ck [data-close] { min-height: 40px; }
-        @media (max-width: 1023px) { .ck-b2 { display: none; } }
-        @media (max-width: 385px) { .ip .ck-tr { width: 64px; } }
-        @media (max-width: 370px) { .ck-pr { grid-template-columns: 62px 20px 36px 20px minmax(0, 1fr); gap: 4px; } .ck-strip .btn { padding: 0 3px; } .ck-undo { width: 84px; } .ip .ck-b .t { font-size: 11px; } .ip .ck-ship .t { font-size: 10px; gap: 3px; } }
+        .ck-switch span { min-height: 42px; font-size: 14px; padding: 4px 16px; border-radius: 10px; } .ck-sheetrow .tog span { min-height: 40px; padding: 4px 14px; font-size: 14px; } .ck [data-act="close"], .ck [data-close] { min-height: 40px; }
+        @media (max-width: 1023px) { .ck-b2 { display: none; } #board .ck-track { display: none; } }
+        /* computer: the track is a piece of the board's frame, top right, as in Online play; the button keeps the words */
+        @media (min-width: 1024px) and (min-height: 501px) { .ck-bar .ck-ship svg.way { display: none; } }
+        @media (max-width: 350px) { .ck .ip-bar { gap: 3px; } .ck .ip-bar .ip-col { width: 34px; } .ck-pad .e { font-size: 9.5px; } }
+        @media (max-width: 385px) { .ip .ck-tr { width: 64px; } .ck-ship .wd { display: none; } .ck-ship .wi { display: inline-flex; vertical-align: -2px; } .ck-pad { grid-template-columns: repeat(6, minmax(0, 1fr)) 3px repeat(2, minmax(0, 1.35fr)); gap: 4px; } }
+        @media (max-width: 1023px) and (max-height: 600px) { .ckm .btn { min-height: 32px; flex: 1 1 0; } .ckm { min-height: 0; } }
+        @media (max-width: 370px) { .ck-pr { grid-template-columns: 62px 20px 36px 20px minmax(0, 1fr); gap: 4px; } .ck-strip .btn { padding: 0 3px; } .ck-undo { width: 84px; } .ip .ck-b .t { font-size: 11px; } .ip .ck-ship .t { font-size: 10px; gap: 3px; } .ip .ck-tr { font-size: 11px; } .ip .ck-tr > span { font-size: 11px; } }
         @media (min-width: 1024px) {
             .ip.ck { grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; column-gap: 10px;
                      grid-template-areas: "board bar" "board modes" "board ship" "board side" "board side2" "board pad"; }
             .ck .ip-bar.locked { padding-right: 6px; } .ck .ip-bar .ip-col { width: 40px; height: 40px; }
             .ckm { flex-direction: row; } .ckm .btn { flex: 1; flex-direction: row; gap: 5px; font-size: 13.5px; }
-            .ckt { grid-area: board; justify-self: end; align-self: start; width: 68px; margin: 4px; z-index: 2; } .ckt .btn { font-size: 14px; } .ckt .btn.std { font-size: 12.5px; }
+            .ckt { grid-area: board; justify-self: start; align-self: start; width: 68px; margin: 4px; z-index: 2; } .ckt .btn { font-size: 14px; } .ckt .btn.std { font-size: 12.5px; }
             .ck-box { height: 196px; grid-template-columns: minmax(0, 1fr); padding: 8px 10px; } .ck-box .ck-rail.t1 { display: none; } .ck-b2 { grid-area: side2; min-height: 0; } .ck-b2 .ck-box { height: 100%; max-height: 260px; grid-template-columns: minmax(0, 1fr) 50px; } .ck-b2 .ck-rail .btn { max-height: 60px; }
             .ck-pt { font-size: 14.5px; } .ck-pr { flex-basis: 34px; grid-template-columns: 104px 28px 50px 30px minmax(0, 1fr); } .ck-pr .ck-bars { width: 50px; height: 17px; } .ck-pr b.p { font-size: 16px; } .ck-got .ri { width: 19px; height: 19px; } .ck-pr.h { font-size: 12px; }
-            .ip .ck-box .dots { font-size: 13px; } .ip .ck-box .dots .dr { flex-basis: 26px; grid-template-columns: 62px repeat(9, minmax(0, 1fr)); } .ip .ck-box .dots.wt .dr.dt .dc { font-size: 11.5px; } .ip .ck-box .dots.wt .dr.dt .dc:last-child { font-size: 13px; } .ip .ck-box .dots .dc .ri { width: 18px; height: 18px; } .ip .ck-box .dots .dn .nm { font-size: 12px; }
+            .ip .ck-box .dots { font-size: 13px; } .ip .ck-box .dots .dr { flex-basis: 26px; grid-template-columns: 56px repeat(8, minmax(0, 1fr)) minmax(0, 1.4fr); } .ip .ck-box .dots.wt .dr.dt .dc { font-size: 11.5px; } .ip .ck-box .dots.wt .dr.dt .dc:last-child { font-size: 13px; } .ip .ck-box .dots .dc .ri { width: 18px; height: 18px; } .ip .ck-box .dots .dn .nm { font-size: 12px; }
             .ip .ck-pad .btn { min-height: 52px; } .ip .ck-pad .btn b { font-size: 24px; } .ip .ck-tr { width: 80px; } .ck-undo { width: 92px; }
         }
     </style>
@@ -273,6 +289,12 @@ const whyWin = n => {
         ' Real players differ from computers, so treat it as a guide.';
 };
 
+// on/off: lit, or crossed off (Tim 2026-12-31: one kind of option button everywhere); js/app.js tog()
+const Tog = ({ label, on, toggle, act, title, cls, off }) => (
+    <label className={`tog${cls ? ' ' + cls : ''}${off ? ' off' : ''}`} data-act={act} title={title} aria-hidden={off ? 'true' : undefined}><input type="checkbox" checked={!!on} onChange={toggle} disabled={!!off} aria-label={label}/><span>{label}</span></label>
+);
+const UNDO_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+
 const Sheet = ({ title, onClose, children, act }) => (
     <>
         <div className="sheet-back" onClick={onClose}/>
@@ -302,11 +324,11 @@ const CkHelp = ({ onClose }) => (
     <Sheet title="Cities &amp; Knights here" onClose={onClose} act="ck-help">
         <b>What it does</b>
         <ul>
-            <li><b>Every roll, 3 taps in any order:</b> yellow die, red die, event die (green gate = Science, yellow = Trade, blue = Politics). It then shows who collects what, who draws a card, and moves the barbarians. ◀ next to Improve takes the roll back.</li>
+            <li><b>Every roll, 3 taps in any order:</b> yellow die, red die, event die (green gate = Science, yellow = Trade, blue = Politics). It then shows who collects what, who draws a card, and moves the barbarians. The button next to Improve takes the roll back.</li>
             <li><b>Barbarians:</b> when they land, the point, the lost city and the sleeping knights are done for you. With more than one city, tap the one that falls.</li>
             <li><b>Knight:</b> tap an empty corner to place one, then its buttons: strength, awake, move. Moving onto a weaker knight pushes it away.</li>
             <li><b>Wall:</b> tap a city. <b>Town:</b> tap for a town, again for a city, again to remove. Your second starting building becomes a city by itself.</li>
-            <li><b>Improve:</b> levels, metropolis, defender points, point cards and the market stall of the picked colour. To put a metropolis on another city, tap it there.</li>
+            <li><b>Improve:</b> levels, metropolis, defender points, point cards and the merchant of the picked colour. To put a metropolis on another city, tap it there.</li>
             <li><b>Robber:</b> after the first landing, tap its tile, then its new one. Its tile pays nothing.</li>
         </ul>
         <b>What it doesn't do</b>
@@ -343,7 +365,7 @@ const CkPlayer = ({ S, me, setMe, act, onClose }) => {
                 );
             })}</div>
             <div className="mt-2">{row('Defender of the island', 'def')}{row('Point cards on the table', 'cards')}
-                <label className="ck-sheetrow" data-act="stall"><span className="grow">Market stall</span><span className="switch"><input type="checkbox" role="switch" checked={ck.stall === me} onChange={() => act(TC.stall(S, me))}/><span/></span></label>
+                <div className="ck-sheetrow"><Tog label="Merchant" on={ck.stall === me} toggle={() => act(TC.stall(S, me))} act="stall"/></div>
                 <div className="ck-sheetrow muted small" data-rows>{P.rows.length ? 'Points: ' + P.rows.map(r => `${r[0]} ${r[1]}`).join(' · ') : 'No points yet'}</div>
             </div>
         </Sheet>
@@ -520,7 +542,7 @@ const [colors, setColors] = useState(() => {
 const [gameId, setGameId] = useState(() => (saved && saved.gameId) || newGameId());
 const [sheet, setSheet] = useState(null); // null | 'finish' | 'past' | 'why'
 const [selectedPlayer, setSelectedPlayer] = useState(() => { const p = saved ? saved.player : 'red'; return colors.some(x => x.c === p) ? p : (colors[0] || {c: 'red'}).c; });
-const [resumable, setResumable] = useState(false);
+const [resumable, setResumable] = useState(!!saved && saved.stage === 'start' && saved.settlements.length + saved.roads.length > 0); // left on the Edit screen: Back still leads to that game
 const [placementMode, setPlacementMode] = useState('settlement');
 const [portType, setPortType] = useState('3:1'); // the harbour kind the next coast tap puts down
 const [autoPlaceMode, setAutoPlaceMode] = useState(false);
@@ -735,7 +757,7 @@ const manualBoard = () => { resetBoard(); setResumable(false); setStage('manual'
 const startNew = fn => () => { TH.rememberNames(colors.map(x => x.name)); setGameId(newGameId()); if (ck) { setCk(TC.fresh()); setHistory([]); ckIdle(); } fn(); };
 const toggleCk = () => { if (ck) { ckOff.current = ck; setCk(null); } else { setCk(ckOff.current || TC.fresh()); ckIdle(); } };
 
-// start screen: tap a colour to add it (next in turn order) or take it out (its pieces go too; ◀ brings them back)
+// start screen: tap a colour to add it (next in turn order) or take it out (its pieces go too; Undo brings them back)
 const togglePick = c => {
     const next = TH.toggleColor(colors, c);
     setColors(next);
@@ -748,14 +770,14 @@ const togglePick = c => {
 const setName = (c, name) => setColors(colors.map(x => (x.c === c ? {...x, name: name.slice(0, TH.NAME_LEN)} : x)));
 const recentNames = useMemo(() => TH.names(), [stage, sheet]);
 
-// everything the ◀ button can take back, and everything that is saved
+// everything Undo can take back, and everything that is saved
 const snap = {stage, hexes, settlements, roads, ports, history, player: selectedPlayer, weighted, mine, resumable, colors, gameId, ...(ck ? {ck} : {})};
 const snapKey = JSON.stringify(snap);
 const [past, setPast] = useState([]);
 const prevSnap = useRef(snap);
 const restoring = useRef(false);
 
-// after every change: save it, and remember the state before it for ◀
+// after every change: save it, and remember the state before it for Undo
 useEffect(() => {
 window.TrackerBoard.save(snap);
 if (restoring.current) restoring.current = false;
@@ -763,7 +785,7 @@ else { const before = prevSnap.current; setPast(p => window.TrackerUndo.record(p
 prevSnap.current = snap;
 }, [snapKey]);
 
-const goBack = () => {
+const undoLast = () => {
 const r = window.TrackerUndo.back(past);
 if (!r.state) return;
 const s = r.state;
@@ -776,9 +798,6 @@ setCk(s.ck || null); ckIdle(); setCkDie({y: 0, r: 0, f: null}); setCkSeen(-1);
 if (s.stage !== 'manual') { setAutoPlaceMode(false); setAutoPlaceStep(0); }
 setSelectedHex(null);
 };
-// inside the site (the In-person play tab of index.html) the header's ◀ is this page's ◀ too: tell the site
-// whether there is a step to take back, and take one back when it asks. (Before 2026-11-30 the header's arrow
-// sat right above this page and did nothing here.)
 // inside the site: the game picked on the first screen. Its look, and before a board is laid its rules too.
 const siteGame = useRef(null);
 siteGame.current = x => { if (x == null) return; document.body.dataset.x = x || 'base'; if (stage !== 'start' || resumable) return; if (x.split('+').includes('ck') !== !!ck) { restoring.current = true; toggleCk(); } };
@@ -788,12 +807,16 @@ const f = e => { if (window.parent !== window && e.source === window.parent && e
 window.addEventListener('message', f);
 return () => window.removeEventListener('message', f);
 }, []);
-const goBackRef = useRef(goBack);
-goBackRef.current = goBack;
-const canGoBack = past.length > 0;
-useEffect(() => { if (window.parent !== window) { try { window.parent.postMessage({catanTracker: 'canBack', on: canGoBack}, '*'); } catch (e) {} } }, [canGoBack]);
+// Back (Tim 2026-12-31: "Back and Undo are two buttons") is the arrow in the site's header: it closes what is open on
+// top of the game (a box, or the Edit screen), else it goes to the menu. The site is told when there is something to
+// close, and then asks. The game stays as it is: every change is already saved.
+const closeTop = sheet && sheet !== 'saving' ? () => setSheet(null) : !sheet && stage === 'start' && resumable && colors.length > 1 ? () => resumeBoard() : null;
+const closeRef = useRef(null);
+closeRef.current = closeTop;
+const canClose = !!closeTop;
+useEffect(() => { if (window.parent !== window) { try { window.parent.postMessage({catanTracker: 'canBack', on: canClose}, '*'); } catch (e) {} } }, [canClose]);
 useEffect(() => {
-const f = e => { if (window.parent !== window && e.source === window.parent && e.data && e.data.catanTracker === 'back') goBackRef.current(); };
+const f = e => { if (window.parent !== window && e.source === window.parent && e.data && e.data.catanTracker === 'back' && closeRef.current) closeRef.current(); };
 window.addEventListener('message', f);
 return () => window.removeEventListener('message', f);
 }, []);
@@ -820,7 +843,7 @@ const next = ex ? roads.filter(r => r.edge !== ek) : [...roads, {edge: ek, playe
 setRoads(next); if (ck) setCk(TC.tidy({...S, roads: next}).ck);
 };
 
-// ---- Cities and Knights: every change goes through js/tracker-ck.js, all of it in one step (= one ◀)
+// ---- Cities and Knights: every change goes through js/tracker-ck.js, all of it in one step (= one Undo)
 const S = {hexes, settlements, roads, ports, colors, history, ck};
 const ckAct = r => {
 if (!r) return false;
@@ -880,7 +903,7 @@ if (!had) setPortType(window.TrackerBoard.nextPortType(next, portType));
 };
 // a harbour's token takes taps too; a lone harbour corner from an old save just goes
 const handlePortToken = (hb) => (hb.mate ? handlePortEdge([hb.at, hb.mate].sort().join('|')) : setPorts(ports.filter(p => p.vertex !== hb.at)));
-// Standard: every harbour of the standard board in one tap (replaces what is there; ◀ brings it back)
+// Standard: every harbour of the standard board in one tap (replaces what is there; Undo brings it back)
 const standardPorts = () => { setPorts(window.TrackerBoard.standardPorts(hexes)); setPortType('3:1'); };
 
 // a city counts double (it gets two cards a roll), as in Online play's table
@@ -979,12 +1002,9 @@ return (
 );
 };
 
-// ◀ takes back the last change of any kind (one history of whole-page snapshots); Online play's back arrow
-const backBtn = (
-<button onClick={goBack} disabled={!past.length} aria-label="Back" title="Back" className="back-btn" data-act="undo-all">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
-</button>
-);
+// Undo takes back the last change of any kind (one history of whole-page snapshots); Online play's button. Back only
+// leaves: it is the site's own arrow (see canBack above).
+const undoBtn = <button onClick={undoLast} disabled={!past.length} className="btn sm undo-btn" data-act="undo-all">Undo</button>;
 const stats = isLocked ? getPlayerStats() : null;
 // rows in turn order: playing colours with a town
 const placed = stats ? colors.map(({c}) => [c, stats[c]]).filter(([, s]) => s && s.count > 0) : [];
@@ -1032,6 +1052,15 @@ ck.kn.filter(k => on(k.v)).forEach(k => { h += CD.knightSVG(B, {v: k.v, p: k.c, 
 ckFalls.forEach(c => TC.plain(S, c).forEach(k => { h += ring(k, '#ff9d8a', 0.52); }));
 if (ckAim && ckAim.metro !== undefined) TC.plain(S, ck.metro[ckAim.metro].c).forEach(k => { h += ring(k, '#ffe08a', 0.52); });
 return h;
+};
+
+// computer: the barbarians' track, Online play's own piece of the frame in the empty corner (js/x/ck-ui.js over()), with
+// the locked robber; a tap opens the same box as the button. The board here is centred on its tiles, there on 0,0.
+const ckTrack = () => {
+if (!sea) return '';
+const T = {S: {}, U, frame: {fit: {x: view.x0 - sea.cx, y: view.y0 - sea.cy, w: view.w, h: view.h}, poly: [0, 1, 2, 3, 4, 5].map(i => [Math.cos(Math.PI / 3 * i) * sea.R / U, Math.sin(Math.PI / 3 * i) * sea.R / U]), big: hexes.length > 19}};
+const {g} = TC.engine(S), D = g.x.ck; g.x.ck = {...D, metro: [null, null, null], walls: [], side: [], kn: [], merch: {p: -1, h: -1}}; // only the track
+return CKU.over({g, seat: -1, toAct: []}, T);
 };
 
 const board = (
@@ -1115,6 +1144,7 @@ return (<>
 })}
 {/* Advisor rings, drawn by the same code as Online play's (they never take taps: #board .adv) */}
 {rings && <g data-rings="" dangerouslySetInnerHTML={{__html: ART.adviceRings(rings, {U, pt: k => [vertices[k].x, vertices[k].y], ends: ek => ek.split('|').map(k => [vertices[k].x, vertices[k].y]), colorOf: c => playerColors[c]})}}/>}
+{ckOn && <g data-ck-track="" transform={sea ? `translate(${sea.cx},${sea.cy})` : undefined} onClick={() => setSheet('ck-ship')} dangerouslySetInnerHTML={{__html: ckTrack()}}/>}
 {ckOn && <g data-ck="" style={{pointerEvents: 'none'}} dangerouslySetInnerHTML={{__html: ckBoard()}}/>}
 </svg>
 {stage === 'start' && (
@@ -1131,18 +1161,18 @@ return (<>
 <datalist id="ip-recent">{recentNames.map(n => <option key={n} value={n}/>)}</datalist>
 {colors.length < 2 && <span className="small" style={{color: 'var(--bad)'}}>Pick at least 2</span>}
 </div>
-<label className="odds-lever ck-switch" data-act="ck">Cities &amp; Knights<span className="switch sm"><input type="checkbox" role="switch" checked={!!ck} onChange={toggleCk}/><span/></span></label>
+<Tog label="Cities &amp; Knights" on={ck} toggle={toggleCk} act="ck" cls="ck-switch"/>
 <div className="flex gap-3">
 <button onClick={startNew(randomBoard)} disabled={colors.length < 2} className="btn warm big-btn px-6 text-xl" data-act="random">Random</button>
 <button onClick={startNew(manualBoard)} disabled={colors.length < 2} className="btn big-btn px-6 text-xl" data-act="manual">Manual</button>
 </div>
-<div className="flex gap-2">
+<div className="flex gap-2 items-center">
+{undoBtn}
 {resumable && <button onClick={resumeBoard} disabled={colors.length < 2} className="btn sm" data-act="back">Back</button>}
 <button onClick={() => setSheet('past')} className="btn sm ghost" data-act="past">Past games</button>
 </div>
 </div>
 )}
-{stage === 'start' && <div className="absolute top-1 left-1 ip-strip">{backBtn}</div>}
 </div>
 );
 const editBtn = isLocked && (<>
@@ -1154,8 +1184,7 @@ const editBtn = isLocked && (<>
 
 const playerBar = isLocked && (
 <div className="ip-bar ip-strip locked flex-wrap" data-players>
-{backBtn}
-<span className="w-0.5 lg:w-1"/>
+{undoBtn}
 {placementMode === 'port' ? portTypes.map(t => (
 <button key={t} aria-label={t === '3:1' ? '3:1 harbour' : `${t} harbour`} title={t === '3:1' ? '3:1' : `2:1 ${t}`} aria-pressed={portType === t} onClick={() => setPortType(t)} className="ip-col ip-pt" data-port-type={t}>{t === '3:1' ? '3:1' : <ResIcon r={t}/>}</button>
 )) : colors.map(({c, name}) => (
@@ -1171,7 +1200,7 @@ const playerBar = isLocked && (
 
 const builderBar = stage === 'manual' && (
 <div className="ip-bld ip-strip flex-wrap gap-1 lg:gap-1.5">
-{backBtn}
+{undoBtn}
 <button onClick={startAutoPlace} className="btn sm" disabled={autoPlaceMode}>Auto Place</button>
 <button onClick={randomBoard} className="btn sm">Random</button>
 <button onClick={resetBoard} className="btn sm ghost">Reset Board</button>
@@ -1220,11 +1249,8 @@ autoPlaceMode ? (
 
 // resource pips: whole table, then each player with a settlement
 const f = W.fmt;
-// switches drawn like Online play's levers (label + small switch)
 // off = kept in its place but not shown (Mine while Weighted is off), so the row never moves
-const lever = (label, on, toggle, act, title, off) => (
-<label className={`odds-lever${off ? ' off' : ''}`} data-act={act} title={title} aria-hidden={off ? 'true' : undefined}>{label}<span className="switch sm"><input type="checkbox" role="switch" aria-checked={on} checked={on} onChange={toggle} disabled={!!off}/><span/></span></label>
-);
+const lever = (label, on, toggle, act, title, off) => <Tog {...{label, on, toggle, act, title, off}}/>;
 // Online play's dots table markup (.dots / .dr / .dc / .dn), so both tables match exactly
 const summary = isLocked && (
 <div className={`dots wn${wts ? ' wt' : ''}${named ? ' nm' : ''}`} data-summary>
@@ -1270,7 +1296,7 @@ const dicePad = (
 <span>Clear</span><span>rolls</span>
 </button>
 <button onClick={undoRoll} disabled={!totalRolls} className="btn undo" aria-label={lastRoll ? `Take back the ${lastRoll}` : 'Take back the last roll'} title="Take back the last roll" data-act="undo-roll" data-last={lastRoll || ''}>
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+{UNDO_ICON}
 <b>{lastRoll || '–'}</b>
 </button>
 </div>
@@ -1335,7 +1361,7 @@ const tab = strip ? 'table' : ckTab, tabs = {table, odds: oddsTab, dice: diceTab
 const pad = (k, v, cls, body, label) => <button key={k + v} onClick={() => ckTap({[k]: v})} disabled={ckFalls.length > 0} aria-pressed={ckDie[k] === v} aria-label={label} className={`btn ${cls}${ckDie[k] === v ? ' on' : ''}`} style={k === 'f' ? {color: evOf(v).col} : undefined} data-die={`${k}${v}`}>{body}</button>;
 const ev = i => pad('f', EVENTS[i].f, 'e', <><EvIcon f={EVENTS[i].f}/>{EVENTS[i].name}</>, EVENTS[i].name);
 return (<>
-<div className="ip-bar ip-strip locked" data-players>{backBtn}
+<div className="ip-bar ip-strip locked" data-players>{undoBtn}
 {placementMode === 'port' ? portTypes.map(p => <button key={p} aria-label={p === '3:1' ? '3:1 harbour' : `${p} harbour`} aria-pressed={portType === p} onClick={() => setPortType(p)} className="ip-col ip-pt" data-port-type={p}>{p === '3:1' ? '3:1' : <ResIcon r={p}/>}</button>)
 : colors.map(({c, name}) => <button key={c} aria-label={`${c} player`} title={nameOf(colors, c)} aria-pressed={selectedPlayer === c} onClick={() => { setSelectedPlayer(c); setCkSel(null); }} className="ip-col" style={{backgroundColor: playerColors[c]}}>{name ? name[0].toUpperCase() : ''}</button>)}
 </div>
@@ -1344,9 +1370,9 @@ return (<>
 {placementMode === 'port' && <button onClick={standardPorts} className="btn std" data-act="std-ports">Standard</button>}</div>
 {board}
 <div className="ck-bar"><button className={`ck-b ck-ship${o.lose ? ' bad' : ''}`} onClick={() => setSheet('ck-ship')} data-act="ck-ship" data-ship={ck.ship} aria-label={`Barbarians: ${left} ${left === 1 ? 'step' : 'steps'} away, strength ${o.barb} against ${o.def}. ${who.map(c => nameOf(colors, c)).join(', ')} ${end}`}><Html className="contents" h={CD.waySVG(ck.ship, ck.attacks > 0)}/>
-<span className="t"><span>Barbarians <b className="r">{o.barb}</b></span><span>Knights <b>{o.def}</b></span><span className="who" data-end={who.join()}>{who.map(c => <Dot key={c} c={c}/>)}{end}</span></span></button>
+<span className="t"><span><i className="wd">Barbarians</i><Html className="wi" h={CD.ic(CD.SHIP)}/> <b className="r">{o.barb}</b></span><span><i className="wd">Knights</i><Html className="wi" h={CD.ic(CD.SHIELD)}/> <b>{o.def}</b></span><span className={`who${who.length > 2 ? ' many' : ''}`} data-end={who.join()}>{who.map(c => <Dot key={c} c={c}/>)}{end}</span></span></button>
 <button className="ck-b ck-tr" onClick={() => setSheet('ck-player')} style={{borderColor: playerColors[selectedPlayer]}} data-act="ck-improve"><Bars lvl={TC.lvlOf(ck, selectedPlayer)} metro={ck.metro} c={selectedPlayer}/><span>Improve</span></button>
-<button className="ck-b ck-undo" onClick={ckBack} disabled={!totalRolls} aria-label={R ? `Take back the ${t}` : 'Take back the last roll'} title="Take back the last roll" data-act="undo-roll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+<button className="ck-b ck-undo" onClick={ckBack} disabled={!totalRolls} aria-label={R ? `Take back the ${t}` : 'Take back the last roll'} title="Take back the last roll" data-act="undo-roll">{UNDO_ICON}
 {R ? <><i className="d1 y">{R.d[0]}</i><i className="d1 r">{R.d[1]}</i><i className="d1 e" style={{color: evOf(R.f).col}}><EvIcon f={R.f}/></i></> : <b>{lastRoll || '–'}</b>}</button></div>
 <div className="ip-side"><div className="ck-box phase" data-side><div className="main"><div className="contents lg:hidden">{tabs[tab]}</div><div className="hidden lg:contents">{table}</div></div>{rail([['table', 'Table'], ['odds', 'Odds'], ['dice', 'Dice']], tab, k => { ckIdle(); if (ckLand && !ckFalls.length) setCkSeen(R.i); setCkTab(k); }, 't1')}</div></div>
 <div className="ck-b2"><div className="ck-box phase"><div className="main">{tabs[ckTab2]}</div>{rail([['odds', 'Odds'], ['dice', 'Dice']], ckTab2, setCkTab2, '')}</div></div>

@@ -116,3 +116,10 @@
 - **Decided (plainest, Tim's call):** picture left, words right; tabs for the parts; the flag row "How you win"; the titles and first sentences; Seafarers and Explorers & Pirates show the goal of the map that is picked.
 - **Checks:** `tests/explain.test.js`, `tests/ui.explain.mjs` (393, 320 and 1280 px, also with wide letters); `tests/x-mix-ui.mjs` opens Full rules first.
 - **Open:** real iPhone; the settings sheet's "?" still opens the plain text.
+
+## 2026-12-31 — In-person like Online (builder, branch in-person, manager brief)
+- **Asked (Tim, through the brief):** Back and Undo two buttons; one kind of option button (lit or crossed off, no switches); the same drawings and the same rules files as Online.
+- **Built (tracker.html only):** Undo button, Back closes a box or the Edit screen and then leaves; `Tog` for Odds, Weighted, Mine, Advisor, Cities & Knights, Merchant; Online's barbarian track on the laptop. `js/x/ck.js` was asked for as v7 while Online asks for v8. A game left on the Edit screen and opened again still has its Back button.
+- **Also fixed, already so before:** with wide letters or at 320 px the barbarians button, the event dice and the sixth colour were cut off or off the screen; on the laptop the last button of that row left the screen with 6 colours.
+- **Decided (plainest, Tim's call):** Edit / ? / Finish at the board's upper left on the laptop in Cities & Knights (the track has the upper right); narrow phones show a ship and a shield instead of "Barbarians" and "Knights"; Undo also takes back a tapped option or colour, as before.
+- **Open:** real iPhone; the merchant on his tile (the save would have to keep the tile).
