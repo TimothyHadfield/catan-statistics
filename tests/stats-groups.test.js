@@ -118,6 +118,7 @@ test('saved before the data existed: no charts, charts from the middle, no count
   const st = play(seats(4), {}, 77, s => s.turns >= 20 && s.phase === 'main'), full = CG.game.publicView(st), want = rowsOf(full);
   const noHist = copy(full); delete noHist.hist; delete noHist.histVp;
   const a = rowsOf(noHist); for (const k of ['vp', 'got', 'hand', 'road', 'town', 'robber', 'bank', 'got2', 'share', 'lead']) assert.deepStrictEqual(a[k], want[k], 'no charts: ' + k);
+  for (const k of ['rate', 'best', 'dry', 'big', 'front']) assert.ok(!(k in a) && k in want, k + ' is left out: nobody counted it');
   const late = copy(full); late.hist = late.hist.slice(8);
   const b = rowsOf(late); for (const k of ['vp', 'got', 'hand', 'total', 'pp10', 'lead']) assert.deepStrictEqual(b[k], want[k], 'late charts: ' + k);
   const none = copy(full); delete none.hist; delete none.stats;

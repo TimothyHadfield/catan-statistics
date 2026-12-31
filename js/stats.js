@@ -23,6 +23,7 @@
   const label = k => (MEASURES.find(m => m[0] === k) || MEASURES[0])[1];
   const real = g => g.players.map((_, p) => p).filter(p => g.players[p].kind !== 'none');
   const PCT = ['share', 'eff', 'luck'], TENTH = ['rate', 'pp10'];
+  const ADDS = ['rate', 'best', 'dry', 'big', 'front']; // built up turn by turn: only as old as the first kept turn
   const fmt = (k, v) => (v == null ? '–' : PCT.includes(k) ? Math.round(v) + '%' : TENTH.includes(k) ? v.toFixed(1) : String(v));
 
   // ------------------------------------------------------------ the numbers of a turn
@@ -173,7 +174,8 @@
         ['front', 'Turns in the lead', 'Turns that ended with this player alone in front. Ties count for nobody.'],
       ]],
     ];
-    return G.map(([id, name, rows]) => ({ id, name, rows: rows.filter(r => r && (S || (!r[3] && r[0] !== 'rolls'))).map(([k, l, tip, f, cls]) => ({ k, l, tip, f, cls })) }));
+    const lost = g.noGraph && g.turns > 0; // no turn was kept: what adds up over the turns isn't known, so it isn't shown
+    return G.map(([id, name, rows]) => ({ id, name, rows: rows.filter(r => r && !(lost && ADDS.includes(r[0])) &&(S || (!r[3] && r[0] !== 'rolls'))).map(([k, l, tip, f, cls]) => ({ k, l, tip, f, cls })) }));
   }
   const homeOf = { overview: ['vp', 'total', 'hand', 'len'], income: ['got'], losses: ['robber', 'blk', 'stolen', 'disc'], building: ['road', 'town', 'city', 'buy', 'kn'], creative: ['rate', 'best', 'dry', 'share', 'pp10', 'lead', 'big', 'front'] };
   /** All groups with every player's number now: [{ id, name, rows: [{ k, l, tip, v: [value of player 0, 1, ...] }] }] (null = not known). */
@@ -239,11 +241,11 @@
     el.querySelectorAll('.st-tab').forEach(t => { t.hidden = t.dataset.of !== grp; });
     el.querySelectorAll('.st-tab tr[data-k]').forEach(t => { if (t.dataset.k === r.k) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current'); });
     q('.st-name').innerHTML = r.l; q('.st-tipline').textContent = plain(r.tip);
-    q('.st-note').textContent = r.f || r.k === 'rolls' ?(g.phase === 'over' ? 'whole game' : 'so far') : 'turn by turn';
+    q('.st-note').textContent = !early && ADDS.includes(r.k) && V.hist[0][0] !== -1 ? `since turn ${turnNo(V, g.hist.length, 0)}` : r.f || r.k === 'rolls' ?(g.phase === 'over' ? 'whole game' : 'so far') : 'turn by turn';
     q('.st-legend').innerHTML = r.k === 'rolls' ? lastRolls(c) : r.f ? '' : order.map(p => `<span>${dot(c, p)}${esc(g.players[p].name)}</span>`).join('');
     if (r.k === 'rolls') box.innerHTML = c.o.chart(g);
     else if (r.f) box.innerHTML = barsHTML(c, r);
-    else if (early) box.innerHTML = `<div class="small muted">${g.phase === 'over' ? 'No graph: this game is from before turns were kept.' : 'Graphs start once setup is done.'}</div>`;
+    else if (early) box.innerHTML = `<div class="small muted">${g.phase === 'over' ? 'No graph: this game is from before turns were kept.' : g.turns > 0 ? 'No graph yet: this game is from before turns were kept. It starts next turn.' : 'Graphs start once setup is done.'}</div>`;
     else lines(c, box, r);
   }
   const plain = s => { const t = document.createElement('i'); t.innerHTML = s; return t.textContent; };
