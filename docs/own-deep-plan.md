@@ -46,6 +46,9 @@ Read (each once, only when complete; `$s` = an empty folder, the old runs' `part
 v4.2 (`ship-v42b` 52935466090 + `ship-v42a` 52938890914) still playing, unread. `r2-full` = 52940000241 (training, then its games against A's on 5061).
 The governing plan is now `Board and Card Games/docs/48h-plan.md` (outside this repo); this work is its track B.
 
+**STEP 2, THE GAMES: MISSED, A STAYS (run 52940000241, read once 12-31 10:46 UTC). Against 3 v5.1, seed 5061, 40,000 games each: R2-full 27.66% (27.25 to 28.07), A 27.31% (26.90 to 27.72), difference +0.34 (-0.13 to 0.81);
+bar above 0.** Not shown better, not shown worse; no second try. A's own number on new boards again: 27.31% (27.61% on seed 5060).
+
 **STEP 2, FIRST HALF (run 52935429766, read once 12-31; 38,268 looks on 3,333 boards A-half never saw):**
 | Net | Points a look | Openings | Later | Changed move found |
 |---|---|---|---|---|
