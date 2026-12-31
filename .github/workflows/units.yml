@@ -1,0 +1,42 @@
+{
+  "name": "every unit test file of the mix branch",
+  "on": {
+    "push": {
+      "branches": [
+        "mix-test/**"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "units": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 150,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "fetch-depth": 0
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "name": "expansions",
+          "run": "node --test --test-concurrency=3 --test-reporter=spec tests/x-*.test.js"
+        },
+        {
+          "name": "all others, one at a time",
+          "if": "always()",
+          "run": "node --test --test-concurrency=1 --test-reporter=spec $(ls tests/*.test.js tests/*.test.mjs | grep -v '^tests/x-')"
+        }
+      ]
+    }
+  }
+}
