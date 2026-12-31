@@ -83,7 +83,7 @@ check(true, 'manual stage survives reload');
 await page.evaluate(() => localStorage.clear());
 await page.reload();
 await page.waitForSelector('[data-act=random]', { timeout: 30000 });
-check(await page.$eval('[data-act=undo-all]', b => b.disabled), '◀ greyed out with nothing to undo');
+check(await page.$eval('[data-act=undo-all]', b => b.disabled), 'Undo greyed out with nothing to undo');
 const states = []; // page snapshot before each action, newest last
 const act = async (name, fn) => { states.push({ name, s: await snap() }); await fn(); };
 await act('random', () => page.click('[data-act=random]'));
@@ -127,9 +127,9 @@ for (let i = states.length - 1; i >= 0; i--) {
   const now = await snap();
   if (!now.locked && states[i].s.locked) await page.waitForSelector('[data-summary]');
   const same = JSON.stringify(await snap()) === JSON.stringify(states[i].s);
-  check(same, `◀ undoes ${states[i].name}`);
+  check(same, `Undo undoes ${states[i].name}`);
 }
-check(await page.$eval('[data-act=undo-all]', b => b.disabled), '◀ greyed out again at the start');
+check(await page.$eval('[data-act=undo-all]', b => b.disabled), 'Undo greyed out again at the start');
 
 check(!errors.length, `no page errors ${errors.join(' | ')}`);
 await browser.close();
