@@ -19,9 +19,14 @@
 | WebKit 393 px on the laptop (load 35-100%), p95 of a move under 1 s aimed for, 1.5 s at most | 4 players 96 ms, longest 422; 6 players 146 ms, longest 579 | passed |
 | headless Chromium slowed 6 times, p95 of a move under 1.5 s | 4 players 1.03 s, 6 players 0.99 s, longest 2.1 s (load 73-100%) | passed |
 | 4 players, lower bound above 35%, no scenario under an even share (seed 511, run 52847023269) | **75.1% (73.8-76.4)**, 4,000 games, refused 0; s1 67, s2 76, s3 82, s4 74, s5 77 | passed |
-| 2 and 3 players | run 52847023269 gave no numbers: the arena's counting tripped over the neutral seat (tool fixed). Again in `ck-run/ep-gate-4`, same seeds 512, 513, base `ep-base/gate4` (same players, only the tool changed) | waiting |
-| 5 and 6 players, spam | `ck-run/ep-gate-2`, run 52852188896 | running |
-| hater, hoard, gold | `ck-run/ep-gate-3` | waiting |
+| 2 players (share 50%), seed 512, run 52856791331 | 75.9% (74.3-77.4), 3,000 games; lowest scenario s5 66% | passed |
+| 3 players (share 33%), seed 513, same run | 82.4% (81.0-83.7), 3,000 games; lowest s1 77% | passed |
+| 5 players (share 20%), seed 514, run 52852188896 | 64.7% (63.0-66.4), 3,000 games; lowest s4 53% | passed |
+| 6 players (share 17%), seed 515, same run | 54.5% (52.7-56.3), 3,000 games; lowest s4 47% | passed |
+| trick bots against three g1c, no lower bound above 25% (seeds 521-524, runs 52852188896 and 52853546191, 3,008 games each) | spam 23.6% (22.1-25.2), hater 24.9% (23.4-26.5), hoard 0.1%, gold 24.7% (23.2-26.2) | passed |
+| base game, Islands, Cities and Knights, Variants unchanged | 10,340 moves of seeded games (three levels mixed) identical to main b563c7c | passed |
+
+Refused moves: 0 in all of these games. (Run 52847023269 gave no numbers for 2 and 3 players: the arena's counting tripped over the neutral seat; the tool was fixed and the same seeds played again.)
 
 At 6 times slower many moves reach the time limit `MS: 900`, so a very slow phone plays somewhat weaker than the arenas say (not measured), and a seat's whole turn takes about 6 s there (p95), 9.4 s at most.
 
