@@ -115,10 +115,16 @@
 
   // ------------------------------------------------------------ on the board
   function knightSVG(T, k, sel) {
-    const [x, y] = T.pt(k.v), U = T.U, w = U * .36, h = U * .42, col = T.colorOf(k.p);
-    const shape = `M${x - w},${y - h}H${x + w}V${y + h * .15}Q${x + w},${y + h * .75} ${x},${y + h * 1}Q${x - w},${y + h * .75} ${x - w},${y + h * .15}Z`;
-    // awake: full colour with a gold rim. Asleep: dark, only the rim in the player's colour.
-    return `<g class="ck-kn" data-xdo="ckKnight:${k.v}" aria-label="Knight ${k.s}${k.on ? ' awake' : ' asleep'}">${sel ? `<circle cx="${x}" cy="${y}" r="${U * .6}" class="ck-sel"/>` : ''}<path d="${shape}" fill="${k.on ? col : '#2b2f3a'}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path d="${shape}" fill="${k.on ? col : '#2b2f3a'}" stroke="${k.on ? '#ffd84d' : col}" stroke-width="3" stroke-linejoin="round"/><text x="${x}" y="${y + U * .19}" text-anchor="middle" style="font:800 ${U * .56}px system-ui,sans-serif;fill:${k.on ? '#fff' : '#aab0c0'};stroke:${INK};stroke-width:3px;paint-order:stroke">${k.s}</text>${k.on && k.rest ? `<circle cx="${x + w}" cy="${y - h}" r="${U * .14}" fill="#c9ced6" stroke="${INK}" stroke-width="1"/><path d="M${x + w},${y - h - U * .08}v${U * .09}h${U * .06}" fill="none" stroke="${INK}" stroke-width="1"/>` : ''}<circle cx="${x}" cy="${y}" r="${U * .5}" fill="transparent"/></g>`;
+    const [x, y] = T.pt(k.v), U = T.U, col = T.colorOf(k.p), on = !!k.on;
+    // a small figure, 20 units to a tile radius: helmet, tunic in the player's colour, a taller crest for more strength.
+    // Awake: upright with its sword raised. Asleep: the same figure lying on its back, darker, the sword put away.
+    const steel = on ? '#dfe4ec' : '#8d95a6', gold = on ? GOLD : '#a58a45';
+    const crest = k.s === 1 ? '' : `<path d="${k.s === 2 ? 'M-1.5,-10.2Q-1.7,-13.2 .2,-13.6Q1.9,-12.4 1.5,-10.2Z' : 'M-3.2,-9.3L-3.9,-13.4L-1.6,-11.8L0,-14.4L1.6,-11.8L3.9,-13.4L3.2,-9.3Z'}" fill="${gold}" stroke-width="1"/>`;
+    const man = `${crest}<path d="M-5.2,-2Q0,-4.2 5.2,-2L6.8,7.6Q0,9.6 -6.8,7.6Z" fill="${col}"/>${on ? '' : '<path d="M-5.2,-2Q0,-4.2 5.2,-2L6.8,7.6Q0,9.6 -6.8,7.6Z" fill="rgba(12,14,24,.24)" stroke="none"/>'}<path d="M-3.3,-3.4V-7A3.3,3.6 0 0 1 3.3,-7V-3.4Q0,-2 -3.3,-3.4Z" fill="${steel}"/><path d="M-2,-6.3H2M0,-6.3V-3.9" fill="none" stroke-width="1.2"/>`;
+    const sword = '<path d="M7,2.6V-9.4" stroke-width="3.2" stroke-linecap="round"/><path d="M7,2.6V-9.4M5.4,-.4H8.6" stroke="#f1f4f9" stroke-width="1.5" stroke-linecap="round"/>';
+    const text = (tx, ty) => `<text x="${tx}" y="${ty}" text-anchor="middle" style="font:800 10px system-ui,sans-serif;fill:${on ? '#fff' : '#d3d8e3'};stroke:${INK};stroke-width:2px;paint-order:stroke;stroke-linejoin:round">${k.s}</text>`;
+    const fig = on ? `<ellipse cx="0" cy="8.6" rx="7.6" ry="2" fill="rgba(0,0,0,.4)" stroke="none"/>${sword}${man}${text(0, 6.7)}` : `<ellipse cx="0" cy="5.4" rx="10.5" ry="1.8" fill="rgba(0,0,0,.4)" stroke="none"/><g transform="translate(1.4,.4)rotate(-90)">${man}</g>${text(4, 4.3)}`;
+    return `<g class="ck-kn ${on ? 'up' : 'flat'}" data-xdo="ckKnight:${k.v}" aria-label="Knight ${k.s}${on ? ' awake' : ' asleep'}">${sel ? `<circle cx="${x}" cy="${y}" r="${U * .6}" class="ck-sel"/>` : ''}<g transform="translate(${x},${y})scale(${U * .038})" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round">${fig}${on && k.rest ? `<circle cx="-7" cy="-7.5" r="3.4" fill="#c9ced6" stroke-width="1"/><path d="M-7,-9.6v2.3h1.7" fill="none" stroke-width="1.1"/>` : ''}</g><circle cx="${x}" cy="${y}" r="${U * .5}" fill="transparent"/></g>`;
   }
   function wallSVG(T, v) {
     const [x, y] = T.pt(v), U = T.U, a = x - U * .56, b = y + U * .2, w = U * 1, n = 5, s = w / (2 * n - 1);
@@ -470,6 +476,7 @@
     draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText }, // for In-person play (tracker.html)
     over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, actions,
     seatOff: ['dev', 'knights'],
+    noTown: (g, v) => !!K.knightAt(g, v), // nobody builds where a knight stands: no odds on top of it
     pace: { 'ck.attack': 3600, 'ck.fall': 3600, 'ck.play': 1500, 'ck.recruit': 1200, 'ck.wall': 1100, 'ck.metro': 1900, 'ck.improve': 1200, 'ck.move': 1200, 'ck.displace': 1500, 'ck.flee': 1200, 'ck.chase': 900 },
     vp: () => 13,
     rules: (o, on) => { const sea = (on || []).includes('sea'); return (sea ? RULES.replace('<b>13 points win.</b>', '<b>The map says how many points win.</b>') : RULES) + [0, 1, 2].map(k => deckText(k, sea)).join(''); },
