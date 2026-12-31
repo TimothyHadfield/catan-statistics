@@ -39,7 +39,16 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 ## A3 and A4: fewer questions, better settings
 - **A3 (no new games):** from the stored looks and the leak maps. Start = 8 worlds at all looks. A choosy rule or picked worlds must beat it at equal questions.
 - **A4:** screened offline with `settings()` in `tools/own/leak.js` on leak maps 52773404450 and 52773439149, today's exact form first: 6 moves, the choosy rule, picked worlds, combinations. **One** candidate is fixed here, then tested at A2's sizes and with A2's bar on seeds 5120 (v5.1), 5121 (GS), 5122 (v4.2). "3 turns on" is dropped.
-- **Result: not done.**
+- **First screen, 12-31 03:15 to 03:25 (laptop, `tools/own/screen.js` and `share.js` on `master-run`, 938 self-play games, 9,389 decisions).** Points a seat and game, all kinds added up; by the win output, then by real wins. A sum over kinds in self-play, **not a win rate**.
+  - Today 17.6, 60,000 questions. 8 worlds: -2.3 for 50%. 6 moves: +0.95 (0.4 to 1.6) for 107%, so little. 1 turn on: the same by the win output for half the questions, but less by real wins (-1.6).
+  - **Openings and building give half of the points (9.2 of 17.6) for 16% of the questions;** end of turn, discard and tile give almost none for theirs.
+  - **Trusting the network less (c 0.003 to 0.005 in place of 0.01) costs nothing:** +0.8 to +1.3, by real wins +1.4 to +2.6. With 32 worlds it helps more.
+  - **Together (openings and building: 10 moves, up to 95% sure, 32 worlds; everything else 16 worlds, 1 turn; c 0.005): +3.8 (2.1 to 5.3) for 85% of today's questions,** by real wins +2.5 (-0.5 to 5.5).
+  - Light form (the same idea with 16 and 8 worlds, c 0.01): +2.9 (1.4 to 4.3) over 8 worlds everywhere with 90% of its questions, by real wins +2.5 (0.3 to 4.6). **A3's bar is met on stored looks**, a little flattered since the split was thought of on the same games; shares chosen on four fifths of the games and scored on the rest give 17.8 against 15.3 at 50%.
+  - The choosy rule (drop an answer that is clearly behind) is worth little by itself: +0.25 for 87%.
+  - Picked worlds can't be judged from these maps (they hold results, not the worlds). Left out.
+- **Rules, fixed 03:35 before reading `aside-run/master-tests1` (sets `mixed.json`, `light.json`):** A4's candidate = the setting with at most 105% of today's questions and the highest average of the two gains (win output, real wins); if a simpler one (no choosy rule) is within 0.3, the simpler one. The light form (A7) = the same with at most the questions of 8 worlds, and its lower bound against 8 worlds above 0.
+- **Result: candidate not chosen yet.**
 
 ## A6, A7, C1, C2: not started
 - A6: 3 players, Open table, friendly robber and house rules v5.1 covers, one at a time, 2,000 a side, once, paired gain above 0, round under 15 s. Seeds 5123 to 5129.
@@ -51,6 +60,7 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 
 | Run (branch) | What | Jobs | Run id | State |
 |---|---|---|---|---|
+| aside-run/master-tests1 | unit tests of `91dd24c` in 2 parts, offline screens mixed and light | 4 | | queued |
 | deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | | queued |
 | deep-run/master-tricks | A5: spammer, hater | 4 | | queued |
 | deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | | queued |
@@ -61,6 +71,8 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 | deep-run/master-new-... | A2, the candidate, 16,000 games | 4 each | | after B2 is read |
 
 ## Not verified, and things to know
+- **Nothing heavy on the laptop** (it ran out of commit memory at 03:27): unit tests and screens go to GitHub, `aside-run/**` with `.github/aside-run.json` on `master-run`. A local job over 200 MB or a minute needs 4 GB free; browser tests one at a time with the lock `wt/_slots/slot1.lock`.
+- Master's network, offer limits and tag are named in `js/own/look-client.js` (`MASTER`). `AHEAD` in own-expert.js is no longer used by the page.
 - Nothing is measured against people.
 - When a second look-ahead ships, My stats would show two rows called "Master" (its name is made from "ends with -ahead"): give the row a version then.
 - A Master seat whose worker dies plays today's Expert; the chip then says "E v5.1".
