@@ -116,3 +116,12 @@
 - **Decided (plainest, Tim's call):** picture left, words right; tabs for the parts; the flag row "How you win"; the titles and first sentences; Seafarers and Explorers & Pirates show the goal of the map that is picked.
 - **Checks:** `tests/explain.test.js`, `tests/ui.explain.mjs` (393, 320 and 1280 px, also with wide letters); `tests/x-mix-ui.mjs` opens Full rules first.
 - **Open:** real iPhone; the settings sheet's "?" still opens the plain text.
+
+## 2026-12-31 — the game writes down more numbers (builder, branch record)
+- **Asked (Tim):** "a graph on total probability or probability of specific resources, trades with bank/users/total, efficiency, and many more. also creative derived data should be added". The owner of the computers changed the plan during the work: one new field, made only with a new game, and never given to a computer.
+- **Built:** `st.rec` in `js/engine.js`; expansions call `E.spend` where cards are a price and answer `ways` / `fair` / `dots` where their dice differ; `seatView` in `js/adapter.js` drops it. New rows: Probability and dots per resource, Offers accepted, Cards given, Cards received, Trade gain, Damage your robber did. Dice luck and Card efficiency now in every edition and online.
+- **Found on the way:** the average behind Dice luck was rounded at every roll, up to 3% off where some totals can't come up; it keeps two decimals now. The Probability explanation on maps with gold was cut off on a phone; shorter now.
+- **Decided (plainest, Tim's call):** the names of the rows; new rows are not in the small live chart; gold tiles, swaps by a special card and trades for gold are not counted, and the "?" text says so.
+- **Verified:** 226 seeded games in all editions, 2 to 6 players, same moves and random states as ae73e86 (207,884 moves), and 8 with v4.2, v5.2 and Master (2,788 moves); every counting line broken once, a test noticed each; full suite on GitHub; `tests/ui.stats.mjs`; screenshots looked at (6 long names, an old game with bars, Cities & Knights).
+- **Four recorded-game tests** compare whole end states, so they leave out `rec` like they leave out `spent`: `bench`, `expert-same` (through `tools/speed-check.js`), `x-base`, `x-mix-alone`.
+- **Open:** a real online room, a real iPhone, Master in a real browser with the new files.
