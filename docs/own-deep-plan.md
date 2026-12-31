@@ -1,5 +1,47 @@
 # Own network, deeper: where it loses win chance, and played-out look-ahead on top
 
+## HANDOVER 12-30 evening (a new builder can go on from this block alone; times UTC, written about 00:50 on 12-31)
+**Where:** worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-own-deep`, branch `own-deep`, all pushed. Site work: worktree `.../wt/catan-late-offers`, branch `late-offers` (= main d17f86d then). Repo `TimothyHadfield/catan-statistics`.
+**Rules:** never ask permission; no Bash tool; files only with Write/Edit; heavy work only on Actions through `Board and Card Games/keep-busy/queue.json` (Edit tool; read it first, it changes; entries at most 4 jobs, 18 unfinished jobs over all our
+runs; start with `python "C:/Users/timha/OneDrive/Desktop/my-website/Code Projects/Board and Card Games/keep-busy/keep_busy.py"`); YAML-read a workflow before pushing it; explicit `git add` paths, no force. Read each result ONCE, when complete.
+Every commit ends with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. Network: run 52555582770, artifact `net-52555582770-3`.
+
+**Done today:** v5.1 live (merge 7760f6b, all gates passed). Look-ahead vs 3 GS **+10.9 points (8.2 to 13.6): PASS**. Openings tests 1 and 2 pass. Old GS choices kept until 2027-03-30 (run 52860226196). Mix calculated: keeps 20.1 of 20.1 points (needs 18.4).
+
+### Still playing or queued: what each decides
+| Run | Decides | Bar, fixed before |
+|---|---|---|
+| `deep-run/v42a` 52828267345 (complete, NOT read) + `deep-run/v42b` 52831155769 (2 jobs playing since 20:13) | look-ahead vs 3 v4.2, seed 5052, 2,000 games each: the LAST condition of the training round | "look minus plain", lower bound above 0. Not above: stop, report, no training |
+| `deep-run/vhard` 52866959708 | look-ahead vs 3 Hard, seed 5085, 2,000 each: may Hard tables be used for labels, in a LATER round | lower bound of the difference above 0; else Hard tables stay out. The 75,000 leave them out anyway |
+| `deep-run/open3c` 52870407561 (Hard, seed 5075, 16,000 each) | test 3: phone-form look-ahead at the openings in v5.1, minus v5.1 | lower bound above -1 |
+| `deep-run/open3a` (GS, 5073) and `deep-run/open3b` (v4.2, 5074), 8,000 each, in the queue | test 3 | lower bound above 0 in both. All three met = worth shipping, after Tim's iPhone speed number (speed.html) |
+| `bench-run/expert-v5.1` 52869785206 | nothing: the Benchmark's yardstick for v5.1 | - |
+| `skill-run/expert-v5.1` 52874004206 | nothing: the "By skill level" chart | - |
+
+### How to read each one (PowerShell, in the own-deep worktree; `$s` = an empty folder in your scratchpad)
+Finished? `gh run view RUN -R TimothyHadfield/catan-statistics --json status,conclusion,jobs --jq '.status,.conclusion,(.jobs[]|[.name,.status,.conclusion]|@tsv)'`. Run id of a branch: `gh run list -R TimothyHadfield/catan-statistics -b deep-run/open3a -L 1`.
+- **v4.2:** `gh run download 52828267345 -R TimothyHadfield/catan-statistics -p "part-*" -D $s/a`; `gh run download 52831155769 -R TimothyHadfield/catan-statistics -p "part-*" -D $s/b`; `node tools/own/deep-part.js --merge $s/a $s/b`.
+  Both comparisons must show 2,000 games; the last line is the difference. Then report it at once with the job-hours (12.2 for the test + 15.3 for GS so far, budget 48).
+- **vhard, open3a, open3b, open3c:** the same with one folder: `gh run download RUN -R TimothyHadfield/catan-statistics -p "part-*" -D $s/x`; `node tools/own/deep-part.js --merge $s/x`.
+- **bench-run:** in the late-offers worktree, first `git fetch origin` and `git merge origin/main`. `gh run download 52869785206 -R TimothyHadfield/catan-statistics -n bench-data -D js`; add `<script src="js/bench-data-expert-v5.1.js?v=1"></script>` under v5.0's line in index.html.
+- **skill-run:** `gh run download 52874004206 -R TimothyHadfield/catan-statistics -n skill-data -D $s/skill`, copy `skill-data.js` into `js/`, `SKILL_V` + 1 in `js/skill.js`, `skill.js?v=` + 1 in index.html (both 2 now). Check that `expert-v5.0` is still in the file.
+  Then `node --test` with every `tests/*.test.js` named (17 minutes on the laptop), push to main, `python C:/Users/timha/.claude/hooks/live-check.py <worktree>`, note it in `docs/late-offers.md` (steps 2 and 3).
+
+### The 75,000-decision training round (approved by Tim; starts by itself, no new go needed)
+**Conditions:** GS above 0 (yes), v5.1 on main (yes), mix 18.4 or more (yes, 20.1), **v4.2 above 0 (open)**. If v4.2 isn't above 0: stop and report. Everything about it: AUDIT block of `docs/copy-lookahead-plan.md`.
+The four configs lie ready in `tools/own/round1/` and pass `copy-part.js --plan`. Each becomes a queue entry `{ "run": "copy-run/NAME", "base": "SHA", "file": ".github/copy-run.json", "jobs": N, "config": <the file's content> }`, SHA = `git rev-parse --short origin/own-deep`.
+1. **`copy-run/r1-labels`** (`labels.json`, 3 jobs of 150 minutes, about 7.5 job-hours): boards from 20,000,000, `openings: 0.3` = about 15% of the labels, no Hard tables, T 0.01. Expect about 75,000 to 85,000 looks (11,422 a job-hour in the trial; 25% or so changed).
+   The merge job's summary shows the table (or: download `part-*`, `node tools/own/copy-part.js --merge $s/labels`). Under 65,000 looks: a second run with `from` 21,000,000, and both run ids in `labelsFrom`.
+2. **`copy-run/r1-train`** (`train.json`, 3 jobs, then the exam): put the labels' run id (a number, no quotes) for `"LABELS_RUN"` in all three. Nets A, A-half, B; 3M draws, 30/10/60, rate 0.0003, old choices from run 52860226196. Artifacts `net-A`, `net-A-half`, `net-B`.
+   In the logs: agreement with look-ahead's changed picks, on boards learned from and held out, before and after. The exam informs, it stops nothing.
+3. **`copy-run/r1-games1`** (`games1.json`, 4 jobs: A and B) and **`copy-run/r1-games2`** (`games2.json`, 2 jobs: A-half): put the training run's id for `"TRAIN_RUN"`. 40,000 games each vs 3 v5.1, all on seed 5060.
+   Read together when all are complete: download the `part-*` of BOTH runs into one folder, `node tools/own/copy-part.js --merge $s/games` (prints each win rate and A minus B, A minus A-half, on the same boards).
+4. **Bars: stop if A's upper bound is under 25.5%, or A minus B isn't above 0 (lower bound). Otherwise the auditor looks**, then 300,000 with these labels used again. A net that would ship: vs 3 Hard lower bound above -2 at 16,000 games.
+**Seeds:** 5060 this round's games; 5061 to 5064 free for later nets; 5071 not needed (test 1 was clear); used up: 5050-5056, 5070, 5072-5075, 5080-5085, 5023-5027, 5030; boards 29,000,000+ = the trial, never for training.
+**NOT verified:** `train`, `exam` and `games` of copy.yml have never run on Actions (only `keep`, `label`, `peek`); the exam was checked on the laptop on 60 games. Disk and memory of a runner with the old choices plus the new ones. The training time is a guess (1 to 2 hours a net).
+
+**Not to be built without a new order:** look-ahead on laptops only (at most 15 seconds for all three computers' turns together), the three extra math inputs, anything on the site.
+
 Written 2026-12-30, **before any game of it**. Branch `own-deep` (from `own-net`). Nothing here goes to main or the live site.
 
 ## Tim's words
@@ -127,7 +169,7 @@ someone else: my win chance, the leader's, how many trades lift the leader by 5 
 in the site's worker. Nothing ships.
 
 ## PROGRESS
-**Newest first in this block (12-30, evening):**
+**Results, newest first (12-30, evening):** (what is still playing and what comes next: HANDOVER at the top of this file)
 - **OPENINGS ONLY: both tests pass. One with look-ahead on its two towns and two first roads vs 3 v5.0: 30.5% (29.6 to 31.4; 32 worlds, run 52861265163), phone form with 16 worlds 30.8% (29.9 to 31.8; run 52862717331),**
   8,000 games each, played with code version 8bf7c48. Next: `open3a/b/c` (plan, section 5, test 3).
 - **`limit1` = run 52862735230:** with at most 12 looks a move the hidden-information check is clean (0 of 2,186), and 240 practice games gave 43.75% (37.6 to 50.1; practice only). The most questions in one move fell from

@@ -1,0 +1,5 @@
+{ "name": "r1-games1", "netFrom": 52555582770, "net": "net-52555582770-3",
+  "parts": [
+    { "id": "A-games", "kind": "games", "a": "A", "b": "old", "netsFrom": "TRAIN_RUN", "seed": 5060, "games": 40000, "jobs": 2, "minutes": 325 },
+    { "id": "B-games", "kind": "games", "a": "B", "b": "old", "netsFrom": "TRAIN_RUN", "seed": 5060, "games": 40000, "jobs": 2, "minutes": 325 } ],
+  "then": [] }
