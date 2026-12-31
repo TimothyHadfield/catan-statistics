@@ -128,6 +128,7 @@ const CASES = {
     const e = S.shipEdges(st, 0).find(q => !S.movable(st, 0).includes(q)); await tapAt(o, 'e', e); check((await state(o.p)).x.sea.ship[e] === 0, `${size}: a ship built`); return o;
   },
   async six(size) { const st = find('desert', 6, s => main(s) && s.turns > 70 && s.x.sea.got.filter(q => q.length).length > 1); hold(st, 0, RICH); const o = await open(size, 'desert', 6, st); await good(o, 'six players'); await shot(o, 'six'); return o; },
+  async extra(size) { const st = find('shores', 6, s => s.phase === 'build' && E.actors(s).includes(0) && s.turns > 40); hold(st, 0, RICH); const o = await open(size, 'shores', 6, st); check(await o.p.locator('.builds > *').count() === 7, `${size}: seven buttons in the extra build`); await good(o, 'the extra build'); await shot(o, 'extra'); return o; },
   async recruit(size) { // a knight at a ship
     const st = find('shores', 4, s => sailor(s) && C.knightsOf(s, 0).length < 2); hold(st, 0, RICH); const road = v => E.geo(st).V[v].edges.some(e => st.eOwner[e] === 0), v = C.recruitSpots(st, 0).find(q => !road(q)), o = await open(size, 'shores', 4, st);
     if (v == null) { console.log('  (no corner with ships only)'); return o; } await button(o, 'Knight'); await good(o, 'placing a knight'); await shot(o, 'recruit'); await tapAt(o, 'v', v); check(!!C.knightAt(await state(o.p), v), `${size}: a knight placed at a ship`); return o;
