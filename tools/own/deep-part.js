@@ -1,6 +1,6 @@
 // Glue for .github/workflows/deep.yml (docs/own-deep-plan.md). .github/deep-run.json = { name, netFrom: run id, net: artifact name,
 //   players: { NAME: { limits: [3, 8], plans: { town1: {...} } } }, parts: [ part, ... ] }
-//   part = { id, kind: 'leak', seed, games, jobs, minutes, worlds, scale } or { id, kind: 'games', a: 'own@NAME', b: 'own@plain', seed, games, jobs, minutes, step }
+//   part = { id, kind: 'leak', seed, games, jobs, minutes, worlds, scale } (with player: 'own@NAME' = the map of that player's own decisions, tools/own/c1.js) or { id, kind: 'games', a: 'own@NAME', b: 'own@plain', seed, games, jobs, minutes, step }
 //     or { id, kind: 'peek', a: 'own@NAME', seed, games } (tools/own/peek.js), or { id, kind: 'leader', a, b, seed, games, jobs, minutes } (leader.js). b = 'gs' or 'v42' too: GS's weights are fetched by the workflow
 //   a and b may also be bots ('tests/bots/trade-spammer.js:hard'). A player may name another network than `net`: players: { lookA: { net: 'A', ... } } with
 //   nets: { A: { run, artifact, sha256 } }; it is fetched by --fetch and must have exactly that sum
@@ -13,7 +13,7 @@ function split(parts) {
 }
 function plan() {
   const c = JSON.parse(fs.readFileSync(CFG, 'utf8')), l = split(c.parts); if (l.length > 16) throw new Error('at most 16 jobs');
-  for (const p of c.parts) { if (!(p.minutes > 0 && p.minutes <= 325)) throw new Error('minutes: 1 to 325'); for (const x of [p.a, p.b]) if (x && x.startsWith('own@') && !(c.players || {})[x.slice(4)]) throw new Error('no settings ' + x); else playerName(x, c); }
+  for (const p of c.parts) { if (!(p.minutes > 0 && p.minutes <= 325)) throw new Error('minutes: 1 to 325'); for (const x of [p.a, p.b, p.player]) if (x && x.startsWith('own@') && !(c.players || {})[x.slice(4)]) throw new Error('no settings ' + x); else playerName(x, c); }
   const out = 'parts=' + JSON.stringify(l); console.log(out); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, out + '\nnet=' + c.net + '\nfrom=' + c.netFrom + '\ngs=' + c.parts.some(p => p.a === 'gs' || p.b === 'gs') + '\n');
 }
 function playerName(x, c) { // own@NAME -> own@NAME:FILE, the network its settings name
@@ -29,6 +29,7 @@ function fetch() {
 async function part() {
   const p = JSON.parse(process.env.PART), c = JSON.parse(fs.readFileSync(CFG, 'utf8')), net = path.resolve('net/net.bin'), name = x => playerName(x, c); fs.mkdirSync('out', { recursive: true });
   fs.writeFileSync('players.json', JSON.stringify(JSON.parse(fs.readFileSync(CFG, 'utf8')).players || {})); process.env.OWN_PLAYERS = path.resolve('players.json');
+  if (p.kind === 'leak' && p.player) { const settings = c.players[p.player.slice(4)], file = name(p.player).slice(p.player.length + 1); return require('./leak.js').main({ ...p, settings, net: file, procs: CORES, out: `out/${p.id}.jsonl` }); } // C1
   if (p.kind === 'leak') return require('./leak.js').main({ ...p, net, procs: CORES, out: `out/${p.id}.jsonl` });
   if (p.kind === 'games') return require('./games.js').main({ ...p, id: p.of, a: name(p.a), b: name(p.b), ports: 'ours', procs: CORES, json: `out/part-${p.id}.json` });
   if (p.kind === 'peek') return require('./peek.js').main({ ...p, id: p.of, name: name(p.a), procs: CORES, json: `out/part-${p.id}.json` });
@@ -37,7 +38,8 @@ async function part() {
 }
 function merge(dirs) { // the parts of one run, or of several runs of the same map or test
   const L = require('./leak.js'), G = require('./games.js'), by = {}, leaks = []; for (const dir of dirs) for (const d of fs.readdirSync(dir)) for (const f of fs.readdirSync(path.join(dir, d))) { const q = path.join(dir, d, f); if (f.endsWith('.jsonl')) leaks.push(q); else { const x = JSON.parse(fs.readFileSync(q, 'utf8')); (by[x.id] = by[x.id] || []).push(x); } }
-  if (leaks.length) say(L.report(L.read(leaks), fs.existsSync(CFG) ? JSON.parse(fs.readFileSync(CFG, 'utf8')).practice : null));
+  const C1 = leaks.length && fs.existsSync(CFG) && JSON.parse(fs.readFileSync(CFG, 'utf8')).parts.some(p => p.kind === 'leak' && p.player); if (C1) say(require('./c1.js').count(leaks)); // read by tools/own/c1.js, once, when both halves are there
+  else if (leaks.length) say(L.report(L.read(leaks), fs.existsSync(CFG) ? JSON.parse(fs.readFileSync(CFG, 'utf8')).practice : null));
   const short = x => x.replace(/:.*/, '');
   for (const id of Object.keys(by)) if (by[id][0].kind === 'peek') { by[id].forEach(x => say(require('./peek.js').text(x))); delete by[id]; }
   for (const id of Object.keys(by)) if (by[id][0].kind === 'leader') { say(require('./leader.js').text(by[id])); delete by[id]; }

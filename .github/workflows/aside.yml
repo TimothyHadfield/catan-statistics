@@ -49,6 +49,7 @@ jobs:
       - if: matrix.part.do == 'screen'
         run: |
           set -o pipefail
+          mkdir -p maps
           for r in $MAPS; do gh run download "$r" -R "$GITHUB_REPOSITORY" -D "maps/$r"; done
           find maps -name '*.jsonl' -exec sha256sum {} +
           node $ARGS $(for r in $MAPS; do echo "maps/$r"; done) | tee out.txt

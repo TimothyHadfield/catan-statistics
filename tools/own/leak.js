@@ -15,6 +15,7 @@ const strata = d => (d.kind !== 'partner' && d.sure ? 'sure' : d.kind);
 
 function mapGame(m) {
   const T = require('./teacher.js'), E = require('../../js/engine.js'), D = require('../../js/own/own-deep.js'), P = require('../../js/own/own-player.js'), N = require('../../js/own/own-encode.js');
+  if (m.player) return playerGame(m); // C1: the decisions of a named player instead of the plain network's
   const net = T.own(m.net), ai = D.make(net), plain = P.make(P.brain(net), { quick: true }), pick = mulberry((m.seed * 7919 + m.g * 104729) >>> 0), t0 = Date.now();
   let st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: 'cpu', level: 'expert' })), {}, (m.seed * 100003 + m.g) >>> 0);
   const ctx = [0, 1, 2, 3].map(() => ({ memory: new Map(), key: 'g' })), all = [], count = {};
@@ -37,6 +38,35 @@ function mapGame(m) {
     }
   }
   return { g: m.g, turns: st.turns, count, ms: play, decs: out };
+}
+
+// C1 (docs/master-plan.md on master-look): the same map for a named player, m.player = its settings (the look-ahead or plain, with its own
+// network). It plays all four seats exactly as in tools/own/teacher.js; decisions are drawn at random per kind from all seats, before
+// anybody knows who won, and each keeps who won. The answer it gave comes first, however little the network thought of it.
+const WANT_C1 = { town1: 1.5, town2: 1.5, openroad1: 0.75, openroad2: 0.75, build: 3, dev: 1.5, freeroad: 0.5, offer: 2, 'offer cards': 2, answer: 1.5, bank: 1, tile: 1.5, victim: 0.5, discard: 0.75, 'before roll': 0.75, end: 1.5, cancel: 0.25, sure: 1 };
+function playerGame(m) {
+  const T = require('./teacher.js'), E = require('../../js/engine.js'), D = require('../../js/own/own-deep.js'), P = require('../../js/own/own-player.js'), N = require('../../js/own/own-encode.js');
+  const o = m.player, everyone = o.everyone || o.limits, net = T.own(m.net), judge = D.make(net), him = o.plans ? D.make(net, o) : P.make(P.brain(net), { quick: true, limits: o.limits }), pick = mulberry((m.seed * 7919 + m.g * 104729) >>> 0), t0 = Date.now();
+  const board = (m.seed * 100003 + m.g) >>> 0, rng = [0, 1, 2, 3].map(q => mulberry(T.searchSeed(board, q))), ctx = rng.map(() => ({ memory: new Map(), key: 'g' })), all = []; let st = E.newGame(rng.map((_, i) => ({ name: 'P' + i, kind: 'cpu', level: 'expert' })), {}, board);
+  if (o.limits) ctx.forEach((c, q) => { P.notesOf(c, q, 4).limits = o.limits; }); // from the first move on, as the player itself would write them
+  while (st.phase !== 'over') {
+    const p = T.actor(st), S = D.start(st, p, ctx[p], everyone), picks = []; let seen = null;
+    const a = him.choose(st, p, rng[p], Object.assign({}, ctx[p], { look: x => { seen = x; }, trace: t => {
+      const kind = D.kindOf(t), A = N.idsOf(t.vw), C = D.candidates(t, kind === 'town1' || kind === 'town2' ? 10 : 6, 0.005, true), sure = Math.max(...D.shares(t)) >= SURE, looked = seen && seen.C.map(c => c.a), own = seen && seen.C[0].a; seen = null;
+      if (C.length > 1) all.push({ kind, s: sure ? 'sure' : kind, S, picks: picks.slice(), C, cls: C.map(c => D.classOf(c.a, A)), seat: p, turn: t.vw.turns, vp: E.vp(t.vw, p), value: t.value, looked, own }); picks.push(t.pick);
+    } }));
+    st = E.apply(st, p, a); for (let q = 0; q < 4; q++) judge.observe(st, q, ctx[q]);
+  }
+  const count = {}, won = {}, out = [], play = Date.now() - t0, want = m.want || WANT_C1; for (const d of all) { count[d.s] = (count[d.s] || 0) + 1; if (d.seat === st.winner) won[d.s] = (won[d.s] || 0) + 1; }
+  for (const s in want) {
+    const l = all.filter(d => d.s === s), w = want[s] * m.scale; let k = Math.floor(w) + (pick() < w % 1 ? 1 : 0);
+    while (k-- > 0 && l.length) {
+      const d = l.splice(Math.floor(pick() * l.length), 1)[0], n = Math.round((WORLDS[d.kind] || PER) * m.worlds), rows = d.C.map(() => ({ w: '', v: MARKS.map(() => []) })), t1 = Date.now(), c0 = judge.counter.calls;
+      for (let i = 0; i < n; i++) { const world = D.world(d.S, pick); d.C.forEach((c, j) => { const r = judge.playout(world, d.S, d.picks.concat([c.a]), MARKS, true); rows[j].w += r.win; r.v.forEach((x, h) => { rows[j].v[h].push(Math.round(x * 200)); }); }); }
+      out.push({ s, kind: d.kind, turn: d.turn, vp: d.vp, seat: d.seat, won: d.seat === st.winner ? 1 : 0, value: +d.value.toFixed(3), looked: d.looked, own: d.own, a: d.C.map(c => c.a), p: d.C.map(c => +c.p.toFixed(4)), cls: d.cls, n, rows: rows.map(r => ({ w: r.w, v: r.v.map(x => Buffer.from(x).toString('base64')) })), ms: Date.now() - t1, calls: judge.counter.calls - c0 });
+    }
+  }
+  return { who: m.who, seed: m.seed, g: m.g, turns: st.turns, winner: st.winner, points: [0, 1, 2, 3].map(q => E.vp(st, q)), count, won, ms: play, decs: out };
 }
 
 // ------------------------------------------------------------ report
@@ -115,10 +145,10 @@ function report(games, S) {
 }
 
 async function main(o) {
-  fs.mkdirSync(path.dirname(path.resolve(o.out)), { recursive: true }); fs.writeFileSync(o.out, ''); const todo = []; for (let g = o.range[0]; g < o.range[1]; g++) todo.push({ net: o.net, seed: o.seed, g, worlds: o.worlds || 1, scale: o.scale || 1, tries: o.tries, want: o.want });
+  fs.mkdirSync(path.dirname(path.resolve(o.out)), { recursive: true }); fs.writeFileSync(o.out, ''); const todo = []; for (let g = o.range[0]; g < o.range[1]; g++) todo.push({ net: o.net, seed: o.seed, g, worlds: o.worlds || 1, scale: o.scale || 1, tries: o.tries, want: o.want, player: o.settings, who: o.settings && o.player });
   const done = await pool.run(__filename, todo, o.procs, { minutes: o.minutes, each: r => fs.appendFileSync(o.out, JSON.stringify(r) + '\n') }); console.log(done.filter(Boolean).length + ' games done of ' + todo.length);
 }
-module.exports = { mapGame, main, read, unpack, table, spread, settings, report, MARKS, MAIN, half, above, gather, estimate, draws, freq, lohi, under };
+module.exports = { mapGame, main, read, unpack, gain, best, table, spread, settings, report, MARKS, MAIN, half, above, gather, estimate, draws, freq, lohi, under };
 if (require.main === module) {
   if (pool.child()) pool.serve(mapGame);
   else { const o = { seed: 5020, range: [0, 1], procs: 1, minutes: 300, out: 'out/leak.jsonl' }, v = process.argv.slice(2); for (let i = 0; i < v.length; i++) { const k = v[i].slice(2); if (k === 'range') o.range = [+v[++i], +v[++i]]; else o[k] = /^[\d.]+$/.test(v[i + 1]) ? +v[++i] : v[++i]; }
