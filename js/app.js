@@ -208,7 +208,7 @@ function rulesSheet(key) {
   });
 }
 function bindXPicker(on) {
-  const save = x => { S.x = x; saveSettings(); render(); }; // not a step for the back arrow: that leaves the box
+  const save = x => { S.x = x; saveSettings(); render(); };
   document.querySelectorAll('[data-xopt]').forEach(el => el.addEventListener('change', () => {
     const [k, id] = el.dataset.xopt.split(':'), o = E.X.uis[k].options.find(q => q.id === id), opt = Object.assign({}, S.x.opt);
     opt[k] = Object.assign({}, opt[k], { [id]: o.values ? xValues(o, seatsN(), xOptsOf(k))[+el.value][0] : el.checked });
@@ -364,7 +364,7 @@ function xWaiting(c) {
 function xPanel(c, head) { // an expansion's question to this seat
   const u = xUis(c).find(q => c.g.phase.startsWith(q.k + '.')), p = (u && u.panel && xSafe(u, () => u.panel(c, u.T))) || {}, B = p.buttons || [];
   app.xBtn = B.map(q => Object.assign({}, q, { k: u.k }));
-  return `<div class="phase">${head(esc(p.title || 'Your move'))}${p.text ? `<div class="small muted">${esc(p.text)}</div>` : ''}${p.html || ''}${B.length ? `<div class="row wrap" style="margin-top:8px">${B.map((q, i) => `<button class="btn grow${q.primary ? ' primary' : ''}" data-xb="${i}" ${q.ok === false ? 'disabled' : ''}>${esc(q.label)}</button>`).join('')}</div>` : ''}</div>`;
+  return `<div class="phase">${head(esc(p.title || 'Your move'), undoTop() ? undoBtn() : '')}${p.text ? `<div class="small muted">${esc(p.text)}</div>` : ''}${p.html || ''}${B.length ? `<div class="row wrap" style="margin-top:8px">${B.map((q, i) => `<button class="btn grow${q.primary ? ' primary' : ''}" data-xb="${i}" ${q.ok === false ? 'disabled' : ''}>${esc(q.label)}</button>`).join('')}</div>` : ''}</div>`;
 }
 function xBuilds(c, { left, can, extra, hint }) { // the build buttons, changed by the expansions
   const { g, seat } = c, may = t => E.can(g, seat, t) === true, cost = k => E.costOf(g, seat, k);
@@ -382,7 +382,7 @@ function xBuilds(c, { left, can, extra, hint }) { // the build buttons, changed 
     const out = q.left != null && q.left <= 0, at = q.do ? `data-xb="${i}"` : q.id === 'trade' ? 'id="tradeBtn"' : q.id === 'end' ? 'id="endBtn"' : ['road', 'settle', 'city', 'buy'].includes(q.id) ? `data-build="${q.id}"` : `data-xb="${i}"`;
     return `<button class="bld-btn${app.mode === q.id ? ' on' : ''}${out ? ' out' : ''}${q.id === 'end' ? ' end' : ''}" style="position:relative" ${at} ${q.ok === false || out || (q.ok == null && q.cost) ? 'disabled' : ''}><span>${esc(q.label)}</span>${out ? '<span class="none-left" aria-label="none left">✕ none</span>' : q.sub != null ? `<span class="cost tr">${esc(q.sub)}</span>` : `<span class="cost">${costHTML(q.cost || [])}</span>`}${!out && q.left != null ? `<span class="left" aria-label="${q.left} left">${q.left}</span>` : ''}</button>`;
   };
-  return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow">${hint}</div></div>
+  return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow">${hint}</div>${undoBtn()}</div>
         <div class="builds" style="grid-template-columns:repeat(${L.length > 7 ? Math.ceil(L.length / 2) : L.length},minmax(0,1fr))">${L.map(btn).join('')}</div></div>`;
 }
 
@@ -434,7 +434,6 @@ const hashOf = (tab, arg) => '#' + tab + (arg != null ? '-' + arg : '');
 const trail = [];
 function goTab(id, push = true, arg = null) {
   if (app.tab === id && app.arg === arg) return;
-  if (app.tab === 'settings') for (let i = undo.length - 1; i >= 0; i--) if (undo[i].ui) undo.splice(i, 1); // Back leaves Settings, it doesn't flip switches back
   app.tab = id; app.arg = arg;
   const d = (history.state && history.state.d) || 0;
   if (push === 'replace') { history.replaceState({ tab: id, arg, d }, '', hashOf(id, arg)); trail[d] = { tab: id, arg }; }
@@ -856,23 +855,26 @@ function act(a) {
   changed();
 }
 
-// ------------------------------------------------------------ back (top-left)
-// Takes back your own last step while nothing else has happened since: a switch you flicked, a build
-// choice or sheet you opened, or, in a game on this device, a town / road / city / bank trade before
-// anyone else moves. Rolls, bought cards, robbing and offers reveal new information, and online moves are
+// ------------------------------------------------------------ Undo (at the table) and Back (top left)
+// Two buttons since 2026-12-31 (Tim: "I want to make it only game-wide back button. Basically bringing you to the menu
+// previously ... make a second back button that will make the decision go back"). Back closes the box on top, then
+// leaves. Undo, at the right end of the dice row, takes back your own last step while nothing else has happened since:
+// a build button you picked, or, in a game on this device, a town / road / city / bank trade before anyone else moves.
+// Rolls, bought cards, robbing and offers reveal new information, and online moves are
 // already shared with the other phones (online.js has no take-back), so those can't be undone.
 const UNDO_GAME = ['settle', 'road', 'city', 'bank'];
 const undo = [];
+const undoOn = () => !app.net && !challenge(); // the only tables with an Undo button; it is grey with nothing to take back
+const undoBtn = () => (undoOn() ? `<button class="btn sm undo-btn" id="undoBtn" ${undoTop() || app.mode ? '' : 'disabled'}>Undo</button>` : '');
 function pushUndo(u) { undo.push(u); if (undo.length > 60) undo.shift(); }
 function setSetting(key, val) {
   if (S[key] === val) return;
-  pushUndo({ ui: key, prev: S[key] });
   S[key] = val; saveSettings(); render();
 }
 function undoTop() { // the newest step that can still be taken back; game steps go stale once the game moves on
   while (undo.length) {
     const u = undo[undo.length - 1];
-    if (u.ui || (u.mode && app.mode === u.mode) || (u.after && !app.net && app.st && app.st === u.after)) return u;
+    if ((u.mode && app.mode === u.mode) || (u.after && !app.net && app.st && app.st === u.after)) return u;
     undo.pop();
   }
   return null;
@@ -886,18 +888,16 @@ addEventListener('message', e => {
   if (!f || e.source !== f.contentWindow || !e.data || e.data.catanTracker !== 'canBack') return;
   trackerBack = !!e.data.on; updateBack();
 });
-// With the main menu, the arrow first takes back a step where you are (as before), then goes back a section.
 function canBack() { return sheetOpen() || app.tab !== 'home'; }
 function updateBack() { const b = $('#backBtn'); if (b) b.disabled = !canBack(); }
 function goBack() {
   if (app.tab === 'tracker') { if (!trackerBack) { navBack(); return; } const f = $('#trackerFrame'); if (f && f.contentWindow) f.contentWindow.postMessage({ catanTracker: 'back' }, '*'); return; }
-  if (sheetOpen()) { closeSheet(); return; }
-  if (app.tab !== 'play') { navBack(); return; }
-  if (app.robHex >= 0) { app.robHex = -1; render(); return; }
-  const u = undoTop();
-  if (!u) { if (app.mode) { app.mode = null; render(); return; } navBack(); return; }
+  if (sheetOpen()) closeSheet(); else navBack();
+}
+function undoStep() {
+  if (!undoOn()) return;
+  const u = undoTop(); if (!u) { if (app.mode) { app.mode = null; render(); } return; }
   undo.pop();
-  if (u.ui) { S[u.ui] = u.prev; saveSettings(); render(); return; }
   if (u.mode) { app.mode = null; render(); return; }
   clearTimeout(app.botTimer);
   if (PF) PF.used('undo', slot());
@@ -1458,14 +1458,13 @@ function finaleHTML(c) {
 function panelHTML(c) {
   const { g, seat } = c, P = g.players[seat], mineTurn = c.toAct.includes(seat) && app.coverFor < 0;
   const head = (t, extra) => `<div class="head"><span class="h">${t}</span>${extra || ''}</div>`;
-  const status = `<button class="last small muted" data-feed aria-label="What happened lately">${esc(lastLine(c))}<span class="more" aria-hidden="true">›</span></button>`;
+  const status = `<button class="last small muted${g.phase === 'over' ? '' : ' fit fit-w'}" data-feed aria-label="What happened lately"><span>${esc(lastLine(c))}<span class="more" aria-hidden="true">›</span></span></button>`;
   if (g.phase === 'over') {
     const w = g.winner, rows = endRowsHTML(g);
     // the table log stays one tap away after the end (Tim 2026-12-09: "see how everything went ... if any mistakes were made")
     // a finished benchmark (game 10) puts "Benchmark complete" first (Tim 2026-12-16: "It was unclear when I was done")
     const br = app.bench && BN ? benchResultHTML() : '', top = br && br.includes('bench-done');
-    return `<div class="phase">${top ? br : ''}${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn ${app.bench ? '' : 'primary '}sm" id="againBtn">New game</button>`)}${top ? '' : br}${status}${rows}
-      <button class="btn sm block" id="diceBtn" style="margin-top:8px">Dice this game</button></div>`;
+    return `<div class="phase">${top ? br : ''}${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn ${app.bench ? '' : 'primary '}sm" id="againBtn">New game</button>`)}${top ? '' : br}${status}${rows}</div>`;
   }
   return panelPlayHTML(c, mineTurn, head, status);
 }
@@ -1508,11 +1507,11 @@ function panelPlay0(c, mineTurn, head, status) {
     else if (g.phase.includes('.')) t = esc(xWaiting(c));
     else if (g.phase === 'build' && g.players[c.toAct[0]]) t = `${esc(g.players[c.toAct[0]].name)}: extra build`;
     else t = `${esc(g.players[c.toAct[0]] ? g.players[c.toAct[0]].name : '')}'s turn`;
-    return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow"><div class="h hs">${t}</div>${status}</div></div>${o ? `<div class="offer small">${offerText(g, o, seat)}</div>` : ''}</div>`;
+    return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow"><div class="h hs">${t}</div></div>${undoBtn()}</div>${status}${o ? `<div class="offer small">${offerText(g, o, seat)}</div>` : ''}</div>`;
   }
   if (g.phase.includes('.')) return xPanel(c, head);
   switch (g.phase) {
-    case 'setup': return `<div class="phase">${head(g.sub === 'settle' ? 'Place a town' : 'Place a road', `<span class="levers">${levers()}</span>`)}<div class="small muted">${g.sub === 'settle' ? (g.step >= (g.x ? g.players.filter(P => P.kind !== 'none').length : g.n) ? 'Your second town pays its tiles now.' : opt('spotOdds') ? (opt('advisor') ? 'Numbers show Advisor scores.' : 'Numbers show each corner\'s dots.') :'Tap a glowing corner.') : 'Next to the town you just placed.'}${g.sub === 'settle' ? why('odds') : ''}</div></div>`;
+    case 'setup': return `<div class="phase">${head(g.sub === 'settle' ? 'Place a town' : 'Place a road', `<span class="levers">${levers()}</span>`)}<div class="row"><div class="small muted grow">${g.sub === 'settle' ? (g.step >= (g.x ? g.players.filter(P => P.kind !== 'none').length : g.n) ? 'Your second town pays its tiles now.' : opt('spotOdds') ? (opt('advisor') ? 'Numbers show Advisor scores.' : 'Numbers show each corner\'s dots.') :'Tap a glowing corner.') : 'Next to the town you just placed.'}${g.sub === 'settle' ? why('odds') : ''}</div>${undoBtn()}</div></div>`;
     case 'roll': {
       const kn = E.playable(g, seat, 'K') > 0 && !g.devUsed && E.can(g, seat, 'play') === true;
       return `<div class="phase"><div class="row">${diceHTML(g)}<button class="btn warm grow big-btn" id="rollBtn"${E.can(g, seat, 'roll') === true ? '' : ' disabled'}>Roll</button>${kn ? '<button class="btn" data-dev="K">Knight first</button>' : ''}</div>${status}</div>`;
@@ -1530,7 +1529,7 @@ function panelPlay0(c, mineTurn, head, status) {
       const q = (g.x && xAsk(c, u => (u.robbing ? u.robbing(c, u.T) : undefined))) || ['Move the robber', 'Tap a tile. You steal a card from someone there.'];
       return `<div class="phase">${head(q[0])}<div class="small muted">${q[1]}</div></div>`;
     }
-    case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
+    case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, undoBtn() + '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
     case 'trade': {
       const o = g.offer;
       if (o.stage === 'ask' && o.from !== seat && filtered(g, seat, o)) return `<div class="phase">${head('Trade offer')}<div class="small muted">Declined for you: ${isBlocked(seat, o.from) ? 'you blocked ' + esc(g.players[o.from].name) : 'it gives none of what you want'}.</div></div>`;
@@ -1555,17 +1554,17 @@ function panelPlay0(c, mineTurn, head, status) {
       const b = (id, label, cost, ok) => { const n = left[id], out = n <= 0;
         return `<button class="bld-btn${app.mode === id ? ' on' : ''}${ring(id)}${out ? ' out' : ''}" data-build="${id}" ${ok && !out ? '' : 'disabled'} title="${out ? 'None left' : n + ' left'}"><span>${label}</span>${out ? '<span class="none-left" aria-label="none left">✕ none</span>' : `<span class="cost">${costHTML(cost)}</span><span class="left" aria-label="${n} left">${n}</span>`}</button>`; };
       const can = canBuild(g, seat), canR = can.road, canS = can.settle, canC = can.city, canD = can.buy;
-      // placing a town: the two switches take the hint's place (the corners glow; Town again or Back cancels)
+      // placing a town: the two switches take the hint's place (the corners glow; Town again or Undo cancels)
       const hint = app.mode === 'settle' || app.mode === 'road' ?`<div class="last small levers-line"><span class="levers">${levers(false)}</span><button class="link" id="cancelMode">cancel</button></div>`
-        : g.x && app.mode && !['city'].includes(app.mode) ? '<div class="last small">Tap a glowing spot · <button class="link" id="cancelMode">cancel</button></div>'
-        : app.mode ? `<div class="last small">Tap a ${app.mode === 'road' ? 'glowing edge' : app.mode === 'city' ? 'ringed town' : 'glowing corner'} · <button class="link" id="cancelMode">cancel</button></div>`
-        : app.et && app.et.kind === 'p' && E.asking(g) && !E.sum(app.et.give) ? `<div class="last small muted">${app.et.step === 'give' ? 'Tap cards to give, or "for" to just ask.' : 'Ask: tap the cards you want.'}</div>`
-        : extra ? `<div class="last small"><b>Extra build</b> ${why('extra')}</div>` : `<div class="last small muted">${esc(lastLine(c))}</div>`;
+        : g.x && app.mode && !['city'].includes(app.mode) ? '<div class="last small fit"><span>Tap a glowing spot · <button class="link" id="cancelMode">cancel</button></span></div>'
+        : app.mode ? `<div class="last small fit"><span>Tap a ${app.mode === 'road' ? 'glowing edge' : app.mode === 'city' ? 'ringed town' : 'glowing corner'} · <button class="link" id="cancelMode">cancel</button></span></div>`
+        : app.et && app.et.kind === 'p' && E.asking(g) && !E.sum(app.et.give) ? `<div class="last small muted fit"><span>${app.et.step === 'give' ? 'Tap cards to give, or "for" to just ask.' : 'Ask: tap the cards you want.'}</span></div>`
+        : extra ? `<div class="last small"><b>Extra build</b> ${why('extra')}</div>` : `<div class="last small muted fit"><span>${esc(lastLine(c))}</span></div>`;
       // extra build step (5-6 players): no trading or cards, so the Trade slot stays empty
       // Easy trade: the buttons beside your cards replace the Trade button
       if (g.x) return xBuilds(c, { b, left, can, extra, hint });
       const trade = extra || S.easyTrade ? '<span></span>' : '<button class="bld-btn" id="tradeBtn"><span>Trade</span><span class="cost tr">⇄</span></button>';
-      return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow">${hint}</div></div>
+      return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow">${hint}</div>${undoBtn()}</div>
         <div class="builds">${b('road', 'Road', COST.road, canR)}${b('settle', 'Town', COST.settle, canS)}${b('city', 'City', COST.city, canC)}${b('buy', 'Card', COST.dev, canD)}${trade}<button class="bld-btn end" id="endBtn"><span>${extra ? 'Done' : 'End'}</span><span class="cost tr">${extra ? 'pass' : 'turn'}</span></button></div></div>`;
     }
   }
@@ -2038,7 +2037,7 @@ function renderReview() {
     $('#panel').innerHTML = reviewPanelHTML(rv);
     const on = (sel, f) => { const el = $(sel); if (el) el.addEventListener('click', f); };
     on('#rvPrev', () => rvGo(app.rv.i - 1)); on('#rvNext', () => rvGo(app.rv.i + 1));
-    on('#rvStats', () => statsSheet(rvCurrent()));
+    on('#rvStats', () => statsSheet(rvCurrent(), false));
     const sl = $('#rvSlider'); if (sl) sl.addEventListener('input', () => rvGo(+sl.value));
   }
   paintStep();
@@ -2177,19 +2176,27 @@ function chartHTML(g) {
   const lbls = N.map(n => `<div class="bar"><b>${n}</b><span>${g.rolls[n]}</span></div>`).join('');
   return `<div class="chart"><div class="plot">${bars}${ART.diceCurve(max)}</div><div class="lbls">${lbls}</div></div><div class="small muted"><i class="key a"></i> rolled % <i class="key t"></i> expected (n/36, as in In-person play) · ${g.rolls.reduce((a, b) => a + b, 0)} rolls</div>`;
 }
-// phone: the dice box, with everyone's cards under it; kept current by render() while open
-const diceLiveHTML = c => `${allowed('chart') ? chartHTML(c.g) + '<div class="sep"></div>' : ''}${allowed('table') ? dotsHTML(c) + '<div class="sep"></div>' : ''}${handsHTML(c)}${allowed('table') ? '' : lever('count', 'Card counting')}`;
-function diceSheet(c) {
-  openSheet(`<div class="sheet-h"><span class="h">Dice this game</span><button class="btn sm ghost" data-close>Close</button></div><div id="diceLive">${diceLiveHTML(c)}</div>`, sh => sh.querySelectorAll('[data-lever]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.lever, sw.checked)))); // after a change render() draws and binds it again
+// The dice part of the Stats sheet (its own Dice button is gone: Tim 2026-12-31, "Remove the dice button entirely,
+// because if dice can be shown, they will be on the right side"): the dice chart, the dots table, everyone's cards and
+// the Card counting switch; kept current by render() while open. On the laptop the chart and the table are already on
+// the right during a game, so there only the cards and the switch.
+function diceLiveHTML(c) {
+  const side = wideTable() && c.g.phase !== 'over', T = !side && allowed('table');
+  return `${!side && allowed('chart') ? '<div class="cap">Dice this game</div>' + chartHTML(c.g) + '<div class="sep"></div>' : ''}${T ? dotsHTML(c) + '<div class="sep"></div>' : ''}${handsHTML(c)}${T ? '' : lever('count', 'Card counting')}`;
 }
 // game stats: time chart + counts per player (js/stats.js), from the public view; drawn once when opened
 // The live chart and this sheet's drop-down show the same measure (Tim 2026-12-17: "if you go into the graph and
 // change the category of what it's graphing it should change on the mini board aswell"): Stats opens on the live
 // chart's measure, and a pick here becomes the "Live chart" setting, unless that is Off (it stays Off).
-function statsSheet(c) {
+function statsSheet(c, dice = true) {
   const ST = window.CatanStats; if (!ST) return;
   if (liveKey()) ST.setPick(liveKey());
   openSheet(`<div class="sheet-h"><span class="h">Stats this game</span><button class="btn sm ghost" data-close>Close</button></div>${ST.sheetHTML(c.g, c.seat, colorOf, resIcon)}`, sh => {
+    const first = dice && sh.querySelector('.stats > :first-child');
+    if (first) { // under the time chart, over the counts table
+      first.insertAdjacentHTML('afterend', `<div id="diceLive">${diceLiveHTML(c)}</div>`);
+      sh.querySelectorAll('[data-lever]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.lever, sw.checked))); // after a change render() draws and binds it again
+    }
     ST.mount(sh, c.g, c.seat, colorOf);
     const sel = sh.querySelector('.st-pick');
     if (sel) sel.addEventListener('change', () => { if (!liveKey() || S.liveChart === sel.value) return; S.liveChart = sel.value; saveSettings(); liveChart(current()); });
@@ -2219,12 +2226,14 @@ function liveChart(c) {
     el.innerHTML = ST.miniHTML(c.g, c.seat, colorOf, k);
     el.setAttribute('aria-label', `${ST.label(k)} chart: open Stats`);
   }
-  const n = c.g.players.length; el.style.setProperty('--lc-cols', n <= 3 ? n : n === 4 ? 2 : 3);
+  const n = c.g.players.filter(P => P.kind !== 'none').length; el.dataset.n = n; el.style.setProperty('--lc-rows', n > 4 ? 3 : n); // phone top bar: one under the other, 5-6 players in two columns
   livePlace();
 }
-// Where the live chart goes (Tim 2026-12-18: "just the empty space above the opponents boards that is a nice
-// square-like space"): on the laptop table (opponents in a column left of the board) it fills the room above the
-// first opponent box (absolute in #playView, so nothing else moves), square-ish, bottom edge just over that box.
+// Where the live chart goes. On the laptop table the opponents' boxes stand at the bottom of the column left of the
+// board and the chart takes the room over them (Tim 2026-12-31: "if you have more space on the left side ... move the
+// opponent's boxes down and then make the stats graph bigger aswell, but not to the point where it covers the board").
+// It is absolute in #playView, so nothing else moves; as wide as the column plus whatever is empty beside the board's
+// own box (so a zoomed board isn't covered either), and 1.2 times as tall as wide at most (1.6 with only the column).
 // Too little room there (< 80 px, e.g. 6 players on a short screen), the phone, or no column: the top bar.
 function livePlace() {
   const el = $('#liveChart'); if (!el || el.hidden) return;
@@ -2235,19 +2244,28 @@ function livePlace() {
     const top = s.top - P.top + 10, bot = f.top - P.top - 14; // 14: clear of the Longest road / Largest army tags
     const avail = Math.floor(bot - top);
     if (avail >= 80) {
-      const h = Math.min(avail, Math.round(s.width * 1.25)), w = Math.min(Math.floor(s.width), Math.round(h * 1.6));
-      box = { l: s.left - P.left + (s.width - w) / 2, t: bot - h, w, h };
+      const room = Math.max(s.width, $('#boardWrap').getBoundingClientRect().left - s.left - 8), h = Math.min(avail, Math.round(Math.max(s.width * 1.6, room * 1.2)));
+      box = { l: s.left - P.left, t: top, w: Math.floor(Math.min(room, Math.max(s.width, h * 1.6))), h };
     }
   }
   if (box) {
     if (el.parentNode !== pv) pv.append(el);
-    el.classList.add('lc-side'); el.classList.toggle('lc-tight', box.h < 120); document.body.classList.remove('lc-on');
+    el.classList.add('lc-side'); document.body.classList.remove('lc-on');
+    el.style.setProperty('--lc-fs', Math.max(10, Math.min(18, Math.floor((box.h - 14) / el.dataset.n) - 2)) + 'px'); // one value per line, all in the box's height
     Object.assign(el.style, { left: box.l + 'px', top: box.t + 'px', width: box.w + 'px', height: box.h + 'px' });
   } else {
     if (el.previousElementSibling !== $('#backBtn')) $('#backBtn').after(el);
-    el.classList.remove('lc-side', 'lc-tight'); document.body.classList.add('lc-on');
+    el.classList.remove('lc-side'); document.body.classList.add('lc-on');
     Object.assign(el.style, { left: '', top: '', width: '', height: '' });
   }
+}
+// What just happened, always in full (Tim: nothing ambiguous): its box keeps one height, so the panel never jumps; the text
+// wraps in it, and a long one (several cards at once, a raid) gets smaller until it fits.
+function fitLast() {
+  document.querySelectorAll('#panel .last.fit').forEach(el => {
+    const s = el.firstElementChild; el.style.fontSize = el.style.lineHeight = '';
+    for (let f = parseFloat(getComputedStyle(el).fontSize); f > 10 && (s.offsetHeight > el.clientHeight - 2 || s.offsetWidth > el.clientWidth); ) { el.style.fontSize = (f -= .5) + 'px'; if (f <= 11) el.style.lineHeight = '1'; }
+  });
 }
 // the table's recent events, for the full log sheet
 function feedLines(c, n) {
@@ -2422,11 +2440,11 @@ function fitHand() {
 // same test as the CSS laptop layout (@media (min-width: 900px) and (min-height: 501px))
 const wideTable = () => matchMedia('(min-width: 900px) and (min-height: 501px)').matches;
 let wasWide = null;
-addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); } catch (e) {} });
+addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); fitLast(); } catch (e) {} });
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab; document.body.dataset.x = themeKey();
-  liveHide(); // shown again below, at a game's table only
+  liveHide(); $('#statsSlot').innerHTML = $('#quitSlot').innerHTML = ''; // shown again below, at a game's table only
   const page = ['home', 'menu', 'bench', 'series', 'stats'].includes(app.tab);
   $('#playView').hidden = !['play', 'online', 'review'].includes(app.tab);
   $('#trackerView').hidden = app.tab !== 'tracker';
@@ -2434,7 +2452,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=21&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=25&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
@@ -2476,8 +2494,14 @@ function renderMain() {
   fitHand();
   $('#panel').innerHTML = app.coverFor >= 0 ? `<div class="phase cover"><div class="h">Pass to ${esc(c.g.players[app.coverFor].name)}</div><button class="btn primary block" id="readyBtn" style="margin-top:10px">I'm ${esc(c.g.players[app.coverFor].name)}</button></div>` : ending ? finaleHTML(c) : panelHTML(c);
   if (app.coverFor < 0) $('#panel').insertAdjacentHTML('beforeend', sideHTML(c));
-  if (c.online && !ending) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">Room ${esc(app.net.code)}</span><button class="btn sm ghost" id="leaveBtn">Leave</button></div>`);
-  else if (!over) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">${app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : c.g.x ? esc(xNames(c.g.x.on)) : ''}</span><button class="btn sm ghost" id="quitBtn">Quit game</button></div>`);
+  // Stats at the upper left by the live chart, Quit (Leave online) at the upper right (Tim 2026-12-31); the end panel
+  // has its own Stats and New game. The room code, benchmark count or expansion stays under the panel, as text.
+  const bar = c.online && !ending ? 'Room ' + esc(app.net.code) : over ? '' : app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : c.g.x ? esc(xNames(c.g.x.on)) : '';
+  if (bar) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><span class="grow">${bar}</span></div>`);
+  livePlace(); // again: that line lifts the opponents' boxes on the laptop
+  fitLast();
+  if (!over) $('#statsSlot').innerHTML = '<button class="btn sm ghost" id="statsBtn">Stats</button>';
+  $('#quitSlot').innerHTML = c.online && !ending ? '<button class="btn sm ghost" id="leaveBtn">Leave</button>' : over ? '' : '<button class="btn sm ghost" id="quitBtn">Quit<span class="q-game">&nbsp;game</span></button>';
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));
   bindPanel();
   fxStep(c); // after the panel and seats are drawn: the dice sit over the new panel, cards fly to the new seats
@@ -2568,6 +2592,7 @@ function bindPanel() {
   });
   on('[data-xb]', b => { const c = current(), q = app.xBtn[+b.dataset.xb]; if (!c || !q) return; if (q.do) { xRun(q.k, c, q.do); return; } xMode(app.mode === q.id ? null : q.id); });
   on('#xAgain', () => { loadLocal(); render(); });
+  on('#undoBtn', undoStep);
   on('#cancelMode', () => { app.mode = null; render(); });
   on('[data-dev]', b => playDev(b.dataset.dev));
   on('[data-pick]', b => { const c = current(), r = +b.dataset.pick; if (!c || !c.g.discard) return; if (E.sum(app.discard) < c.g.discard[c.seat] && app.discard[r] < c.g.players[c.seat].res[r]) app.discard[r]++; render(); });
@@ -2589,7 +2614,6 @@ function bindPanel() {
     sh.querySelector('#quitLater').addEventListener('click', () => closeSheet(false, newSetup));
     sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); quitGame(); });
   }); });
-  on('#diceBtn', () => { const c = current(); if (c) diceSheet(c); });
   on('.side-chart', b => ART.chartPop(b, 'Dice this game'));
   on('#statsBtn', () => { const c = current(); if (c) statsSheet(c); });
   on('[data-feed]', () => { const c = current(); if (c) feedSheet(c); });

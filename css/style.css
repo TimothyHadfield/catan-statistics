@@ -30,6 +30,10 @@ button { cursor: pointer; }
 .ver { margin-left: auto; color: var(--muted); font-size: 11px; }
 .me-btn { flex: none; width: 40px; height: 40px; margin-right: -6px; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; padding: 0; cursor: pointer; }
 .me-btn:active { transform: scale(.94); }
+/* Stats (upper left, by the live chart) and Quit / Leave (upper right), only at a game's table */
+.top-slot { flex: none; display: flex; } .top-slot:empty { display: none; }
+.top-slot .btn.sm { min-height: 40px; padding: 4px 12px; gap: 0; }
+@media (max-width: 899px) { .top-slot .btn.sm { padding: 4px 9px; } .top-slot .q-game { display: none; } }
 .phase .pf-chal { margin: 2px 0 6px; }
 .tabs-top { display: none; gap: 4px; }
 .tabs-top button { background: none; border: 0; padding: 8px 14px; border-radius: 9px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
@@ -87,44 +91,53 @@ body.at-table .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) 
 /* Live chart (Settings; 2026-12-17, Tim: "as big as it can go above the opponents score boards"): on the phone (and
    on a laptop with too little room above the opponents' column, see .lc-side below) it sits in the top bar,
    from the back arrow to the profile icon, in place of the logo / title / version (body.lc-on, set by js/app.js).
-   Lines on the left, the measure's name small over them, each player's latest value at the right end. */
-.live-chart { flex: 1 1 auto; min-width: 0; align-self: stretch; margin: 4px 0; position: relative; display: flex; align-items: stretch; gap: 6px; padding: 2px 6px 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); cursor: pointer; overflow: hidden; text-align: left; }
+   The measure's name over the lines, the range (lowest and highest of the last 20 turns) left of them, and at the
+   right the players' latest values, greatest first. */
+.live-chart { flex: 1 1 auto; min-width: 0; align-self: stretch; margin: 4px 0; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); column-gap: 4px; padding: 2px 6px 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); cursor: pointer; overflow: hidden; text-align: left; }
 .live-chart[hidden] { display: none; }
 .live-chart:active { background: var(--card); }
+.live-chart > * { pointer-events: none; }
 body.lc-on .top .brand, body.lc-on .top .ver { display: none; }
-body.lc-on .top { gap: 10px; }
-.live-chart .lc-k { position: absolute; left: 7px; top: 1px; font-size: 9.5px; line-height: 12px; color: var(--muted); white-space: nowrap; pointer-events: none; }
-.live-chart .lc-svg { flex: 1 1 auto; min-width: 0; width: 100%; height: auto; margin-top: 11px; pointer-events: none; }
-.live-chart .lc-v { flex: none; display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 1fr); gap: 0 7px; align-content: center; pointer-events: none; }
-.live-chart .lc-v b { display: flex; align-items: center; gap: 3px; font-size: 12px; line-height: 1; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
+body.lc-on .top { gap: 7px; }
+.stats #diceLive { margin: 2px 0 12px; }
+@media (min-width: 900px) { .stats:has(> #diceLive) { grid-template-rows: auto 1fr; } .stats > #diceLive { grid-column: 1; } .stats:has(> #diceLive) > .st-tab { grid-column: 2; grid-row: 1 / 3; } }
+.live-chart .lc-k { grid-column: 1 / 3; grid-row: 1; font-size: 9.5px; line-height: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.live-chart .lc-k[data-n]::after { content: attr(data-n); }
+.live-chart .lc-y { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 9px; line-height: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.live-chart .lc-y i { font-style: normal; }
+.live-chart .lc-svg { grid-column: 2; grid-row: 2; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.live-chart .lc-v { grid-column: 3; grid-row: 1 / 3; margin-left: 3px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--lc-rows, 3), 11px); gap: 0 7px; align-content: space-evenly; }
+.live-chart .lc-v b { display: flex; align-items: center; gap: 3px; font-size: 11.5px; line-height: 1; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
 .live-chart .lc-v b.me { font-weight: 800; }
 .live-chart .lc-v i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-/* the bar keeps its height: the room under the Dice / Stats / Quit row before a roll is used by the build row after
-   one (a 60px bar made that row scroll at 393x659, measured 2026-12-17) */
+/* phone table before the chart is there (setup, or the chart switched off): the logo and version step aside for a
+   Challenge / Rated mark, which would push the profile icon off the screen */
+@media (max-width: 899px) {
+  body.at-table:not([data-tab="review"]) .top:has([data-pf-mark] .pf-mark) :is(.brand, .ver) { display: none; }
+  body.at-table .top:has([data-pf-mark] .pf-mark) #quitSlot, body.at-table .top:has([data-pf-mark] .pf-mark) #quitSlot:empty + .me-btn { margin-left: auto; }
+}
+@media (max-width: 374px) { body.at-table:not([data-tab="review"]) .top .ver { display: none; } body.at-table .top #quitSlot { margin-left: auto; } }
+/* phone table: the row of buttons under the panel is gone (2026-12-31), so the bar takes 16 px of that room and the
+   values can stand on top of each other; the board keeps its size (268 - 16 below) */
+@media (max-width: 899px) and (min-height: 501px) {
+  body.at-table:not([data-tab="review"]) { --head: 64px; }
+  body.at-table:not([data-tab="review"]) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 252px); }
+}
 @media (min-width: 900px) {
-  .live-chart { flex: 0 1 720px; margin: 5px 0; padding: 3px 10px 4px; }
-  body.lc-on .top .me-btn { margin-left: auto; }
-  .live-chart .lc-k { font-size: 11px; line-height: 14px; left: 10px; }
-  .live-chart .lc-svg { margin-top: 13px; }
-  .live-chart .lc-v { grid-template-rows: none; grid-auto-flow: column; gap: 0 12px; }
+  .live-chart { flex: 0 1 720px; margin: 5px 0; padding: 3px 10px 4px; column-gap: 6px; }
+  body.lc-on .top #quitSlot { margin-left: auto; } body.lc-on .top #quitSlot:empty + .me-btn { margin-left: auto; }
+  .live-chart .lc-k { font-size: 11px; line-height: 13px; }
+  .live-chart .lc-y { font-size: 10px; line-height: 10px; }
+  .live-chart .lc-v { grid-template-rows: none; gap: 0 12px; }
   .live-chart .lc-v b { font-size: 15px; } .live-chart .lc-v i { width: 9px; height: 9px; }
 }
 /* laptop table (2026-12-18, Tim: "the empty space above the opponents boards that is a nice square-like space"):
-   js/app.js livePlace() sets its box over the opponents' column; measure name, lines, then each player's latest
-   value in 2-3 columns (--lc-cols) */
-.live-chart.lc-side { position: absolute; z-index: 2; margin: 0; flex-direction: column; gap: 4px; padding: 5px 9px 7px; border-radius: 11px; }
-.live-chart.lc-side .lc-k { position: static; flex: none; font-size: 11px; line-height: 13px; }
-.live-chart.lc-side .lc-svg { flex: 1 1 0; min-height: 0; height: auto; margin-top: 0; }
-.live-chart.lc-side .lc-v { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(var(--lc-cols, 3), minmax(0, 1fr)); gap: 3px 6px; }
-.live-chart.lc-side .lc-v b { font-size: 14px; } .live-chart.lc-side .lc-v i { width: 9px; height: 9px; }
+   js/app.js livePlace() sets its box over the opponents' column; one value per line beside the lines (--lc-fs) */
+.live-chart.lc-side { position: absolute; z-index: 2; margin: 0; padding: 5px 9px 7px; border-radius: 11px; }
+.live-chart.lc-side .lc-k { font-size: 11px; line-height: 14px; }
+.live-chart.lc-side .lc-v { display: flex; flex-direction: column; justify-content: space-evenly; gap: 0; }
+.live-chart.lc-side .lc-v b { font-size: var(--lc-fs, 14px); } .live-chart.lc-side .lc-v i { width: 9px; height: 9px; }
 .live-chart.lc-side polyline { stroke-width: 2; } .live-chart.lc-side polyline:last-child { stroke-width: 2.6; }
-/* short room (under 120 px, e.g. 6 players at 1366x700): values in 2 columns beside the lines, so the lines keep
-   most of the height */
-.live-chart.lc-side.lc-tight { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; }
-.live-chart.lc-side.lc-tight .lc-k { grid-column: 1; grid-row: 1; }
-.live-chart.lc-side.lc-tight .lc-svg { grid-column: 1; grid-row: 2; width: 100%; height: 100%; }
-.live-chart.lc-side.lc-tight .lc-v { grid-column: 2; grid-row: 1 / 3; grid-template-columns: repeat(2, auto); align-content: center; gap: 3px 8px; }
-.live-chart.lc-side.lc-tight .lc-v b { font-size: 13px; }
 /* −1 / +1 over a card of yours taken by a steal or Monopoly (same reds/greens as the hand's trade badges) */
 .hand-mark { position: fixed; z-index: 61; pointer-events: none; transform: translate(-50%,-50%); font-size: 16px; font-weight: 800; line-height: 1; color: #fff; background: #c0392b; border: 1.5px solid #f3e7c9; border-radius: 10px; padding: 3px 7px; box-shadow: 0 2px 6px rgba(0,0,0,.6); font-variant-numeric: tabular-nums; }
 .hand-mark.plus { background: #1f9d5a; }
@@ -161,7 +174,7 @@ body.lc-on .top { gap: 10px; }
   /* 2026-12-03 (Tim: "Condense the boards ... so that they all fit virtically stacked ... none of them are hidden"):
      one row of 5 numbers (points, cards, dev, knights, road); Longest road / Largest army are tags on the top edge;
      if the column is still too short it scrolls instead of hiding a card ("safe" keeps the top reachable) */
-  body.at-table .seats { flex-direction: column; justify-content: safe center; gap: 10px; padding: 12px 0 8px; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+  body.at-table .seats { flex-direction: column; justify-content: safe flex-end; gap: 10px; padding: 12px 0 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
   body.at-table .seats .opp, body.at-table .seats.many .opp { flex: none; position: relative; padding: 6px 8px 6px; border-top-width: 4px; border-radius: 11px; }
   body.at-table .opp-n, body.at-table .seats.many .opp-n { font-size: 15px; gap: 6px; }
   body.at-table .opp-n .pc { width: 12px; height: 12px; }
@@ -184,14 +197,14 @@ body.lc-on .top { gap: 10px; }
   body.at-table .panel-col > .side-chart { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   body.at-table .side-chart .chart { flex: 1; height: auto; min-height: 0; margin: 2px 0 4px; }
   body.at-table .side-chart > .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; font-size: 11px; }
-  /* the Dice / Quit (or room) bar sits under the opponents, so the right column has room for the chart */
+  /* the line with the room code / benchmark count / expansion sits under the opponents, so the right column has room for the chart */
   body.at-table .play { position: relative; }
-  body.at-table .seats { padding-bottom: 52px; }
+  body.at-table:has(.netbar) .seats { padding-bottom: 36px; }
   body.at-table .panel-col > .netbar { position: absolute; left: 10px; bottom: 8px; width: 184px; margin: 0; gap: 4px; }
   body.at-table .netbar .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* end screen: the board keeps its full size (the phone-only height cap shrank it here too); compact score rows */
   body.at-table.game-over .board-wrap { max-height: none; }
-  body.at-table.game-over .side-chart, body.at-table.game-over .sc-min { display: none !important; } /* the end panel has its own "Dice this game" button */
+  body.at-table.game-over .side-chart, body.at-table.game-over .sc-min { display: none !important; } /* the dice chart is in the Stats sheet then */
   body.at-table .panel-col .seat { min-height: 38px; padding: 3px 0; }
   body.at-table .side-chart .cap { margin: 0 0 2px; }
   body.at-table #dotsBox { padding-top: 6px; padding-bottom: 6px; }
@@ -307,7 +320,7 @@ body.lc-on .top { gap: 10px; }
   .cc-i, .cc-q, .seats.many .cc-i, .seats.many .cc-q { width: 14px; height: 14px; line-height: 14px; margin-right: 2px; } .cc-i, .seats.many .cc-i { vertical-align: -2.5px; } .cc .cc-c { text-align: center; }
 }
 
-@media (max-width: 899px) and (min-height: 501px) { body.at-table.cc-on .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 322px); } }
+@media (max-width: 899px) and (min-height: 501px) { body.at-table.cc-on:not([data-tab="review"]) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 306px); } }
 
 /* ---------- other players ---------- */
 .seats { display: flex; gap: 6px; padding: 6px 8px 0; flex: none; }
@@ -641,6 +654,15 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 @media (min-width: 900px) { .dots { font-size: 16px; } .dots .dr { padding: 2px 0; } .dots .dw { padding-bottom: 2px; } .dots.wt { font-size: 15px; } .dots .dc .ri { width: 22px; height: 22px; } .dots .dn .pc { width: 16px; height: 16px; } }
 .hands .hc .ic-card { margin: 0 3px 0 4px; }
 /* spot odds lever on the play screen while placing a town */
+/* Undo, at the right end of the dice row (the negative margin keeps the row and the title as high as without it) */
+.undo-btn.sm { flex: none; min-height: 40px; margin: -4px 0; padding: 4px 7px; }
+/* the message beside Undo (44 px, using the row's own spare room) or under the dice (.fit-w, 32 px): whole, see fitLast() */
+.last.fit { display: flex; align-items: center; height: 44px; margin: -6px 0; white-space: normal; line-height: 1.1; }
+.last.fit.fit-w { height: 32px; margin: 6px 0 0; }
+.last.fit > span { min-width: 0; overflow-wrap: anywhere; }
+/* Cities and Knights on a phone: with a city wall there is a fourth number on the seat card; it stays inside */
+@media (max-width: 899px) { body .seats .ck-seat:has(> :nth-child(4)) { gap: 4px; } body .seats.many .ck-seat:has(> :nth-child(4)) { gap: 1px; font-size: 10px; } body .seats.many .ck-seat:has(> :nth-child(4)) .ck-bars { width: 14px; } body .seats.many .ck-seat:has(> :nth-child(4)) .ck-i { width: 8px; height: 8px; } body .seats.many .ck-seat:has(> :nth-child(4)) span { gap: 0; } }
+@media (max-width: 899px) { .phase:has(.undo-btn) .levers-line .levers { flex: 0 1 auto; flex-wrap: wrap; row-gap: 2px; margin: -7px 0; } .phase:has(.undo-btn) .levers-line #cancelMode { display: none; } } /* Undo cancels; the margin: two lines of switches keep the row as high as one */
 .levers { display: inline-flex; align-items: center; gap: 10px; flex: none; }
 .levers-line { display: flex; align-items: center; gap: 10px; overflow: visible; min-height: 22px; }
 /* four levers (with Advisor) don't fit one line beside "Place a town": they wrap, the title stays whole */

@@ -94,6 +94,29 @@ test('live chart: mid-game it shows public points only, never hidden point cards
   assert.ok(checked > 20, 'views checked: ' + checked);
 });
 
+// Tim 2026-12-31: "stacked virtically next to it ... in order from greatest to least" and "I think the X axis should
+// only show maybe the last 20 rolls?" (the Y axis fits those too); nobody changes place in the middle of a turn
+test('live chart: last 20 turns, a Y range that fits them, players greatest first, re-ordered only when a turn ends', () => {
+  let cut = 0, tight = 0, swaps = 0, ordered = 0, was = null, wasLen = -1;
+  each([3, 8], (before, st, fresh) => {
+    if (!st.hist || !st.hist.length) { was = null; return; }
+    const g = CG.game.publicView(st), html = ST.miniHTML(g, 0, p => '#' + p, 'got');
+    const lines = [...html.matchAll(/points="([^"]*)"/g)].map(m => m[1].split(' ')), rows = ST.liveRows(g), N = rows.length;
+    lines.forEach(l => assert.strictEqual(l.length, Math.min(N, 21), 'the last 20 turns and their starting point'));
+    if (N > 21) { cut++; assert.match(html, /last 20/); }
+    const gg = Object.assign({}, g, { hist: rows }), win = [];
+    for (let i = Math.max(0, N - 21); i < N; i++) st.players.forEach((_, p) => win.push(ST.val(gg, i, p, 'got')));
+    const ys = [].concat(...lines).map(q => +q.split(',')[1]);
+    if (Math.max(...win) > Math.min(...win)) { assert.strictEqual(Math.min(...ys), 4); assert.strictEqual(Math.max(...ys), 56); if (Math.min(...win) > 0) tight++; }
+    const order = [...html.matchAll(/<b[^>]* data-p="(\d)"/g)].map(m => +m[1]), end = p => ST.val(g, g.hist.length - 1, p, 'got');
+    assert.strictEqual(order.length, 4);
+    order.forEach((p, i) => { if (i) { assert.ok(end(order[i - 1]) >= end(p), 'greatest first'); ordered++; } });
+    if (was && wasLen === st.hist.length) assert.strictEqual(order.join(), was, 'nobody moves during a turn'); else if (was && order.join() !== was) swaps++;
+    was = order.join(); wasLen = st.hist.length;
+  });
+  assert.ok(cut > 50 && tight > 50 && swaps > 5 && ordered > 100, JSON.stringify({ cut, tight, swaps, ordered }));
+});
+
 test('live chart: a play mid-turn moves the last point (it is live, not per turn only)', () => {
   let moved = 0;
   each([4], (before, st, fresh) => {

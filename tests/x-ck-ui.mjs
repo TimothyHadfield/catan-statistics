@@ -143,7 +143,7 @@ async function step(p, s, name) {
   if (s.any) return board(p, s.any, s.ring);
   if (s.sel) return press(p, p.locator(s.sel).first());
   if (s.btn) return press(p, p.locator('#panel button', { hasText: s.btn }).first());
-  if (s.undo) return p.click('#backBtn');
+  if (s.undo) return p.click('#undoBtn');
   if (s.sum) { // three dice and the total fit in the box of the roll
     const o = await p.waitForFunction(() => { const b = document.querySelector('#diceFx:not([hidden])'), t = b && b.querySelector('.dfx-sum'); return t && { over: Math.round(t.getBoundingClientRect().right - b.getBoundingClientRect().right) }; }, null, { timeout: 4000 }).then(h => h.jsonValue());
     if (o.over > 0) throw new Error(`the total is ${o.over} px outside its box`); return undefined;
