@@ -36,7 +36,8 @@ Built, on this branch only: the clock, the leading worker, the fall back to v5.1
 - **On the page:** `farFit()` in js/app.js times the device once (mouse, 4 cores or more, 4 seats, a game v5.1 plays), 0.8 s after the new-game box shows; 1 question a ms or more = one more choice, **"Computer · Look-ahead"** (working name, Tim's to
   choose), kept in `catan.ahead`. The seat is `level: 'expert'` with `ahead: 1`; its chip says `E ahead` (`E v5.1` when v5.1 played that move). Online rooms, 3/5/6 players, house rules v5.1 doesn't play, expansions, phones: never.
 - **Tests:** `tests/look-clock.test.js` (faults `nolimit`, `nofallback` caught), `tests/own-look.test.js`, `tests/ui.look.mjs <url>` (laptop + phone, reload, dead worker).
-- **Timing: done** (table above). **app.js is v89: check main's number again before a merge.**
+- **ALL BARS MET (see RESULTS). Next: the lead's review, Tim's choice of a name, then the merge.** Timing done (table above). app.js is v91, main e7b5ca9 is in: check main's number again before a merge.
+- **NOT verified:** rounds timed only on battery, and with the harness's browser instead of Tim's own Chrome; a slower laptop than Tim's; the strength of the timed form itself (16 fixed worlds stood in for it); the live site.
 - **Hidden information, first run NOT clean:** `look-run/peek1` = 52901697632, 20 games, 930 looks: all three planted leaks caught, 0 of 2,329 moves or scores different, dice and next card at chance (z 1.7 and 2.1), but 56 questions
   differed. Cause: `offer.resp` in the seat's view says beforehand which later players can't pay an offer. The player never used it (it deals that anew, `own-deep.js` line 78), so moves and strength are the same; `farView` in
   js/expert-client.js now blanks it. The same field still goes to v5.1's own worker, as on main; it ignores it too (`heard` in own-player.js). **Second run on the fixed code, same games: `look-run/peek2` = 52909679966 CLEAN,
@@ -123,8 +124,9 @@ together (12 to 15 for 2,000 games at 32, measured on `own-deep`); above 40 the 
 | against 3 v5.1 | 52903682285 | 37.2% (35.1 to 39.3) | 25% by symmetry | +12.2 (10.1 to 14.3) | above 0: PASS |
 | against 3 GS | 52903694523 | 37.05% | 24.95% | +12.1 (9.4 to 14.8) | above 0: PASS |
 | against 3 v4.2 | 52905552528 | 45.0% | 38.1% | +6.9 (4.2 to 9.6) | above 0: PASS |
+| against 3 Hard | 52911587895 | 71.3% | 67.1% | +4.2 (1.7 to 6.7) | above -1: PASS |
 
-They are games with a fixed 16 worlds, not with the clock itself; the clock gave 16 or more in three looks out of four, but fewer or none in the rest.
+35.2 job-hours for the four. They are games with a fixed 16 worlds, not with the clock itself; the clock gave 16 or more in three looks out of four, but fewer or none in the rest.
 
 ## PROGRESS
 - 12-31: main e7b5ca9 merged (app.js 91, own files 4). v5.1 now also plays the Open table; **the look-ahead stays with Standard trading** (`aheads` in js/expert-client.js, `farRules` in js/app.js), it was never tested elsewhere.
