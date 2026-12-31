@@ -14,6 +14,8 @@ Every commit ends with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
 the looks, no Hard tables. (2) Queue step 2, with the content of `tools/own/round1/train.json` as `config` (the labels' run id is already in it), on top of `keep-busy/queue.json`:
 `{ "run": "copy-run/r1-train", "base": "SHA of origin/own-deep", "file": ".github/copy-run.json", "jobs": 3, "after": [52880653818], "config": ... }`, then run keep_busy.py. Then step 3 below. A label job that failed: its boards again
 (labels-0 = from 20,000,000, labels-1 = 20,020,000, labels-2 = 20,040,000) as a new run, `"games": 20000, "jobs": 1`; both run ids in `labelsFrom` (only finished parts are fetched).
+**TEST 3, OPENINGS IN THE PHONE FORM, 12-31 03:55 UTC, each read once: vs 3 GS PASS, 31.15% against 27.02%, +4.13 points (3.02 to 5.23), 8,000 games each (bar: above 0; run 52875337691). vs 3 Hard PASS, 67.89% against
+65.89%, +2.00 (1.23 to 2.77), 16,000 each (bar: above -1; run 52870407561).** About 3,500 to 3,700 questions a game. vs v4.2 (`open3b`) is still playing.
 All of test 3 is running now too: `open3a` = 52875337691, `open3b` = 52880648076, `open3c` = 52870407561. The queue is empty.
 `bench-run/expert-v5.1` and `skill-run/expert-v5.1` have finished well too; their numbers are not on the site yet (how: below).
 
