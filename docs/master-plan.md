@@ -57,8 +57,25 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 
 ## A6, A7, C1, C2: not started
 - A6: 3 players, Open table, friendly robber and house rules v5.1 covers, one at a time, 2,000 a side, once, paired gain above 0, round under 15 s. Seeds 5123 to 5129.
-- A7: the phone form from A3, built and measured, **not switched on**.
+- A7: next section.
 - C1: random decisions from won and lost games of Master and v5.1, at most five leaks. C2: a "Master" level in the Benchmark, own series, replays store the moves, laptop only.
+
+## A7: the phone form (written 12-31, before any of its games)
+- **Built and measured only. Not switched on for phones** before Tim's speed.html number from the iPhone.
+- **Player:** `lookL` as fixed under A4 (openings 32 worlds, building 16, everything else 8 worlds and 1 turn, c 0.003). Its network and its plain twin's are the same one, the network A2 leaves under Master, so the difference is the look-ahead alone. Played after A2 is read.
+- **Bar: lookL minus its plain twin above 0 (lower 95% bound) against each of the three**, on the same boards and seats, read once when complete. No Hard here, as in the 48-hour plan.
+
+| Against three | Seed | Games a side |
+|---|---|---|
+| v5.1 | 5130 | 2,000 (if the network stays v5.1's, the twin is 25% by symmetry and isn't played) |
+| GS | 5131 | 2,000 |
+| v4.2 | 5132 | 4,000 (at 8 worlds the gain was only +4.35, 1.5 to 7.2) |
+
+- **Cost:** about 20 job-hours, from A1's 8.8 for two tests of 2,000.
+- **Also written down, no bar:** questions to the network a look, a move and a round (average and longest). With Tim's number (questions a second on the iPhone) they give the seconds a round.
+- **Check against A1** (`docs/look-live-plan.md`: 91,580 and 117,660 looks of real games, other data than the screen's): 8 worlds everywhere won +12.4 (10.3 to 14.5) against v5.1 and +4.35 (1.5 to 7.2) against v4.2; 8 minus 16 worlds is +0.2 (-2.8 to 3.2) and -2.6 (-6.5 to 1.4), not settled.
+  - Agrees: openings are 5 to 6% of the looks and 32 to 41% of the gain, and lookL spends its extra worlds there.
+  - Doesn't use: discard, victim, robber's tile, before the roll and end of turn are 30 to 34% of the looks for 5 to 9% of the gain. lookL still looks there, at 8 worlds and 1 turn. If it passes but is too slow on the phone, dropping those is the first cut, as a new form with its own games. The form is not changed now.
 
 ## Runs
 Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5.1), 7.4 (GS), 9.8 (v4.2) job-hours. All parts save every minute and stop by themselves at 300 minutes; a piece that is missing is played again by its game numbers, nothing else.
