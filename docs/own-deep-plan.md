@@ -8,7 +8,11 @@ Every commit ends with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
 
 **Done today:** v5.1 live (merge 7760f6b, all gates passed). Look-ahead vs 3 GS **+10.9 points (8.2 to 13.6): PASS**. Openings tests 1 and 2 pass. Old GS choices kept until 2027-03-30 (run 52860226196). Mix calculated: keeps 20.1 of 20.1 points (needs 18.4).
 
-### Still playing or queued: what each decides
+**UPDATE 01:45 UTC, 12-31: LOOK-AHEAD VS 3 v4.2: PASS. 45.9% with, 39.1% without, difference +6.8 points (4.0 to 9.5), 2,000 games each, seed 5052, read once.** 17.4 job-hours, 44.9 of the 48 for all three parts.
+**So ALL conditions of the training round are met. FIRST STEP FOR THE NEXT BUILDER: step 1 below (`copy-run/r1-labels`).** Not started here only because the coordinator said "start no new work" before the chat reset.
+`bench-run/expert-v5.1` and `skill-run/expert-v5.1` have finished well too; their numbers are not on the site yet (how: below).
+
+### Still playing or queued: what each decides (the lines for v4.2, bench-run and skill-run are done, see above)
 | Run | Decides | Bar, fixed before |
 |---|---|---|
 | `deep-run/v42a` 52828267345 (complete, NOT read) + `deep-run/v42b` 52831155769 (2 jobs playing since 20:13) | look-ahead vs 3 v4.2, seed 5052, 2,000 games each: the LAST condition of the training round | "look minus plain", lower bound above 0. Not above: stop, report, no training |
@@ -28,7 +32,7 @@ Finished? `gh run view RUN -R TimothyHadfield/catan-statistics --json status,con
   Then `node --test` with every `tests/*.test.js` named (17 minutes on the laptop), push to main, `python C:/Users/timha/.claude/hooks/live-check.py <worktree>`, note it in `docs/late-offers.md` (steps 2 and 3).
 
 ### The 75,000-decision training round (approved by Tim; starts by itself, no new go needed)
-**Conditions:** GS above 0 (yes), v5.1 on main (yes), mix 18.4 or more (yes, 20.1), **v4.2 above 0 (open)**. If v4.2 isn't above 0: stop and report. Everything about it: AUDIT block of `docs/copy-lookahead-plan.md`.
+**Conditions:** GS above 0 (yes), v5.1 on main (yes), mix 18.4 or more (yes, 20.1), v4.2 above 0 (yes, +6.8). Everything about it: AUDIT block of `docs/copy-lookahead-plan.md`.
 The four configs lie ready in `tools/own/round1/` and pass `copy-part.js --plan`. Each becomes a queue entry `{ "run": "copy-run/NAME", "base": "SHA", "file": ".github/copy-run.json", "jobs": N, "config": <the file's content> }`, SHA = `git rev-parse --short origin/own-deep`.
 1. **`copy-run/r1-labels`** (`labels.json`, 3 jobs of 150 minutes, about 7.5 job-hours): boards from 20,000,000, `openings: 0.3` = about 15% of the labels, no Hard tables, T 0.01. Expect about 75,000 to 85,000 looks (11,422 a job-hour in the trial; 25% or so changed).
    The merge job's summary shows the table (or: download `part-*`, `node tools/own/copy-part.js --merge $s/labels`). Under 65,000 looks: a second run with `from` 21,000,000, and both run ids in `labelsFrom`.
