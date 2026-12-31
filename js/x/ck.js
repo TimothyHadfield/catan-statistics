@@ -66,7 +66,7 @@
   }
   function improve(st, p, k, v, off) {
     const D = X(st), next = D.lvl[p][k] + 1, gets = winsMetro(st, p, k, next), old = D.metro[k];
-    if (next - off > 0) E.take(st, p, kind(st, PAYS[k]), next - off);
+    if (next - off > 0) { E.take(st, p, kind(st, PAYS[k]), next - off); E.spend(st, p, next - off); }
     D.lvl[p][k] = next; E.log(st, { k: 'ck.improve', p, track: k, lvl: next });
     if (gets) { D.metro[k] = { p, v }; E.log(st, { k: 'ck.metro', p, v, track: k, from: old ? old.p : -1 }); }
   }
@@ -224,7 +224,7 @@
     mining: harvest(4, 'a mountain'),
     medicine: {
       list: (st, p) => (E.left(st, p, 'city') > 0 && E.canPay(st.players[p].res, MEDICINE) ? corners(st, p, 1).filter(v => E.cityOk(st, p, v)).map(v => ({ v })) : []), no: 'Needs a settlement, 2 ore and 1 wheat',
-      play(st, p, a) { E.take(st, p, 3, 1); E.take(st, p, 4, 2); st.vLevel[a.v] = 2; E.log(st, { k: 'city', p, v: a.v }); E.built(st, p, 'city', a.v); },
+      play(st, p, a) { E.take(st, p, 3, 1); E.take(st, p, 4, 2); E.spend(st, p, 3); st.vLevel[a.v] = 2; E.log(st, { k: 'city', p, v: a.v }); E.built(st, p, 'city', a.v); },
     },
     roads: { list: (st, p) => one(canLay(st, p)), no: 'No place for a road', play(st, p) { E.ask(st, 'ck.roads', { left: Math.min(2, E.left(st, p, 'road') + (SEA(st) ? E.left(st, p, 'sea.ship') : 0)), why: 'roads' }); } },
     smithing: {
@@ -435,6 +435,7 @@
   const wrap = {
     deck: () => [],
     dice: (next, st) => (X(st).force ? X(st).force.slice() : next()),
+    fair: (next, st) => !X(st).force && next(),
     yields(next, st, h, v) { const y = next(), r = st.hexRes[h]; if (st.vLevel[v] === 2 && OUT[r]) { y[r]--; y[kind(st, OUT[r])]++; } return y; },
     handLimit: (next, st, p) => next() + 2 * wallsOf(st, p),
     robberOn: (next, st) => X(st).attacks > 0 && next(),
