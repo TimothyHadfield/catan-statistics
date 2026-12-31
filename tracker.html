@@ -343,7 +343,7 @@ const CkPlayer = ({ S, me, setMe, act, onClose }) => {
                 );
             })}</div>
             <div className="mt-2">{row('Defender of the island', 'def')}{row('Point cards on the table', 'cards')}
-                <label className="ck-sheetrow" data-act="stall"><span className="grow">Market stall</span><span className="switch"><input type="checkbox" role="switch" checked={ck.stall === me} onChange={() => act(TC.stall(S, me))}/><span/></span></label>
+                <label className="ck-sheetrow" data-act="stall"><span className="grow">Merchant</span><span className="switch"><input type="checkbox" role="switch" checked={ck.stall === me} onChange={() => act(TC.stall(S, me))}/><span/></span></label>
                 <div className="ck-sheetrow muted small" data-rows>{P.rows.length ? 'Points: ' + P.rows.map(r => `${r[0]} ${r[1]}`).join(' · ') : 'No points yet'}</div>
             </div>
         </Sheet>

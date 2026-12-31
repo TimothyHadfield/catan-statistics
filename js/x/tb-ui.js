@@ -109,14 +109,14 @@
     spots: (c, T) => (c.g.phase === 'tb.quake' ? all(c, 'tb.quake') : T.mode === 'tb.repair' ? all(c, 'tb.repair') : []).map(m => ({ e: m.e, do: m, ring: true })),
     buttons(c, T, L) { if (F.brokenOf(c.g, c.seat).length) L.splice(0, 1, { id: 'tb.repair', label: 'Repair', cost: E.costOf(c.g, c.seat, 'tb.repair'), ok: !!one(c, 'tb.repair') }); },
     panel: {
-      quake: () => ({ title: 'Earthquake: tap a road of yours', text: 'It gets damaged.' }),
-      give: (c, T) => ({ title: `Give ${T.name(nextSeat(c))} a card`, html: cardBtns(T, all(c, 'tb.give'), m => c.g.players[c.seat].res[m.r]) }),
+      quake: () => ({ title: 'Earthquake: tap a road of yours', text: 'Event card: everybody damages one road.' }),
+      give: (c, T) => ({ title: `Give ${T.name(nextSeat(c))} a card`, text: 'Good neighbours: everybody gives one.', html: cardBtns(T, all(c, 'tb.give'), m => c.g.players[c.seat].res[m.r]) }),
     },
     wait: { quake: (c, who) => `Earthquake: waiting for ${who}`, give: (c, who) => `Good neighbours: waiting for ${who}` },
     log: {
       'tb.year': () => 'The event cards were shuffled again', 'tb.event': (g, e) => evText(g)[e.ev].join(': '),
-      'tb.quake': (g, e, me, who) => `${who} had a road damaged`, 'tb.repair': (g, e, me, who) => `${who} repaired a road`,
-      'tb.give': (g, e, me, who) => `${who} gave ${nm(g, e.to, me)} a card`, 'tb.help': (g, e, me, who) => `${who} gave ${nm(g, e.to, me)} 1 ${RES[e.r]}`,
+      'tb.quake': (g, e, me, who) => `${who} had a road damaged (Earthquake)`, 'tb.repair': (g, e, me, who) => `${who} repaired a road`,
+      'tb.give': (g, e, me, who) => `${who} gave ${nm(g, e.to, me)} a card (Good neighbours)`, 'tb.help': (g, e, me, who) => `${who} gave ${nm(g, e.to, me)} 1 ${RES[e.r]} (Helping hand)`,
     },
   });
   const nextSeat = c => { const L = F.real(c.g); return L[(L.indexOf(c.seat) + 1) % L.length]; };
@@ -136,14 +136,15 @@
         const back = to.length > 1 ? '<button class="btn" data-xdo="tbTo:-1" aria-label="Another player">‹</button>' : '';
         return { title: `Give ${T.name(t)} a card`, html: cardBtns(T, L.filter(m => m.to === t), m => c.g.players[c.seat].res[m.r]).replace('<div class="tb-cards">', '<div class="tb-cards">' + back) };
       },
-      roads: (c, T) => { const n = data(c).left; return { title: `${plural(n, 'free road')}: ${all(c, 'tb.roads').some(m => m.fix !== undefined) ? 'build or repair' : 'tap an edge'}`, html: `<div class="tb-b"><button class="btn" ${mv(T, { t: 'tb.roads', stop: 1 })}>Done</button></div>` }; },
+      roads: (c, T) => { const n = data(c).left; return { title: `${plural(n, 'free road')}: ${all(c, 'tb.roads').some(m => m.fix !== undefined) ? 'build or repair' : 'tap an edge'}`, text: 'Road building card, no resources.', html: `<div class="tb-b"><button class="btn" ${mv(T, { t: 'tb.roads', stop: 1 })}>Done</button></div>` }; },
     },
     wait: { pick: (c, who) => `${who} takes a card`, steal: (c, who) => `${who} takes a card from somebody`, help: (c, who) => `${who} gives a card`, roads: (c, who) => `${who} builds free roads` },
     log: {
-      'tb.pick': (g, e, me, who) => `${who} took 1 ${RES[e.r]} from the bank`,
+      'tb.pick': (g, e, me, who) => `${who} took 1 ${RES[e.r]} from the bank${pickWhy[e.why] ? ` (${pickWhy[e.why]})` : ''}`,
       'tb.steal'(g, e, me, who) { // which card: only for the two of them
         const L = S(g).me && S(g).me.last, c = L && L.n === e.n && (me === e.p || me === e.from) ? ` (${L.cards.map(r => RES[r]).join(', ')})` : '';
-        return `${who} took ${plural(e.c, 'card')} from ${nm(g, e.from, me)}${c}`;
+        const why = { fish: 'paid with fish', force: 'paid with tokens', barb: 'barbarian on the road' }[e.why] || stealWhy(g, e.why);
+        return `${who} took ${plural(e.c, 'card')} from ${nm(g, e.from, me)}${c}${why ? ` (${why})` : ''}`;
       },
     },
     fx(c, T, e) { if (e.k === 'tb.steal') { T.FX.play('cardSlide'); if (e.from === c.seat) T.toast(`${T.name(e.p)} took ${plural(e.c, 'card')} from you`); return true; } },
@@ -173,9 +174,9 @@
     panel: {
       neutral(c, T) {
         const N = neutralNow(c, T), w = N.L[0] && N.L[0].v !== undefined ? 'town' : data(c).what === 'bridge' && N.L.some(m => S(c.g).rivers && F.sites(c.g).includes(m.e)) ? 'bridge' : 'road';
-        return { title: `Now a ${w} for a neutral colour`, html: `<div class="tb-seats">${N.P.map(p => seatBtn(T, p, `data-xdo="tbNeutral:${p}"`, '', p === N.p)).join('')}</div>` };
+        return { title: `Now a ${w} for a neutral colour`, text: 'It costs you nothing.', html: `<div class="tb-seats">${N.P.map(p => seatBtn(T, p, `data-xdo="tbNeutral:${p}"`, '', p === N.p)).join('')}</div>` };
       },
-      back: c => ({ title: `Give back ${plural(data(c).c, 'card')}`, html: '<div class="tb-b"><button class="btn primary" data-xdo="tbBack">Choose</button></div>' }),
+      back: c => ({ title: `Give back ${plural(data(c).c, 'card')}`, text: 'The second half of your swap.', html: '<div class="tb-b"><button class="btn primary" data-xdo="tbBack">Choose</button></div>' }),
     },
     wait: { neutral: (c, who) => `${who} builds for a neutral colour`, back: (c, who) => `${who} gives cards back` },
     log: {
@@ -278,6 +279,7 @@
       'tb.boot': (g, e, me, who) => (e.from < 0 ? `${who} fished up the old boot` : `${who} got the old boot from ${nm(g, e.from, me)}`), 'tb.swapFish': (g, e, me, who) => `${who} swapped a fish token`,
       'tb.fish': (g, e, me, who) => ({ robber: `${who} sent the robber away for fish`, steal: `${who} paid fish to rob ${nm(g, e.from, me)}`, card: `${who} took 1 ${RES[e.r]} for fish`, road: `${who} paid fish for a road`, dev: `${who} took a development card for fish` }[e.what]),
     },
+    extra: (c, T) => (T.mode === 'tb.fishRoad' ? `<div class="small muted" style="margin-top:4px">Paid with ${F.fishCost(c.g, c.seat, 'fishRoad')} fish, no resources.</div>` : ''),
     fx(c, T, e) { if (e.k === 'tb.boot' && e.p === c.seat) T.toast('You have the old boot: 1 point more to win'); },
   });
 
@@ -395,18 +397,18 @@
     seat: (c, T, p) => chip(ico(I.barb), prisoners(c.g, p), 'Prisoners: 1 point for 2'),
     mine: c => chip(ico(I.barb), `Prisoners ${prisoners(c.g, c.seat)}`, 'Prisoners: 1 point for 2'),
     panel: {
-      knight(c) { const d = data(c), who = d.own === c.seat ? 'Knight' : `Knight for ${c.g.players[d.own].name}`; return { title: `${who}: tap an edge${d.castle ? ' at the castle' : ''}`, html: '<div class="tb-b"></div>' }; },
-      capture: () => ({ title: 'Take a prisoner: tap a tile', html: '<div class="tb-b"></div>' }),
+      knight(c) { const d = data(c), who = d.own === c.seat ? 'Knight' : `Knight for ${c.g.players[d.own].name}`; return { title: `${who}: tap an edge${d.castle ? ' at the castle' : ''}`, text: 'From the card, no resources.', html: '<div class="tb-b"></div>' }; },
+      capture: () => ({ title: 'Take a prisoner: tap a tile', text: 'From your card, without a fight.', html: '<div class="tb-b"></div>' }),
       treason(c, T) {
         const d = data(c), L = all(c, 'tb.treason'), s = L.find(m => m.h === -1), k = L.find(m => m.skip);
-        return { title: d.step < 2 ? `Take barbarian ${d.step + 1} of 2 from a tile` : `Put ${plural(d.held, 'barbarian')} on other coast tiles`, html: `<div class="tb-b">${s ? `<button class="btn" ${mv(T, s)}>Take one from the supply</button>` : ''}${k ? `<button class="btn" ${mv(T, k)}>Go on</button>` : ''}</div>` };
+        return { title: d.step < 2 ? `Take barbarian ${d.step + 1} of 2 from a tile` : `Put ${plural(d.held, 'barbarian')} on other coast tiles`, text: 'Your treason card.', html: `<div class="tb-b">${s ? `<button class="btn" ${mv(T, s)}>Take one from the supply</button>` : ''}${k ? `<button class="btn" ${mv(T, k)}>Go on</button>` : ''}</div>` };
       },
       march(c, T) { const N = marchNow(c, T); return { title: N.k === undefined ? 'Knights: tap one to move it' : N.to.some(m => m.w) ? 'Tap where it goes (gold: 1 wheat)' : 'Tap where the knight goes', html: `<div class="tb-b"><button class="btn${N.k === undefined ? ' primary' : ''}" ${N.done ? mv(T, { t: 'tb.march', done: 1 }) : 'disabled'}>${N.done ? 'Done' : 'First leave the castle'}</button></div>` }; },
     },
     wait: { knight: (c, who) => `${who} places a knight`, capture: (c, who) => `${who} captures a barbarian`, treason: (c, who) => `${who} moves barbarians`, march: (c, who) => `${who} moves knights` },
     log: {
       'tb.attack': (g, e) => `Barbarians land on ${e.rolls.join(', ')}: ${e.hit.length || 'none'}`, 'tb.conquered': () => 'A coast tile was conquered', 'tb.freed': () => 'A coast tile is free again',
-      'tb.card': (g, e, me, who) => `${who} drew ${CARDS[e.card]}`, 'tb.knight': (g, e, me, who) => `${e.own === e.p ? who : g.players[e.own].name} got a knight`, 'tb.capture': (g, e, me, who) => `${who} took a prisoner`,
+      'tb.card': (g, e, me, who) => `${who} drew ${CARDS[e.card]}`, 'tb.knight': (g, e, me, who) => `${e.own === e.p ? who : g.players[e.own].name} got a knight (free: card)`, 'tb.capture': (g, e, me, who) => `${who} took a prisoner`,
       'tb.treason': (g, e, me, who) => `${who} ${e.on ? 'put a barbarian on the coast' : 'took a barbarian away'}`, 'tb.march': (g, e, me, who) => `${who} moved a knight${e.w ? ' (1 wheat)' : ''}`,
       'tb.victory'(g, e, me) {
         const n = p => (p === me ? 'You' : g.players[p].name), got = Object.keys(e.got).filter(p => e.got[p]).map(p => `${n(+p)} ${e.got[p]}`).join(', ');
@@ -493,7 +495,7 @@
         const title = d.over ? 'Wagon arrived' : w ? `Costs ${plural(w.mp, 'move')}${w.gold ? ` and ${w.gold} gold` : ''}` : `Wagon: ${plural(d.mp, 'move')} left`;
         return { title, html: `<div class="tb-b">${d.over ? '' : `<button class="btn primary" data-xdo="tbGo" ${w && !walking ? '' : 'disabled'}>Go</button>`}${b(L.find(m => m.wheat), `+2 for ${T.resIcon(3)}`)}${L.filter(m => m.off !== undefined).slice(0, 1).map(m => b(m, `Chase ${D.TRACK.off[S(c.g).traders.col[c.seat]]}+`)).join('')}${b(L.find(m => m.swift), 'Swift')}${b(L.find(m => m.stay), 'Stop')}</div>` };
       },
-      barb: (c, T) => ({ title: T.S.b === undefined ? 'Tap a barbarian to move' : 'Tap the path it goes to', html: '<div class="tb-b"></div>' }),
+      barb: (c, T) => ({ title: T.S.b === undefined ? 'Tap a barbarian to move' : 'Tap the path it goes to', text: 'On a player\'s road it takes a card from them.', html: '<div class="tb-b"></div>' }),
       push: () => ({ title: 'It fled: tap the path it goes to', html: '<div class="tb-b"></div>' }),
     },
     wait: { wagon2: (c, who) => `${who} drives the wagon`, barb: (c, who) => `${who} moves a barbarian`, push: (c, who) => `${who} moves a barbarian` },

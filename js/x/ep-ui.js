@@ -307,7 +307,7 @@
     'ep.port': (g, e, me, who) => (e.setup ? `${who} placed a port town` : `${who} built a port town`),
     'ep.ship': (g, e, me, who) => (e.setup ? '' : `${who} built a ship${e.scrap ? ' in place of an old one' : ''}`),
     'ep.settler': (g, e, me, who) => `${who} got a settler ready`, 'ep.crew': (g, e, me, who) => `${who} hired a crew`,
-    'ep.sell': (g, e, me, who) => `${who} sold ${e.c} ${RES[e.give]} for 1 gold`, 'ep.buy': (g, e, me, who) => `${who} bought 1 ${RES[e.get]} for 2 gold`,
+    'ep.sell': (g, e, me, who) => `${who} sold ${e.c} ${RES[e.give]} for 1 gold${e.c === 1 ? ' (village)' : ''}`, 'ep.buy': (g, e, me, who) => `${who} bought 1 ${RES[e.get]} for 2 gold`,
     'ep.step': (g, e, me, who) => (e.toll ? `${who} paid the pirate 1 gold` : `${who} sailed`), 'ep.boost': (g, e, me, who) => `${who} paid 1 sheep for 2 more steps`,
     'ep.cargo': (g, e, me, who) => `${who} moved cargo`, 'ep.dump': (g, e, me, who) => `${who} threw away ${e.what === 'settler' ? 'a settler' : e.what === 'crew' ? 'a crew' : e.what}`,
     'ep.land': (g, e, me, who) => `${who} settled a new coast`, 'ep.raid': (g, e, me, who) => `${who} sent ${plural(e.c, 'crew')} to a hideout${e.full ? ': it falls at the end of the turn' : ''}`,
@@ -318,7 +318,7 @@
     'ep.pirate': (g, e, me, who) => `${who} moved the pirate${e.gold ? ` and took 1 gold from ${nm(g, e.from, me)}` : ''}`,
     'ep.found': (g, e, me, who) => `${who} found ${found(e)}: +${gain(e)}`,
     'ep.lair': (g, e, me) => { const s = fight(g, e, me); return `Hideout taken. ${s[0].toUpperCase()}${s.slice(1)}`; },
-    'ep.gold': (g, e, me) => (e.gain[me] ? `You got ${e.gain[me]} gold` : ''),
+    'ep.gold': (g, e, me) => (e.gain[me] ? `You got ${e.gain[me]} gold (${[e.gain[me] > 1 && 'gold field', e.gain[me] % 2 && 'no card from the roll'].filter(Boolean).join(', ')})` : ''),
   };
   function describe(g, e, me, who) {
     if (e.k === 'robber' && e.pirate) return `${who} robbed ${nm(g, e.from, me)}${e.r >= 0 ? ` (1 ${RES[e.r]})` : ''} with the pirate`;

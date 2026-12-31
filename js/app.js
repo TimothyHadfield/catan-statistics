@@ -1428,6 +1428,11 @@ function lastLine(c) {
   for (let i = g.log.length - 1; i >= 0; i--) { const s = describe(g, g.log[i], c.seat); if (s) return s; }
   return '';
 }
+// a road that cost no cards says why: the card played last, or what was paid instead
+function freeBy(g, e) {
+  const q = g.log.filter(x => x.n < e.n && x.p === e.p && ['play', 'ck.play', 'tb.fish', 'roll', 'end'].includes(x.k)).pop();
+  return !q ? ' (free)' : q.k === 'tb.fish' ? ' (paid with fish)' : q.card ? ` (free: ${devName(g, q.card)})` : ' (free)';
+}
 function describe(g, e, me) {
   const who = e.p === me ? 'You' : (g.players[e.p] || {}).name;
   if (g.x) { const s = xAsk({ g, seat: me, toAct: [], online: false }, u => (u.describe ? u.describe(g, e, me, who) : undefined)); if (s != null) return s; }
@@ -1437,7 +1442,7 @@ function describe(g, e, me) {
       return `${who} rolled ${t}${t === 7 ? ': robber!' : ''}${mine ? ` · you got ${mine}` : ''}`; }
     case 'settle': return `${who} built a town`;
     case 'city': return `${who} built a city`;
-    case 'road': return e.setup ? '' : `${who} built a road`;
+    case 'road': return e.setup ? '' : `${who} built a road${e.free ? freeBy(g, e) : ''}`;
     case 'buy': return `${who} bought a card`;
     case 'play': return `${who} played ${devName(g, e.card)}`;
     case 'robber': return `${who} moved the robber${e.from >= 0 ? ' and robbed ' + (e.from === me ? 'you' : g.players[e.from].name) + (e.r >= 0 ? ` (1 ${RES[e.r]})` : '') : ''}`;
@@ -1570,7 +1575,7 @@ function panelPlay0(c, mineTurn, head, status) {
       const q = (g.x && xAsk(c, u => (u.robbing ? u.robbing(c, u.T) : undefined))) || ['Move the robber', 'Tap a tile. You steal a card from someone there.'];
       return `<div class="phase">${head(q[0])}<div class="small muted">${q[1]}</div></div>`;
     }
-    case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, undoBtn() + '<button class="btn sm ghost" id="stopRoads">Done</button>')}</div>`;
+    case 'roads': return `<div class="phase">${head(`Place ${g.freeRoads} free road${g.freeRoads > 1 ? 's' : ''}`, undoBtn() + '<button class="btn sm ghost" id="stopRoads">Done</button>')}<div class="small muted">${DEV_NAME.R} card, no resources. Tap a glowing edge.</div></div>`;
     case 'trade': {
       const o = g.offer;
       if (o.stage === 'ask' && o.from !== seat && filtered(g, seat, o)) return `<div class="phase">${head('Trade offer')}<div class="small muted">Declined for you: ${isBlocked(seat, o.from) ? 'you blocked ' + esc(g.players[o.from].name) : 'it gives none of what you want'}.</div></div>`;

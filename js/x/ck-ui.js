@@ -53,31 +53,31 @@
   const SHIELD = '<path d="M3 3h14v7q0 5-7 8-7-3-7-8z" fill="currentColor"/>', WALL = '<path d="M2 16V7h3v2h2V7h3v2h2V7H18v9z" fill="currentColor"/>', CARD = '<rect x="5" y="2" width="10" height="15" rx="1" fill="currentColor"/>';
   const ic = (d, cls) => `<svg viewBox="0 0 20 20" class="ck-i${cls ? ' ' + cls : ''}" aria-hidden="true">${d}</svg>`;
   const CARDS = {
-    alchemy: ['Loaded dice', 'Before you roll: choose both number dice.'],
-    crane: ['Scaffolding', 'One city improvement costs 1 less.'],
-    engineering: ['Master mason', 'Build one wall for free.'],
-    invention: ['New survey', 'Swap two number discs, but not 2, 6, 8 or 12.'],
-    irrigation: ['Good harvest', '2 wheat for each wheat field at your buildings.'],
-    mining: ['Rich vein', '2 ore for each mountain at your buildings.'],
-    medicine: ['City charter', 'Turn a town into a city for 2 ore and 1 wheat.'],
-    roads: ['Road crew', 'Build 2 roads for free.'],
-    smithing: ['Sharp swords', 'Make up to 2 of your knights stronger for free.'],
-    printing: ['Great book', '1 point.'],
-    harbor: ['Blind swap', 'Give an opponent a resource, get a commodity back. Once per opponent.'],
-    guild: ['Open books', 'See the hand of a player with more points and take 2 cards.'],
-    merchant: ['Market stall', 'Put the stall on a tile of yours: trade it 2:1, and 1 point while you own the stall.'],
-    fleet: ['Bulk deal', 'Trade one kind of card 2:1 this turn.'],
-    monoRes: ['Resource levy', 'Everyone gives you up to 2 of one resource.'],
-    monoCom: ['Luxury levy', 'Everyone gives you 1 of one commodity.'],
-    diplomacy: ['Road closed', 'Remove any road with an open end. Your own you may build again.'],
-    encourage: ['War drums', 'Wake all your knights for free.'],
-    spy: ['Secret agent', 'See a player\'s progress cards and take one.'],
-    intrigue: ['Banishment', 'Drive away an opponent\'s knight that stands at your road.'],
-    sabotage: ['Bad rumours', 'Everyone with at least your points loses half their hand.'],
-    tax: ['Toll collector', 'Move the robber and take a card from everyone there.'],
-    treason: ['Turncoat', 'An opponent loses a knight. You get one as strong.'],
-    constitution: ['Law book', '1 point.'],
-    wedding: ['Grand feast', 'Everyone with more points gives you 2 cards.'],
+    alchemy: ['Alchemy', 'Before you roll: choose both number dice.'],
+    crane: ['Crane', 'One city improvement costs 1 less.'],
+    engineering: ['Engineering', 'Build one wall for free.'],
+    invention: ['Invention', 'Swap two number discs, but not 2, 6, 8 or 12.'],
+    irrigation: ['Irrigation', '2 wheat for each wheat field at your buildings.'],
+    mining: ['Mining', '2 ore for each mountain at your buildings.'],
+    medicine: ['Medicine', 'Turn a town into a city for 2 ore and 1 wheat.'],
+    roads: ['Road Building', 'Build 2 roads for free.'],
+    smithing: ['Smithing', 'Make up to 2 of your knights stronger for free.'],
+    printing: ['Printing', '1 point.'],
+    harbor: ['Commercial Harbor', 'Give an opponent a resource, get a commodity back. Once per opponent.'],
+    guild: ['Guild Dues', 'See the hand of a player with more points and take 2 cards.'],
+    merchant: ['Merchant', 'Put the merchant on a tile of yours: trade it 2:1, and 1 point while he is yours.'],
+    fleet: ['Merchant Fleet', 'Trade one kind of card 2:1 this turn.'],
+    monoRes: ['Resource Monopoly', 'Everyone gives you up to 2 of one resource.'],
+    monoCom: ['Trade Monopoly', 'Everyone gives you 1 of one commodity.'],
+    diplomacy: ['Diplomacy', 'Remove any road with an open end. Your own you may build again.'],
+    encourage: ['Encouragement', 'Wake all your knights for free.'],
+    spy: ['Espionage', 'See a player\'s progress cards and take one.'],
+    intrigue: ['Intrigue', 'Drive away an opponent\'s knight that stands at your road.'],
+    sabotage: ['Sabotage', 'Everyone with at least your points loses half their hand.'],
+    tax: ['Taxation', 'Move the robber and take a card from everyone there.'],
+    treason: ['Treason', 'An opponent loses a knight. You get one as strong.'],
+    constitution: ['Constitution', '1 point.'],
+    wedding: ['Wedding', 'Everyone with more points gives you 2 cards.'],
   };
   // in a game together with Islands these cards work on ships too
   const SEA = g => !!(g && g.x && g.x.sea), AT_SEA = { roads: 'Build 2 roads or ships for free.', diplomacy: 'Remove any road or ship with an open end. Your own you may build again.', intrigue: 'Drive away an opponent\'s knight that stands at your road or ship.' };
@@ -294,9 +294,9 @@
   function extra(c, T) { // one line under the buttons, only when there is something to say
     const g = c.g, D = X(g), a = aiming(T), row = s => `<div class="ck-x">${s}</div>`;
     if (g.phase === 'setup') return g.sub === 'settle' && K.buildings(g, c.seat).length === 1 ? row('<span class="small muted">This second one starts as a city.</span>') : '';
-    if (g.phase === 'roll') return D.force ? row(`<b>Dice set: ${D.force[0]} + ${D.force[1]}</b>`) : moves(c, 'alchemy').length ? row(`<button class="btn grow" data-xdo="ckPlay:alchemy">${cName('alchemy')}: choose the dice</button>`) : '';
+    if (g.phase === 'roll') return D.force ? row(`<b>${cName('alchemy')} card: dice set to ${D.force[0]} + ${D.force[1]}</b>`) : moves(c, 'alchemy').length ? row(`<button class="btn grow" data-xdo="ckPlay:alchemy">${cName('alchemy')}: choose the dice</button>`) : '';
     if (!BUILD.includes(g.phase)) return '';
-    if (a) return row(`<span class="grow"><b>${cName(a.card)}</b> · ${a.card === 'smithing' && a.v != null ? 'Tap a second knight.' : a.card === 'invention' && a.h != null ? 'Tap the tile to swap with.' : a.card === 'crane' ? 'Tap the city for the metropolis.' : cText(a.card, SEA(g))}</span>${a.card === 'smithing' && a.v != null ? '<button class="btn" data-xdo="ckOne">Only this one</button>' : ''}`);
+    if (a) return row(`<span class="grow"><b>${cName(a.card)} card</b> · ${a.card === 'smithing' && a.v != null ? 'Tap a second knight, also free.' : a.card === 'invention' && a.h != null ? 'Tap the tile to swap with.' : a.card === 'crane' ? 'Tap the city for the metropolis.' : cText(a.card, SEA(g))}</span>${a.card === 'smithing' && a.v != null ? '<button class="btn" data-xdo="ckOne">Only this one</button>' : ''}`);
     if (T.mode === 'ck.improve') return row('<span>Tap the city for the metropolis.</span>');
     if (T.mode === 'ck.chase' && SEA(g)) return moves(c, 'chase').some(m => m.v === T.S.kn && m.h < 0) ? row('<span class="grow small muted">Tap where the pirate goes.</span><button class="btn" data-xdo="ckAway">Pirate away</button>') : '';
     const swaps = uniq(moves(c, 'offer'), m => m.to);
@@ -314,29 +314,30 @@
     const q = chooser(c, T, from, count), t = c.g.phase;
     return { title, html: q.html, buttons: [{ label: `${word} ${q.n}/${count}`, primary: true, ok: q.n === count, do: (cc, TT) => { const cards = q.got.slice(); TT.S.pay = null; TT.act({ t, cards }); } }, { label: 'Reset', ok: q.n > 0, do: (cc, TT) => { TT.S.pay = null; TT.render(); } }] };
   }
+  const freeCard = d => `${cName(d.why || 'roads')} card, no resources.`;
   function panel(c, T) {
     const g = c.g, d = E.phaseData(g), me = c.seat, D = X(g), L = legal(g, me).filter(m => m.t === g.phase), nm = p => T.name(p);
     switch (g.phase) {
       case 'ck.pillage': return { title: 'The barbarians take a city', text: 'Tap the city that becomes a town.' };
-      case 'ck.reward': return { title: 'You held the island', text: 'Take a progress card.', html: `<div class="ck-kinds k3" style="margin-top:6px">${TRACK.map((t, k) => `<button class="btn" data-xdo="ckReward:${k}" style="color:${t.col}" ${L.some(m => m.k === k) ? '' : 'disabled'}>${ic(ICON[k])}${t.name}</button>`).join('')}</div>` };
+      case 'ck.reward': return { title: 'You held the island', text: 'Tied for most knights: take a progress card.', html: `<div class="ck-kinds k3" style="margin-top:6px">${TRACK.map((t, k) => `<button class="btn" data-xdo="ckReward:${k}" style="color:${t.col}" ${L.some(m => m.k === k) ? '' : 'disabled'}>${ic(ICON[k])}${t.name}</button>`).join('')}</div>` };
       case 'ck.toss': return { title: `Put back ${plural(d.left[me], 'card')}`, text: 'You may keep 4 progress cards.', buttons: [{ label: 'Pick a card', primary: true, do: (cc, TT) => cardSheet(cc, TT) }] };
-      case 'ck.aqua': return { title: TRACK[0].levels[2], text: 'Your roll gave nothing: take one resource.', html: `<div class="ck-give">${[0, 1, 2, 3, 4].map(r => `<button class="btn" data-xdo="ckAqua:${r}" ${L.some(m => m.r === r) ? '' : 'disabled'} aria-label="${BASE[r]}">${T.resIcon(r)}</button>`).join('')}<button class="btn" data-xdo="ckAqua:-1">None</button></div>` };
+      case 'ck.aqua': return { title: TRACK[0].levels[2], text: 'The roll gave you nothing: take one resource.', html: `<div class="ck-give">${[0, 1, 2, 3, 4].map(r => `<button class="btn" data-xdo="ckAqua:${r}" ${L.some(m => m.r === r) ? '' : 'disabled'} aria-label="${BASE[r]}">${T.resIcon(r)}</button>`).join('')}<button class="btn" data-xdo="ckAqua:-1">None</button></div>` };
       case 'ck.flee': return { title: 'Your knight must leave', text: 'Tap where it goes.' };
       case 'ck.pay': {
         const n = d.left[me], mine = g.players[me].res;
-        if (d.why === 'harbor') return { title: `Swap with ${nm(d.to)}`, text: 'Give one commodity. You get a resource you can\'t see yet.', html: `<div class="ck-pick">${mine.map((k, r) => (r > 4 && k ? `<button class="btn" data-xdo="ckComm:${r}">${T.resIcon(r)}${kindName(g, r)} <b>${k}</b></button>` : '')).join('')}</div>` };
+        if (d.why === 'harbor') return { title: `Swap with ${nm(d.to)}`, text: `Their ${cName('harbor')} card: give one commodity, get a hidden resource.`, html: `<div class="ck-pick">${mine.map((k, r) => (r > 4 && k ? `<button class="btn" data-xdo="ckComm:${r}">${T.resIcon(r)}${kindName(g, r)} <b>${k}</b></button>` : '')).join('')}</div>` };
         return d.to < 0 ? giving(c, T, `${cName('sabotage')}: lose ${n}`, mine, n, 'Lose') : giving(c, T, `${cName('wedding')}: give ${nm(d.to)} ${n}`, mine, n, 'Give');
       }
-      case 'ck.guild': return giving(c, T, `Take ${d.count} from ${nm(d.to)}'s hand`,(D.me && D.me.peek && D.me.peek.res) || [], d.count, 'Take');
-      case 'ck.spy': return { title: `${nm(d.to)}'s cards`, text: 'You may take one.', buttons: [{ label: 'Look', primary: true, do: (cc, TT) => cardSheet(cc, TT) }, { label: 'Take none', do: { t: 'ck.spy', i: '' } }] };
+      case 'ck.guild': return giving(c, T, `${cName('guild')}: take ${d.count} from ${nm(d.to)}`, (D.me && D.me.peek && D.me.peek.res) || [], d.count, 'Take');
+      case 'ck.spy': return { title: `${nm(d.to)}'s cards`, text: `${cName('spy')} card: you may take one.`, buttons: [{ label: 'Look', primary: true, do: (cc, TT) => cardSheet(cc, TT) }, { label: 'Take none', do: { t: 'ck.spy', i: '' } }] };
       case 'ck.desert': return { title: `${cName('treason')}: lose a knight`, text: 'Tap the knight that goes.' };
-      case 'ck.post': return { title: `Place a knight, strength ${Math.max(...L.map(m => m.s))}`, text: d.on ? 'It is awake.' : 'It is asleep.', buttons: [{ label: 'No knight', do: { t: 'ck.post', v: -1, s: 0 } }] };
+      case 'ck.post': return { title: `Place a knight, strength ${Math.max(...L.map(m => m.s))}`, text: `${cName('treason')} card, no resources. It is ${d.on ? 'awake' : 'asleep'}.`, buttons: [{ label: 'No knight', do: { t: 'ck.post', v: -1, s: 0 } }] };
       case 'ck.roads': if (SEA(g)) {
         const what = d.only || (L.some(m => m.s != null) ? 'road or ship' : 'road'), b = bothAt(c, T), done = { label: 'Done', do: { t: 'ck.roads', e: -1 } };
-        return { title: `Build ${plural(d.left, 'free ' + what, d.only ? '' : 'free roads or ships')}`, text: b ? 'A road or a ship here?' : L.some(m => m.s != null && L.some(q => q.e === m.s)) ? 'Tap a glowing edge. On the coast you choose.' : 'Tap a glowing edge.',
+        return { title: `Build ${plural(d.left, 'free ' + what, d.only ? '' : 'free roads or ships')}`, text: `${freeCard(d)} ${b ? 'A road or a ship here?' : L.some(m => m.s != null && L.some(q => q.e === m.s)) ? 'On the coast you choose.' : 'Tap a glowing edge.'}`,
           buttons: b ? [{ label: 'Road', do: { t: 'ck.roads', e: b.e } }, { label: 'Ship', do: { t: 'ck.roads', s: b.e } }, { label: 'Back', do: (cc, TT) => { TT.S.both = null; TT.render(); } }] : [done] };
       }
-        return { title: `Build ${plural(d.left, 'free road')}`, text: 'Tap a glowing edge.', buttons: [{ label: 'Done', do: { t: 'ck.roads', e: -1 } }] };
+        return { title: `Build ${plural(d.left, 'free road')}`, text: `${freeCard(d)} Tap a glowing edge.`, buttons: [{ label: 'Done', do: { t: 'ck.roads', e: -1 } }] };
     }
     return null;
   }
@@ -366,7 +367,7 @@
       return `<div class="ck-l l${i}${on ? ' on' : next ? ' next' : ''}" data-l="${i}"><svg viewBox="0 0 28 24" class="ck-bl" aria-hidden="true"><g fill="var(--k)" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round">${BLD[k][i - 1]}</g></svg><div class="nm">${t.levels[i - 1]}</div><div class="pr">${on ? '<b class="ok">built</b>' : `<b>${Math.max(0, i - (next ? o.off || 0 : 0))}</b>${payIcon(k)}`}<span class="ck-rd${i === o.l ? ' now' : ''}">1–${i + 1}</span></div>${more ? `<div class="mo">${more}</div>` : ''}</div>`;
     }).join('') + '</div>';
   }
-  function improveSheet(c, T, card) { // card = played with Scaffolding, 1 cheaper
+  function improveSheet(c, T, card) { // card = played with Crane, 1 cheaper
     const g = c.g, p = c.seat, D = X(g), off = card ? 1 : 0, L = card ? moves(c, 'play').filter(m => m.card === card) : moves(c, 'improve');
     const col = (t, k) => {
       const l = D.lvl[p][k], next = l + 1, m = D.metro[k], own = m && m.p === p, ok = L.some(q => q.k === k), why = K.improveWhy(g, p, k, off), price = Math.max(0, next - off);
@@ -375,7 +376,7 @@
         <button class="btn${ok ? ' primary' : ''}" data-xdo="ckDoImp:${k}${card ? ':' + card : ''}" aria-label="${next > 5 ? t.name + ' is complete' : `Build ${t.levels[next - 1]}: ${price} ${K.PAYS[k]}`}" ${ok ? '' : 'disabled'}>${next > 5 ? 'Complete' : `<span class="go">Build <b>${price}</b>${payIcon(k)}</span>`}</button>
         <div class="ck-hv">${ok || next > 5 || !building(c) || !why || /^Need \d/.test(why) ? `You have ${have}${payIcon(k)}` : T.esc(why)}</div></div>`;
     };
-    T.sheet(`${head(card ? cName(card) : 'Improve your cities')}<div class="ck-key"><span class="ck-rd">1–2</span>on the red die, with this colour rolled: a card${building(c) ? '' : ' · build on your turn'}</div><div class="ck-imp">${TRACK.map(col).join('')}</div>`);
+    T.sheet(`${head(card ? `${cName(card)} card: 1 cheaper` : 'Improve your cities')}<div class="ck-key"><span class="ck-rd">1–2</span>on the red die, with this colour rolled: a card${building(c) ? '' : ' · build on your turn'}</div><div class="ck-imp">${TRACK.map(col).join('')}</div>`);
   }
   function rowHTML(id, btn, note, sea) { return `<div class="ck-row" style="--k:${TRACK[K.DECK[id]].col}"><div class="grow"><b>${cName(id)}</b><div class="small muted">${cText(id, sea)}${note ? `<br><i>${note}</i>` : ''}</div></div>${btn}</div>`; }
   function cardSheet(c, T) { // own cards to look at and play; or the ones to put back, or a spied hand to take from
@@ -439,16 +440,18 @@
   const own = (g, e, k) => ((X(g).me && X(g).me.notes) || []).find(q => q.n === e.n && (!k || q.k === k));
   function describe(g, e, me, who) {
     const of = p => (p === me ? 'you' : (g.players[p] || {}).name), tr = k => TRACK[k].name.toLowerCase();
+    const by = id => g.log.some(q => q.n === e.n - 1 && q.k === 'ck.play' && q.p === e.p && q.card === id); // the card it came from
     switch (e.k) {
       case 'ck.event': return e.f === 'ship' ? (e.ship >= K.STEPS ? 'The barbarians land!' : `The barbarians sail closer: ${plural(K.STEPS - e.ship, 'step')} to go`) : '';
       case 'ck.point': return `${who} drew ${cName(e.card)}: 1 point`;
       case 'ck.draw': { const q = own(g, e, 'draw'); return q ? `You drew ${cName(q.card)}` : `${who} drew a ${tr(e.deck)} card`; }
-      case 'ck.improve': return `${who} built ${TRACK[e.track].levels[e.lvl - 1]} (${tr(e.track)} ${e.lvl})`;
+      case 'ck.improve': return `${who} built ${TRACK[e.track].levels[e.lvl - 1]} (${tr(e.track)} ${e.lvl}${by('crane') ? `, ${cName('crane')}: 1 cheaper` : ''})`;
       case 'ck.metro': return `${who} ${e.from >= 0 ? `took the ${tr(e.track)} metropolis from ${of(e.from)}` : `built the ${tr(e.track)} metropolis`}`;
-      case 'ck.wall': return `${who} built a wall`;
+      case 'ck.wall': return `${who} built a wall${e.free ? ` (free: ${cName('engineering')})` : ''}`;
+      case 'city': return by('medicine') ? `${who} built a city (${cName('medicine')}: 2 ore, 1 wheat)` : undefined;
       case 'ck.recruit': return `${who} placed a knight`;
       case 'ck.activate': return `${who} woke a knight`;
-      case 'ck.promote': return `${who} made a knight stronger: ${e.s}`;
+      case 'ck.promote': return `${who} made a knight stronger: ${e.s}${e.free ? ` (free: ${cName('smithing')})` : ''}`;
       case 'ck.move': return `${who} moved a knight`;
       case 'ck.displace': return `${who} pushed away ${e.q === me ? 'your' : of(e.q) + '\'s'} knight`;
       case 'ck.flee': return e.to < 0 ? `${who} lost a knight: nowhere to go` : `${who} moved a knight away`;
@@ -458,11 +461,11 @@
       case 'ck.give': { const q = own(g, e), what = q && q.cards ? cardsText(g, q.cards) : plural(e.c, 'card'); return e.to < 0 ? `${who} lost ${what}` : `${who} gave ${of(e.to)} ${what}`; }
       case 'ck.swap': { const q = own(g, e, 'swap'); return !e.ok ? `${who} asked ${of(e.to)}: no commodity` : q ? `You gave ${kindName(g, q.gave)} and got ${kindName(g, q.got)}` : `${who} swapped with ${of(e.to)}`; }
       case 'ck.desert': return `${who} lost a knight, strength ${e.s}`;
-      case 'ck.post': return `${who} placed a knight, strength ${e.s}`;
-      case 'ck.gain': return `${who} got ${e.c} ${kindName(g, e.r)}`;
+      case 'ck.post': return `${who} placed a knight, strength ${e.s} (free: ${cName('treason')})`;
+      case 'ck.gain': return `${who} got ${e.c} ${kindName(g, e.r)}${e.why === 'aqua' ? ` (${TRACK[0].levels[2]}: the roll gave nothing)` : by('irrigation') ? ` (${cName('irrigation')})` : by('mining') ? ` (${cName('mining')})` : ''}`;
       case 'ck.unroad': return `${who} removed ${e.q === me ? 'your' : e.q === e.p ? 'their' : of(e.q) + '\'s'} ${e.ship ? 'ship' : 'road'}`;
-      case 'ck.mono': return `${who} collected ${e.c} ${kindName(g, e.r)}`;
-      case 'ck.play': return `${who} played ${cName(e.card)}${e.card === 'alchemy' ? `: ${e.y} + ${e.r}` : e.card === 'fleet' ? `: ${kindName(g, e.r)} 2:1` : e.to != null ? ` on ${of(e.to)}` : ''}`;
+      case 'ck.mono': return `${who} collected ${e.c} ${kindName(g, e.r)} (${cName(e.r > 4 ? 'monoCom' : 'monoRes')})`;
+      case 'ck.play': return `${who} played ${cName(e.card)}${e.card === 'alchemy' ? `: ${e.y} + ${e.r}` : e.card === 'fleet' ? `: ${kindName(g, e.r)} 2:1` : e.card === 'encourage' ? ': knights wake for free' : e.to != null ? ` on ${of(e.to)}` : ''}`;
       case 'ck.toss': return `${who} put back a ${tr(e.deck)} card`;
       case 'ck.spy': { const q = own(g, e); return e.c ? `${who} took ${q && q.card ? cName(q.card) : 'a progress card'} from ${of(e.to)}` : `${who} took no card from ${of(e.to)}`; }
     }
