@@ -37,7 +37,7 @@ const tradeRule = () => (tradeNow()[0] === 'standard' ? {} : { trade: S.trade })
 // for everyone. Each player's own switches still decide what they see among the allowed ones.
 const ASSISTS = [['odds', 'Odds'], ['weighted', 'Weighted'], ['advisor', 'Advisor'], ['count', 'Card counting'], ['table', 'Table'], ['chart', 'Dice chart']];
 const assistsRule = () => { const off = {}; ASSISTS.forEach(([k]) => { if (S.assists && S.assists[k] === false) off[k] = false; }); return Object.keys(off).length ? { assists: off } : {}; };
-const PF = window.Profile, CL = window.CatanLog;
+const PF = window.Profile, CL = window.CatanLog, MM = window.CatanMaps;
 // game log: the local game, a benchmark game and the online room are kept apart
 // each benchmark level has its own slot ('bench' = Hard, as it always was) so a game set aside in one level
 // isn't ended by starting another
@@ -1585,6 +1585,23 @@ function seatChoice(i) {
     ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert ${xNext(seatsN())}</option>` : ''}${farHere() ? `<option value="ahead" ${v === 'ahead' ? 'selected' : ''}>Computer · Master</option>` : ''}</select>`;
 }
 const houseLine = () => [S.friendly && !xOff('friendly') && 'friendly robber', S.balanced && !xOff('balanced') && 'balanced board', S.spread && !xOff('spread') && 'spread resources', tradeNow()[0] !== 'standard' && !xOff('trade') && tradeNow()[1].toLowerCase(), S.vp !== 10 && xVp() == null && S.vp + ' points'].filter(Boolean).join(' · ');
+// The board of an expansion's map: the button says what another deal really changes on it, for these players, or that
+// nothing can (Tim 2026-12-31: "some maps the randomizing doesn't even do anything. I think the randomize button should
+// specify what it's randomizing"). js/map-menu.js deals a few and compares them; the answer is kept.
+const shuffles = {};
+function shuffleOf() {
+  const n = seatsN(), on = xPicked(), key = n + JSON.stringify(xRules({}).x);
+  if (!shuffles[key]) {
+    const more = g => Object.assign({}, ...on.map(k => { const f = E.X.uis[k].ports; return (f && f(g)) || {}; }));
+    try { shuffles[key] = MM.changes(seed => E.newGame(Array.from({ length: n }, () => ({})), Object.assign(gameRules(), { layout: { seed } }), seed), more); }
+    catch (err) { return []; } // these can't be played together: demoBoard() says why
+  }
+  return shuffles[key];
+}
+function shuffleHTML() {
+  const L = shuffleOf(), t = MM.say(L);
+  return `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board">${L.length ? `<button aria-pressed="true" data-board="big">${t} <span class="reroll" aria-hidden="true">↻</span></button>` : `<button disabled>${t}</button>`}</div>`;
+}
 function newGamePanel() {
   farFit();
   const n = seatsN(), net = S.seats.slice(1, n).includes('online'), bal = S.balanced && !xOff('balanced');
@@ -1594,7 +1611,7 @@ function newGamePanel() {
     ${xPicker()}${PF ? PF.challengeHTML() : ''}
     <div class="seg" id="nPl" aria-label="Players">${xCounts().map(k => `<button aria-pressed="${k === n}" data-n="${k}" aria-label="${k} players">${k}<span class="pl"> players</span></button>`).join('')}</div>
     <div style="margin-top:6px">${rows}</div>
-    ${xOff('board') ? '<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board"><button aria-pressed="true" data-board="big" aria-label="Deal a new random board">Random board <span class="reroll" aria-hidden="true">↻</span></button></div>'
+    ${xOff('board') ? shuffleHTML()
       : n >= 5 ? `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board"><button aria-pressed="true" data-board="big" aria-label="Deal a new random board">${bal ? 'Balanced board' : 'Random board'} <span class="reroll" aria-hidden="true">↻</span></button></div>
       <div class="small muted" style="margin-top:6px">Big board · extra build step after each turn ${why('big')}</div>`
       : `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board">${[['random', bal ? 'Balanced board' : 'Random board'], ['beginner', 'Beginner board']].map(([k, l]) => `<button aria-pressed="${S.board === k}" data-board="${k}"${k === 'random' && S.board === k ? ' aria-label="Deal a new random board"' : ''}>${l}${k === 'random' && S.board === k ? ' <span class="reroll" aria-hidden="true">↻</span>' : ''}</button>`).join('')}</div>`}

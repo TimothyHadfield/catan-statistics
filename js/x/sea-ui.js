@@ -351,6 +351,7 @@
       { id: 'mixed', label: 'Mixed board', sub: 'Shuffles the tiles and numbers of this map', def: false, show: (n, o) => o.scenario !== 'world' && !(K().SC[o.scenario] || {}).noMix },
     ],
     off: ['board', 'balanced', 'spread'],
+    ports: g => X(g).tribe && X(g).tribe.ports, // the harbours lying at sea: a shuffle changes them too
     get seatOff() { const c = root.__catan && root.__catan.current(), S = c && c.g.x && c.g.x.sea && K().SC[scen(c.g)]; return !S || !S.noRoute ? [] : S.noRobber ? ['knights', 'road'] : ['road']; }, // no longest road, no knights on that map
     vp: (o, on) => goal(K().SC[o.scenario] ? o.scenario : 'shores', on),
     rules: rulesOf,
