@@ -6,7 +6,7 @@
 - **g2a's gates: the table "g2a's gates" below, seeds written before the first game.** Because g2a was the best of three, it must also beat g1c once more on a new seed.
 - Runs `ck-run/ep2-gate-1` to `-4` (settings `tools/x/ep2-gate.json`, base branch `ep-base/gate-g2a`) through `../keep-busy/queue.json`. Read: `node tools/x/ck-run.cjs get ep2-gate-1`.
 - All pass = prepare the merge and report to the lead, who ships. One missed = g1c stays.
-- Round 0's games (246 MB, deleted 01-05): see "Kept games" below.
+- Round 0's games (246 MB) are safe until 2027-03-01: "Kept games" below.
 
 ### g2a's gates (bars and seeds fixed 12-31 10:00 UTC, before the first game)
 One g2a against old Hards (`tests/ep-ai-old.js`), as for g1c, and against g1c (`nets/g1c.json`). 95% intervals.
@@ -23,6 +23,9 @@ One g2a against old Hards (`tests/ep-ai-old.js`), as for g1c, and against g1c (`
 | WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | |
 | headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | |
 | Easy and Medium the same move for move; refused moves 0; base game and the other expansions unchanged; nothing hidden read | tests | |
+
+### Kept games
+Round 0's games (artifact `data-0`, 246,261,121 bytes) were copied on 12-31 to run **52943849771** (`ep-keep/g0`), same name and same size, kept until **2027-03-01**. A new training round puts that id in `reuse` in place of 52503290796, whose own copy goes on 01-05.
 
 ## Before that (12-31, 00:55 UTC): g1c went live, round 2 was training
 
