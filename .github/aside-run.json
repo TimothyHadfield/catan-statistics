@@ -1,0 +1,22 @@
+{
+  "parts": [
+    {
+      "id": "t1",
+      "do": "tests",
+      "ref": "9533dc5998f002f7d42a911c032a8a410674a8bb",
+      "shard": "1/2"
+    },
+    {
+      "id": "t2",
+      "do": "tests",
+      "ref": "9533dc5998f002f7d42a911c032a8a410674a8bb",
+      "shard": "2/2"
+    },
+    {
+      "id": "pages",
+      "do": "pages",
+      "ref": "9533dc5998f002f7d42a911c032a8a410674a8bb",
+      "args": "tests/ui.master.mjs tests/ui.look.mjs"
+    }
+  ]
+}
