@@ -76,7 +76,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   const boards = [];
   for (const v of ['v4.2', 'v5.1', 'v5.2']) {
     await p.evaluate(() => { __catan.goTab('bench'); window.__xt.length = 0; }); await p.waitForTimeout(400);
-    const seg = await p.evaluate(() => [...document.querySelectorAll('[data-blv]')].map(x => x.textContent).join(' | ')); if (v === 'v4.2') check(/Hard \| Expert v4\.2 \| Expert v5\.1 \| Expert v5\.2$/.test(seg), `${n}: Benchmark levels: ${seg}`);
+    const seg = await p.evaluate(() => [...document.querySelectorAll('[data-blv]')].map(x => x.textContent).join(' | ')); if (v === 'v4.2') check(/Hard \| Expert v5\.1 \| Expert v4\.2 \| Expert v5\.2$/.test(seg), `${n}: Benchmark levels: ${seg}`);
     await p.click(`[data-blv="expert-${v}"]`); await p.waitForTimeout(300); await shot(p, `own-${n}-bench-${v}.png`); check(!(await overflow(p)), `${n}: no sideways overflow (Benchmark)`);
     await p.click('#benchBtn'); await p.waitForTimeout(500);
     boards.push(await p.evaluate(() => JSON.stringify([__catan.app.st.hexRes, __catan.app.st.hexNum, __catan.app.st.ports, __catan.app.st.order]))); await play(p, 10); await shot(p, `own-${n}-bench-${v}-game.png`);
