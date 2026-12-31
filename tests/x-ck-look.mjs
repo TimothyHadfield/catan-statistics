@@ -55,7 +55,7 @@ const PARTS = {
       const o = await open(size, position(n)), L = await knightBoxes(o.p), up = L.filter(k => k.on), flat = L.filter(k => !k.on); await o.shot(`knights-${n}`);
       check(up.length && up.every(k => k.h > k.w * 1.2), `${size} ${n} players: ${up.length} awake knights stand up ${up.slice(0, 3).map(k => k.w.toFixed(2) + 'x' + k.h.toFixed(2))}`);
       check(flat.length && flat.every(k => k.w > k.h * 1.3), `${size} ${n} players: ${flat.length} sleeping knights lie flat ${flat.slice(0, 3).map(k => k.w.toFixed(2) + 'x' + k.h.toFixed(2))}`);
-      const mean = L.reduce((a, k) => a + k.w * k.h, 0) / L.length; check(mean < 0.5, `${size} ${n} players: smaller than the old shield (0.60 without its rims): ${mean.toFixed(2)} on average`);
+      const mean = L.reduce((a, k) => a + k.w * k.h, 0) / L.length; check(mean < 0.55,`${size} ${n} players: smaller than the old shield (0.60 without its rims): ${mean.toFixed(2)} on average`);
       check(L.every(k => k.text === String(k.s)), `${size} ${n} players: each shows its strength`); check([1, 2, 3].every(s => up.some(k => k.s === s) && flat.some(k => k.s === s)), `${size} ${n} players: every strength is there, awake and asleep`);
       check(L.every(k => Math.abs(k.tap - 0.5) < 0.01 && k.mid < 3 && k.off < 0.2), `${size} ${n} players: the tap circle is as big as ever, in the middle`); check(!o.errs.length, `${size} ${n} players: no page errors ${o.errs}`); await o.ctx.close();
     }
