@@ -20,6 +20,20 @@ body[data-x="ep"] .tbl-surface { --tbl-base: #2b2360; --tbl-light: rgba(200, 180
   --tbl-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='%23fff'%3E%3Cg fill-opacity='.5'%3E%3Ccircle cx='18' cy='26' r='1'/%3E%3Ccircle cx='96' cy='14' r='.8'/%3E%3Ccircle cx='140' cy='58' r='1.1'/%3E%3Ccircle cx='60' cy='76' r='.8'/%3E%3Ccircle cx='112' cy='104' r='1'/%3E%3Ccircle cx='30' cy='128' r='1.1'/%3E%3Ccircle cx='82' cy='146' r='.7'/%3E%3C/g%3E%3Cg fill-opacity='.22'%3E%3Ccircle cx='48' cy='44' r='.8'/%3E%3Ccircle cx='126' cy='30' r='.7'/%3E%3Ccircle cx='150' cy='132' r='.8'/%3E%3Ccircle cx='8' cy='84' r='.8'/%3E%3C/g%3E%3C/svg%3E"); }
 body:not([data-x="base"])[data-x] #startBtn { background: var(--tint); border-color: var(--tint); color: var(--tint-ink); }
 
+/* ---------- the new-game box and Settings ---------- */
+/* on/off: lit, or crossed off (js/app.js tog(); the same look as the Allowed buttons in style.css) */
+.tog { position: relative; display: inline-flex; flex: none; cursor: pointer; }
+.tog input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tog span { display: grid; place-items: center; min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); color: var(--muted); font-weight: 650; font-size: 13px; line-height: 1.2; text-decoration: line-through; white-space: nowrap; }
+.tog input:checked + span { background: var(--card-hover); border-color: var(--tint); color: var(--text); text-decoration: none; }
+.tog input:focus-visible + span { outline: 2px solid var(--tint); outline-offset: 2px; }
+.tog:active span { transform: scale(.97); }
+/* the shuffle button and what belongs to it */
+.ng-bd { display: flex; align-items: stretch; gap: 6px; margin-top: 8px; }
+.ng-bd .seg { flex: 1; min-width: 0; } .ng-bd .seg button { padding: 4px 6px; line-height: 1.25; }
+.ng-bd .seg button:disabled { cursor: default; font-weight: 500; }
+.ng-bd .tog span { height: 100%; }
+
 /* ---------- the first screen: which game ---------- */
 .home { height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 .ed-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 10px; }

@@ -142,7 +142,7 @@ function xOptsOf(k, n, on = xPicked()) { // on: the game it is asked for (a card
   const own = (S.x && S.x.opt && S.x.opt[k]) || {}, L = (E.X.uis[k] || {}).options || [], out = {};
   L.forEach(o => { out[o.id] = own[o.id] !== undefined ? own[o.id] : o.def !== undefined ? o.def : o.values ? undefined : false; });
   L.forEach(o => {
-    if (o.show && !o.show(n, out, on)) { if (o.def === undefined) delete out[o.id]; else out[o.id] = o.def; return; }
+    if (o.show && !o.show(n, out, on)) { const v = o.off !== undefined ? o.off : o.def; if (v === undefined) delete out[o.id]; else out[o.id] = v; return; }
     if (!o.values) return;
     const V = xValues(o, n, out, on).filter(v => v[2] !== false);
     if (V.length && !V.some(v => v[0] === out[o.id])) out[o.id] = V[0][0]; // the choice doesn't fit any more
@@ -178,12 +178,14 @@ function xGames() {
   return out;
 }
 const xGameName = keys => (keys.length ? keys.map(k => XL[k].name).join(' + ') : 'Base game');
+// the one kind of on/off button (Tim 2026-12-31: "buttons that either lighten or are crossed off"): lit = on, crossed off = off
+const tog = (at, label, on) => `<label class="tog"><input type="checkbox" ${at} ${on ? 'checked' : ''}><span>${label}</span></label>`;
 function xPicker() {
   const on = xPicked(), n = seatsN(), sw = (at, v) => `<label class="switch"><input type="checkbox" ${at} ${v ? 'checked' : ''}><span></span></label>`;
   const row = (name, sub, ctl) => `<div class="set-row"><span class="grow">${name}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>${ctl}</div>`;
   const opts = on.filter(k => xLoaded([k])).map(k => {
     const now = xOptsOf(k, n);
-    return (E.X.uis[k].options || []).map(o => (o.show && !o.show(n, now, on) ? '' : row(esc(o.label), o.sub, !o.values ? sw(`data-xopt="${k}:${o.id}"`, now[o.id])
+    return (E.X.uis[k].options || []).map(o => (o.at || (o.show && !o.show(n, now, on)) ? '' : row(esc(o.label), o.sub, !o.values ? sw(`data-xopt="${k}:${o.id}"`, now[o.id])
       : `<select class="inp" style="min-width:5em" data-xopt="${k}:${o.id}" aria-label="${esc(o.label)}">${xValues(o, n, now).map(([v, l, ok], i) => `<option value="${i}" ${v === now[o.id] ? 'selected' : ''} ${ok === false ? 'disabled' : ''}>${esc(l)}</option>`).join('')}</select>`))).join('');
   }).join('');
   return `<div id="xBox">${on.map(k => `<div class="small muted x-sub">${esc(XL[k].sub)} ${why('x:' + k)}</div>`).join('')}${opts}</div>`;
@@ -1599,8 +1601,10 @@ function shuffleOf() {
   return shuffles[key];
 }
 function shuffleHTML() {
-  const L = shuffleOf(), t = MM.say(L);
-  return `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board">${L.length ? `<button aria-pressed="true" data-board="big">${t} <span class="reroll" aria-hidden="true">↻</span></button>` : `<button disabled>${t}</button>`}</div>`;
+  const L = shuffleOf(), t = MM.say(L), n = seatsN(), on = xPicked();
+  // the switches that change what it does sit beside it (options with at: 'board')
+  const beside = on.map(k => { const now = xOptsOf(k, n); return (E.X.uis[k].options || []).filter(o => o.at === 'board' && !(o.show && !o.show(n, now, on))).map(o => tog(`data-xopt="${k}:${o.id}"`, esc(o.label), now[o.id])).join(''); }).join('');
+  return `<div class="ng-bd"><div class="seg" id="boardSeg" aria-label="Board">${L.length ? `<button aria-pressed="true" data-board="big">${t} <span class="reroll" aria-hidden="true">↻</span></button>` : `<button disabled>${t}</button>`}</div>${beside}</div>`;
 }
 function newGamePanel() {
   farFit();

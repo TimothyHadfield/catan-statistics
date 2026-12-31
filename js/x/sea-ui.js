@@ -348,7 +348,7 @@
       { id: 'scenario', label: 'Map', def: 'shores', get sub() { return mapSub(); },
         show: (n, o, on) => { now = { n, o, on }; return true; },
         values: (n, o, on) => ids(on).map(id => [id, T0(id) + (fits(id, n) ? '' : ' (3-4 players)'), fits(id, n)]) },
-      { id: 'mixed', label: 'Mixed board', sub: 'Shuffles the tiles and numbers of this map', def: false, show: (n, o) => o.scenario !== 'world' && !(K().SC[o.scenario] || {}).noMix },
+      { id: 'mixed', label: 'Mixed board', at: 'board', def: true /* only for who never chose (Tim 2026-12-31) */, off: false, show: (n, o) => o.scenario !== 'world' && !(K().SC[o.scenario] || {}).noMix },
     ],
     off: ['board', 'balanced', 'spread'],
     ports: g => X(g).tribe && X(g).tribe.ports, // the harbours lying at sea: a shuffle changes them too
