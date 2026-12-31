@@ -648,7 +648,11 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .hands .hc .ic-card { margin: 0 3px 0 4px; }
 /* spot odds lever on the play screen while placing a town */
 /* Undo, at the right end of the dice row (the negative margin keeps the row and the title as high as without it) */
-.undo-btn.sm { flex: none; min-height: 40px; margin: -4px 0; }
+.undo-btn.sm { flex: none; min-height: 40px; margin: -4px 0; padding: 4px 7px; }
+/* the message beside Undo (44 px, using the row's own spare room) or under the dice (.fit-w, 30 px): whole, see fitLast() */
+.last.fit { display: flex; align-items: center; height: 44px; margin: -6px 0; white-space: normal; line-height: 1.1; }
+.last.fit.fit-w { height: 30px; margin: 4px 0 0; }
+.last.fit > span { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 899px) { .phase:has(.undo-btn) .levers-line .levers { flex: 0 1 auto; flex-wrap: wrap; row-gap: 2px; } .phase:has(.undo-btn) .levers-line #cancelMode { display: none; } } /* Undo cancels */
 .levers { display: inline-flex; align-items: center; gap: 10px; flex: none; }
 .levers-line { display: flex; align-items: center; gap: 10px; overflow: visible; min-height: 22px; }

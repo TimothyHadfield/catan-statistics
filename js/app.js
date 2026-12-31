@@ -1459,7 +1459,7 @@ function finaleHTML(c) {
 function panelHTML(c) {
   const { g, seat } = c, P = g.players[seat], mineTurn = c.toAct.includes(seat) && app.coverFor < 0;
   const head = (t, extra) => `<div class="head"><span class="h">${t}</span>${extra || ''}</div>`;
-  const status = `<button class="last small muted" data-feed aria-label="What happened lately">${esc(lastLine(c))}<span class="more" aria-hidden="true">›</span></button>`;
+  const status = `<button class="last small muted${g.phase === 'over' ? '' : ' fit fit-w'}" data-feed aria-label="What happened lately"><span>${esc(lastLine(c))}<span class="more" aria-hidden="true">›</span></span></button>`;
   if (g.phase === 'over') {
     const w = g.winner, rows = endRowsHTML(g);
     // the table log stays one tap away after the end (Tim 2026-12-09: "see how everything went ... if any mistakes were made")
@@ -1508,7 +1508,7 @@ function panelPlay0(c, mineTurn, head, status) {
     else if (g.phase.includes('.')) t = esc(xWaiting(c));
     else if (g.phase === 'build' && g.players[c.toAct[0]]) t = `${esc(g.players[c.toAct[0]].name)}: extra build`;
     else t = `${esc(g.players[c.toAct[0]] ? g.players[c.toAct[0]].name : '')}'s turn`;
-    return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow"><div class="h hs">${t}</div>${status}</div>${undoBtn()}</div>${o ? `<div class="offer small">${offerText(g, o, seat)}</div>` : ''}</div>`;
+    return `<div class="phase"><div class="row">${diceHTML(g)}<div class="grow"><div class="h hs">${t}</div></div>${undoBtn()}</div>${status}${o ? `<div class="offer small">${offerText(g, o, seat)}</div>` : ''}</div>`;
   }
   if (g.phase.includes('.')) return xPanel(c, head);
   switch (g.phase) {
@@ -1557,10 +1557,10 @@ function panelPlay0(c, mineTurn, head, status) {
       const can = canBuild(g, seat), canR = can.road, canS = can.settle, canC = can.city, canD = can.buy;
       // placing a town: the two switches take the hint's place (the corners glow; Town again or Undo cancels)
       const hint = app.mode === 'settle' || app.mode === 'road' ?`<div class="last small levers-line"><span class="levers">${levers(false)}</span><button class="link" id="cancelMode">cancel</button></div>`
-        : g.x && app.mode && !['city'].includes(app.mode) ? '<div class="last small">Tap a glowing spot · <button class="link" id="cancelMode">cancel</button></div>'
-        : app.mode ? `<div class="last small">Tap a ${app.mode === 'road' ? 'glowing edge' : app.mode === 'city' ? 'ringed town' : 'glowing corner'} · <button class="link" id="cancelMode">cancel</button></div>`
-        : app.et && app.et.kind === 'p' && E.asking(g) && !E.sum(app.et.give) ? `<div class="last small muted">${app.et.step === 'give' ? 'Tap cards to give, or "for" to just ask.' : 'Ask: tap the cards you want.'}</div>`
-        : extra ? `<div class="last small"><b>Extra build</b> ${why('extra')}</div>` : `<div class="last small muted">${esc(lastLine(c))}</div>`;
+        : g.x && app.mode && !['city'].includes(app.mode) ? '<div class="last small fit"><span>Tap a glowing spot · <button class="link" id="cancelMode">cancel</button></span></div>'
+        : app.mode ? `<div class="last small fit"><span>Tap a ${app.mode === 'road' ? 'glowing edge' : app.mode === 'city' ? 'ringed town' : 'glowing corner'} · <button class="link" id="cancelMode">cancel</button></span></div>`
+        : app.et && app.et.kind === 'p' && E.asking(g) && !E.sum(app.et.give) ? `<div class="last small muted fit"><span>${app.et.step === 'give' ? 'Tap cards to give, or "for" to just ask.' : 'Ask: tap the cards you want.'}</span></div>`
+        : extra ? `<div class="last small"><b>Extra build</b> ${why('extra')}</div>` : `<div class="last small muted fit"><span>${esc(lastLine(c))}</span></div>`;
       // extra build step (5-6 players): no trading or cards, so the Trade slot stays empty
       // Easy trade: the buttons beside your cards replace the Trade button
       if (g.x) return xBuilds(c, { b, left, can, extra, hint });
@@ -2260,6 +2260,14 @@ function livePlace() {
     Object.assign(el.style, { left: '', top: '', width: '', height: '' });
   }
 }
+// What just happened, always in full (Tim: nothing ambiguous): its box keeps one height, so the panel never jumps; the text
+// wraps in it, and a long one (several cards at once, a raid) gets smaller until it fits.
+function fitLast() {
+  document.querySelectorAll('#panel .last.fit').forEach(el => {
+    const s = el.firstElementChild; el.style.fontSize = '';
+    for (let f = parseFloat(getComputedStyle(el).fontSize); f > 10 && (s.offsetHeight > el.clientHeight || s.offsetWidth > el.clientWidth); ) el.style.fontSize = (f -= .5) + 'px';
+  });
+}
 // the table's recent events, for the full log sheet
 function feedLines(c, n) {
   const { g, seat } = c;
@@ -2433,7 +2441,7 @@ function fitHand() {
 // same test as the CSS laptop layout (@media (min-width: 900px) and (min-height: 501px))
 const wideTable = () => matchMedia('(min-width: 900px) and (min-height: 501px)').matches;
 let wasWide = null;
-addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); } catch (e) {} });
+addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); fitLast(); } catch (e) {} });
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab; document.body.dataset.x = themeKey();
@@ -2492,6 +2500,7 @@ function renderMain() {
   const bar = c.online && !ending ? 'Room ' + esc(app.net.code) : over ? '' : app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : c.g.x ? esc(xNames(c.g.x.on)) : '';
   if (bar) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><span class="grow">${bar}</span></div>`);
   livePlace(); // again: that line lifts the opponents' boxes on the laptop
+  fitLast();
   if (!over) $('#statsSlot').innerHTML = '<button class="btn sm ghost" id="statsBtn">Stats</button>';
   $('#quitSlot').innerHTML = c.online && !ending ? '<button class="btn sm ghost" id="leaveBtn">Leave</button>' : over ? '' : '<button class="btn sm ghost" id="quitBtn">Quit<span class="q-game">&nbsp;game</span></button>';
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));
