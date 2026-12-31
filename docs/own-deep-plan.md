@@ -11,6 +11,8 @@ Every commit ends with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
 **NOW (04:30 UTC, 12-31; rules over the EXACT NEXT STEP below):**
 - `r1-labels` (52880653818) done: only **45,511 looks** (slower machines, 6,049 a job-hour), 23.5% changed, openings 15.5%, no Hard tables. All good except the number (65,000 needed), so as planned a second run:
   **`copy-run/r1-labels2` = run 52900258312**, 2,664 boards from 21,000,000, about 30,000 looks, 100 minutes. **Then: check it the same way, and queue `r1-train` with `labelsFrom: [52880653818, 52900258312]`** (`train.json` has both).
+- **06:32 UTC: `r1-labels2` good. Both together: 75,926 looks, 6,705 boards, 23.5% changed, openings 15.8%, no Hard tables, 12.6 job-hours. STEP 2 RUNS: `copy-run/r1-train` = run 52916520136** (about 1.5 to 2 hours).
+  Next: `games1.json` and `games2.json` with this run id for `"TRAIN_RUN"` in the queue (base = origin/own-deep); read both together, once, when complete.
 - `copy-run/smoke-train` (52896885577, thrown away): train, exam and games all work on Actions. 609 decisions a second = about 82 minutes for 3M draws; disk 74 GB free. Its nets and numbers mean nothing (trial labels, 0.5M draws).
 - v5.1's yardstick and skill level are LIVE (main c475c6f; 448 unit tests and the page checks pass).
 
