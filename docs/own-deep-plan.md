@@ -100,6 +100,16 @@ The merge jobs' summaries show win rates too: not to be read before all of an op
    | RM | R2's soft targets | yes | - | mirrors by themselves |
 3. **Judge, two halves that swap places** (the 38,268 looks have already picked R2, so they can't also prove the next one):
    - *Choosing:* the recipes learn from A-half's half and are judged on the other, next to R2. The best in points a look goes on, if it is also above R2 in points a game.
+     **READ ONCE 12-31 19:02 UTC (run 53016222584): NONE GOES ON, SO B4 ENDS WITHOUT A PROOF RUN AND WITHOUT GAMES.** V is best in points a look but not above R2 in points a game, and both were asked for.
+     | Net | Points a look | Openings a look | Changed moves found | Old pick kept where look-ahead kept it | Points a game minus R2 |
+     |---|---|---|---|---|---|
+     | R2 | 0.092 (0.073 to 0.111) | 0.452 | 17.9% | 92.7% | |
+     | V | 0.096 (0.073 to 0.120) | 0.510 | 22.4% | 88.3% | -0.26 (-1.01 to 0.48) |
+     | VM | 0.075 (0.052 to 0.098) | 0.388 | 23.2% | 86.2% | -0.59 (-1.33 to 0.15) |
+     | VMO | 0.082 (0.059 to 0.106) | 0.388 | 23.4% | 86.2% | -0.16 (-1.01 to 0.69) |
+     | RM | 0.073 (0.053 to 0.093) | 0.415 | 19.1% | 90.3% | -0.39 (-1.05 to 0.27) |
+     What it says: scores instead of picks find more of the changed moves but also leave more good old picks, and the two cancel. Mirrors hurt: RM minus R2 -0.019 a look (-0.034 to -0.004), VM minus V -0.022 (-0.039 to -0.004), so more boards for nothing is not the cure. Half openings didn't lift the openings.
+     No recipe learned trading (`offer` below 0 for all five, clearly for four). None of the four shows a gain on R2; differences under about 0.7 points a game can't be seen here.
    - *Proof:* that one recipe and R2's recipe learn from the OTHER half (`other: 1`) and are judged on A-half's half (`boards: 'half'`). **Bar: recipe minus R2 there, points a look, paired by board, lower bound above 0.** Read once, no second candidate. R2's interval on such a set was +-0.016.
 4. **Do points a look become games?** R2-A-half was +0.028 a look, yet R2-full minus A in games +0.34 (-0.13 to 0.81). Those are not the same pairs: A saw each look 12 times, A-half 24, R1 and R2 8. So A resembles R1, and R1 and R2 judged the same. The measure isn't refuted, but it isn't shown either. Fixed now:
    - *Backwards, no new games:* A-half minus B in points a game (from step 1) beside what was played: +2.63 (2.10 to 3.17), seed 5060. Reported, no bar.
