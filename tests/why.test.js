@@ -25,7 +25,7 @@ test('Cities & Knights: each card that makes something free is named in the line
     if (e.k === 'ck.post') want('post', s, /free: Treason/);
     if (e.k === 'ck.improve' && before && before.card === 'crane') want('crane', s, /Crane: 1 cheaper/);
     if (e.k === 'city' && before && before.card === 'medicine') want('city', s, /Medicine: 2 ore, 1 wheat/);
-    if (e.k === 'ck.gain') want('gain', s, e.why === 'aqua' ? /the roll gave nothing/ : /Irrigation|Mining/);
+    if (e.k === 'ck.gain') want('gain', s, e.why === 'aqua' ? /Waterworks: empty roll/ : /Irrigation|Mining/);
     if (e.k === 'ck.mono') want('mono', s, /(Resource|Trade) Monopoly/);
     if (['ck.wall', 'ck.promote'].includes(e.k) && !e.free) assert.ok(!/free/.test(s), s);
   });

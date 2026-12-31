@@ -36,7 +36,7 @@ Checked by reading every branch of the page's texts and by `tests/why.test.js` (
 | Sabotage, Taxation, Wedding | the notice says who played it and what you lost |
 | Treason | "Treason card, no resources"; "(free: Treason)" |
 
-Other: science level 3 "(Waterworks: the roll gave nothing)" (T); barbarian reward "You held the island"; trade level 3 rate "(trade level 3)"; Auto improve says what it built and paid.
+Other: science level 3 "(Waterworks: empty roll)" (T); barbarian reward "You held the island"; trade level 3 rate "(trade level 3)"; Auto improve says what it built and paid.
 
 ## Traders & Barbarians
 | What | Where the reason is |

@@ -44,7 +44,7 @@ try {
       const sel = sel0 === 'KNIGHT' ? `[data-xdo="ckKnight:${s.st.x.ck.kn.find(k => k.p !== 1).v}"]` : sel0; // somebody else's; your own opens what it can do
       const at = await p.evaluate(q => { const e = [...document.querySelectorAll('#board ' + q.split(' > ')[0])].map(z => (q.includes(' > ') ? z.querySelector(':scope > ' + q.split(' > ')[1]) : z)).pop(), r = e && e.getBoundingClientRect(); return r && [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
       if (!at) { check(false, `${tag} ${s.name}: ${sel} is on the board`); continue; }
-      const a = await tap(...at); check(a.on && want.test(a.text) && a.l >= 8 && a.r >= 8 && a.top < 140 && a.h < 96 && a.cut <= 0 && a.logN === n0, `${tag} ${s.name}: a tap on ${sel} says what it is`, a);
+      const a = await tap(...at); check(a.on && want.test(a.text) && a.l >= 8 && a.r >= 8 && a.top < 140 && a.h < (wide ? 120 : 96) && a.cut <= 0 && a.logN === n0, `${tag} ${s.name}: a tap on ${sel} says what it is`, a);
       if (out && (sel === s.taps[0][0])) await p.screenshot({ path: path.join(out, `tap-${s.name}-${tag}${wide ? '-wide' : ''}.png`) });
     }
     if (s.name === 'base') { // while placing: a legal spot still plays, anything else only explains

@@ -10,8 +10,10 @@ const [base, out] = process.argv.slice(2);
 let bad = 0; const check = (ok, msg, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); if (!ok) bad++; };
 const NET = `import { createLocal } from './online.js';
 const L = {}, on = (e, f) => { (L[e] = L[e] || []).push(f); }; let R = null; const seat = 1;
+// a random player loses its only city early and then has nothing to improve: before each roll it has one, and 2 coins
+const gift = st => { const v = st.vOwner.findIndex((p, i) => p === seat && st.vLevel[i] === 1), i = window.CatanEngine.kinds(st).indexOf('coin'); if (v >= 0 && !st.vOwner.some((p, q) => p === seat && st.vLevel[q] >= 2)) st.vLevel[v] = 2; if (i >= 0 && !st.players[seat].res[i]) { st.players[seat].res[i] += 2; st.bank[i] -= 2; } };
 const emit = s => (L.change || []).forEach(f => f(Object.assign({}, s, { code: 'DEMO', status: s.status })));
-window.CatanNet = { on, resume: async () => false, leave: async () => {}, start: async () => ({ ok: true }), act: async a => { await new Promise(r => setTimeout(r, 120)); return R.act(a, seat); },
+window.CatanNet = { on, resume: async () => false, leave: async () => {}, start: async () => ({ ok: true }), act: async a => { await new Promise(r => setTimeout(r, 120)); if (a.t === 'roll') gift(R.state); return R.act(a, seat); },
   createRoom: async () => ({ ok: false }), joinRoom: async (code, name) => {
     const seats = [{ kind: 'computer', name: 'Ann' }, { kind: 'human', name }, { kind: 'computer', name: 'Chris' }], options = { rules: { vp: 13, x: { ck: {} } }, levels: ['hard', 'medium', 'medium'] };
     emit({ mode: 'online', status: 'lobby', seats, options, toAct: [], pub: null, mine: null, mySeat: 1, isHost: false });
