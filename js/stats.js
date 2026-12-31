@@ -138,7 +138,7 @@
     const R = g.rec, end = k => i => val(g, last, i, k); // end(k) = the record's number now
     const trades = i => S[i].bank + S[i].port + S[i].deal, lk = !g.x && g.lk, luck = R ? end('luck') : i => (lk && lk.exp[i] > 3 ? lk.got[i] / lk.exp[i] * 100 : null);
     const eff = R ? end('eff') : i => { const e = E.efficiency(g, i); return e == null ? null : e * 100; };
-    const noGold = X.sea || X.ep ? ' Gold tiles are left out.' : '', only = X.ck ? ' Swaps by a special card are not counted.' : X.tb || X.ep ? ' Trades for gold are not counted.' : '';
+    const noGold = X.sea || X.ep, only = X.ck ? ' Swaps by a special card are not counted.' : X.tb || X.ep ? ' Trades for gold are not counted.' : '';
     const ck = X.ck, ships = X.sea ? count(X.sea.ship, x => x) : X.ep ? count(X.ep.ships, x => x.p) : null, gold = (X.tb && X.tb.gold) || (X.ep && X.ep.gold), cloth = X.sea && X.sea.cloth;
     const G = [
       ['overview', 'Overview', [
@@ -154,7 +154,7 @@
       ['income', 'Income', [
         ['got', 'Collected', 'Cards from the dice and from the starting towns.', null, 'b'],
         ...(S ? per('got', 'collected, starting towns included.') : []),
-        R && ['dots', 'Probability', 'The dots next to this player\'s towns, added up: the cards 36 average rolls would give. The robber is ignored.' + noGold, null, 'b'],
+        R && ['dots', 'Probability', noGold ? 'The dots next to this player\'s towns: cards 36 average rolls give. Without robber and gold tiles.' : 'The dots next to this player\'s towns, added up: the cards 36 average rolls would give. The robber is ignored.', null, 'b'],
         ...(R ? per('dot', 'cards that 36 average rolls would give. The robber is ignored.', ' dots') : []),
         ['stole', 'Stole', 'Cards taken from others with the robber.', i => S[i].stole],
         (dev || ck) && ['monoGot', 'Took by monopoly', 'Cards taken from others with Monopoly.', i => S[i].monoGot],
