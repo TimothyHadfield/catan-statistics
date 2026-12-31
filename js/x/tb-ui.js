@@ -176,9 +176,9 @@
     panel: {
       neutral(c, T) {
         const N = neutralNow(c, T), w = N.L[0] && N.L[0].v !== undefined ? 'town' : data(c).what === 'bridge' && N.L.some(m => S(c.g).rivers && F.sites(c.g).includes(m.e)) ? 'bridge' : 'road';
-        return { title: `Now a ${w} for a neutral colour`, text: 'It costs you nothing.', html: `<div class="tb-seats">${N.P.map(p => seatBtn(T, p, `data-xdo="tbNeutral:${p}"`, '', p === N.p)).join('')}</div>` };
+        return { title: `Now a free ${w} for a neutral colour`, html: `<div class="tb-seats">${N.P.map(p => seatBtn(T, p, `data-xdo="tbNeutral:${p}"`, '', p === N.p)).join('')}</div>` };
       },
-      back: c => ({ title: `Give back ${plural(data(c).c, 'card')}`, text: 'The second half of your swap.', html: '<div class="tb-b"><button class="btn primary" data-xdo="tbBack">Choose</button></div>' }),
+      back: c => ({ title: `Your swap: give back ${plural(data(c).c, 'card')}`, html: '<div class="tb-b"><button class="btn primary" data-xdo="tbBack">Choose</button></div>' }),
     },
     wait: { neutral: (c, who) => `${who} builds for a neutral colour`, back: (c, who) => `${who} gives cards back` },
     log: {

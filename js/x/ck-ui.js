@@ -300,7 +300,7 @@
     if (T.mode === 'ck.improve') return row('<span>Tap the city for the metropolis.</span>');
     if (T.mode === 'ck.chase' && SEA(g)) return moves(c, 'chase').some(m => m.v === T.S.kn && m.h < 0) ? row('<span class="grow small muted">Tap where the pirate goes.</span><button class="btn" data-xdo="ckAway">Pirate away</button>') : '';
     const swaps = uniq(moves(c, 'offer'), m => m.to);
-    return swaps.length && !T.mode && !picked(c, T) ? row(`<b>${cName('harbor')}</b>${swaps.map(m => playerBtn(c, T, m.to, 'ckSwap:' + m.to)).join('')}`) : '';
+    return swaps.length && !T.mode && !picked(c, T) ? row(`<b>Swap with</b>${swaps.map(m => playerBtn(c, T, m.to, 'ckSwap:' + m.to)).join('')}`) : '';
   }
 
   // ------------------------------------------------------------ questions

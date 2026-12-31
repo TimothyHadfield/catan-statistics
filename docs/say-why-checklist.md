@@ -43,7 +43,7 @@ Other: science level 3 "(Waterworks: empty roll)" (T); barbarian reward "You hel
 |---|---|
 | Event cards: Earthquake, Good neighbours, Helping hand, Tournament, Calm seas, Plentiful year, Seven, Conflict, Trade lead | in brackets behind the cards that moved (T for the ones that move cards) |
 | Fish: road, steal, swap | "Paid with 5 fish, no resources"; "(paid with fish)" |
-| Two players: neutral building, tokens | "It costs you nothing"; "(paid with tokens)" |
+| Two players: neutral building, tokens | "Now a free road for a neutral colour"; "Your swap: give back 2 cards"; "(paid with tokens)" |
 | Barbarian on a road | "(barbarian on the road)" (T) |
 | Attack: knight, prisoner, treason cards | "From the card, no resources"; "got a knight (free: card)" |
 | Traders' road building card | "Road building card, no resources" |
