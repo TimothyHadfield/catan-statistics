@@ -31,6 +31,7 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 ## A5: trick bots against three Masters
 - One of `tests/bots/trade-spammer.js` (seed 5113), `robber-hater.js` (5114, it goes for the seat after its own), `seven-hoarder.js` (5115) against three look16. 500 games each, on Hard's moves otherwise.
 - **Bar: upper 95% bound under 10%, each bot.** Both intervals (Wilson, by board) are worked out and the wider one counts. Above it: find the hole and fix it before anything else ships.
+- **Hoarder, read 12-31 06:20 (run 52953538472): PASS.** 2 wins of 500, 0.4% (0 to 1.45), 4.8 points on average. Spammer and hater still playing.
 
 ## A5b: the table a person faces
 - One GS (seed 5116) and one v5.1 (seed 5117) against three look16, 2,000 each. The same GS on the same boards against three v5.1 (5116, 2,000). One v5.1 against three v5.1 needs no games: it is 25% by symmetry (in 2,000 games it would come out between 23 and 27).
