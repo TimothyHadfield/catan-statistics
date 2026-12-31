@@ -478,13 +478,19 @@
     b.innerHTML = `${ic(a.win ? SHIELD : SHIP)}<div><b></b><div class="d"></div></div>`; b.querySelector('b').textContent = x; b.querySelector('.d').textContent = y || (pick ? 'The weakest defenders lose a city.' : '');
     clearTimeout(newsT); newsT = setTimeout(() => { b.style.opacity = 0; newsT = setTimeout(() => b.remove(), 350); }, 3200);
   }
+  // our own three sounds, short and soft: a wave as the ship moves on, two low drums when the barbarians win, two notes when they are held off
+  if (root.FX) {
+    root.FX.define('ckShip', k => { k.noise({ f: 700, f2: 350, filter: 'lowpass', q: .7, dur: .28, a: .08, vol: .22 }); k.tone({ f: 196, f2: 165, dur: .24, a: .05, vol: .08 }); }, 'moves');
+    root.FX.define('ckRaid', k => { [[0, 110, 55, .3], [.16, 90, 45, .26]].forEach(([at, f, f2, vol]) => { k.tone({ at, f, f2, dur: .2, a: .008, vol }); k.noise({ at, f: 500, filter: 'lowpass', dur: .06, vol: .14 }); }); }, 'moves');
+    root.FX.define('ckHeld', k => { k.tone({ f: 523, dur: .18, a: .01, vol: .1, type: 'triangle' }); k.tone({ f: 659, dur: .24, a: .01, vol: .1, type: 'triangle', at: .12 }); }, 'moves');
+  }
   function fx(c, T, e) {
     if (typeof e.k !== 'string' || !e.k.startsWith('ck.')) return undefined;
     const g = c.g, other = e.p !== c.seat, say = s => { if (s) T.toast(s); }, line = () => describe(g, e, c.seat, other ? (g.players[e.p] || {}).name : 'You');
     const spot = v => { if (other && v >= 0) T.mark('v', v); };
     switch (e.k) {
-      case 'ck.event': if (e.f === 'ship') T.FX.play('splash'); break;
-      case 'ck.attack': T.FX.play(e.win ? 'capture' : 'explosion'); news(c, X(g).last || e); break;
+      case 'ck.event': if (e.f === 'ship') T.FX.play('ckShip'); break;
+      case 'ck.attack': T.FX.play(e.win ? 'ckHeld' : 'ckRaid'); news(c, X(g).last || e); break;
       case 'ck.fall': T.mark('v', e.v); break; // the news above already says whose city it was
       case 'ck.draw': case 'ck.point': if (!other) { T.FX.play('cardFlip'); say(line()); } break;
       case 'ck.metro': T.FX.play('ding'); say(line()); T.mark('v', e.v); break;
