@@ -1,6 +1,6 @@
 # Own network, deeper: where it loses win chance, and played-out look-ahead on top
 
-## AFTER THE AUDIT (12-31, 09:00 UTC; written before any game of it; rules over everything below)
+## AFTER THE AUDIT (12-31, 08:50 UTC; written before any game of it; rules over everything below)
 Tim: "I really want you to keep working on improveing the catan expert as much as you possibly can"; goal: "nearly impossible to have a winning record against in the long run, no matter the human."
 **Audit of training round 1: GO WITH CHANGES, accepted by the lead.** Its scripts, run again 12-31 with the same numbers: `node tools/own/audit-judge.js S` (S holds `nets/net-A`, `nets/net-A-half`, `nets/net-B` of run 52916520136 and
 `labels/` = the `part-*` of runs 52880653818 and 52900258312), `node tools/own/audit-repeat.js MAP` (the `part-*` of the leak maps 52773404450 and 52773439149).
@@ -37,9 +37,11 @@ as `audit-judge.js` counts them (score of the net's pick minus score of the old 
 
 **For all of it:** bars are fixed; every result is read once, when complete, and never run again for a better number. A job that only ran out of time may be run again on the same games, unread. Jobs of about 2 hours with saved partial results.
 
-**STATE (10:05 UTC, 12-31):** code 2a55f24, configs in `tools/own/round2/`, all queued in this order: `copy-run/ship-replay` = 52935413555, `r2-train` = 52935429766 (R1-R4, then the judge), `ship-gs` = 52935447359, `ship-v42b`, `ship-hard`, `ship-v42a`.
+**STATE (08:55 UTC, 12-31):** code 2a55f24, configs in `tools/own/round2/`, all queued in this order: `copy-run/ship-replay` = 52935413555, `r2-train` = 52935429766 (R1-R4, then the judge), `ship-gs` = 52935447359, `ship-v42b`, `ship-hard`, `ship-v42a`.
 Read (each once, only when complete; `$s` = an empty folder, the old runs' `part-*` beside it): `gh run download RUN -R TimothyHadfield/catan-statistics -p "part-*" -D $s/RUN`, then
 `node tools/own/ship.js --same $s/OLD $s/REPLAY`; `node tools/own/ship.js --minus A old --against gs --games 8000 $s/SHIP-GS $s/OLD` (v42: 16000, hard: 40000; it refuses an incomplete set); R1-R4: `node tools/own/judge.js --read judge-judge.json`.
+**Replay (52935413555): all 3 x 400 games identical in every number, so plain v5.1's old games on 5073, 5074 and 5075 are used.**
+If step 1 passes: test branch `a-gates` (from main e7b5ca9, never to be merged) plays net A through the page's own worker as `tests/site-expert.js:expert:A`; arena-run entries on it with the seeds above.
 The merge jobs' summaries show win rates too: not to be read before all of an opponent's games are in.
 
 ## HANDOVER 12-30 evening (a new builder can go on from this block alone; times UTC, written about 00:50 on 12-31)
