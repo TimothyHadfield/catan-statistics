@@ -6,7 +6,7 @@
 'use strict';
 const N = require('../../js/own/own-encode.js'), E = require('../../js/engine.js');
 const SWAP = [1, 0, 2, 3, 4], FIVE = ['hand', 'rate', 'bank', 'dgive', 'dwant', 'ogive', 'oget', 'est', 'inc', 'want']; // the fields with one place a resource
-const flip = n => (n ? 14 - n : 0), bits = v => (v & ~3) | ((v & 1) << 1) | ((v >> 1) & 1), port = v => (v === 1 ? 2 : v === 2 ? 1 : v);
+const flip = n => (n > 1 ? 14 - n : n), bits = v => (v & ~3) | ((v & 1) << 1) | ((v >> 1) & 1), port = v => (v === 1 ? 2 : v === 2 ? 1 : v);
 
 // value tables of 256: 0 = nothing changes, then dice, set of harbours, tile, road, one set a version
 function tables(k) {
