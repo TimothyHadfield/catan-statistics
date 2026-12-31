@@ -181,7 +181,7 @@
         .ckm .btn, .ckt .btn { min-height: 40px; padding: 0; font-size: 11.5px; border-radius: 9px; flex-direction: column; gap: 1px; line-height: 1; } .ckm .btn { flex: 0 1 46px; }
         .ckm .btn svg { width: 18px; height: 18px; } .ckm .btn[aria-pressed="true"] { border-color: var(--accent-warm); box-shadow: 0 0 0 1px var(--accent-warm) inset; background: var(--card-hover); }
         .ckt .btn.std { font-size: 10px; }
-        .ip .ck-bar { grid-area: ship; margin-top: 0; justify-content: stretch; } .ip .ck-b { min-height: 46px; } .ip .ck-ship { flex: 1 1 0; padding: 3px 6px; } .ip .ck-ship .t { gap: 4px; }
+        .ip .ck-bar { grid-area: ship; margin-top: 0; justify-content: stretch; } .ip .ck-b { min-height: 46px; } .ip .ck-ship { flex: 1 1 0; padding: 3px 6px; } .ip .ck-ship .t { gap: 4px; } @media (max-width: 1023px) { .ip .ck-ship .t { font-size: 11px; } }
         .ck-ship .who { display: inline-flex; align-items: center; gap: 2px; } .ck-ship .who .pc { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
         .ip .ck-tr { width: 76px; border-width: 2px; align-items: stretch; text-align: center; }
         .ck-undo { flex: none; width: 88px; flex-direction: row; align-items: center; justify-content: center; gap: 3px; padding: 3px 2px; } .ck-undo:disabled { opacity: .4; } .ck-undo > svg { width: 16px; height: 20px; flex: none; }
@@ -211,7 +211,7 @@
         .ck-switch { min-height: 40px; font-size: 14px; padding: 0 12px; gap: 9px; color: var(--text); background: rgba(16,18,27,.92); border: 1px solid var(--line); border-radius: 10px; } .ck [data-act="close"], .ck [data-close] { min-height: 40px; }
         @media (max-width: 1023px) { .ck-b2 { display: none; } }
         @media (max-width: 385px) { .ip .ck-tr { width: 64px; } }
-        @media (max-width: 370px) { .ck-pr { grid-template-columns: 62px 20px 36px 20px minmax(0, 1fr); gap: 4px; } .ck-strip .btn { padding: 0 3px; } .ck-undo { width: 84px; } .ip .ck-b .t { font-size: 11px; } }
+        @media (max-width: 370px) { .ck-pr { grid-template-columns: 62px 20px 36px 20px minmax(0, 1fr); gap: 4px; } .ck-strip .btn { padding: 0 3px; } .ck-undo { width: 84px; } .ip .ck-b .t { font-size: 11px; } .ip .ck-ship .t { font-size: 10px; gap: 3px; } }
         @media (min-width: 1024px) {
             .ip.ck { grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; column-gap: 10px;
                      grid-template-areas: "board bar" "board modes" "board ship" "board side" "board side2" "board pad"; }

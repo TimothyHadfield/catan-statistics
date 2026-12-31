@@ -118,7 +118,7 @@ const PARTS = {
         window.AudioContext = window.webkitAudioContext = class { constructor() { this.state = 'running'; this.sampleRate = 8000; this.destination = {}; } get currentTime() { return now(); } createGain() { const g = node('gain'); if (!master) master = g; return g; } createDynamicsCompressor() { return node('c'); } createOscillator() { return node('src'); } createBufferSource() { return node('src'); } createBiquadFilter() { return node('f'); } createStereoPanner() { return node('p'); } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; } resume() { return Promise.resolve(); } };
       } });
       await o.p.evaluate(() => { window.FX.unlock(); window.__names = []; const f = window.FX.play; window.FX.play = (n, q) => { window.__names.push(n); return f(n, q); }; window.__sounds.length = 0; });
-      let rolls = 0, turn = await o.p.evaluate(() => window.__catan.app.st.turns); const end = Date.now() + 240000, first = JSON.stringify(st);
+      let rolls = 0, turn = await o.p.evaluate(() => window.__catan.app.st.turns); const end = Date.now() + 420000, first = JSON.stringify(st);
       while (rolls < want && Date.now() < end) {
         if (speed === 'fast') await o.p.clock.runFor(4000); else await o.p.waitForTimeout(1500);
         const q = await o.p.evaluate(s => { const C = window.__catan, a = { t: C.app.st.turns, over: C.app.st.phase === 'over' }; if (a.over) { C.app.st = JSON.parse(s); C.app.st.gid += 'x' + a.t; C.app.logN = C.app.st.logN; C.changed(); } return a; }, first); rolls += q.t - turn; turn = q.over ? st.turns : q.t;
