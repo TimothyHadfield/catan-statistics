@@ -83,11 +83,13 @@ jobs:
       - name: The network
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download ${{ needs.setup.outputs.from }} -R "$GITHUB_REPOSITORY" -n ${{ needs.setup.outputs.net }} -D net
+        run: |
+          gh run download ${{ needs.setup.outputs.from }} -R "$GITHUB_REPOSITORY" -n ${{ needs.setup.outputs.net }} -D net
+          node tools/own/deep-part.js --fetch
       - name: The C++ version, and does it give the same numbers
         run: |
           bash tools/own/native/build.sh
-          node tools/own/native/native.js --check net/net.bin --positions 2000
+          for f in net/net.bin $(ls nets/*/net.bin 2>/dev/null || true); do node tools/own/native/native.js --check "$f" --positions 2000; done
       - uses: actions/download-artifact@v4
         if: needs.setup.outputs.gs == 'true'
         with:

@@ -12,7 +12,7 @@ const since = (x, y) => (typeof x === 'number' ? x - (y || 0) : Array.isArray(x)
 function play(m) {
   const T = require('./teacher.js'), E = require('../../js/engine.js'), a = T.player(m.a), b = T.player(m.b), rows = [], was = a.stats && JSON.parse(JSON.stringify(a.stats)), t0 = Date.now();
   for (let g = m.from; g < m.to; g++) {
-    const seat = g % 4, looks = [], all = a.options && a.options.plans && a.options.plans.all, extra = all ? q => (q === seat ? { look: x => looks.push(note(x, all.c)) } : {}) : null;
+    const seat = g % 4, looks = [], all = a.options && a.options.plans && a.options.plans.all, hater = /robber-hater/.test(m.a), extra = all ? q => (q === seat ? { look: x => looks.push(note(x, all.c)) } : {}) : hater ? q => (q === seat ? { target: (seat + 1) % 4 } : {}) : null; // it goes for the seat after its own, as arena.js --target 1
     const st = T.table([0, 1, 2, 3].map(q => (q === seat ? a : b)), (m.seed * 100003 + Math.floor(g / 4)) >>> 0, m.ports, extra), s = st.stats[seat];
     rows.push([g, st.winner === seat ? 1 : 0, st.winner, E.vp(st, seat), st.turns, s.deal, s.offer, E.sum(s.got), s.spent]); if (all) rows[rows.length - 1][10] = looks; // [9] = the piece's counts (below), [10] = every look (look-kinds.js)
   }
@@ -40,7 +40,7 @@ async function main(o) {
   const each = r => { part.push(...r); if (Date.now() - last > 60000) { last = Date.now(); save(part); } };
   const rows = (await pool.run(__filename, todo, o.procs, { minutes: o.minutes, each })).filter(Boolean).flat(), out = save(rows); if (rows.length) console.log(JSON.stringify({ ...sum(rows), minutes: out.minutes })); return out;
 }
-module.exports = { sum, paired, main };
+module.exports = { play, sum, paired, main };
 if (require.main === module) {
   if (pool.child()) pool.serve(play);
   else { const o = { a: '', b: '', ports: 'ours', seed: 2000, games: 8, range: null, procs: 2, json: null }, v = process.argv.slice(2); for (let i = 0; i < v.length; i++) { const k = v[i].slice(2); if (k === 'range') o.range = [+v[++i], +v[++i]]; else o[k] = /^\d+$/.test(v[i + 1]) ? +v[++i] : v[++i]; } o.range = o.range || [0, o.games]; main(o).catch(e => { console.error(e); process.exit(1); }); }

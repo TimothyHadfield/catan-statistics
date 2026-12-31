@@ -2,7 +2,9 @@
 //   players: { NAME: { limits: [3, 8], plans: { town1: {...} } } }, parts: [ part, ... ] }
 //   part = { id, kind: 'leak', seed, games, jobs, minutes, worlds, scale } or { id, kind: 'games', a: 'own@NAME', b: 'own@plain', seed, games, jobs, minutes, step }
 //     or { id, kind: 'peek', a: 'own@NAME', seed, games } (tools/own/peek.js), or { id, kind: 'leader', a, b, seed, games, jobs, minutes } (leader.js). b = 'gs' or 'v42' too: GS's weights are fetched by the workflow
-//   node tools/own/deep-part.js --plan | (nothing: does the part in $PART) | --merge parts [parts of another run ...]
+//   a and b may also be bots ('tests/bots/trade-spammer.js:hard'). A player may name another network than `net`: players: { lookA: { net: 'A', ... } } with
+//   nets: { A: { run, artifact, sha256 } }; it is fetched by --fetch and must have exactly that sum
+//   node tools/own/deep-part.js --plan | --fetch | (nothing: does the part in $PART) | --merge parts [parts of another run ...]
 'use strict';
 const fs = require('fs'), path = require('path'); const CORES = require('os').cpus().length, CFG = '.github/deep-run.json';
 const say = s => { console.log(s); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + '\n'); };
@@ -11,11 +13,21 @@ function split(parts) {
 }
 function plan() {
   const c = JSON.parse(fs.readFileSync(CFG, 'utf8')), l = split(c.parts); if (l.length > 16) throw new Error('at most 16 jobs');
-  for (const p of c.parts) { if (!(p.minutes > 0 && p.minutes <= 325)) throw new Error('minutes: 1 to 325'); for (const x of [p.a, p.b]) if (x && x.startsWith('own@') && !(c.players || {})[x.slice(4)]) throw new Error('no settings ' + x); }
+  for (const p of c.parts) { if (!(p.minutes > 0 && p.minutes <= 325)) throw new Error('minutes: 1 to 325'); for (const x of [p.a, p.b]) if (x && x.startsWith('own@') && !(c.players || {})[x.slice(4)]) throw new Error('no settings ' + x); else playerName(x, c); }
   const out = 'parts=' + JSON.stringify(l); console.log(out); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, out + '\nnet=' + c.net + '\nfrom=' + c.netFrom + '\ngs=' + c.parts.some(p => p.a === 'gs' || p.b === 'gs') + '\n');
 }
+function playerName(x, c) { // own@NAME -> own@NAME:FILE, the network its settings name
+  if (!x || !x.startsWith('own')) return x; const n = ((c.players || {})[x.slice(4)] || {}).net; if (n && !(c.nets || {})[n]) throw new Error('no network ' + n);
+  return `${x}:${path.resolve(n ? `nets/${n}/net.bin` : 'net/net.bin')}`;
+}
+function fetch() {
+  for (const [n, x] of Object.entries(JSON.parse(fs.readFileSync(CFG, 'utf8')).nets || {})) {
+    require('child_process').execFileSync('gh', ['run', 'download', String(x.run), '-R', process.env.GITHUB_REPOSITORY, '-n', x.artifact, '-D', 'nets/' + n], { stdio: 'inherit' });
+    const s = require('crypto').createHash('sha256').update(fs.readFileSync(`nets/${n}/net.bin`)).digest('hex'); if (s !== x.sha256) throw new Error(`network ${n} is another one: ${s}`); console.log('network', n, s);
+  }
+}
 async function part() {
-  const p = JSON.parse(process.env.PART), net = path.resolve('net/net.bin'), name = x => (x && x.startsWith('own') ? `${x}:${net}` : x); fs.mkdirSync('out', { recursive: true });
+  const p = JSON.parse(process.env.PART), c = JSON.parse(fs.readFileSync(CFG, 'utf8')), net = path.resolve('net/net.bin'), name = x => playerName(x, c); fs.mkdirSync('out', { recursive: true });
   fs.writeFileSync('players.json', JSON.stringify(JSON.parse(fs.readFileSync(CFG, 'utf8')).players || {})); process.env.OWN_PLAYERS = path.resolve('players.json');
   if (p.kind === 'leak') return require('./leak.js').main({ ...p, net, procs: CORES, out: `out/${p.id}.jsonl` });
   if (p.kind === 'games') return require('./games.js').main({ ...p, id: p.of, a: name(p.a), b: name(p.b), ports: 'ours', procs: CORES, json: `out/part-${p.id}.json` });
@@ -32,4 +44,5 @@ function merge(dirs) { // the parts of one run, or of several runs of the same m
   for (const id of Object.keys(by).sort()) { const l = by[id], rows = l.flatMap(y => y.rows), x = l[0]; if (new Set(rows.map(y => y[0])).size !== rows.length) throw new Error('games twice'); const r = G.sum(rows); say(`**${id}: one ${short(x.a)} against three ${short(x.b)}, seed ${x.seed}: ${r.winRate}% (${r.low} to ${r.high}; by board ${(r.winRate - r.marginByBoard).toFixed(2)} to ${(r.winRate + r.marginByBoard).toFixed(2)}), ${r.games} games**\n\n\`${JSON.stringify(r)}\`\n`); }
   const all = Object.values(by); for (const l of all) if (l[0].a.startsWith('own@') && !l[0].a.startsWith('own@plain')) { const p = all.find(y => y[0].a.startsWith('own@plain') && y[0].b === l[0].b && y[0].seed === l[0].seed && y !== l); if (p) { const r = G.paired(l.flatMap(y => y.rows), p.flatMap(y => y.rows)); say(`**${short(l[0].a)} minus ${short(p[0].a)} against three ${short(l[0].b)}, same boards and seats, seed ${l[0].seed}: ${r.difference} win points (${r.low} to ${r.high}), ${r.games} games**\n`); } }
 }
-if (process.argv[2] === '--plan') plan(); else if (process.argv[2] === '--merge') merge(process.argv.slice(3)); else part().catch(e => { console.error(e); process.exit(1); });
+module.exports = { split, playerName };
+if (require.main !== module) { /* a test */ } else if (process.argv[2] === '--plan') plan(); else if (process.argv[2] === '--fetch') fetch(); else if (process.argv[2] === '--merge') merge(process.argv.slice(3)); else part().catch(e => { console.error(e); process.exit(1); });
