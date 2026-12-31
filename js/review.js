@@ -94,7 +94,7 @@
     const row = (id, name, a) => ({ id, name, games: a.games, wins: a.wins, pct: a.wins / a.games, even: a.even, diff: a.wins - a.even });
     const vers = Object.keys(acc).filter(k => k.startsWith('expert-')).map(k => k.slice(7)).sort(vcmp);
     const order = [];
-    LV.forEach(([id, name]) => { if (id === 'expert') vers.forEach(v => order.push(['expert-' + v, 'Expert ' + v.replace('-ahead', ', looks ahead')])); order.push([id, name]); });
+    LV.forEach(([id, name]) => { if (id === 'expert') vers.forEach(v => order.push(['expert-' + v, v.endsWith('-ahead') ? 'Master' : 'Expert ' + v])); order.push([id, name]); });
     const rows = order.filter(([id]) => acc[id]).map(([id, name]) => row(id, name, acc[id]));
     const t = rows.reduce((s, r) => ({ games: s.games + r.games, wins: s.wins + r.wins, even: s.even + r.even }), { games: 0, wins: 0, even: 0 });
     return { rows, total: t.games ? row('all', 'All', t) : null, skipped };

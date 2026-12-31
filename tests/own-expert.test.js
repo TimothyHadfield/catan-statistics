@@ -174,5 +174,7 @@ test('the benchmark: v5.1, v5.0 and v4.2 on the same deals, each its own series,
   for (let i = 0; i < 80 && st.phase !== 'over'; i++) { const p = E.actors(st)[0], m = p ? (await X.move(st, p, memory, BN.expertKnobs('expert-v5.0'))).a : AI.choose(st, p, Math.random); st = E.apply(st, p, m); actions.push([p, m]); }
   assert.ok(X.own.moves > 30 && !X.own.fell); assert.deepStrictEqual(BN.replay(E, { deal: 3, level: 'expert-v5.0', actions: J(actions) }), st);
   for (const v of Own.VERSIONS) assert.ok(RV.vsLevels([{ i: 'x', e: 1, r: 'w', l: 'expert', n: 4, m: 'computer', x: { build: Own.tag(v) } }], 'all').rows.some(r => r.name === 'Expert ' + v), 'My stats: its own row, ' + v);
+  // the look-ahead is called Master (Tim 2026-12-31); its stored tag stays
+  assert.strictEqual(Own.AHEAD, 'expert@v5.1-ahead/s30m'); assert.deepStrictEqual(RV.vsLevels([{ i: 'x', e: 1, r: 'w', l: 'expert', n: 4, m: 'computer', x: { build: 'expert@v5.1-ahead/s30m' } }], 'all').rows.map(r => [r.id, r.name]), [['expert-v5.1-ahead', 'Master']]);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'js', 'nets', 'expert-net-w-v4.2.js')));
 });

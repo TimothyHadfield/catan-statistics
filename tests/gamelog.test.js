@@ -3,6 +3,14 @@ const { test } = require('node:test'), assert = require('node:assert/strict');
 const E = require('../js/engine.js'), AI = require('../js/ai.js'), L = require('../js/gamelog.js');
 const rngOf = a => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
+test('a game\'s row says Master when its build tag does, and the saved record stays as it is', () => {
+  const A = { build: 'expert@v5.1-ahead/s30m' }, B = { build: 'expert@v5.1/s30m' }, q = { l: 'expert', x: A }, was = JSON.stringify(q);
+  assert.equal(L.shownFoe(q, 'Expert · 4 players'), 'Master · 4 players'); assert.equal(JSON.stringify(q), was);
+  for (const r of [{ l: 'expert', x: B }, { l: 'expert' }, { l: 'hard', x: A }, undefined]) assert.equal(L.shownFoe(r, 'Expert · 4 players'), 'Expert · 4 players');
+  assert.equal(L.shownFoe({ o: ['hard', 'expert', 'hard'], x: A }, 'vs Hard, Expert, Hard'), 'vs Hard, Master, Hard');
+  assert.equal(L.shownFoe({ o: ['expert', 'expert', 'hard'], x: A }, 'vs Expert, Expert, Hard'), 'vs Expert, Expert, Hard', 'which of the two was Master is not saved');
+});
+
 function play(seed, n, first, tracked) {
   const rng = rngOf(seed);
   let st = E.newGame(Array.from({ length: n }, (_, i) => ({ kind: i ? 'cpu' : 'human', level: i === 2 ? 'medium' : 'easy' })), { first }, seed);

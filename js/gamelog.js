@@ -47,6 +47,13 @@
     return keys.every(Boolean) ? keys.map(k => names[k].name).join(' + ') + v.slice(head.length) : v;
   }
 
+  /** The words of a game's row in My stats: "Expert" becomes "Master" if its build tag (x.build) says the look-ahead played.
+      The record keeps level 'expert'. With several Expert seats at a mixed table it can't tell which one it was: left as it is. */
+  function shownFoe(q, text) {
+    if (!q || !/^expert@[^/]*-ahead(\/|$)/.test((q.x && q.x.build) || '')) return text;
+    return q.l === 'expert' || (!q.l && (q.o || []).filter(l => l === 'expert').length === 1) ? text.replace(/\bExpert\b/, 'Master') : text;
+  }
+
   /** What is known at the start: players, your place in the turn order, the computers' levels, the rules. */
   function start(g, seat) {
     const cpu = g.players.filter((P, i) => i !== seat && P.kind === 'cpu').map(P => P.level);
@@ -65,6 +72,6 @@
   }
 
   const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1000 }, { id: 'medium', name: 'Medium', rating: 1200 }, { id: 'hard', name: 'Hard', rating: 1400 }, { id: 'expert', name: 'Expert', rating: 1600 }];
-  const api = { LOG, LEVELS, track, start, details, ruleName, TRADE, STORED, shownRules };
+  const api = { LOG, LEVELS, track, start, details, ruleName, TRADE, STORED, shownRules, shownFoe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CatanLog = api;
 })(typeof window !== 'undefined' ? window : globalThis);
