@@ -1,6 +1,6 @@
 # Good Settler in the browser, test build (docs/gs-web-plan.md). Push a branch gs-web-run/<name> whose .github/gs-web-run.json
 # names the parts. Its code and weights are pinned, fetched and run here only: no secrets, a read-only token that is not left on
-# disk, at most 6 jobs at a time. The converted weights go from job to job as an artifact that is kept for a day.
+# disk, at most 6 jobs at a time. Each job converts the weights itself (tools/gs-web/weights.sh): never an artifact.
 name: gs-web
 run-name: ${{ github.ref_name }}
 
@@ -17,7 +17,7 @@ env:
   GS_SHA256: 3750c35be178cdac7cd15d375d4a4477984f6f597a85174d85b68bffc8e85c07
 
 jobs:
-  weights:
+  plan:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -28,27 +28,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - id: plan
         run: node tools/gs-web/run-part.js --plan
-      - name: Weights, pinned and converted
-        run: |
-          set -e
-          python -m pip install -q numpy==2.2.6 safetensors==0.5.3
-          mkdir -p "$RUNNER_TEMP/weights" "$RUNNER_TEMP/flat"
-          curl -sSfL --retry 5 -o "$RUNNER_TEMP/weights/model.safetensors" "https://huggingface.co/GoodStartLabs/good-settler/resolve/$GS_WEIGHTS/model.safetensors"
-          (cd "$RUNNER_TEMP/weights" && echo "$GS_SHA256  model.safetensors" | sha256sum -c)
-          python -I tools/gs-web/convert.py "$RUNNER_TEMP/weights/model.safetensors" "$RUNNER_TEMP/flat" $(node -p "JSON.parse(require('fs').readFileSync('.github/gs-web-run.json')).try ? '--try' : ''") | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gs-flat
-          path: ${{ runner.temp }}/flat/
-          retention-days: 1
 
   play:
-    needs: weights
+    needs: plan
     name: ${{ matrix.part.id }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
@@ -56,7 +40,7 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        part: ${{ fromJSON(needs.weights.outputs.matrix) }}
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,10 +51,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4
-        with:
-          name: gs-flat
-          path: ${{ runner.temp }}/flat
+      - name: Good Settler's weights, pinned and converted here
+        run: |
+          bash tools/gs-web/weights.sh "$RUNNER_TEMP/flat" $(node -p "JSON.parse(require('fs').readFileSync('.github/gs-web-run.json')).try ? '--try' : ''")
       - name: Good Settler, pinned
         if: matrix.part.kind == 'games' || matrix.part.kind == 'shadow'
         run: |

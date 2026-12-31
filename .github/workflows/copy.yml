@@ -1,6 +1,6 @@
 # The network learns what its look-ahead chooses (docs/copy-lookahead-plan.md). Push a branch copy-run/<name> whose .github/copy-run.json says
-# what to do (tools/own/copy-part.js): keep, label, train, exam, games. Good Settler's weights only as an opponent (own.yml's way): pinned,
-# converted here, kept for a day, never in the repo; none of its code runs. No secrets; the read-only token fetches this repo's own files.
+# what to do (tools/own/copy-part.js): keep, label, train, exam, games. Good Settler's weights only as an opponent: pinned, converted in the
+# very job that plays it (tools/gs-web/weights.sh), never stored, never in the repo; none of its code runs. No secrets; the read-only token fetches this repo's own files.
 # Every job stops handing out work by itself and keeps what it has.
 name: copy
 run-name: ${{ github.ref_name }}
@@ -8,10 +8,6 @@ run-name: ${{ github.ref_name }}
 on:
   push:
     branches: ['copy-run/**']
-
-env:
-  GS_WEIGHTS: 377c04e0f166986bc3b829cd9e43ed7e2e983b99
-  GS_SHA256: 3750c35be178cdac7cd15d375d4a4477984f6f597a85174d85b68bffc8e85c07
 
 permissions:
   contents: read
@@ -45,23 +41,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: PyTorch
-        run: python3 -m pip install -q --break-system-packages numpy torch safetensors --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+        run: python3 -m pip install -q --break-system-packages numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - name: Our tests
         run: |
           node --test tests/own.test.js tests/own-deep.test.js tests/own-mirror.test.js
           python3 tests/own-train.py
-      - name: Good Settler's weights, pinned and converted
-        run: |
-          set -e
-          mkdir -p "$RUNNER_TEMP/weights" "$RUNNER_TEMP/flat"
-          curl -sSfL --retry 5 -o "$RUNNER_TEMP/weights/model.safetensors" "https://huggingface.co/GoodStartLabs/good-settler/resolve/$GS_WEIGHTS/model.safetensors"
-          (cd "$RUNNER_TEMP/weights" && echo "$GS_SHA256  model.safetensors" | sha256sum -c)
-          python3 -I tools/gs-web/convert.py "$RUNNER_TEMP/weights/model.safetensors" "$RUNNER_TEMP/flat"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gs-flat
-          path: ${{ runner.temp }}/flat/
-          retention-days: 1
 
   part:
     needs: setup
@@ -97,10 +81,13 @@ jobs:
           bash tools/own/native/build.sh
           node tools/own/native/native.js --check net/net.bin --positions 2000
           echo OWN_NATIVE=1 >> "$GITHUB_ENV"
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-python@v5
+        if: matrix.part.kind == 'label' || matrix.part.a == 'gs' || matrix.part.b == 'gs'
         with:
-          name: gs-flat
-          path: ${{ github.workspace }}/../flat
+          python-version: '3.12'
+      - name: Good Settler's weights, pinned, converted and checked in the job that plays it (never stored)
+        if: matrix.part.kind == 'label' || matrix.part.a == 'gs' || matrix.part.b == 'gs'
+        run: bash tools/gs-web/weights.sh "$GSWEB_DIR"
       - name: Run
         run: node --max-old-space-size=6000 tools/own/copy-part.js
       - uses: actions/upload-artifact@v4

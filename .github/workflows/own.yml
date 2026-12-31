@@ -1,6 +1,6 @@
 # Our own network (docs/own-net-plan.md). Push a branch own-run/<name> whose .github/own-run.json says what to do (tools/own/run-part.js):
 # work (teacher games, test games, speed) -> training, up to three jobs in a row -> games with the new net -> summary.
-# Good Settler's weights are pinned, fetched and used here only and go from job to job as an artifact kept for a day; none of its own
+# Good Settler's weights are pinned, fetched, converted and checked in every job that plays (tools/gs-web/weights.sh) and never stored; none of its own
 # code runs here. No secrets; the read-only token is only used to fetch this repo's own artifacts. At most 10 jobs at a time.
 name: own
 run-name: ${{ github.ref_name }}
@@ -12,10 +12,6 @@ on:
 permissions:
   contents: read
   actions: read
-
-env:
-  GS_WEIGHTS: 377c04e0f166986bc3b829cd9e43ed7e2e983b99
-  GS_SHA256: 3750c35be178cdac7cd15d375d4a4477984f6f597a85174d85b68bffc8e85c07
 
 jobs:
   setup:
@@ -34,26 +30,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - id: plan
         run: node tools/own/run-part.js --plan
       - name: Our tests
         run: node --test tests/own.test.js
-      - name: Weights, pinned and converted
-        run: |
-          set -e
-          python -m pip install -q numpy==2.2.6 safetensors==0.5.3
-          mkdir -p "$RUNNER_TEMP/weights" "$RUNNER_TEMP/flat"
-          curl -sSfL --retry 5 -o "$RUNNER_TEMP/weights/model.safetensors" "https://huggingface.co/GoodStartLabs/good-settler/resolve/$GS_WEIGHTS/model.safetensors"
-          (cd "$RUNNER_TEMP/weights" && echo "$GS_SHA256  model.safetensors" | sha256sum -c)
-          python -I tools/gs-web/convert.py "$RUNNER_TEMP/weights/model.safetensors" "$RUNNER_TEMP/flat"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gs-flat
-          path: ${{ runner.temp }}/flat/
-          retention-days: 1
 
   work:
     needs: setup
@@ -73,10 +53,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-python@v5
         with:
-          name: gs-flat
-          path: ${{ runner.temp }}/flat
+          python-version: '3.12'
+      - name: Good Settler's weights, pinned, converted and checked in the job that plays it (never stored)
+        run: bash tools/gs-web/weights.sh "$RUNNER_TEMP/flat"
       - name: PyTorch
         if: matrix.part.kind == 'speed'
         run: python3 -m pip install -q --break-system-packages numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple

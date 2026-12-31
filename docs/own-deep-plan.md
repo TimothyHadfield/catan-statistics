@@ -256,7 +256,7 @@ same job: the made-up table is the real one; it gets the real seed. **Not clean 
 1 look-ahead vs 3 v4.2 (seed 5052) and vs 3 Good Settler (seed 5053), 2,000 games each, and plain (the same network without look-ahead) in the same
 seats on the same boards. **The number: look-ahead minus plain, in win points, interval 95% by board (four games = one draw).** Lower bound above 0
 against BOTH = the gain is real beyond copies of itself, and the next plan may rest on it. Against one only, or neither = it may not. Run once, no
-extension. Known before: plain vs 3 v4.2 about 36.5%, vs 3 GS 26.25%. Good Settler's weights only on the runners, own-net's way. Runs of at most 3
+extension. Known before: plain vs 3 v4.2 about 36.5%, vs 3 GS 26.25%. Good Settler's weights only on the runners, own-net's way (since 12-31 never a run artifact: `tools/gs-web/weights.sh` in each job that plays it, from 3918707; downloads take result files only, `-p`). Runs of at most 3
 jobs. Not read before a comparison is complete. Expected, for 4 x 16: 22-28 job-hours with look-ahead, 2 without. Over 40 = ask the coordinator first.
 
 **1d. Where the gain comes from:** questions and seconds a decision by kind, how often each kind changed the network's pick, from the test's games.
