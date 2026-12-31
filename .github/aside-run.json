@@ -1,0 +1,16 @@
+{
+  "parts": [
+    {
+      "id": "mixed",
+      "do": "screen",
+      "maps": "52773404450 52773439149",
+      "args": "tools/own/screen.js --sets tools/own/sets/mixed.json"
+    },
+    {
+      "id": "light",
+      "do": "screen",
+      "maps": "52773404450 52773439149",
+      "args": "tools/own/screen.js --sets tools/own/sets/light.json"
+    }
+  ]
+}
