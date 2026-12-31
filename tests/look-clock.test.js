@@ -56,7 +56,7 @@ test('no answer, an error, a crash, a move against the rules: v5.1 plays the ver
 }));
 test('only a seat marked for it, at four, in a game v5.1 covers, and never in the Benchmark; the question holds the seat\'s view and nothing more', () => quiet(async () => {
   const seen = [], { Ahead, C } = page({ move(d, say) { seen.push(d); say({ a: { t: 'settle', v: 20 }, notes: d.notes, looks: [], rate: 2 }); } }); await Ahead.open(); const st = table(5); st.order = [1, 2, 3, 0, 0, 3, 2, 1];
-  assert.deepStrictEqual([C.aheads(st, 1), C.aheads(st, 0), C.aheads(st, 1, 'v5.1')], [true, false, false]); const f = J(st); f.rules.friendly = true; assert.ok(!C.aheads(f, 1)); const three = E.newGame([0, 1, 2].map(i => ({ kind: 'cpu', level: 'expert' })), {}, 5); three.players[1].ahead = 1; assert.ok(!C.aheads(three, 1));
+  assert.deepStrictEqual([C.aheads(st, 1), C.aheads(st, 0), C.aheads(st, 1, 'v5.1')], [true, false, false]); const f = J(st); f.rules.friendly = true; assert.ok(!C.aheads(f, 1)); const open = J(st); open.rules.trade = 'open'; assert.ok(C.owns(open) && !C.aheads(open, 1), 'an Open table is plain v5.1\'s'); const three = E.newGame([0, 1, 2].map(i => ({ kind: 'cpu', level: 'expert' })), {}, 5); three.players[1].ahead = 1; assert.ok(!C.aheads(three, 1));
   const memory = new Map(), r = await C.move(st, 1, memory, null, null, B); assert.ok(r.ahead); assert.strictEqual(seen.length, 1); const q = seen[0]; assert.strictEqual(typeof q.view.deck, 'number'); assert.ok(!('seed' in q.view) && !('hist' in q.view)); assert.ok(q.view.players.every((P, i) => i === 1 || typeof P.res === 'number')); assert.strictEqual(q.notes.pub.length, 4);
   assert.deepStrictEqual(Object.keys(q).sort(), ['budget', 'id', 'notes', 'seat', 'seed', 'tracker', 'view']);
 }));

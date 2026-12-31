@@ -54,10 +54,10 @@ const benchBuild = lv => (XO && XO.has(BN.version(lv)) ? XO.tag(BN.version(lv)) 
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
 // Expert v5.1 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
-const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=3';
+const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=4';
 // The look-ahead (js/own/look-*.js, docs/look-live-plan.md): v5.1 that plays its best moves on before it chooses, for seats with players[i].ahead.
 // Only on a computer that a short timing found fast enough (farFit); all computers' turns between two of yours share one clock.
-const XA = XO && window.CatanLookClient && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=1'), weights: XO.WEIGHTS, limits: XO.LIMITS[XO.VERSION], cores: navigator.hardwareConcurrency || 0 }) : null;
+const XA = XO && window.CatanLookClient && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look1'), weights: XO.WEIGHTS, limits: XO.LIMITS[XO.VERSION], cores: navigator.hardwareConcurrency || 0 }) : null;
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, Ahead: XA, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 // which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one
@@ -72,13 +72,14 @@ function ownFollow(st) {
   store.set('catan.own', (st.phase === 'over' ? [] : [{ key, seats }]).concat(all.filter(q => q.key !== key)).slice(0, 4));
 }
 // is this device fast enough for the look-ahead? Asked once, when a new game for 4 is set up on a computer with a mouse; the answer is kept
-let farAsked = false; const FAR = 'catan.ahead', farCan = () => !!XA && store.get(FAR, 0) === 1 && XA.ok();
+let farAsked = false; const FAR = 'catan.ahead', farRules = () => xNext(4) === XO.VERSION && !gameRules().trade, // Standard trading only: it wasn't tested at an Open table
+  farCan = () => !!XA && store.get(FAR, 0) === 1 && XA.ok();
 function farFit() {
-  if (!XA || farAsked || farCan() || seatsN() !== 4 || xPicked().length || xNext(4) !== XO.VERSION || !matchMedia('(hover: hover) and (pointer: fine)').matches) return; farAsked = true;
+  if (!XA || farAsked || farCan() || seatsN() !== 4 || xPicked().length || !farRules() || !matchMedia('(hover: hover) and (pointer: fine)').matches) return; farAsked = true;
   const show = () => { if (document.activeElement && document.activeElement.tagName === 'SELECT') { setTimeout(show, 1000); return; } if (app.setup || !app.st) render(); }; // never under an open list
   setTimeout(() => XA.fit().then(ok => { if (!hasAhead(app.st)) XA.close(); if (ok) { store.set(FAR, 1); show(); } }), 800);
 }
-const farHere = () => farCan() && seatsN() === 4 && !xPicked().length && xNext(4) === XO.VERSION, hasAhead = st => !!st && st.players.some(P => P.ahead);
+const farHere = () => farCan() && seatsN() === 4 && !xPicked().length && farRules(), hasAhead = st => !!st && st.players.some(P => P.ahead);
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
 const challenge = () => !!PF && PF.isChallenge(slot());
 // a challenge game has no Weighted / Mine / Advisor / Card counting (help with the choice); the plain odds on the board stay
@@ -235,7 +236,7 @@ const xKeysOfNet = s => (s.pub ? (s.pub.x ? s.pub.x.on : []) : E.X.keysOf(((s.op
 function xLog(g, d, me) {
   if (!g.x) return d;
   const real = g.players.map((P, i) => i).filter(i => g.players[i].kind !== 'none');
-  Object.assign(d, { players: real.length, level: null, opp: null, variant: [xNames(g.x.on), d.variant !== 'Standard' && d.variant].filter(Boolean).join(', ') });
+  Object.assign(d, { players: real.length, level: null, opp: null, variant: [g.x.on.map(k => CL.STORED[k] || xNames([k])).join(' + '), d.variant !== 'Standard' && d.variant].filter(Boolean).join(', ') });
   if (d.others) d.others = real.filter(i => i !== me).map(i => E.publicVP(g, i) + (g.players[i].vpCards || 0)).sort((a, b) => b - a);
   if (d.x) delete d.x.luck;
   return d;
@@ -2432,7 +2433,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=20&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=21&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
@@ -2617,6 +2618,12 @@ if (PF) {
   const me = () => { $('#meBtn').innerHTML = PF.avatarSVG(PF.avatar, 28); };
   PF.init({ game: 'catan', levels: CL.LEVELS, elo: false, modes: { friends: { name: 'Same screen' }, online: { name: 'Online' }, benchmark: { name: 'Benchmark' } }, log: CL.LOG, onChange: w => { if (w === 'me' || w === 'import') me(); } });
   me(); $('#meBtn').addEventListener('click', () => PF.openPanel());
+  // My stats (shared kit) prints the rules as they were saved: show the expansions' names of today instead
+  const names = () => document.querySelectorAll('.pf-ov [data-pf-filter="variant"] option, .pf-ov .pf-brk td:first-child, .pf-ov .pf-g p').forEach(n => {
+    const t = n.textContent.split(' · ').map(q => CL.shownRules(q, XL)).join(' · '); if (t !== n.textContent) n.textContent = t;
+  });
+  let watch = null;
+  PF.onChange(w => { if (w !== 'open' || watch) return; watch = new MutationObserver(names); watch.observe(document.querySelector('.pf-ov'), { childList: true, subtree: true }); names(); });
 }
 const saved = store.get('catan.game', null);
 // a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume

@@ -494,7 +494,7 @@
       for (const k of ['friendly', 'harbour', 'events', 'two']) o[k] = !!o[k];
       if (o.scenario === undefined || o.scenario === null || o.scenario === '') o.scenario = 'none';
       if (!SCENARIOS.includes(o.scenario)) fail(Array.isArray(o.scenario) ? 'Only one scenario at a time' : 'No scenario called ' + o.scenario);
-      if (clash.length) fail('Variants can\'t be mixed with another expansion yet');
+      if (clash.length) fail('Traders & Barbarians can\'t be mixed with another expansion yet');
       if (o.two && n !== 2) fail('The two-player variant needs exactly 2 players');
       if (!o.two && n < 3) fail('Two players need the two-player variant');
       if (o.two) seats.push({ name: 'Neutral 1', kind: 'none' }, { name: 'Neutral 2', kind: 'none' });

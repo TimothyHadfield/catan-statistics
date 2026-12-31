@@ -49,7 +49,7 @@
       const v = Expert.seatView(Object.assign({}, st, { hist: undefined, histVp: undefined }), seat), O = v.offer, turn = q => (q - O.from + st.n) % st.n;
       if (O && O.stage === 'ask' && O.resp) v.offer = Object.assign({}, O, { resp: O.resp.map((x, q) => (turn(q) > turn(seat) ? null : x)) }); return v;
     }
-    const aheads = (st, seat, ver) => !!Ahead && !ver && !!st.players[seat].ahead && st.n === 4 && Ahead.ok() && owns(st);
+    const aheads = (st, seat, ver) => !!Ahead && !ver && !!st.players[seat].ahead && st.n === 4 && !(st.rules && st.rules.trade) && Ahead.ok() && owns(st); // Standard trading only
     async function move(st, seat, memory, knobs, rng, budget) {
       const ctx = { memory, knobs, key: o.key ? o.key(st) : 'game' }, mine = owns(st, knobs && knobs.ver), ver = mine && ((knobs && knobs.ver) || Own.VERSION), t0 = Date.now();
       const far = !!budget && aheads(st, seat, knobs && knobs.ver); ctx.pub = far;

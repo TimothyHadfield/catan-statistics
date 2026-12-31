@@ -53,6 +53,9 @@ for (const [n, opts, eng] of [['laptop', { viewport: { width: 1280, height: 800 
     check(!(await overflow(p)), 'laptop: no sideways overflow (new game)');
     const cut = await p.evaluate(() => { const s = document.querySelector('select[data-seat="1"]'), c = getComputedStyle(s), x = document.createElement('canvas').getContext('2d'); x.font = c.font; return s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - x.measureText(s.selectedOptions[0].textContent).width; });
     check(cut >= 0, `laptop: the choice fits its box (${cut.toFixed(0)} px left)`);
+    const rule = t => p.evaluate(async t => { const C = window.__catan; C.goTab('settings'); await new Promise(f => setTimeout(f, 150)); const s = document.querySelector('#tradeSel'); s.value = t; s.dispatchEvent(new Event('change', { bubbles: true })); C.goTab('play'); await new Promise(f => setTimeout(f, 250)); return document.querySelector('select[data-seat="1"] option:checked').textContent; }, t);
+    const open = await rule('open'); check(!(await has(p)) && open === 'Computer · Expert v5.1', `laptop: Open table: not offered, the seat shows ${open}`);
+    const std = await rule('standard'); check(await has(p) && std === 'Computer · Look-ahead', `laptop: Standard again: ${std}`);
     await p.click('#startBtn'); await p.waitForTimeout(300);
     check(await chips(p) === 'E ahead,E ahead,E ahead', `laptop: the table shows ${await chips(p)}`);
     const r1 = await play(p, 4 * (+rounds || 4)); await p.waitForTimeout(100); await shot(p, 'look-laptop-game.png');

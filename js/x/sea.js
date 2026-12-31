@@ -694,8 +694,8 @@
   const on = {
     rules(R, n) {
       const o = R.x.sea, id = optsOf(o); if (!id) E.fail('No such map');
-      if (R.x.ep) E.fail('Islands and Explorers each bring their own board: pick one');
-      if (!seatsFor(id).includes(n)) E.fail(seatsFor(id).length === 2 ? 'That map is for 3 or 4 players' : 'Islands is for 3 to 6 players');
+      if (R.x.ep) E.fail('Seafarers and Explorers & Pirates each bring their own board: pick one');
+      if (!seatsFor(id).includes(n)) E.fail(seatsFor(id).length === 2 ? 'That map is for 3 or 4 players' : 'Seafarers is for 3 to 6 players');
       R.x.sea = Object.assign({}, o, { scenario: id, mixed: !!o.mixed && !SC[id].noMix }); R.vp = SC[id].goal;
     },
     setup(st) { if (own(st, 'setup')) own(st, 'setup')(st); },
