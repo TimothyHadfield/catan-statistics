@@ -1,5 +1,5 @@
 // C1 (tools/own/c1.js, playerGame in tools/own/leak.js): the map plays the player's own game, and the reader finds a planted leak and no other.
-//   node --test tests/c1.test.js     (FAULT=limits|order|half|hole: each must fail)
+//   node --test tests/c1.test.js     (FAULT=limits|order|half|hole|list: each must fail)
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path');
 const T = require('../tools/own/teacher.js'), L = require('../tools/own/leak.js'), C1 = require('../tools/own/c1.js'), DP = require('../tools/own/deep-part.js'), E = require('../js/engine.js'), D = require('../js/own/own-deep.js'), P = require('../js/own/own-player.js'), N = require('../js/own/own-encode.js'), { mulberry } = require('./arena.js'), FAULT = process.env.FAULT;
@@ -30,6 +30,10 @@ test('the reader: a planted leak that is in both halves is found, one in a singl
   const r = C1.judge(maps([1, 2], 60, { build: [8, 8], tile: FAULT === 'half' ? [16, 16] : [16, -8] }, 3)), names = r.leaks.map(l => l.name); assert.deepStrictEqual(names, ['build']);
   const b = r.kinds.find(k => k.name === 'build'); assert.ok(Math.abs(b.loss - 16) < 3, 'two such decisions a seat and game, 8 points each: ' + b.loss); assert.ok(Math.abs(b.won - 16) < 6 && Math.abs(b.lost - 16) < 5, b.won + ' ' + b.lost);
   for (const seed of [4, 5, 6]) assert.deepStrictEqual(C1.judge(maps([1, 2], 60, {}, seed)).leaks, []);
+});
+test('a list fixed before: new games confirm the leak that is there, not the other, and nothing outside the list; older maps without winners can be read', () => {
+  const m = maps([1], 120, { build: [8], end: [8] }, 8), r = C1.judge(m, FAULT === 'list' ? ['end'] : ['build', 'offer']); assert.deepStrictEqual(r.leaks.map(l => l.name), ['build']); assert.throws(() => C1.judge(m, ['bild']), /known/);
+  const old = maps([1, 2], 60, { build: [8, 8] }, 9).map(h => h.map(({ won: _w, who: _p, ...g }) => ({ ...g, decs: g.decs.map(({ won: _x, looked: _l, ...d }) => d) }))); assert.deepStrictEqual(C1.judge(old).leaks.map(l => l.name), ['build']); assert.match(C1.text(C1.judge(old), old.flat()), /repeat: build/);
 });
 test('it refuses a set with a hole; a player gets the network its settings name', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'c1-')), m = maps([1, 2], 3, {}, 7), g = m.flat(); assert.strictEqual(C1.whole(g, 'own@look16', { 1: 3, 2: 3 }).length, 2);
