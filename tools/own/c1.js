@@ -46,6 +46,7 @@ function why(games, kinds) {
   for (const g of games) for (const d of g.decs) if (kinds.includes(d.s)) for (const s of [0, 1]) {
     const b = L.best(d, L.half(d, s), L.MAIN.how); if (!b) continue; const x = 50 * L.above(d, b, L.half(d, 1 - s), L.MAIN.by), k = !d.looked ? 'did not look' : d.looked.includes(d.a[b]) ? 'tried it, chose another' : 'better answer not among those tried'; o[k][0] += 0.5; o[k][1] += x;
     const c = `${d.cls[0]} -> ${d.cls[b]}`; (to[c] = to[c] || [0, 0]); to[c][0] += 0.5; to[c][1] += x; }
+  if (games.every(g => g.decs.every(d => !d.looked))) for (const k in o) delete o[k]; // a player that never looks
   return { why: o, to: Object.entries(to).sort((a, b) => b[1][1] - a[1][1]).slice(0, 4) };
 }
 const f = x => x.toFixed(2);

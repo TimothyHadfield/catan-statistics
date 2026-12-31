@@ -43,7 +43,7 @@ function mapGame(m) {
 // C1 (docs/master-plan.md on master-look): the same map for a named player, m.player = its settings (the look-ahead or plain, with its own
 // network). It plays all four seats exactly as in tools/own/teacher.js; decisions are drawn at random per kind from all seats, before
 // anybody knows who won, and each keeps who won. The answer it gave comes first, however little the network thought of it.
-const WANT_C1 = { town1: 1.5, town2: 1.5, openroad1: 0.75, openroad2: 0.75, build: 3, dev: 1.5, freeroad: 0.5, offer: 2, 'offer cards': 2, answer: 1.5, bank: 1, tile: 1.5, victim: 0.5, discard: 0.75, 'before roll': 0.75, end: 1.5, cancel: 0.25, sure: 1 };
+const WANT_C1 = { town1: 1, town2: 1, openroad1: 0.75, openroad2: 0.75, build: 4, dev: 1.5, freeroad: 0.5, offer: 2, 'offer cards': 4, answer: 1.5, bank: 1, tile: 1.5, victim: 0.5, discard: 0.75, 'before roll': 0.75, end: 1.5, cancel: 0.25, sure: 0.5 }; // 24 a game; most where the older maps were least sure
 function playerGame(m) {
   const T = require('./teacher.js'), E = require('../../js/engine.js'), D = require('../../js/own/own-deep.js'), P = require('../../js/own/own-player.js'), N = require('../../js/own/own-encode.js');
   const o = m.player, everyone = o.everyone || o.limits, net = T.own(m.net), judge = D.make(net), him = o.plans ? D.make(net, o) : P.make(P.brain(net), { quick: true, limits: o.limits }), pick = mulberry((m.seed * 7919 + m.g * 104729) >>> 0), t0 = Date.now();
