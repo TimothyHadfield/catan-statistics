@@ -1,0 +1,17 @@
+{
+  "name": "r1-labels2",
+  "netFrom": 52555582770,
+  "net": "net-52555582770-3",
+  "parts": [
+    {
+      "id": "labels2",
+      "kind": "label",
+      "from": 21000000,
+      "games": 2664,
+      "jobs": 3,
+      "minutes": 150,
+      "openings": 0.3
+    }
+  ],
+  "then": []
+}
