@@ -329,7 +329,7 @@ const CkPlayer = ({ S, me, setMe, act, onClose }) => {
     return (
         <Sheet title={<span data-total={P.all}>{nameOf(colors, me)}: {P.all} of {TC.WIN} points</span>} onClose={onClose} act="ck-player">
             <div className="ck-who">{colors.map(({ c, name }) => <button key={c} className="ip-col" aria-pressed={c === me} onClick={() => setMe(c)} style={{ backgroundColor: COLOR_HEX[c] }} aria-label={nameOf(colors, c)} data-who={c}>{name ? name[0].toUpperCase() : ''}</button>)}</div>
-            <div className="ck-key"><span className="rd">1–2</span>on the red die, with this colour rolled: a card</div>
+            <div className="ck-key"><span className="ck-rd">1–2</span>on the red die, with this colour rolled: a card</div>
             <div className="ck-imp">{CD.TRACK.map((t, k) => {
                 const l = L[k], m = ck.metro[k], up = l < 5 ? TC.up(S, me, k) : { why: '' };
                 const rows = CD.impRoof(k) + CD.impRows(k, { l, own: !!m && m.c === me, holder: m && m.c !== me ? nameOf(colors, m.c).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`) : '', last: !!m && TC.lvlOf(ck, m.c)[k] > 4 });
