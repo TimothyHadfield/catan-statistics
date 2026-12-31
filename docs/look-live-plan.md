@@ -48,4 +48,7 @@ Each is read once, when complete.
 - 12-30: **whole net in WebAssembly** (`fast-run/b2` = run 52843484822): on the runner 2.85 -> 0.94 ms a question (plain JS 12.9), largest difference 0.00003, no other top choice in 200 positions. It uses
   multiply-and-add in one step where the browser has it, else the plain form (1.11 ms), else `own-net.js`.
 - 12-30: workers: same moves, scores, notes and tables as the reference (`tests/own-look.test.js`; planted faults `order` and `nolimit` are caught).
+- 12-30: **`t32p` without a time limit against 3 GS (from the lead): 36.6% (34.5-38.7) with, 25.7% without, +10.9 points (8.2-13.6) on the same boards.** So it isn't only
+  "knowing itself". Against 3 v4.2: still open, so no arena game yet.
+- 12-30: main with v5.1 (7760f6b) merged into this branch.
 - 12-30: **rounds on the laptop: NOT measured yet.** A first try ran at 78 to 100% load by other work, so it doesn't count.
