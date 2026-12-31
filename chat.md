@@ -91,7 +91,7 @@
 - **Built:** see progress.md START HERE (knights, barbarian track, merchant, improvement board, sound queue). Versions: app v99, list.js v13, sound-queue.js v1, ck v8, sea v9, tracker.html v26.
 - **Decided (plainest, Tim's call):** track in the sea's top right corner on a laptop, in the bar on a phone; the sail shows the steps left and turns red for the last two; crest = feather for strength 2, crown for 3; robber in his cell, not on the board, before the first attack; merchant with a rim round his tile; "Build" on the improvement buttons; new soft sounds for the ship and the attack, and the queue works in every Online game.
 - **Traps met:** a CSS class `.rd` in ck-ui.js coloured the road counts in the player cards (now `.ck-rd`); the track must stay in the frame's corner triangle or it covers the 5-6 player sea.
-- **Verified:** `tests/x-ck-look.mjs` failed on the old code (knights) and `tests/sound-queue.test.js` has the same rolls without the queue overlapping over 200 times; results per size in the manager's report.
+- **Verified:** `tests/x-ck-look.mjs` failed on the old code (knights) and `tests/sound-queue.test.js` has the same rolls without the queue overlapping over 200 times. On GitHub (headless WebKit, Linux letters): x-ck-look 348/348 at 393x659, 393x852, 1280x800 and 1440x900 (201 rolls, 606 sounds, never two at once; the old code 538 times), x-ck-ui, tracker-ck and x-mix-ui all passed, 518 unit tests.
 - **Open:** real iPhone, and how the sounds sound to a person's ear.
 
 ## 2026-12-31 — Stats sheet in groups (builder, branch stats-view, manager brief)
