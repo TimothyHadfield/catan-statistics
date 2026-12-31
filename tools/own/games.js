@@ -5,17 +5,18 @@
 // seed is played four times, a's seat moving on each time. Saved every minute.
 'use strict';
 const fs = require('fs'), path = require('path');
-const pool = require('./pool.js'), { wilson } = require('../../tests/arena.js');
+const pool = require('./pool.js'), { note } = require('./look-kinds.js'), { wilson } = require('../../tests/arena.js');
 
 // what a look-ahead player counted in this piece only
 const since = (x, y) => (typeof x === 'number' ? x - (y || 0) : Array.isArray(x) ? x.map((v, i) => v - ((y || [])[i] || 0)) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, since(v, (y || {})[k])])));
 function play(m) {
   const T = require('./teacher.js'), E = require('../../js/engine.js'), a = T.player(m.a), b = T.player(m.b), rows = [], was = a.stats && JSON.parse(JSON.stringify(a.stats)), t0 = Date.now();
   for (let g = m.from; g < m.to; g++) {
-    const seat = g % 4, st = T.table([0, 1, 2, 3].map(q => (q === seat ? a : b)), (m.seed * 100003 + Math.floor(g / 4)) >>> 0, m.ports), s = st.stats[seat];
-    rows.push([g, st.winner === seat ? 1 : 0, st.winner, E.vp(st, seat), st.turns, s.deal, s.offer, E.sum(s.got), s.spent]);
+    const seat = g % 4, looks = [], all = a.options && a.options.plans && a.options.plans.all, extra = all ? q => (q === seat ? { look: x => looks.push(note(x, all.c)) } : {}) : null;
+    const st = T.table([0, 1, 2, 3].map(q => (q === seat ? a : b)), (m.seed * 100003 + Math.floor(g / 4)) >>> 0, m.ports, extra), s = st.stats[seat];
+    rows.push([g, st.winner === seat ? 1 : 0, st.winner, E.vp(st, seat), st.turns, s.deal, s.offer, E.sum(s.got), s.spent]); if (all) rows[rows.length - 1][10] = looks; // [9] = the piece's counts (below), [10] = every look (look-kinds.js)
   }
-  if (was) rows[0].push({ ...since(a.stats, was), most: a.stats.most, seconds: (Date.now() - t0) / 1000 });
+  if (was) rows[0][9] = { ...since(a.stats, was), most: a.stats.most, seconds: (Date.now() - t0) / 1000 };
   return rows;
 }
 // wins, 95% interval (Wilson, as the bars were always read) and the margin when a board's four games count as one draw
