@@ -38,7 +38,7 @@ for (const [n, opts] of [['393', { ...pw.devices['iPhone 15'], viewport: { width
   await p.goto(base + '#home'); await p.waitForSelector('[data-xgame="ep"]'); await wait(300); await home('first screen'); await shot('home');
   for (const [k, name] of Object.entries(NAMES)) {
     await p.goto(base + '#home'); await p.waitForSelector('[data-xgame="' + k + '"]'); await wait(150);
-    await p.click(`[data-why="ed:${k}"]`); await wait(400); const t = await p.innerText('#sheet'); check(t.startsWith(name) && !old(t), `${n} ${k}: rules sheet ${old(t)}`); if (k === 'tb') await shot('rules-tb'); await p.click('#sheet [data-close]'); await wait(400);
+    await p.click(`[data-why="ed:${k}"]`); await p.waitForFunction(() => { const q = document.querySelector('#sheet'); return !q.hidden && q.innerText.trim(); }); /* the game's files load first */ await wait(400); const t = await p.innerText('#sheet'); check(t.startsWith(name) && !old(t), `${n} ${k}: rules sheet ${old(t)}`); if (k === 'tb') await shot('rules-tb'); await p.click('#sheet [data-close]'); await wait(400);
     await p.click(`[data-xgame="${k}"]`); await wait(500); const c = await cut('.mn-t b, .mn-gs'); check((await p.innerText('.mn-t b')) === name && !c.length && !(await wide()), `${n} ${k}: its menu ${c.join('; ')}`); await shot('menu-' + k);
     await p.click('[data-menu="setup"]'); await p.waitForSelector('#xBox'); await wait(500); const s = await p.innerText('body'); check(!old(s) && !(await wide()), `${n} ${k}: setup ${old(s)}`); await shot('setup-' + k);
   }
