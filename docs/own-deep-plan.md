@@ -42,7 +42,8 @@ Read (each once, only when complete; `$s` = an empty folder, the old runs' `part
 `node tools/own/ship.js --same $s/OLD $s/REPLAY`; `node tools/own/ship.js --minus A old --against gs --games 8000 $s/SHIP-GS $s/OLD` (v42: 16000, hard: 40000; it refuses an incomplete set); R1-R4: `node tools/own/judge.js --read judge-judge.json`.
 **Replay (52935413555): all 3 x 400 games identical in every number, so plain v5.1's old games on 5073, 5074 and 5075 are used.**
 **STEP 1, 3 HARD: PASS (run 52937621291 with 52870407561, read once 12-31 09:50 UTC): A 68.79% (68.31 to 69.27), v5.1 66.09% (65.60 to 66.58), difference +2.70 (2.16 to 3.25), 40,000 games each; bar above -1.**
-GS (`ship-gs` 52935447359) and v4.2 (`ship-v42b` 52935466090 + `ship-v42a` 52938890914) still playing, unread. `r2-full` = 52940000241 (training, then its games against A's on 5061).
+**STEP 1, 3 GS: PASS (run 52935447359 with 52875337691, read once 12-31 10:38 UTC): A 30.24% (29.26 to 31.22), v5.1 27.02% (26.11 to 27.93), difference +3.21 (1.96 to 4.46), 8,000 games each; bar above 0.**
+v4.2 (`ship-v42b` 52935466090 + `ship-v42a` 52938890914) still playing, unread. `r2-full` = 52940000241 (training, then its games against A's on 5061).
 The governing plan is now `Board and Card Games/docs/48h-plan.md` (outside this repo); this work is its track B.
 
 **STEP 2, FIRST HALF (run 52935429766, read once 12-31; 38,268 looks on 3,333 boards A-half never saw):**
