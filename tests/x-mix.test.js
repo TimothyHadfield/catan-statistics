@@ -99,7 +99,7 @@ const tileAt = (st, res, region) => st.hexRes.findIndex((r, h) => r === res && (
 
 test('points to win: the map plus 2; only the maps without rules of their own that need the missing cards', () => {
   for (const [m, goal] of [['shores', 16], ['desert', 16], ['four', 15], ['world', 14], ['fog', 14]]) for (const n of [3, 4, 5, 6]) assert.strictEqual(blank(m, n).rules.vp, goal, m);
-  for (const m of ['tribe', 'cloth', 'wonders', 'pirates']) assert.throws(() => blank(m), /Cities and Knights/);
+  for (const m of ['tribe', 'cloth', 'wonders', 'pirates']) assert.throws(() => blank(m), /Cities & Knights/);
   assert.strictEqual(K.start({ rules: { x: { sea: {} } }, n: 4 }).rules.vp, 14); assert.deepStrictEqual(S.scenariosWith({ ck: {} }), ['shores', 'four', 'fog', 'desert', 'world']); assert.strictEqual(S.scenariosWith({}).length, 9);
 });
 

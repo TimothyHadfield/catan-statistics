@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '.
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 function wilson(w, n) { const z = 1.96, p = w / n, d = 1 + z * z / n, c = p + z * z / (2 * n), h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [(c - h) / d, (c + h) / d]; }
 const pct = x => (100 * x).toFixed(1);
-const line = R => { const [a, b] = wilson(R.wins, R.games); return `${pct(R.wins / R.games)}% (${pct(a)}-${pct(b)}) = ${R.wins}/${R.games}, n=${R.n}, turns ${(R.turns / R.games).toFixed(1)}, refused ${R.refused}, timeouts ${R.timeout}, A ${(R.msA / R.movesA).toFixed(1)} ms/move max ${R.maxA.toFixed(0)}, over 300 ms ${R.slow}, B ${(R.msB / R.movesB).toFixed(1)} ms/move`; };
+const line = R => { const [a, b] = wilson(R.wins, R.games); return `${pct(R.wins / R.games)}% (${pct(a)}-${pct(b)}) = ${R.wins}/${R.games}, n=${R.n}, turns ${(R.turns / R.games).toFixed(1)}, refused ${R.refused}, timeouts ${R.timeout}, ${R.bad ? 'BAD GAMES ' + R.bad + ', ' : ''}A ${(R.msA / R.movesA).toFixed(1)} ms/move max ${R.maxA.toFixed(0)}, over 300 ms ${R.slow}, B ${(R.msB / R.movesB).toFixed(1)} ms/move`; };
 const table = R => Object.keys(Object.assign({}, R.A, R.B)).sort().map(k => `${k.padEnd(16)} A ${((R.A[k] || 0) / R.games).toFixed(2).padStart(7)}   B ${((R.B[k] || 0) / R.games / (R.n - 1)).toFixed(2).padStart(7)}`).join('\n');
 const maps = R => Object.keys(R.maps || {}).map(k => { const m = R.maps[k], [a, b] = wilson(m.wins, m.games); return `  ${k.padEnd(8)} ${pct(m.wins / m.games).padStart(5)}% (${pct(a)}-${pct(b)}) ${m.wins}/${m.games}, turns ${(m.turns / m.games).toFixed(0)}, timeouts ${m.timeout}`; }).join('\n');
 function add(a, b) { for (const k of Object.keys(b)) if (typeof b[k] === 'number') a[k] = k === 'maxA' ? Math.max(a[k] || 0, b[k]) : k === 'n' ? b[k] : (a[k] || 0) + b[k]; else if (b[k] && typeof b[k] === 'object') add(a[k] = a[k] || {}, b[k]); return a; }
@@ -40,10 +40,11 @@ if (arg('again')) { // the slow positions once more, five times each
 const n = +arg('n', 4), games = +arg('games', 40), seed = +arg('seed', 1), i0 = process.argv.indexOf('--range'), from = i0 < 0 ? 0 : +process.argv[i0 + 1], to = i0 < 0 ? games : +process.argv[i0 + 2];
 const R = { n, games: 0, wins: 0, turns: 0, refused: 0, timeout: 0, msA: 0, movesA: 0, maxA: 0, slow: 0, msB: 0, movesB: 0, A: {}, B: {}, from: {} }, slow = []; // from: wins by seat, counted from A's (win+1 = the seat after it)
 const t0 = Date.now();
-for (let i = from; i < to; i++) {
+for (let i = from; i < to; i++) try { play(i); } catch (e) { R.bad = (R.bad || 0) + 1; console.log('BAD GAME', i, e.stack); } // left out of the games, counted and shown
+function play(i) {
   seatA = i % n; const g = Math.floor(i / n), rng = mulberry((seed * 100003 + i) * 7919), seats = Array.from({ length: n }, (_, k) => ({ name: 'P' + k, kind: 'cpu', level: 'hard' })), G = KIT.game({ g, n, seed, scen: arg('scen') });
   let st = E.newGame(seats, Object.assign({ first: G.first }, G.rules), (seed * 1000003 + g * 97) >>> 0); st.stats = null;
-  const C = seats.map(() => ({})), up = (p, k, c) => { if (p >= 0) C[p][k] = (C[p][k] || 0) + (c === undefined ? 1 : c); }; let seen = 0, k = 0; const r0 = CG.refused.n;
+  const C = seats.map(() => ({})), up = (p, k, c) => { if (C[p]) C[p][k] = (C[p][k] || 0) + (c === undefined ? 1 : c); }; let seen = 0, k = 0; const r0 = CG.refused.n;
   while (st.phase !== 'over') {
     const L = E.actors(st), p = L[k++ % L.length], [m, ms] = timed(() => CG.game.bot({ state: st }, p, rng));
     if (p === seatA) { R.msA += ms; R.movesA++; if (ms > R.maxA) R.maxA = ms; if (ms > 300) { R.slow++; if (arg('slow') && slow.length < 40) slow.push({ st: JSON.parse(JSON.stringify(Object.assign({}, st, { log: [], hist: undefined, histVp: undefined }))), p, ms, scen: G.name }); } } else { R.msB += ms; R.movesB++; }
@@ -63,6 +64,7 @@ for (let i = from; i < to; i++) {
   if (CG.refused.n > r0) console.log('refused', G.name || '', JSON.stringify(CG.refused.last));
   if (process.argv.includes('--v') || R.games % 100 === 0) console.log(R.games, line(R), ((Date.now() - t0) / 1000).toFixed(0) + ' s');
 }
+if (R.bad) { console.log(`::warning::${R.bad} of ${to - from} games broke`); if (R.bad > Math.max(3, 0.02 * (to - from))) process.exitCode = 1; }
 console.log(say(R)); if (process.argv.includes('--stats')) console.log(table(R));
 if (arg('slow') && slow.length) fs.writeFileSync(arg('slow'), JSON.stringify(slow));
 if (arg('out')) { fs.mkdirSync(path.dirname(arg('out')), { recursive: true }); fs.writeFileSync(arg('out'), JSON.stringify(R)); }

@@ -291,6 +291,24 @@ body.lc-on .top { gap: 10px; }
 .phase.finale .h { font-size: 20px; color: #f5d76e; }
 @media (prefers-reduced-motion: reduce) { #board .fx-mark.long, .opp.won, #mine.won { animation: none; } #board .fx-mark.long { opacity: 1; } }
 
+/* ---------- "Card counting" under each player: 5 kinds + the ? cards, always six places ---------- */
+.cc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2px; width: 100%; margin: 1px 0 1px; padding: 2px 0 1px; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: var(--text); font: inherit; font-size: 12.5px; line-height: 15px; text-align: left; font-variant-numeric: tabular-nums; }
+.cc:disabled { cursor: default; }
+.cc-c { min-width: 0; white-space: nowrap; } .cc-l .cc-c { display: inline-flex; align-items: center; }
+.cc-c.zero { opacity: .35; }
+.cc-i { display: inline-block; width: 13px; height: 13px; margin-right: 2px; vertical-align: -2.5px; background: center / contain no-repeat; }
+.cc-q { display: inline-block; width: 13px; height: 13px; line-height: 13px; margin-right: 2px; vertical-align: -0.5px; border-radius: 3px; background: var(--muted); color: var(--bg); font-size: 10.5px; font-weight: 800; font-style: normal; text-align: center; }
+.cc-l { display: flex; gap: 16px; font-size: 16px; padding: 2px 0 4px; } .cc-l .ri { width: 22px; height: 22px; } .cc-l .cc-c { gap: 4px; }
+.cap.cc-h { margin-top: 12px; }
+.cc-t { border-collapse: collapse; margin-top: 4px; font-size: 15px; } .cc-t td { padding: 3px 14px 3px 0; } .cc-t td:first-child { padding-right: 0; } .cc-t td.num { text-align: right; font-weight: 700; padding-right: 0; } .cc-t .ri { width: 18px; height: 18px; margin-right: 8px; }
+.seats.many .cc { gap: 0; } .seats.many .cc-i, .seats.many .cc-q { width: 11px; height: 11px; line-height: 11px; margin-right: 1px; vertical-align: -1.5px; } .seats.many .cc-q { vertical-align: 0.5px; }
+@media (min-width: 900px) {
+  .cc, .seats.many .cc { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 4px; padding-top: 3px; font-size: 13.5px; }
+  .cc-i, .cc-q, .seats.many .cc-i, .seats.many .cc-q { width: 14px; height: 14px; line-height: 14px; margin-right: 2px; } .cc-i, .seats.many .cc-i { vertical-align: -2.5px; } .cc .cc-c { text-align: center; }
+}
+
+@media (max-width: 899px) and (min-height: 501px) { body.at-table.cc-on .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 322px); } }
+
 /* ---------- other players ---------- */
 .seats { display: flex; gap: 6px; padding: 6px 8px 0; flex: none; }
 .opp { flex: 1; min-width: 0; background: rgba(15,17,23,.82); border: 1px solid var(--line); border-top: 3px solid var(--pc); border-radius: 9px; padding: 1px 7px 2px; line-height: 1.3; transition: box-shadow .2s, border-color .2s, background .2s; }
@@ -412,7 +430,9 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .btn:active:not(:disabled) { transform: scale(.97); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #0d1424; }
+.btn.primary:hover:not(:disabled) { background: #86b7ff; } /* .btn:hover above would put the dark fill under the dark text */
 .btn.warm { background: var(--accent-warm); border-color: var(--accent-warm); color: #1d1405; }
+.btn.warm:hover:not(:disabled) { background: #f5c273; }
 .btn.ghost { background: transparent; }
 .btn.sm { min-height: 36px; padding: 4px 12px; font-size: 13.5px; border-radius: 9px; }
 .btn.block { width: 100%; }
@@ -725,7 +745,7 @@ body:is([data-tab="menu"], [data-tab="home"]) .gear-btn { flex: none; width: 40p
 .pg { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 .pg .phase + .phase { margin-top: 0; }
 .pg .bench-row { border-bottom: 0; margin-bottom: 2px; padding-bottom: 0; }
-.bench-seg { margin-bottom: 10px; } .bench-seg button { padding: 7px 4px; white-space: nowrap; }
+.bench-seg { margin-bottom: 10px; flex-wrap: wrap; } .bench-seg button { padding: 7px 4px; white-space: nowrap; }
 .ser-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 2px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); text-align: left; }
 .ser-row:last-child { border-bottom: 0; }
 .ser-row:active { background: var(--card); }

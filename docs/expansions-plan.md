@@ -5,14 +5,14 @@
 **Status: wave 1 launched 12-26. Nothing is live.** Branch `expansions`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-expansions`.
 
 ## What gets built
-| Key in the code | Based on | Working name on the page (Tim can change it) |
+| Key in the code | Name on the page (official, Tim 2026-12-30) | Old working name (still in older notes) |
 |---|---|---|
 | `sea` | Seafarers | Islands |
 | `ck` | Cities & Knights | Cities and Knights |
 | `tb` | Traders & Barbarians (each variant and scenario is its own option) | Variants |
 | `ep` | Explorers & Pirates | Explorers |
 
-Earlier decision (Tim, 10-28; `docs/archive/progress-2026-12-04.md`): base rules stay the default, variants only behind options, original art, generic names. Rule text on the page is written in our own words.
+Earlier decision (Tim, 10-28; `docs/archive/progress-2026-12-04.md`): base rules stay the default, variants only behind options, original art, generic names (the names part replaced by Tim on 2026-12-30: "we should make the expansion names their official names"). Rule text on the page is written in our own words.
 
 ## Rules that never bend
 1. **With every expansion off, the game is byte for byte today's game:** same states, logs, random stream and moves. All `tests/*.test.*` pass and the kept Expert versions make the same moves.

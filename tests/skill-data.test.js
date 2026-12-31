@@ -115,7 +115,9 @@ test('average and 95% margin', () => {
 });
 
 test('every Expert version in the chart plays its own recorded moves, and they are not all the same player', () => {
-  const vers = S.LEVELS.filter(B.version), FX = require('./expert-versions-fixture.json');
+  const own = require('../js/own/own-expert.js').VERSIONS.map(B.expertId); // our own network: another player, checked in own-expert.test.js
+  assert.ok(own.every(id => S.LEVELS.includes(id)));
+  const vers = S.LEVELS.filter(lv => B.version(lv) && !own.includes(lv)), FX = require('./expert-versions-fixture.json');
   assert.deepStrictEqual(vers, Object.keys(B.KEPT).map(B.expertId));
   assert.strictEqual(S.prove(vers).length, vers.length);
   assert.ok(new Set(vers.map(v => JSON.stringify(FX.moves[B.version(v)]))).size >= vers.length - 1, 'the recorded moves tell the versions apart');

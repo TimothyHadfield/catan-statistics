@@ -3,7 +3,7 @@
 // ONLINE is on (Tim 2026-10-27: "enable it to all games for now and we can disable it later").
 // One online game costs ~500 Firestore writes with online.js v2 (_online/test/cost.mjs). false hides it.
 const ONLINE = true;
-if (ONLINE) import('./net.js?v=4');
+if (ONLINE) import('./net.js?v=8');
 const E =window.CatanEngine, AI = window.CatanAI, CG = window.CatanGame, W = window.TrackerWeights;
 const RES = E.RES.slice(), COST = E.COST; // RES, RES_NAME, RES_COL, RES_ICON: the kinds of cards in hand (setKinds() adds an expansion's)
 const zero = () => RES.map(() => 0);
@@ -18,19 +18,24 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
-const S = Object.assign({ n: 4, seats: ['human', 'medium', 'medium', 'medium', 'medium', 'medium'], board: 'random', speed: 'normal', spotOdds: true, oddsAll: false, weighted: false, mine: false, advisor: false, netName: '', assists: {},
-  friendly: false, balanced: false, spread: false, vp: 10, liveChart: 'vp' }, store.get('catan.settings', {}));
+const S = Object.assign({ n: 4, seats: ['human', 'medium', 'medium', 'medium', 'medium', 'medium'], board: 'random', speed: 'normal', spotOdds: true, oddsAll: false, weighted: false, mine: false, advisor: false, count: false, netName: '', assists: {},
+  friendly: false, balanced: false, spread: false, vp: 10, trade: 'standard', liveChart: 'vp' }, store.get('catan.settings', {}));
 while (S.seats.length < 6) S.seats.push('medium');
 if (![2, 3, 4, 5, 6].includes(S.n)) S.n = 4; // 2 only with an expansion that allows it (seatsN())
 if (!(S.vp >= 8 && S.vp <= 13)) S.vp = 10;
 if (!ONLINE) S.seats = S.seats.map(s => (s === 'online' ? 'medium' : s));
 // the rules a new game starts with (house rules are off by default, set in Settings)
-const gameRules = () => xRules(Object.assign({ board: S.board, vp: S.vp, friendly: !!S.friendly, balanced: !!S.balanced, spread: !!S.spread }, assistsRule()));
+const gameRules = () => xRules(Object.assign({ board: S.board, vp: S.vp, friendly: !!S.friendly, balanced: !!S.balanced, spread: !!S.spread }, tradeRule(), assistsRule()));
+// Trading (Tim 2026-12-30: "3 trade actions and for each action you can offer a specific trade, or you can just ask for a
+// specific combination ... and the other players can offer what they'd want in return"). Standard is never written in the rules.
+const TRADES = [['none', 'No trades', 'Bank and harbours only.'], ['standard', 'Standard', '3 exact offers a turn, yes or no.'], ['ask', 'Ask or offer', '3 a turn: offer, or ask their price.'], ['open', 'Open table', 'Ask or offer as often as you like.']];
+const tradeNow = () => TRADES.find(t => t[0] === S.trade) || TRADES[1];
+const tradeRule = () => (tradeNow()[0] === 'standard' ? {} : { trade: S.trade });
 // "Allowed" helpers, chosen when a new game starts and the same for every player (Tim 2026-11-25: "select if the
 // players (including you) can turn on each specific setting ... so that if you wanted to play a non-assisted game
 // you could"). Stored in the game's rules (rules.assists, only the ones switched off), so online rooms enforce it
 // for everyone. Each player's own switches still decide what they see among the allowed ones.
-const ASSISTS = [['odds', 'Odds'], ['weighted', 'Weighted'], ['advisor', 'Advisor'], ['table', 'Table'], ['chart', 'Dice chart']];
+const ASSISTS = [['odds', 'Odds'], ['weighted', 'Weighted'], ['advisor', 'Advisor'], ['count', 'Card counting'], ['table', 'Table'], ['chart', 'Dice chart']];
 const assistsRule = () => { const off = {}; ASSISTS.forEach(([k]) => { if (S.assists && S.assists[k] === false) off[k] = false; }); return Object.keys(off).length ? { assists: off } : {}; };
 const PF = window.Profile, CL = window.CatanLog;
 // game log: the local game, a benchmark game and the online room are kept apart
@@ -45,16 +50,40 @@ const BN = window.CatanBench, RV = window.CatanReview || null;
 const YARD = Object.assign({}, window.CatanBenchYard || {}, window.CatanBenchData ? { hard: window.CatanBenchData } : {});
 const yardOf = lv => YARD[lv] || null;
 const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
-const benchBuild = lv => (BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
+const benchBuild = lv => (XO && XO.has(BN.version(lv)) ? XO.tag(BN.version(lv)) : BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
-const XP = window.CatanExpert, XP_WORKER = 'js/expert-worker.js?v=3&engine=15&ai=5.3&adapter=6&weights=4&net=4&big=1&netw=18&expert=22';
-const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, AI, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
+// Expert v5.1 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
+const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=4';
+// The look-ahead (js/own/look-*.js, docs/look-live-plan.md): v5.1 that plays its best moves on before it chooses, for seats with players[i].ahead.
+// Only on a computer that a short timing found fast enough (farFit); all computers' turns between two of yours share one clock.
+const XA = XO && window.CatanLookClient && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look1'), weights: XO.WEIGHTS, limits: XO.LIMITS[XO.VERSION], cores: navigator.hardwareConcurrency || 0 }) : null;
+const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, Ahead: XA, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
+// which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one
+const xVer = (st, ver) => (XPC && XPC.owns(st, ver) ? ver || XO.VERSION : ver || XP.VERSION), xPlayed = new Map();
+const xNext = n => xVer({ players: Array(n).fill({ kind: 'cpu' }), rules: gameRules() }); // the next new game
+// its notes follow every move; the last few games' are kept on this device, so a reload doesn't lose what it has counted
+function ownFollow(st) {
+  if (!XPC || !XPC.owns(st, app.bench ? BN.version(app.bench.level) : null)) return;
+  XPC.warm();
+  const key = st.gid || 'g', all = store.get('catan.own', []), was = all.find(q => q.key === key), seats = {};
+  st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') seats[i] = XO.observe(st, i, { memory: xmem, key, saved: was && was.seats, pub: XPC.aheads(st, i) }); });
+  store.set('catan.own', (st.phase === 'over' ? [] : [{ key, seats }]).concat(all.filter(q => q.key !== key)).slice(0, 4));
+}
+// is this device fast enough for the look-ahead? Asked once, when a new game for 4 is set up on a computer with a mouse; the answer is kept
+let farAsked = false; const FAR = 'catan.ahead', farRules = () => xNext(4) === XO.VERSION && !gameRules().trade, // Standard trading only: it wasn't tested at an Open table
+  farCan = () => !!XA && store.get(FAR, 0) === 1 && XA.ok();
+function farFit() {
+  if (!XA || farAsked || farCan() || seatsN() !== 4 || xPicked().length || !farRules() || !matchMedia('(hover: hover) and (pointer: fine)').matches) return; farAsked = true;
+  const show = () => { if (document.activeElement && document.activeElement.tagName === 'SELECT') { setTimeout(show, 1000); return; } if (app.setup || !app.st) render(); }; // never under an open list
+  setTimeout(() => XA.fit().then(ok => { if (!hasAhead(app.st)) XA.close(); if (ok) { store.set(FAR, 1); show(); } }), 800);
+}
+const farHere = () => farCan() && seatsN() === 4 && !xPicked().length && farRules(), hasAhead = st => !!st && st.players.some(P => P.ahead);
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
 const challenge = () => !!PF && PF.isChallenge(slot());
-// a challenge game has no Weighted / Mine / Advisor (help with the choice); the plain odds on the board stay
-const allowed = k => !(k === 'advisor' && app.xg) && !(app.allow && app.allow[k] === false) && !((k === 'weighted' || k === 'advisor') && challenge());
+// a challenge game has no Weighted / Mine / Advisor / Card counting (help with the choice); the plain odds on the board stay
+const allowed = k => !((k === 'advisor' || k === 'count') && app.xg) && !(app.allow && app.allow[k] === false) && !((k === 'weighted' || k === 'advisor' || k === 'count') && challenge());
 const LEVER_ASSIST = { spotOdds: 'odds', weighted: 'weighted', mine: 'weighted', advisor: 'advisor' };
 const opt = k => !!S[k] && allowed(LEVER_ASSIST[k] || k); // a personal switch, if this game allows it
 const saveSettings = () => store.set('catan.settings', S);
@@ -125,7 +154,7 @@ function xCounts(strict) { // how many players the picked expansions allow
   return a.length || strict ? a : base;
 }
 function seatsN() { const a = xCounts(); return a.includes(S.n) ? S.n : a.reduce((b, n) => (Math.abs(n - S.n) < Math.abs(b - S.n) ? n : b)); }
-const seatOf = i => { const v = S.seats[i] || 'medium'; return v === 'expert' && xPicked().length ? 'hard' : v; }; // Expert knows only the base game
+const seatOf = i => { let v = S.seats[i] || 'medium'; if (v === 'ahead' && !farHere()) v = 'expert'; return v === 'expert' && xPicked().length ? 'hard' : v; }; // Expert knows only the base game
 const xOwn = (k, f, on = xPicked()) => { const v = (E.X.uis[k] || {})[f]; return typeof v === 'function' ? v(xOptsOf(k, null, on), on) : v; };
 const xOff = id => { const on = xPicked(); return on.length > 0 && xLoaded(on) && on.some(k => (xOwn(k, 'off') || []).includes(id)); };
 const xVp = () => { const on = xPicked(), v = on.length && xLoaded(on) ? on.map(k => xOwn(k, 'vp')).filter(x => x != null) : []; return v.length ? Math.max(...v) : null; };
@@ -133,7 +162,7 @@ function xRules(R) { // the rules of the next game, with the picked expansions o
   const on = xPicked(); if (!on.length || !xLoaded(on)) return R;
   R.x = {}; on.forEach(k => { R.x[k] = xOptsOf(k); });
   if (xOff('board')) R.board = 'random';
-  ['friendly', 'balanced', 'spread'].forEach(id => { if (xOff(id)) R[id] = false; });
+  ['friendly', 'balanced', 'spread'].forEach(id => { if (xOff(id)) R[id] = false; }); if (xOff('trade')) delete R.trade;
   if (xVp() != null) R.vp = xVp();
   return R;
 }
@@ -174,7 +203,7 @@ function rulesSheet(key) {
   const keys = key.split('+').filter(Boolean);
   needX(keys).then(ok => {
     if (!ok) { xSorry(keys); return; }
-    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert or Advisor in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}`);
+    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}`);
   });
 }
 function bindXPicker(on) {
@@ -186,7 +215,7 @@ function bindXPicker(on) {
   }));
 }
 const xRulesHTML = keys => (xLoaded(keys) ? keys : []).map(k => `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div><div class="why">${xOwn(k, 'rules') || ''}</div>`).join('');
-const xRulesSheet = k => needX([k]).then(ok => { if (ok) openSheet(`<div class="sheet-h"><span class="h">${esc(xNames([k]))}</span><button class="btn sm ghost" data-close>Close</button></div><div class="why">${xOwn(k, 'rules') || ''}<p>No Expert or Advisor in expansion games.</p></div>`); else xSorry([k]); });
+const xRulesSheet = k => needX([k]).then(ok => { if (ok) openSheet(`<div class="sheet-h"><span class="h">${esc(xNames([k]))}</span><button class="btn sm ghost" data-close>Close</button></div><div class="why">${xOwn(k, 'rules') || ''}<p>No Expert, Advisor or Card counting in expansion games.</p></div>`); else xSorry([k]); });
 // ---- saved and online games
 const xSaved = sv => !!(sv && sv.x && sv.phase && sv.phase !== 'over' && sv.v === 1 && !xLoaded(sv.x.on)); // its files aren't here yet
 function xResume(sv) {
@@ -207,7 +236,7 @@ const xKeysOfNet = s => (s.pub ? (s.pub.x ? s.pub.x.on : []) : E.X.keysOf(((s.op
 function xLog(g, d, me) {
   if (!g.x) return d;
   const real = g.players.map((P, i) => i).filter(i => g.players[i].kind !== 'none');
-  Object.assign(d, { players: real.length, level: null, opp: null, variant: [xNames(g.x.on), d.variant !== 'Standard' && d.variant].filter(Boolean).join(', ') });
+  Object.assign(d, { players: real.length, level: null, opp: null, variant: [g.x.on.map(k => CL.STORED[k] || xNames([k])).join(' + '), d.variant !== 'Standard' && d.variant].filter(Boolean).join(', ') });
   if (d.others) d.others = real.filter(i => i !== me).map(i => E.publicVP(g, i) + (g.players[i].vpCards || 0)).sort((a, b) => b - a);
   if (d.x) delete d.x.luck;
   return d;
@@ -438,13 +467,23 @@ function openSheet(html, onMount) {
 }
 // then: runs once the sheet's history step is gone (so a move to another section isn't undone by that step)
 function closeSheet(fromPop, then) {
-  $('#sheet').hidden = true; $('#sheetBack').hidden = true;
+  $('#sheet').hidden = true; $('#sheetBack').hidden = true; app.price = null;
   if (!fromPop && history.state && history.state.sheet) { app.afterPop = then || null; history.back(); } else if (then) then();
   updateBack();
 }
 $('#sheetBack').addEventListener('click', () => closeSheet());
 let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2400); }
+// Online: this device's save of the game failed (online.js snap.problem). It stays said until a save gets
+// through; online.js tries again every 5 s. Being offline or a lost room are not failed saves.
+let unsaved = '';
+function sayUnsaved(s) {
+  const p = (s && s.isHost && s.problem) || '', msg = /^(No internet connection\.|Lost the connection to the room)/.test(p) ? '' : p;
+  const t = $('#toast'), up = !!unsaved && !t.hidden && t.textContent === unsaved;
+  if (msg && !(up && msg === unsaved)) { toast(msg); clearTimeout(toastT); }
+  if (!msg && up) t.hidden = true;
+  unsaved = msg;
+}
 const why = key => `<button class="q" data-why="${key}" aria-label="Why?">?</button>`;
 const WHY = {
   bench: ['Benchmark', 'Same 10 boards and dice for everyone, so only skill differs. You can change speed, sound, zoom, odds dots, table and dice chart; nothing else.'],
@@ -461,8 +500,12 @@ const WHY = {
   weighted: ['Weighted', 'Corner numbers count a dot of a scarce resource for more and a common one for less. Each resource weighs (average dots per resource) ÷ (its dots on this board), between 0.5 and 2.'],
   mine: ['Mine', 'With Weighted on, weights fit you: a resource counts more the less of it you already get compared with what building needs (2 roads + town + city + card: wheat and ore 4, wood and brick 3, sheep 2). Being scarce on corners still open only nudges it up a little.'],
   advisor: ['Advisor', 'Corner numbers become a score for you: your Mine value, plus a bonus for resources and numbers you lack, plus what the corner is worth to the opponent who could reach it soonest, plus good corners next to it that an opponent\'s roads were heading for. Scaled so an average corner keeps its usual dots. Applies to In-person play too (selected colour). In Online play, rings show suggestions: gold = best, silver = next, a player\'s colour = where they will likely place a town first.'],
+  count: ['Card counting', 'Under each player: the cards they are certain to hold, worked out from what everyone at the table can see (dice, costs, trades, the bank) and the steals you were in. A ? card is one you can\'t be sure of, usually after a steal you didn\'t see; what is spent or traded later can clear it up. Tap the cards for what the ? cards can be, and which development cards are left. It never looks at anyone\'s hand. Base game only (3-6 players).'],
   online: ['Online','Make a room with an "Online friend" seat, then friends type its code here. Seats nobody takes become computers.'],
-  trade: ['Trading', 'Bank: 4 of one for 1. A 3:1 harbour or a 2:1 harbour of that kind is cheaper once you have a town on it. Offers to players: computers say yes when the deal helps them and you are not about to win.'],
+  get trade() {
+    const c = current(), t = c ? c.g.rules.trade : undefined;
+    return ['Trading', 'Bank: 4 of one for 1. A 3:1 harbour or a 2:1 harbour of that kind is cheaper once you have a town on it. ' + (t === 'none' ? 'This game has no trades between players.' : 'Offers to players: computers say yes when the deal helps them and you are not about to win.' + (t ? ` Or ask: pick only what you want to get. Everyone who has it can name what they want for it, and you take one answer or none. ${t === 'open' ? 'No limit, but the same offer or ask only once a turn.' : 'Three offers or asks a turn in all.'}` : ''))];
+  },
   strong: ['How strong?', 'Measured in computer-only games in node; see Settings.'],
   extra: ['Extra build', 'With 5 or 6 players, after each turn everyone else gets a build step in turn order: build or buy a card, but no trading and no playing cards. It keeps the waits short. Players who can\'t afford anything are skipped.'],
   big: ['5-6 players', 'A 30-tile board (2 deserts, 11 harbours), 34 development cards, 24 of each resource, and an extra build step for everyone after each turn.'],
@@ -475,7 +518,7 @@ const VIDEOS = [
   ['5-6 players · Cardboard Crash Course', 'https://www.youtube.com/watch?v=EMWmMAw43ic'],
 ];
 const videosHTML = () => `<div class="cap" style="margin-top:12px">Videos</div><ul class="vids">${VIDEOS.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul>`;
-const rulesExtra = () => `<p class="why small muted">5-6 players: bigger board and an extra build step after each turn. House rules (friendly robber, balanced board, points to win) are in Settings.</p>${videosHTML()}`;
+const rulesExtra = () => `<p class="why small muted">5-6 players: bigger board and an extra build step after each turn. House rules (friendly robber, balanced board, trading, points to win) are in Settings.</p>${videosHTML()}`;
 document.addEventListener('click', e => {
   const q = e.target.closest('[data-why]'); if (!q) return;
   if (q.dataset.why.startsWith('ed:')) { rulesSheet(q.dataset.why.slice(3)); return; }
@@ -800,7 +843,7 @@ function act(a) {
   if (c.online) {
     if (app.net.sending) return;
     app.net.sending = true;
-    window.CatanNet.act(a).then(r => { if (app.net) app.net.sending = false; if (!r.ok && !r.stale) toast(r.message); else if (r.stale) toast(r.message); });
+    window.CatanNet.act(StandIn.act(a, app.net, () => PF.log(), true)).then(r => { if (app.net) app.net.sending = false; if (!r.ok && !r.stale) toast(r.message); else if (r.stale) toast(r.message); });
     afterMyMove(a); return;
   }
   const before = app.st;
@@ -871,7 +914,7 @@ function afterMyMove(a) {
   else if (a.t.includes('.') && app.mode === a.t && !xCanMake(a.t)) app.mode = null;
   if (a.t === 'robber') app.robHex = -1;
   if (a.t === 'discard') app.discard = zero();
-  if (a.t === 'offer' || a.t === 'bank') { app.give = zero(); app.get = zero(); app.gx = {}; app.wx = {}; }
+  if (a.t === 'offer' || a.t === 'ask' || a.t === 'bank') { app.give = zero(); app.get = zero(); app.gx = {}; app.wx = {}; }
 }
 // ---- game log (My stats, js/profile.js + js/gamelog.js) ----
 function logBegin(s) { // s = online snapshot, or null for the game on this device; safe to call on every redraw
@@ -886,10 +929,10 @@ function logEnd(s) {
   if (!PF || !PF.openGame(sl)) return; // already written down
   const g = s ? CG.merge(s.pub, s.mine, s.mySeat) : CG.merge(CG.game.publicView(app.st), CG.game.privateView(app.st, 0), 0), me = s ? s.mySeat : 0;
   if (g.phase !== 'over') return;
-  const d = xLog(g, CL.details(g, me, s ? null : app.st.lk), me), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor'].filter(Boolean).join(',');
+  const d = xLog(g, CL.details(g, me, s ? null : app.st.lk), me), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor', S.count && 'count'].filter(Boolean).join(',');
   const bsl = !s && !!app.bench && sl === benchSlot(app.bench.level);
   if (bsl) Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
-  else if (!s && XP && hasExpert(app.st)) d.x.build = XP.tag({}); // which Expert (version / budget / slip / style)
+  else if (!s && XP && hasExpert(app.st)) d.x.build = xVer(app.st) === XP.VERSION ? XP.tag({}) : hasAhead(app.st) ? XO.AHEAD : XO.tag(); // which Expert (version / budget / slip / style)
   PF.recordResult({ mode: s ? 'online' : bsl ? 'benchmark' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: sl, help: challenge() || many ? null : help || null }) });
 }
 // local game loop: save, draw, then let computers move
@@ -898,6 +941,8 @@ function changed() {
   if (!st) return;
   if (CL) CL.track(st);
   if (XP && hasExpert(st)) st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') XP.observe(st, i, { memory: xmem, key: st.gid || 'g' }); }); // card counting follows every move
+  if (XO && hasExpert(st)) ownFollow(st);
+  if (!app.bench) humans(st).forEach(i => ccLook(CG.seatView(st, i), i, st.gid)); // the "Card counting" aid too, even while off, so it can be switched on mid-game
   if (app.bench) store.set(BN.gameKey(app.bench.level), { deal: app.bench.deal, level: app.bench.level, build: app.bench.build, st, actions: app.rec });
   else store.set('catan.game', st);
   if (st.phase === 'over') { if (app.bench) benchDone(false); logEnd(null); }
@@ -910,17 +955,24 @@ function changed() {
 }
 // Normal speed: how long (ms) the table pauses after each kind of move before a computer moves again
 const PACE = { roll: 1900, settle: 1200, city: 1200, road: 1000, buy: 1100, play: 1300, robber: 1500, bank: 1300, deal: 1400,
-  offer: 1300, nodeal: 1000, discard: 1100, end: 900, pass: 600, longest: 1500, army: 1500 };
+  offer: 1300, ask: 1300, nodeal: 1000, discard: 1100, end: 900, pass: 600, longest: 1500, army: 1500 };
 function scheduleBots() {
   clearTimeout(app.botTimer);
   const st = app.st; if (!st || st.phase === 'over' || app.net) return;
   const bots = E.actors(st).filter(i => st.players[i].kind === 'cpu');
-  if (!bots.length) return;
+  if (!bots.length) { if (app.clock) app.clock.stop(st, performance.now()); return; }
   const fast = S.speed === 'fast';
   const lastE = st.log.length ? st.log[st.log.length - 1] : null, lastRoll = lastE && lastE.k === 'roll';
   // Normal: each action stays on screen long enough to follow (Tim 2026-11-24); a roll waits for its dice + card flights
-  const delay = S.speed === 'test' ? 1 : fast ? 260 + (lastRoll ? 350 : 0) // 'test' = headless soak runs only
+  let delay = S.speed === 'test' ? 1 : fast ? 260 + (lastRoll ? 350 : 0) // 'test' = headless soak runs only
     : Math.max(lastE ? PACE[lastE.k] || xPace(st, lastE.k) || 900 : 900, (app.fxUntil || 0) - Date.now() + 250);
+  // the look-ahead thinks from now on, during the pause (one question at a time: a redraw doesn't ask again)
+  const far = !app.bench && bots.some(b => XPC && XPC.aheads(st, b)); let job = null;
+  if (far) {
+    const now = performance.now(), ck = app.clock || (app.clock = window.CatanLookClock.make(S.speed === 'test' ? { limit: 1500 } : {})); ck.go(st, now);
+    const short = ck.pause(260 + (lastRoll ? 350 : 0), now); if (fast) delay = short;
+    if (!app.farJob || app.farJob.st !== st) { if (S.speed === 'normal') ck.longer(delay - short); app.farJob = { st, p: XPC.aheads(st, bots[0]) ? XPC.move(st, bots[0], xmem, undefined, undefined, ck.budget(st, bots[0], delay, now)) : null }; } job = app.farJob;
+  }
   app.botTimer = setTimeout(async () => {
     if (app.st !== st || app.net) return;
     let s = st; const moves = [];
@@ -929,9 +981,11 @@ function scheduleBots() {
         let a;
         if (s.x) a = CG.game.bot({ state: s }, b, Math.random); // the expansions' computers, then the base one
         else if (s.players[b].level === 'expert') { // async: the worker thinks; Hard's move if it can't
-          const r = XPC ? await XPC.move(s, b, xmem, app.bench ? BN.expertKnobs(app.bench.level) || undefined : undefined) : null; // a benchmark game: its own Expert version
+          let r = job && job.p && s === st && b === bots[0] ? await job.p : far && XPC.aheads(s, b) ? await XPC.move(s, b, xmem, undefined, undefined, app.clock.budget(s, b, 0, performance.now())) : null;
+          if (r && r.gone) r = null; if (app.st !== st || app.net) return;
+          if (!r) r = XPC ? await XPC.move(s, b, xmem, app.bench ? BN.expertKnobs(app.bench.level) || undefined : undefined) : null; // a benchmark game: its own Expert version
           if (app.st !== st || app.net) return; // the game changed while it thought (undo, new game, quit): drop this move
-          a = r && r.a;
+          a = r && r.a; if (r) xPlayed.set((s.gid || 'g') + ':' + b, r.by !== 'expert' ? 'H' : r.ahead ? 'E ahead' : 'E ' + r.ver);
           try { E.apply(JSON.parse(JSON.stringify(s)), b, a); } catch (e) { if (r) console.warn('Expert move refused, Hard plays it', e.message, r.error || ''); a = XPC ? XPC.hard(s, b) : AI.choose(Object.assign({}, s, { players: s.players.map((P, i) => (i === b ? Object.assign({}, P, { level: 'hard' }) : P)) }), b, Math.random); }
           if (r && r.by !== 'expert') console.warn('Expert fell back to Hard:', r.error);
         } else a = AI.choose(s, b, Math.random);
@@ -1184,11 +1238,61 @@ const RES_ICON = ART.RES_ICON.slice();
 const costHTML = cost => cost.map((n, r) => Array(n).fill(`<i class="cdot" style="background:${RES_COL[r]}"></i>`).join('')).join('');
 const vpOf = (g, p, mine) => E.publicVP(g, p) + (mine || g.phase === 'over' ? g.players[p].vpCards || 0 : 0);
 
+// ------------------------------------------------------------ "Card counting" (js/card-count.js, Tim 2026-12-30): each
+// opponent's confirmed cards by kind and how many are a mystery, from what this seat has seen. Saved, so a reload goes on.
+const CC = window.CatanCount || null, ccT = new Map();
+let ccSaved = null;
+function ccLook(g, seat, id) { // the report for this seat now, or null
+  if (!CC || !g || g.x || !(seat >= 0)) return null;
+  const k = CC.keyOf(g, seat, id); ccSaved = ccSaved || store.get('catan.count', []);
+  if (!ccT.has(k)) { const o = ccSaved.find(q => q.k === k); ccT.set(k, CC.load(o && o.s)); }
+  const T = ccT.get(k), was = T.key, rep = CC.observe(T, g, seat);
+  if (T.key !== was) { ccSaved = [{ k, s: CC.save(T) }].concat(ccSaved.filter(q => q.k !== k)).slice(0, 8); store.set('catan.count', ccSaved); }
+  return rep;
+}
+function ccReport(c) {
+  if (!CC || !opt('count') || app.coverFor >= 0) return null; // "Pass to ...": the next player's counts wait for them
+  if (!c.review) return app.net ? ccLook(c.g, c.seat, app.net.code) : ccLook(CG.seatView(app.st, c.seat), c.seat, app.st.gid);
+  const rv = app.rv; // a replay: counted turn by turn from its start
+  if (!rv.cc) { const T = CC.create(); rv.cc = rv.steps.map(s => CC.observe(T, RV ? RV.view(CG, s, 0) : CG.seatView(s.st, 0), 0)); }
+  return rv.cc[rv.i];
+}
+// up to 25 little icons on every redraw: as pictures (one per kind, drawn once) they cost far less than as inline drawings
+let ccPics = false;
+function ccIcon(r) {
+  if (!ccPics) { ccPics = true; const st = document.createElement('style'); st.textContent = [0, 1, 2, 3, 4].map(k => `.cc-i${k} { background-image: url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${RES_ICON[k]}</svg>`)}"); }`).join('\n'); document.head.append(st); }
+  return `<i class="cc-i cc-i${r}"></i>`;
+}
+function ccRow(g, i, R) { // always the same six places, so nothing moves as cards come and go
+  const at = (n, html, cls, lb) => `<span class="cc-c${cls}${n ? '' : ' zero'}" aria-label="${lb}">${html}<b>${R ? n : '–'}</b></span>`;
+  return `<button class="cc" data-cc="${i}" ${R ? '' : 'disabled'} title="Card counting: confirmed cards, and ? cards you can't be sure of. Tap for more">${RES.map((r, k) => at(R ? R.known[k] : 0, ccIcon(k), '', `${RES_NAME[k]} ${R ? R.known[k] : ''}`)).join('')}${at(R ? R.mystery : 0, '<i class="cc-q">?</i>', ' my', `Mystery ${R ? R.mystery : ''}`)}</button>`;
+}
+const ccPct = p => (p < 0.01 ? '<1%' : p > 0.99 ? '>99%' : pct(p));
+function ccSheetHTML(c, i) {
+  const rep = ccReport(c), R = rep && rep.players[i], P = c.g.players[i]; if (!R) return '';
+  const dev = typeof P.dev === 'number' ? P.dev : P.dev.length, one = R.mystery === 1;
+  return `<div class="cap">Confirmed</div>
+    <div class="cc-l">${R.known.map((n, r) => `<span class="cc-c${n ? '' : ' zero'}" aria-label="${RES_NAME[r]} ${n}">${resIcon(r)}<b>${n}</b></span>`).join('')}</div>
+    <div class="cap cc-h">Mystery: ${R.mystery}</div>
+    ${R.mystery ? `<div class="small muted">${one ? 'What it can be' : `What they can be, with the chance of at least one`}${rep.about ? ' (rough)' : ''}:</div>
+    <table class="cc-t">${R.kinds.map(k => `<tr><td>${resIcon(k.r)}</td><td>${RES_NAME[k.r]}</td><td class="num">${ccPct(k.p)}</td></tr>`).join('')}</table>` : '<div class="small muted">Every card is known.</div>'}
+    <div class="cap cc-h">Development cards: ${dev} hidden</div>
+    <div class="small muted">Not seen yet, in the pile and in other players' hands:</div>
+    <table class="cc-t">${['K', 'V', 'R', 'P', 'M'].map(k => `<tr><td></td><td>${devName(c.g, k)}</td><td class="num">${rep.dev[k]}</td></tr>`).join('')}</table>`;
+}
+function ccSheet(i) {
+  const c = app.tab === 'review' ? rvCurrent() : current(), h = c && ccSheetHTML(c, i); if (!h) return;
+  openSheet(`<div class="sheet-h"><i class="pc" style="background:${colorOf(i)}"></i><span class="h">${esc(c.g.players[i].name)}</span><button class="btn sm ghost" data-close>Close</button></div><div id="ccLive" data-p="${i}">${h}</div>`);
+}
+
 // ------------------------------------------------------------ seats + hand
+const verChip = (g, i) => { const rv = app.tab === 'review' && app.rv, k = app.st && !rv ? (app.st.gid || 'g') + ':' + i : ''; return (k && xPlayed.get(k)) || (!rv && g.players[i].ahead ? 'E ahead' : '') || 'E ' + xVer(g, rv ? BN.version(rv.lv) : app.bench ? BN.version(app.bench.level) : null); };
 function seatsHTML(c) {
   const { g, seat } = c;
   const off = g.x ? xList(g, 'seatOff') : [], cols = off.length ? ` style="grid-template-columns:repeat(${5 - ['dev', 'knights', 'road'].filter(k => off.includes(k)).length},minmax(0,1fr))"` : '';
   const cell = (k, html) => (off.includes(k) ? '' : html);
+  const cc = CC && opt('count'), ccR = cc ? ccReport(c) : null;
+  document.body.classList.toggle('cc-on', !!cc); // phone: the board gives up the row's height, so the panel under it still fits
   return g.players.map((P, i) => {
     if (i === seat || P.kind === 'none') return '';
     const on = c.toAct.includes(i), lr = g.longest.p === i, la = g.army.p === i;
@@ -1197,8 +1301,8 @@ function seatsHTML(c) {
     // beside the board with small labels under each number (CSS shows the labels only there)
     const won = g.phase === 'over' && g.winner === i && document.body.classList.contains('finale');
     return `<div class="opp${on ? ' on' : ''}${won ? ' won' : ''}" data-p="${i}" style="--pc:${colorOf(i)}">
-      <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}${g.phase !== 'over' && !c.review ? `<button class="blk${isBlocked(seat, i) ? ' on' : ''}" data-block="${i}" aria-pressed="${isBlocked(seat, i)}" aria-label="${isBlocked(seat, i) ? 'Unblock' : 'Block'} trade offers from ${esc(P.name)}" title="${isBlocked(seat, i) ? 'Trades from this player are declined. Tap to unblock' : 'Block trade offers from this player'}">⊘</button>` : ''}</div>
-      <div class="opp-s"${cols}><span class="st pts" title="Points"><b class="vp">${vpOf(g, i, false)}</b><small>points</small></span><span title="Cards" class="st ct"><span class="sv"><i class="ic-card"></i><b>${P.res}</b></span><small>cards</small></span>${cell('dev', `<span title="Development cards" class="st ct"><span class="sv"><i class="ic-dev"></i><b>${P.dev}</b></span><small>dev</small></span>`)}${cell('knights', `<span title="Knights played" class="st ct kn${P.knights ? '' : ' none'}"><span class="sv">⚔<b>${P.knights}</b></span><small>knights</small></span>`)}${cell('road', `<span title="Longest consecutive road" class="st ct rd"><span class="sv"><i class="ic-road"></i><b>${(g.roadLen || [])[i] || 0}</b></span><small>road</small></span>`)}${lr ? '<span class="aw" title="Longest Road"><span class="ab">LR</span><span class="af">Longest road</span></span>' : ''}${la ? '<span class="aw" title="Largest Army"><span class="ab">LA</span><span class="af">Largest army</span></span>' : ''}</div>${g.x ? xHtml(c, u => u.seat && u.seat(c, u.T, i)) : ''}
+      <div class="opp-n"><i class="pc"></i><span class="nm">${esc(P.name)}</span>${P.kind === 'cpu' ? `<span class="lv">${P.level === 'expert' && !app.net ? verChip(g, i) : P.level[0].toUpperCase()}</span>` : ''}${away ? '<span class="lv">away</span>' : ''}${g.phase !== 'over' && !c.review && g.rules.trade !== 'none' ? `<button class="blk${isBlocked(seat, i) ? ' on' : ''}" data-block="${i}" aria-pressed="${isBlocked(seat, i)}" aria-label="${isBlocked(seat, i) ? 'Unblock' : 'Block'} trade offers from ${esc(P.name)}" title="${isBlocked(seat, i) ? 'Trades from this player are declined. Tap to unblock' : 'Block trade offers from this player'}">⊘</button>` : ''}</div>
+      <div class="opp-s"${cols}><span class="st pts" title="Points"><b class="vp">${vpOf(g, i, false)}</b><small>points</small></span><span title="Cards" class="st ct"><span class="sv"><i class="ic-card"></i><b>${P.res}</b></span><small>cards</small></span>${cell('dev', `<span title="Development cards" class="st ct"><span class="sv"><i class="ic-dev"></i><b>${P.dev}</b></span><small>dev</small></span>`)}${cell('knights', `<span title="Knights played" class="st ct kn${P.knights ? '' : ' none'}"><span class="sv">⚔<b>${P.knights}</b></span><small>knights</small></span>`)}${cell('road', `<span title="Longest consecutive road" class="st ct rd"><span class="sv"><i class="ic-road"></i><b>${(g.roadLen || [])[i] || 0}</b></span><small>road</small></span>`)}${lr ? '<span class="aw" title="Longest Road"><span class="ab">LR</span><span class="af">Longest road</span></span>' : ''}${la ? '<span class="aw" title="Largest Army"><span class="ab">LA</span><span class="af">Largest army</span></span>' : ''}</div>${g.x ? xHtml(c, u => u.seat && u.seat(c, u.T, i)) : ''}${cc ? ccRow(g, i, ccR && ccR.players[i]) : ''}
     </div>`;
   }).join('');
 }
@@ -1220,7 +1324,7 @@ function mineHTML(c) {
   const etOn = !!S.easyTrade;
   const etLive = etOn && g.phase === 'main' && g.turn === seat && c.toAct.includes(seat) && app.coverFor < 0;
   if (!etLive) app.et = null;
-  const et = app.et, offersLeft = Math.max(0, 3 - (g.offers || 0));
+  const et = app.et, offersLeft = E.offersLeft(g), noTrades = g.rules.trade === 'none';
   const card = (n, r) => {
     if (r > 4 && !n && !(dis || app.wantPick || et)) return ''; // an expansion's kinds show once you hold one
     const k = dis ? app.discard[r] : 0, left = n - k, at = `data-r="${r}" style="--rc:${RES_COL[r]}"`;
@@ -1241,23 +1345,23 @@ function mineHTML(c) {
   let etCol = '';
   if (etOn) {
     const stepBtn = (kind, idle, idleLabel) => {
-      if (!et || et.kind !== kind) return `<button class="et-btn${kind === 'p' ? ' et-p' : ''}" data-etgo="${kind}" ${etLive && !et && (kind === 'b' || offersLeft) ? '' : 'disabled'} aria-label="${idleLabel}" title="${idleLabel}">${idle}${kind === 'p' ? `<sup class="et-n" aria-label="${offersLeft} offers left">${offersLeft}</sup>` : ''}</button>`;
-      const label = et.step === 'give' ? 'for' : kind === 'p' ? 'offer' : 'trade';
-      const ready = et.step === 'give' ? E.sum(et.give) > 0 : E.sum(et.get) > 0;
+      if (!et || et.kind !== kind) return `<button class="et-btn${kind === 'p' ? ' et-p' : ''}" data-etgo="${kind}" ${etLive && !et && (kind === 'b' || offersLeft) ? '' : 'disabled'} aria-label="${idleLabel}" title="${idleLabel}">${idle}${kind === 'p' && offersLeft < 9 ? `<sup class="et-n" aria-label="${offersLeft} offers left">${offersLeft}</sup>` : ''}</button>`;
+      const label = et.step === 'give' ? 'for' : kind === 'p' ? (E.sum(et.give) ? 'offer' : 'ask') : 'trade';
+      const ready = et.step === 'give' ? E.sum(et.give) > 0 || (kind === 'p' && E.asking(g)) : E.sum(et.get) > 0;
       return `<button class="et-btn on" data-etnext ${ready ? '' : 'disabled'}>${label}</button>`;
     };
     // while one is in use, the other turns into a cancel ✕
-    etCol = `<div class="et-col">${et && et.kind === 'b' ? '<button class="et-btn et-x" data-etx aria-label="Cancel trade">✕</button>' : stepBtn('p', '⇄', 'Trade with players')}${et && et.kind === 'p' ? '<button class="et-btn et-x" data-etx aria-label="Cancel trade">✕</button>' : stepBtn('b', '4:1', 'Trade with the bank')}</div>`;
+    etCol = `<div class="et-col">${et && et.kind === 'b' ? '<button class="et-btn et-x" data-etx aria-label="Cancel trade">✕</button>' : noTrades ? '<span class="et-btn" style="visibility:hidden"></span>' : stepBtn('p', '⇄', 'Trade with players')}${et && et.kind === 'p' ? '<button class="et-btn et-x" data-etx aria-label="Cancel trade">✕</button>' : stepBtn('b', '4:1', 'Trade with the bank')}</div>`;
   }
   // "want" button: tap, tap the kinds you want (★), "done"; offers giving none of them are declined for you
-  if (et || dis) app.wantPick = false;
+  if (et || dis || noTrades) app.wantPick = false;
   const wOn = wantsOn(seat, g);
   // ★ want on top, "auto" (the Auto-preference setting, Tim 2026-12-03) under it; the cards show ★ / ☆
   const picked = pickedWants(seat).some(Boolean);
   const wantBtn = `<div class="want-col"><button class="want-btn${app.wantPick ? ' picking' : picked ? ' on' : ''}" data-want ${et || dis ? 'disabled' : ''} aria-pressed="${!!app.wantPick}" title="${app.wantPick ? 'Done' : 'Only show trades that give you these'}">${app.wantPick ? 'done' : '<span>★</span>'}</button><button class="want-btn auto-btn${S.autoWant ? ' on' : ''}" data-autowant aria-pressed="${!!S.autoWant}" title="Auto-preference: only offers giving what you lack or need to build">auto</button></div>`;
   // laptop: the trade buttons move to the row under the cards (with the dev cards) so the cards keep their size
   // (Tim 2026-12-03: "it's condensed the resources so you can hardly see them"); phone: left of the cards
-  const tools = wantBtn + etCol, xm = g.x ? xHtml(c, u => u.mine && u.mine(c, u.T)) : '';
+  const tools = (noTrades ? '' : wantBtn) + etCol, xm = g.x ? xHtml(c, u => u.mine && u.mine(c, u.T)) : '';
   if (wideTable()) return `<div class="hand">${P.res.map(card).join('')}
     <div class="mycards${held > E.handLimit(g, seat) ? ' over' : ''}" title="Cards in your hand"><b>${held}</b><span>cards</span></div>
     <div class="myvp" style="--pc:${colorOf(seat)}" title="Your points"><b>${vpOf(g, seat, true)}</b><span>${g.rules.vp !== 10 ? 'of ' + g.rules.vp : 'pts'}</span><span class="mykn myrd">${P.knights ? `<span title="Knights played">⚔${P.knights}</span> ` : ''}${g.x && xList(g, 'seatOff').includes('road') ? '' : `<span title="Your longest consecutive road"><i class="ic-road"></i>${(g.roadLen || [])[seat] || 0}</span>`}</span></div>
@@ -1297,7 +1401,9 @@ function describe(g, e, me) {
     case 'robber': return `${who} moved the robber${e.from >= 0 ? ' and robbed ' + (e.from === me ? 'you' : g.players[e.from].name) + (e.r >= 0 ? ` (1 ${RES[e.r]})` : '') : ''}`;
     case 'bank': return `${who} traded ${e.c} ${RES[e.give]} for 1 ${RES[e.get]}`;
     case 'deal': return `${who} traded with ${e.with === me ? 'you' : g.players[e.with].name}`;
-    case 'nodeal': return who === 'You' ? 'Nobody took your offer' : `Nobody took ${who}'s offer`;
+    case 'ask': return `${who} asked for ${e.get.map((n, r) => (n ? n + ' ' + RES[r] : '')).filter(Boolean).join(', ')}`;
+    case 'answer': return `${who} would take ${e.get.map((n, r) => (n ? n + ' ' + RES[r] : '')).filter(Boolean).join(', ')}`;
+    case 'nodeal': if (e.ask) return who === 'You' ? 'You asked, no deal' : `${who} asked, no deal`; return who === 'You' ? 'Nobody took your offer' : `Nobody took ${who}'s offer`;
     case 'discard': return `${who} gave back ${e.c} card${e.c === 1 ? '' : 's'}`;
     case 'win': return `${who} won${e.timeout ? ' on points' : ''}!`;
     default: return '';
@@ -1311,7 +1417,7 @@ function stepper(kind, r, v, max) {
 function offerText(g, o, me) {
   const mine = o.from === me, other = mine ? -1 : o.from;
   const youGive = mine ? o.give : o.get, youGet = mine ? o.get : o.give;
-  const chips = h => h.map((n, r) => (n ? `<span class="tv-c" style="--rc:${RES_COL[r]}" aria-label="${n} ${RES_NAME[r]}">${resIcon(r)}<b>${n}</b></span>` : '')).join('');
+  const chips = h => (o.ask && h === o.give && !E.sum(h) ? '<span class="tv-c" style="--rc:var(--line)" aria-label="to be named"><b>&nbsp;?&nbsp;</b></span>' : '') + h.map((n, r) => (n ? `<span class="tv-c" style="--rc:${RES_COL[r]}" aria-label="${n} ${RES_NAME[r]}">${resIcon(r)}<b>${n}</b></span>` : '')).join('');
   const xc = x => xGoods(g).map(q => (x && x[q.id] ? `<span class="tv-c" style="--rc:#c9a227" aria-label="${x[q.id]} ${esc(q.name)}">${q.icon}<b>${x[q.id]}</b></span>` : '')).join('');
   const who = other < 0 ? '<span class="tv-nm">Anyone</span>'
     : `<i class="pc" style="background:${colorOf(other)}"></i><span class="tv-nm">${esc(g.players[other].name)}</span><span class="tv-pts">(${E.publicVP(g, other)})</span>`;
@@ -1427,9 +1533,14 @@ function panelPlay0(c, mineTurn, head, status) {
     case 'trade': {
       const o = g.offer;
       if (o.stage === 'ask' && o.from !== seat && filtered(g, seat, o)) return `<div class="phase">${head('Trade offer')}<div class="small muted">Declined for you: ${isBlocked(seat, o.from) ? 'you blocked ' + esc(g.players[o.from].name) : 'it gives none of what you want'}.</div></div>`;
+      if (o.ask && o.stage === 'ask') return `<div class="phase">${head('What do you want for it?')}<div class="offer">${offerText(g, o, seat)}</div><div class="row" style="margin-top:8px"><button class="btn primary grow" id="priceBtn">Name a price</button><button class="btn grow" data-ans="0">Pass</button></div></div>`;
       if (o.stage === 'ask') return `<div class="phase">${head('Trade offer')}<div class="offer">${offerText(g, o, seat)}</div><div class="row" style="margin-top:8px"><button class="btn primary grow" data-ans="1">Accept</button><button class="btn grow" data-ans="0">Decline</button></div></div>`;
       const yes = o.resp.map((r, i) => (r === true ? i : -1)).filter(i => i >= 0);
       const no = o.resp.map((r, i) => (r === false && i !== o.from ? i : -1)).filter(i => i >= 0);
+      if (o.ask) {
+        const L = yes.map(v => ({ v, ok: E.canPay(P.res, o.want[v]) })).sort((a, b) => b.ok - a.ok), chip = (n, r) => (n ? `<span class="tv-c" style="--rc:${RES_COL[r]}" aria-label="${n} ${RES_NAME[r]}">${resIcon(r)}<b>${n}</b></span>` : '');
+        return `<div class="phase">${head(`<span class="row" style="gap:6px">For ${o.get.map(chip).join('')} they want</span>`, '<button class="btn sm ghost" id="cancelDeal">No deal</button>')}<div class="row wrap" style="margin-top:6px">${L.map(({ v, ok }) => `<button class="btn" data-deal="${v}" ${ok ? '' : 'disabled title="You don\'t have those"'}><i class="pc" style="background:${colorOf(v)}"></i>${esc(g.players[v].name)} <span class="tv-res">${o.want[v].map(chip).join('')}</span></button>`).join('')}</div><div class="small muted" style="margin-top:4px">${[L.some(q => !q.ok) && 'Grey: you don\'t have those cards', no.length && 'Passed: ' + no.map(v => esc(g.players[v].name)).join(', ')].filter(Boolean).join(' · ')}</div></div>`;
+      }
       return `<div class="phase">${head('Who gets the deal?', '<button class="btn sm ghost" id="cancelDeal">Cancel</button>')}<div class="offer small">${offerText(g, o, seat)}</div><div class="row wrap" style="margin-top:6px">${yes.map(v => `<button class="btn" data-deal="${v}"><i class="pc" style="background:${colorOf(v)}"></i>${esc(g.players[v].name)}</button>`).join('')}</div>${no.length ? `<div class="small muted" style="margin-top:4px">Said no: ${no.map(v => esc(g.players[v].name)).join(', ')}</div>` : ''}</div>`;
     }
     case 'main':
@@ -1447,6 +1558,7 @@ function panelPlay0(c, mineTurn, head, status) {
       const hint = app.mode === 'settle' || app.mode === 'road' ?`<div class="last small levers-line"><span class="levers">${levers(false)}</span><button class="link" id="cancelMode">cancel</button></div>`
         : g.x && app.mode && !['city'].includes(app.mode) ? '<div class="last small">Tap a glowing spot · <button class="link" id="cancelMode">cancel</button></div>'
         : app.mode ? `<div class="last small">Tap a ${app.mode === 'road' ? 'glowing edge' : app.mode === 'city' ? 'ringed town' : 'glowing corner'} · <button class="link" id="cancelMode">cancel</button></div>`
+        : app.et && app.et.kind === 'p' && E.asking(g) && !E.sum(app.et.give) ? `<div class="last small muted">${app.et.step === 'give' ? 'Tap cards to give, or "for" to just ask.' : 'Ask: tap the cards you want.'}</div>`
         : extra ? `<div class="last small"><b>Extra build</b> ${why('extra')}</div>` : `<div class="last small muted">${esc(lastLine(c))}</div>`;
       // extra build step (5-6 players): no trading or cards, so the Trade slot stays empty
       // Easy trade: the buttons beside your cards replace the Trade button
@@ -1469,10 +1581,11 @@ function seatChoice(i) {
     <option value="easy" ${v === 'easy' ? 'selected' : ''}>Computer · Easy</option>
     <option value="medium" ${v === 'medium' ? 'selected' : ''}>Computer · Medium</option>
     <option value="hard" ${v === 'hard' ? 'selected' : ''}>Computer · Hard</option>
-    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert</option>` : ''}</select>`;
+    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert ${xNext(seatsN())}</option>` : ''}${farHere() ? `<option value="ahead" ${v === 'ahead' ? 'selected' : ''}>Computer · Look-ahead</option>` : ''}</select>`;
 }
-const houseLine = () => [S.friendly && !xOff('friendly') && 'friendly robber', S.balanced && !xOff('balanced') && 'balanced board', S.spread && !xOff('spread') && 'spread resources', S.vp !== 10 && xVp() == null && S.vp + ' points'].filter(Boolean).join(' · ');
+const houseLine = () => [S.friendly && !xOff('friendly') && 'friendly robber', S.balanced && !xOff('balanced') && 'balanced board', S.spread && !xOff('spread') && 'spread resources', tradeNow()[0] !== 'standard' && !xOff('trade') && tradeNow()[1].toLowerCase(), S.vp !== 10 && xVp() == null && S.vp + ' points'].filter(Boolean).join(' · ');
 function newGamePanel() {
+  farFit();
   const n = seatsN(), net = S.seats.slice(1, n).includes('online'), bal = S.balanced && !xOff('balanced');
   const rows = Array.from({ length: n }, (_, i) => `<div class="seat"><i style="background:${colorOf(i)}"></i><span>${E.COLORS[i].name}</span>${seatChoice(i)}</div>`).join('');
   return `<div class="phase">
@@ -1484,8 +1597,8 @@ function newGamePanel() {
       : n >= 5 ? `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board"><button aria-pressed="true" data-board="big" aria-label="Deal a new random board">${bal ? 'Balanced board' : 'Random board'} <span class="reroll" aria-hidden="true">↻</span></button></div>
       <div class="small muted" style="margin-top:6px">Big board · extra build step after each turn ${why('big')}</div>`
       : `<div class="seg" id="boardSeg" style="margin-top:8px" aria-label="Board">${[['random', bal ? 'Balanced board' : 'Random board'], ['beginner', 'Beginner board']].map(([k, l]) => `<button aria-pressed="${S.board === k}" data-board="${k}"${k === 'random' && S.board === k ? ' aria-label="Deal a new random board"' : ''}>${l}${k === 'random' && S.board === k ? ' <span class="reroll" aria-hidden="true">↻</span>' : ''}</button>`).join('')}</div>`}
-    <div class="ng-al"><span class="small muted">Allowed ${why('assists')}</span>${ASSISTS.filter(([k]) => k !== 'advisor' || !xPicked().length).map(([k, l]) => `<button class="chip" data-assist="${k}" aria-pressed="${!(S.assists && S.assists[k] === false)}">${l}</button>`).join('')}</div>
-    <div class="ng-lv">${levers()}</div>
+    <div class="ng-al"><span class="small muted">Allowed ${why('assists')}</span>${ASSISTS.filter(([k]) => (k !== 'advisor' && k !== 'count') || !xPicked().length).map(([k, l]) => `<button class="chip" data-assist="${k}" aria-pressed="${!(S.assists && S.assists[k] === false)}">${l}</button>`).join('')}</div>
+    <div class="ng-lv">${levers()}${lever('count', 'Card counting')}</div>
     ${houseLine() ? `<div class="small muted" style="margin-top:6px">House rules: ${houseLine()} · <button class="link" data-tab-go="settings">change</button></div>` : ''}
   </div>`;
 }
@@ -1518,10 +1631,11 @@ function startGame() {
   if (app.bench) { clearTimeout(app.botTimer); store.del('catan.bench.active'); app.bench = null; app.rec = []; } // a finished benchmark game was on the table
   if (app.tab === 'online') goTab('play', 'replace'); // a game with no online seats is a game vs computer
   const nH = seats.filter((s, i) => i === 0 || s === 'human').length;
-  const def = seats.map((s, i) => (i === 0 || s === 'human' ? { name: nH > 1 ? E.COLORS[i].name : (i === 0 ? 'You' : E.COLORS[i].name), kind: 'human', level: 'medium' } : { name: E.COLORS[i].name, kind: 'cpu', level: s }));
+  const def = seats.map((s, i) => (i === 0 || s === 'human' ? { name: nH > 1 ? E.COLORS[i].name : (i === 0 ? 'You' : E.COLORS[i].name), kind: 'human', level: 'medium' } : { name: E.COLORS[i].name, kind: 'cpu', level: s === 'ahead' ? 'expert' : s }));
   let st;
   try { st = E.newGame(def, Object.assign(gameRules(),  { first: Math.floor(Math.random() * n), layout: shownLayout() }), newBoardSeed()); }
   catch (err) { if (!pick.length) throw err; toast(err.message); render(); return; } // expansions that can't be played together say so
+  seats.forEach((s, i) => { if (s === 'ahead') st.players[i].ahead = 1; }); if (hasAhead(st)) XA.open();
   // an unfinished game is kept beside the new one; if it can't be saved, no new game starts over it
   const old = savedLocal(); if (old && !keepGame(old)) { toast('No room to save your other game'); return; }
   const sl = freeSlot(old); if (sl !== 'g') st.sl = sl;
@@ -1542,15 +1656,16 @@ function startGame() {
 // catan.bench.pick. An Expert series belongs to its version: when a new Expert ships, the new version starts its own
 // series 1, and an older version's unfinished series goes on against that version (js/bench.js KEPT, Tim
 // 2026-12-20): it keeps its own level button until its 10 games are done. A version not kept shows "incomplete".
-const XP_ID = BN && XP ? BN.expertId(XP.VERSION) : null;
-const oldOpen = () => (BN && XP ? expertIdsHere().reverse().filter(id => id !== XP_ID && canPlay(id) && !!BN.open(BN.load(store, id))) : []);
-const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_ID ? [XP_ID] : []);
+// Both Experts on the site can always be picked (Tim 2026-12-30: "I want to benchmark it and see if I can tell a difference").
+const XP_IDS = BN && XP ? [XP.VERSION].concat(XO ? [XO.VERSION] : []).map(BN.expertId) : [];
+const oldOpen = () => (BN && XP ? expertIdsHere().reverse().filter(id => !XP_IDS.includes(id) && canPlay(id) && !!BN.open(BN.load(store, id))) : []);
+const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_IDS);
 const benchPick = () => { const p = store.get('catan.bench.pick', null); return benchLevels().includes(p) ? p : 'hard'; };
-const canPlay = lv => !!BN && BN.valid(lv) && BN.playable(lv, XP ? XP.VERSION : null) && (!BN.version(lv) || !!XP);
+const canPlay = lv => !!BN && BN.valid(lv) && (XP_IDS.includes(lv) || (!!XO && XO.has(BN.version(lv))) || BN.playable(lv, XP ? XP.VERSION : null)) && (!BN.version(lv) || !!XP);
 // every Expert version with a series on this device, plus the one on the site (newest first)
 function expertIdsHere() {
   const keys = []; try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { /* private mode */ }
-  const ids = BN.expertIds(keys); if (XP_ID && !ids.includes(XP_ID)) ids.push(XP_ID);
+  const ids = BN.expertIds(keys); XP_IDS.forEach(id => { if (!ids.includes(id)) ids.push(id); });
   return ids.reverse();
 }
 // a series / review arg: "expert-v3.2:1" or a bare number (the level picked)
@@ -1744,7 +1859,7 @@ function boardPic(g) { // a still copy of the board; its own ids, because the hi
 // the last setup in a few words: "vs 3 Hard", "vs 2 Hard, 1 Easy", "1 friend, 2 Medium"
 function setupLine() {
   const seats = Array.from({ length: seatsN() - 1 }, (_, i) => seatOf(i + 1)), n = k => seats.filter(s => s === k).length, fr = n('human');
-  const cpu = ['expert', 'hard', 'medium', 'easy'].filter(n).map(k => `${n(k)} ${cap(k)}`).join(', ');
+  const cpu = ['ahead', 'expert', 'hard', 'medium', 'easy'].filter(n).map(k => `${n(k)} ${k === 'ahead' ? 'Look-ahead' : cap(k)}`).join(', ');
   const line = n('online') ? 'Online room' : fr ? [plural(fr, 'friend'), cpu].filter(Boolean).join(', ') : 'vs ' + cpu;
   return line;
 }
@@ -1901,6 +2016,7 @@ function paintStep() {
   const rv = app.rv, s = rv.steps[rv.i], c = rvCurrent(), g = c.g, n = rv.steps.length, end = rv.i === n - 1;
   useGeo(g); drawStatic(g); drawLive(c);
   $('#seats').innerHTML = seatsHTML(c); $('#seats').classList.toggle('many', g.n >= 5);
+  $('#seats').querySelectorAll('[data-cc]').forEach(b => b.addEventListener('click', () => ccSheet(+b.dataset.cc)));
   const who = s.p >= 0 ? (s.p === 0 ? 'You' : esc(g.players[s.p].name)) : '';
   $('#rvLbl').innerHTML = `${s.p >= 0 ? `<i class="pc" style="background:${colorOf(s.p)}"></i>` : ''}<span class="grow">${esc(s.label)}${who ? ' · ' + who : ''}</span><span class="muted num">you ${vpOf(g, 0, true)} pts${n > 1 ? ` · ${rv.i}/${n - 1}` : ''}</span>`;
   const lines = s.lines.map(e => ({ e, t: describe(g, e, 0) })).filter(x => x.t).map(x => `<li><i class="pc" style="background:${colorOf(x.e.p)}"></i>${esc(x.t)}</li>`).join('');
@@ -1937,7 +2053,7 @@ function netReady() { if (window.CatanNet) return true; toast('Online is still l
 async function makeRoom() {
   if (!netReady() || app.netBusy) return;
   // Expert isn't in online rooms yet (v1): an Expert seat joins the room as a Hard computer
-  const n = seatsN(), seats = Array.from({ length: n }, (_, i) => seatOf(i)).map(s => (s === 'expert' ? 'hard' : s));
+  const n = seatsN(), seats = Array.from({ length: n }, (_, i) => seatOf(i)).map(s => (s === 'expert' || s === 'ahead' ? 'hard' : s));
   const kinds = seats.map((s, i) => (i === 0 ? 'human' : ['easy', 'medium', 'hard'].includes(s) ? 'computer' : 'empty'));
   app.netBusy = true; render();
   const r = await window.CatanNet.createRoom({ name: netName(), seats: kinds, options: { rules: gameRules(), layout: shownLayout(), levels: seats.map(s => (['easy', 'medium', 'hard'].includes(s) ? s : 'medium')) } });
@@ -1947,16 +2063,20 @@ async function makeRoom() {
 async function joinRoom() {
   if (!netReady() || app.netBusy) return;
   const code = ($('#netCode').value || '').trim().toUpperCase();
-  if (code.length < 4) { toast('Type the room code'); return; }
-  if (!/^[A-Z0-9]+$/.test(code)) { toast('No room with that code.'); return; }
+  if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code'); return; } // 10-99, or an old long code
   app.netBusy = true; render();
   const r = await window.CatanNet.joinRoom(code, netName());
   app.netBusy = false;
   if (!r.ok) { toast(r.message); app.net = null; render(); }
 }
 // the room is gone: the game on this device that waited meanwhile is back
-function afterRoom() { app.net = null; app.logN = 0; view.sig = ''; if (!app.st && !app.bench) loadLocal(); else if (app.st) app.logN = app.st.logN || 0; render(); if (app.tab === 'play') scheduleBots(); }
-async function leaveRoom() { const R = window.CatanNet; afterRoom(); if (R) await R.leave(); }
+function afterRoom() { app.net = null; app.logN = 0; sayUnsaved(null); view.sig = ''; if (!app.st && !app.bench) loadLocal(); else if (app.st) app.logN = app.st.logN || 0; render(); if (app.tab === 'play') scheduleBots(); }
+// online.js says nothing when our own leave() is done, and may still send the room while it says goodbye: this screen is out already
+async function leaveRoom() {
+  const R = window.CatanNet, code = app.net && app.net.code;
+  app.leaving = code; afterRoom(); store.del('catan.netx');
+  try { if (R) await R.leave(); } finally { if (app.leaving === code) app.leaving = null; }
+}
 function onNet(s) {
   if (!s || ['none', 'closed', 'left'].includes(s.status)) {
     if (PF && s && s.status === 'closed') PF.cancel('online'); // the host closed the room: not your loss
@@ -1966,14 +2086,18 @@ function onNet(s) {
     store.del('catan.netx');
     return;
   }
+  if (app.leaving && s.code === app.leaving) return;
+  sayUnsaved(s);
   const nx = xKeysOfNet(s);
   if (nx.length) { store.set('catan.netx', nx); if (!xLoaded(nx)) { app.netWait = s; needX(nx).then(ok => { if (app.netWait !== s) return; app.netWait = null; if (ok) onNet(s); else xSorry(nx); }); return; } }
   app.netWait = null;
   const key = JSON.stringify([s.status, s.code, s.mySeat, s.toAct, s.isHost, s.seats, s.mine, s.options, s.pub && s.pub.logN, s.pub && s.pub.phase, s.askingHost]);
   if (app.net && app.net.key === key) return;
   const was = app.net;
+  StandIn.say(StandIn.left(was, s), { toast, el: () => $('#toast'), sheet: () => $('#sheet') });
   app.net = Object.assign({}, s, { key, sending: was ? was.sending : false });
   logBegin(app.net); if (app.net.pub && app.net.pub.phase === 'over') logEnd(app.net);
+  if (s.pub && s.mine) ccLook(CG.merge(s.pub, s.mine, s.mySeat), s.mySeat, s.code); // counted even while off or on another tab
   if (!was || !was.pub) { app.logN = 0; app.freshGame = false; view.sig = ''; }
   if (was && was.pub && s.pub && was.pub.logN !== s.pub.logN) app.net.sending = false;
   if (s.pub && s.pub.x && app.mode && (['road', 'settle', 'city'].includes(app.mode) || xDef('moves', app.mode)) && !xCanMake(app.mode)) app.mode = null; // the move just made used up the cards
@@ -1984,7 +2108,7 @@ function hookNet() {
   const N = window.CatanNet; if (!N || app.netHooked) return;
   app.netHooked = true;
   N.on('change', onNet);
-  N.on('error', m => toast(typeof m === 'string' ? m : (m && m.message) || 'Online error'));
+  N.on('error', m => { const t = typeof m === 'string' ? m : (m && m.message) || 'Online error'; if (t !== unsaved) toast(t); }); // sayUnsaved() is already saying a failed save
   const resume = () => N.resume().then(ok => { if (PF) { let key = null; try { key = localStorage.getItem('online.catan'); } catch (e) {} PF.settle(!!key, 'online'); } if (ok) goTab('play', 'replace'); });
   const nx = store.get('catan.netx', null); // a room with expansions: this browser may be the one running the game
   if (Array.isArray(nx) && nx.length) needX(nx).then(resume); else resume();
@@ -2002,16 +2126,18 @@ function tradeSheet() {
   const cols = xCols(RES.length), gcols = xCols(RES.length + goods.length);
   const noBank = E.can(g, seat, 'bank') !== true, noOffer = E.can(g, seat, 'offer');
   const gst = (kind, q, v, max) => `<div class="stp" style="--rc:#c9a227" title="${esc(q.name)}">${q.icon}<button data-st="${kind}" data-r="${q.id}" data-d="-1" ${v <= 0 ? 'disabled' : ''} aria-label="Less ${esc(q.name)}">−</button><output>${v}</output><button data-st="${kind}" data-r="${q.id}" data-d="1" ${v >= max ? 'disabled' : ''} aria-label="More ${esc(q.name)}">+</button></div>`;
-  const offerOk = (E.sum(app.give) > 0 || some(gx)) && (E.sum(app.get) > 0 || some(wx)) && g.offers < 3 && noOffer === true;
+  const offerOk = (E.sum(app.give) > 0 || some(gx)) && (E.sum(app.get) > 0 || some(wx)) && E.offersLeft(g) > 0 && noOffer === true;
+  const asks = E.asking(g), asking = asks && !E.sum(app.give) && !some(gx), left = E.offersLeft(g); // nothing to give picked = an ask
+  const askOk = asking && E.sum(app.get) > 0 && !some(wx) && left > 0 && E.can(g, seat, 'ask') === true;
   const html = `<div class="sheet-h"><span class="h">Trade</span>${why('trade')}<button class="btn sm ghost" data-close>Done</button></div>
     <div class="cap">Bank &amp; harbours</div>
     <div class="bank-row"${cols}>${bankRow}</div>
-    <div class="bank-row"${cols}>${getRow}</div>
+    <div class="bank-row"${cols}>${getRow}</div>${g.rules.trade === 'none' ? '' : `
     <div class="sep"></div>
-    <div class="cap">Offer to players</div>
+    <div class="cap">Offer to players</div>${asks ? '<div class="small muted" style="margin:-2px 0 6px">Pick only "Get" to ask: they name what they want for it.</div>' : ''}
     <div class="trow"><span class="tl">Give</span><div class="steps"${gcols}>${P.res.map((n, r) => stepper('give', r, app.give[r], n)).join('')}${goods.map(q => gst('gx', q, gx[q.id] || 0, q.have(g, seat))).join('')}</div></div>
     <div class="trow"><span class="tl">Get</span><div class="steps"${gcols}>${RES.map((_, r) => stepper('get', r, app.get[r], 9)).join('')}${goods.map(q => gst('wx', q, wx[q.id] || 0, 9)).join('')}</div></div>
-    <button class="btn primary block" id="offerBtn" ${offerOk ? '' : 'disabled'}>Offer${g.offers ? ` (${3 - g.offers} left)` : ''}</button>`;
+    <button class="btn primary block" id="offerBtn" ${offerOk || askOk ? '' : 'disabled'}>${asking && E.sum(app.get) ? 'Ask' : 'Offer'}${g.offers && left < 9 ? ` (${left} left)` : ''}</button>`}`;
   if ($('#sheet').hidden) openSheet(html, bindTrade); else { $('#sheet').innerHTML = html; $('#sheet').querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeSheet())); bindTrade($('#sheet')); }
 }
 function bindTrade(sh) {
@@ -2024,7 +2150,23 @@ function bindTrade(sh) {
     if (b.dataset.st === 'give' && arr[r]) app.get[r] = 0; if (b.dataset.st === 'get' && arr[r]) app.give[r] = 0;
     tradeSheet();
   }));
-  const ob = sh.querySelector('#offerBtn'); if (ob) ob.addEventListener('click', () => { act(Object.assign({ t: 'offer', give: app.give.slice(), get: app.get.slice() }, xOfferGoods())); closeSheet(); });
+  const ob = sh.querySelector('#offerBtn'); if (ob) ob.addEventListener('click', () => { if (E.asking(current().g) && !E.sum(app.give) && !xOfferGoods().gx) act({ t: 'ask', get: app.get.slice() }); else act(Object.assign({ t: 'offer', give: app.give.slice(), get: app.get.slice() }, xOfferGoods())); closeSheet(); });
+}
+
+// answering an ask: the same steppers, for what you want back
+const askedMe = c => !!c && c.g.phase === 'trade' && !!c.g.offer.ask && c.g.offer.stage === 'ask' && c.toAct.includes(c.seat) && app.coverFor < 0;
+function priceSheet() {
+  const c = current(); if (!askedMe(c)) return;
+  const { g, seat } = c, o = g.offer, w = app.price || (app.price = zero()), Q = g.players[o.from].res, room = (typeof Q === 'number' ? Q : E.sum(Q)) - E.sum(w);
+  const html = `<div class="sheet-h"><span class="h">Name a price</span><button class="btn sm ghost" data-close>Back</button></div>
+    <div class="offer">${offerText(g, Object.assign({}, o, E.sum(w) ? { give: w } : {}), seat)}</div>
+    <div class="trow" style="margin-top:10px"><span class="tl">Get</span><div class="steps"${xCols(RES.length)}>${RES.map((_, r) => stepper('price', r, w[r], o.get[r] ? 0 : w[r] + Math.max(0, room))).join('')}</div></div>
+    <button class="btn primary block" id="priceGo" ${E.sum(w) ? '' : 'disabled'}>Answer</button>`;
+  const bind = sh => {
+    sh.querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', () => { w[+b.dataset.r] = Math.max(0, w[+b.dataset.r] + +b.dataset.d); priceSheet(); }));
+    sh.querySelector('#priceGo').addEventListener('click', () => { const want = w.slice(); closeSheet(false, () => { if (askedMe(current())) act({ t: 'answer', want }); }); });
+  };
+  if ($('#sheet').hidden) openSheet(html, bind); else { $('#sheet').innerHTML = html; $('#sheet').querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeSheet())); bind($('#sheet')); }
 }
 
 function chartHTML(g) {
@@ -2035,9 +2177,9 @@ function chartHTML(g) {
   return `<div class="chart"><div class="plot">${bars}${ART.diceCurve(max)}</div><div class="lbls">${lbls}</div></div><div class="small muted"><i class="key a"></i> rolled % <i class="key t"></i> expected (n/36, as in In-person play) · ${g.rolls.reduce((a, b) => a + b, 0)} rolls</div>`;
 }
 // phone: the dice box, with everyone's cards under it; kept current by render() while open
-const diceLiveHTML = c => `${allowed('chart') ? chartHTML(c.g) + '<div class="sep"></div>' : ''}${allowed('table') ? dotsHTML(c) + '<div class="sep"></div>' : ''}${handsHTML(c)}`;
+const diceLiveHTML = c => `${allowed('chart') ? chartHTML(c.g) + '<div class="sep"></div>' : ''}${allowed('table') ? dotsHTML(c) + '<div class="sep"></div>' : ''}${handsHTML(c)}${allowed('table') ? '' : lever('count', 'Card counting')}`;
 function diceSheet(c) {
-  openSheet(`<div class="sheet-h"><span class="h">Dice this game</span><button class="btn sm ghost" data-close>Close</button></div><div id="diceLive">${diceLiveHTML(c)}</div>`);
+  openSheet(`<div class="sheet-h"><span class="h">Dice this game</span><button class="btn sm ghost" data-close>Close</button></div><div id="diceLive">${diceLiveHTML(c)}</div>`, sh => sh.querySelectorAll('[data-lever]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.lever, sw.checked)))); // after a change render() draws and binds it again
 }
 // game stats: time chart + counts per player (js/stats.js), from the public view; drawn once when opened
 // The live chart and this sheet's drop-down show the same measure (Tim 2026-12-17: "if you go into the graph and
@@ -2164,7 +2306,7 @@ function dotsHTML(c, cards) {
     const vs = cols.map(r => val(i, r));
     return `<div class="dr"><span class="dn" title="${esc(g.players[i].name)}"><i class="pc" style="background:${colorOf(i)}"></i><small>${towns[i]}</small></span>${vs.map(x => cell(x)).join('')}${cell(vs.reduce((a, b) => a + b, 0), ' all')}${cards ? `<span class="dc cards" aria-label="cards in hand">${held(i)}</span>` : ''}</div>`;
   }).join('');
-  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}${more.length ? ' k8' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}</div>${head}${table}${rows}${bank}</div>`;
+  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}${more.length ? ' k8' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}${cards ? '' : lever('count', 'Card counting')}</div>${head}${table}${rows}${bank}</div>`;
 }
 // laptop side boxes can be folded to a one-line bar (Tim 2026-12-03: "allow the table or the dice chart to be
 // minimized on the side menu"); remembered on this device
@@ -2198,6 +2340,7 @@ function settingsPanel() {
       <div class="set-row"><span class="grow">Weighted ${why('weighted')}</span><label class="switch"><input type="checkbox" data-sw="weighted" ${S.weighted ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Mine ${why('mine')}</span><label class="switch"><input type="checkbox" data-sw="mine" ${S.mine ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Advisor ${why('advisor')}</span><label class="switch"><input type="checkbox" data-sw="advisor" ${S.advisor ? 'checked' : ''}><span></span></label></div>
+      <div class="set-row"><span class="grow">Card counting ${why('count')}</span><label class="switch"><input type="checkbox" data-sw="count" ${S.count ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Auto-preference<span class="sub">Offers to you are shown only if they give a resource you don't have or need more of to build or buy something; the rest are declined. ☆ marks those cards. Adds to your own ★ picks.</span></span><label class="switch"><input type="checkbox" data-sw="autoWant" ${S.autoWant ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Easy trade<span class="sub">Trade from your cards: tap ⇄ (players) or 4:1 (bank), tap what you give, "for", tap what you want, then offer.</span></span><label class="switch"><input type="checkbox" data-sw="easyTrade" ${S.easyTrade ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><span class="grow">Live chart<span class="sub">Small chart on the board. Tap it for Stats.</span></span><select class="inp" id="lcSel" aria-label="Live chart"><option value="off" ${liveKey() ? '' : 'selected'}>Off</option>${(window.CatanStats ? window.CatanStats.MEASURES : []).map(([k, l]) => `<option value="${k}" ${liveKey() === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -2207,6 +2350,7 @@ function settingsPanel() {
       ${xOff('balanced') ? '' : `<div class="set-row"><span class="grow">Balanced board<span class="sub">Same numbers and same resources never touch.</span></span><label class="switch"><input type="checkbox" data-sw="balanced" ${S.balanced ? 'checked' : ''}><span></span></label></div>`}
       ${xOff('spread') ? '' : `<div class="set-row"><span class="grow">Spread resources<span class="sub">No 3 or more of one resource touching.</span></span><label class="switch"><input type="checkbox" data-sw="spread" ${S.spread ? 'checked' : ''}><span></span></label></div>`}
       ${xVp() != null ? '' : `<div class="set-row"><span class="grow">Points to win<span class="sub">10 is standard; fewer is a shorter game.</span></span><select class="inp" id="vpSel" aria-label="Points to win">${[8, 9, 10, 11, 12, 13].map(k => `<option value="${k}" ${S.vp === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>`}
+      ${xOff('trade') ? '' : `<div class="set-row"><span class="grow">Trading<span class="sub">${tradeNow()[2]}</span></span><select class="inp" id="tradeSel" style="padding-right:28px" aria-label="Trading">${TRADES.map(([k, l]) => `<option value="${k}" ${tradeNow()[0] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
       <div class="small muted" style="margin-top:6px">New games use these. Computers play by them too.</div>
     </div>
     <div class="phase"><div class="head"><span class="h">Sound &amp; effects</span></div><div id="fxSet"></div></div>
@@ -2216,6 +2360,7 @@ function settingsPanel() {
 
 // ------------------------------------------------------------ render
 function render() {
+  if (app.price && !askedMe(current())) closeSheet(); // the ask is over while you were naming a price
   renderMain(); updateBack();
 }
 // Trade preferences (Tim 2026-12-03): the resources you want, per seat on this device for this game.
@@ -2237,7 +2382,7 @@ const wantsOn = (seat, g) => pickedWants(seat).some(Boolean) || (!!S.autoWant &&
 // Block (Tim 2026-12-03: "a "block" button by each opponent where you can auto decline any trade offers from
 // them no matter what"): per viewing seat, this game, memory only
 const isBlocked = (seat, p) => !!(app.blocked && app.blocked[seat] && app.blocked[seat][p]);
-const filtered = (g, seat, o) => isBlocked(seat, o.from) || (wantsOn(seat, g) && !o.gx && !o.give.some((n, r) => n && wantsOf(seat, g)[r]));
+const filtered = (g, seat, o) => isBlocked(seat, o.from) || (wantsOn(seat, g) && !o.ask && !o.gx && !o.give.some((n, r) => n && wantsOf(seat, g)[r]));
 // is an offer waiting on this seat that should be declined for it?
 const mustDecline = c => { const { g, seat } = c, o = g.offer; return !!o && g.phase === 'trade' && o.stage === 'ask' && o.from !== seat && c.toAct.includes(seat) && app.coverFor < 0 && filtered(g, seat, o); };
 // Tim 2026-12-03: "make sure the game just continues and doesn't wait on you for anything on an auto-decline".
@@ -2288,7 +2433,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=19&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=21&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
@@ -2320,6 +2465,7 @@ function renderMain() {
   }
   drawStatic(c.g);
   const dl = $('#diceLive'); if (dl && !$('#sheet').hidden) dl.innerHTML = diceLiveHTML(c);
+  const cl = $('#ccLive'); if (cl && !$('#sheet').hidden) { const h = ccSheetHTML(c, +cl.dataset.p); if (h) cl.innerHTML = h; }
   drawLive(c);
   $('#seats').hidden = false; $('#seats').innerHTML = seatsHTML(c); $('#seats').classList.toggle('many', c.g.n >= 5);
   liveChart(c); // after the opponents' boxes: on the laptop it sits in the room above them
@@ -2360,6 +2506,7 @@ function renderSettings() {
   $('#oddsAllSw').addEventListener('change', e => setSetting('oddsAll', e.target.checked));
   document.querySelectorAll('[data-sw]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.sw, sw.checked)));
   if ($('#vpSel')) $('#vpSel').addEventListener('change', e => setSetting('vp', +e.target.value));
+  if ($('#tradeSel')) $('#tradeSel').addEventListener('change', e => setSetting('trade', e.target.value));
   $('#lcSel').addEventListener('change', e => setSetting('liveChart', e.target.value));
 }
 function bindPanel() {
@@ -2381,6 +2528,7 @@ function bindPanel() {
   const nmEl = $('#netName'); if (nmEl) nmEl.addEventListener('change', () => { S.netName = nmEl.value.trim().slice(0, 20); saveSettings(); });
   on('#netStart', async b => { b.disabled = true; const r = await window.CatanNet.start(); if (!r.ok) { toast(r.message); b.disabled = false; } });
   on('#leaveBtn', async () => { if (PF && !(await PF.confirmQuit('online'))) return; if (PF) PF.abandon('online'); leaveRoom(); });
+  on('[data-cc]', b => ccSheet(+b.dataset.cc));
   on('#rollBtn', () => act({ t: 'roll' }));
   on('#endBtn', () => { app.mode = null; act({ t: 'end' }); });
   on('#tradeBtn', () => { app.bankGive = -1; tradeSheet(); });
@@ -2405,7 +2553,8 @@ function bindPanel() {
     const et = app.et; if (!et) return;
     if (et.step === 'give') { et.step = 'get'; render(); return; }
     app.et = null;
-    if (et.kind === 'p') act({ t: 'offer', give: et.give, get: et.get });
+    if (et.kind === 'p' && !E.sum(et.give)) act({ t: 'ask', get: et.get });
+    else if (et.kind === 'p') act({ t: 'offer', give: et.give, get: et.get });
     else act({ t: 'bank', give: et.give.findIndex(n => n > 0), get: et.get.findIndex(n => n > 0) });
   });
   on('[data-min]', (b, e) => { e.stopPropagation(); toggleSideMin(b.dataset.min); render(); });
@@ -2427,6 +2576,7 @@ function bindPanel() {
   on('#robBack', () => { app.robHex = -1; render(); });
   on('#stopRoads', () => act({ t: 'stop' }));
   on('[data-ans]', b => { const yes = b.dataset.ans === '1'; if (yes) tradeSwap(b, () => act({ t: 'answer', yes })); else act({ t: 'answer', yes }); });
+  on('#priceBtn', () => priceSheet());
   on('[data-deal]', b => act({ t: 'deal', with: +b.dataset.deal }));
   on('#cancelDeal', () => act({ t: 'cancel' }));
   on('#readyBtn', () => { app.coverFor = -1; render(); });
@@ -2468,6 +2618,12 @@ if (PF) {
   const me = () => { $('#meBtn').innerHTML = PF.avatarSVG(PF.avatar, 28); };
   PF.init({ game: 'catan', levels: CL.LEVELS, elo: false, modes: { friends: { name: 'Same screen' }, online: { name: 'Online' }, benchmark: { name: 'Benchmark' } }, log: CL.LOG, onChange: w => { if (w === 'me' || w === 'import') me(); } });
   me(); $('#meBtn').addEventListener('click', () => PF.openPanel());
+  // My stats (shared kit) prints the rules as they were saved: show the expansions' names of today instead
+  const names = () => document.querySelectorAll('.pf-ov [data-pf-filter="variant"] option, .pf-ov .pf-brk td:first-child, .pf-ov .pf-g p').forEach(n => {
+    const t = n.textContent.split(' · ').map(q => CL.shownRules(q, XL)).join(' · '); if (t !== n.textContent) n.textContent = t;
+  });
+  let watch = null;
+  PF.onChange(w => { if (w !== 'open' || watch) return; watch = new MutationObserver(names); watch.observe(document.querySelector('.pf-ov'), { childList: true, subtree: true }); names(); });
 }
 const saved = store.get('catan.game', null);
 // a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume
@@ -2484,7 +2640,6 @@ const startAt = parseHash(location.hash.slice(1)) || { tab: 'home', arg: null };
 app.tab = startAt.tab; app.arg = startAt.arg;
 history.replaceState({ tab: app.tab, arg: app.arg, d: 0 }, '', hashOf(app.tab, app.arg)); trail[0] = { tab: app.tab, arg: app.arg };
 $('#gearBtn').addEventListener('click', () => goTab('settings'));
-$('.brand').addEventListener('click', () => { if (app.tab !== 'home') goTab('home'); }); // the name in the header = home
 setVB(Object.assign({}, FIT));
 render();
 if (app.st) { app.logN = app.st.logN || 0; scheduleBots(); }

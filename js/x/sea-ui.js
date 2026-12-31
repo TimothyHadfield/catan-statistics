@@ -39,7 +39,7 @@
   const fits = (id, n) => K().seatsFor(id).includes(n), small = id => !K().seatsFor(id).includes(5);
   const goal = (id, on) => K().goalOf(id, x0(on)), T0 = id => K().SC[id].name;
   let now = { n: 4, o: { scenario: 'shores' } }; // what Settings is drawing (`show` is asked right before `sub`)
-  const mapSub = () => (small(now.o.scenario) ? 'For 3 or 4 players. ' : '') + MAPS[now.o.scenario].line + ` To ${goal(now.o.scenario, now.on)} points.` + (x0(now.on).ck && ['four', 'fog'].includes(now.o.scenario) ? ' Not the best map for Cities and Knights.' : '');
+  const mapSub = () => (small(now.o.scenario) ? 'For 3 or 4 players. ' : '') + MAPS[now.o.scenario].line + ` To ${goal(now.o.scenario, now.on)} points.` + (x0(now.on).ck && ['four', 'fog'].includes(now.o.scenario) ? ' Not the best map for Cities &amp; Knights.' : '');
 
   // ------------------------------------------------------------ drawing
   const f1 = x => +x.toFixed(1), mid = ([[ax, ay], [bx, by]]) => [(ax + bx) / 2, (ay + by) / 2];
@@ -314,7 +314,7 @@
   }
 
   // ------------------------------------------------------------ How to play
-  const WITH_CK = `<p><b>With Cities and Knights:</b></p><ul><li>Raiders count the cities on all islands, and every awake knight helps.</li>
+  const WITH_CK = `<p><b>With Cities &amp; Knights:</b></p><ul><li>Raiders count the cities on all islands, and every awake knight helps.</li>
     <li>A knight may stand on the coast at your ship and walk along your ships, also out to sea. A knight of somebody else on your line cuts it.</li>
     <li>The pirate sleeps until the raiders have landed once, like the robber. A knight beside him can chase him away.</li>
     <li>Road crew and Road closed work on ships too.</li></ul>`;

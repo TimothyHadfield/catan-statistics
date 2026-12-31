@@ -94,7 +94,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
     const { ctx, p, errs, asked } = await open({ x: { on: { sea: true, ck: true }, opt: {} } });
     await ctx.route(/js\/x\/list\.js/, r => r.fulfill(js(read('../js/x/list.js').replace(/ready: true/g, 'ready: false'))));
     await p.goto(base + '#play'); await p.waitForSelector('#startBtn');
-    const txt = await p.evaluate(() => document.body.innerText); check(!/Expansion|Islands|Base game/.test(txt), `${n}: nothing ready, the new game says nothing about expansions`);
+    const txt = await p.evaluate(() => document.body.innerText); check(!/Expansion|Islands|Seafarers|Base game/.test(txt), `${n}: nothing ready, the new game says nothing about expansions`);
     await shot(p, `x-${n}-new-none.png`);
     await p.goto(base + '#settings'); await p.waitForTimeout(200); check(!(await p.$('[data-xgame], [data-xopt]')), `${n}: nothing about expansions in Settings`); await shot(p, `x-${n}-settings-none.png`);
     await p.goto(base + '#play'); await p.click('#startBtn'); await p.waitForTimeout(300);
