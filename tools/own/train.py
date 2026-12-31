@@ -26,25 +26,30 @@ def files(dirs):
     return [f[:-5] for f in l if os.path.exists(f[:-5] + '.x')]
 
 
+# --values 1 (docs/own-deep-plan.md, B4): the files hold the old shares and, in .v, what each tried answer scored above the old pick. Loss on a look =
+# distance from the old shares (KL, new to old) - expected score / T. Its best answer is old share x e^(score / T), as for the soft targets, but the noise
+# in the scores averages out over the looks instead of being taught as a choice.
+# --mirrors FILE (mirror.js): every row, old ones too, is shown as one of four tables that are the same to a player, drawn anew each time.
+# --open 0.5: that share of the look rows is openings (otherwise as many as there are).
 class Rows:  # questions with a choice, as arrays; labels of row i are i[at[i]:at[i] + n[i]]
     def __init__(self, parts):
         n = sum(len(p[0]) for p in parts); L = parts[0][0].shape[1] if parts else 1
         self.x = np.empty((n, L), np.uint8); self.m = np.empty(n, META); at = 0
         for p in parts: self.x[at:at + len(p[0])] = p[0]; self.m[at:at + len(p[0])] = p[1]; at += len(p[0])
-        self.i = np.concatenate([p[2] for p in parts]); self.q = np.concatenate([p[3] for p in parts]); self.at = np.concatenate([[0], np.cumsum(self.m['n'].astype(np.int64))])
+        self.v = np.concatenate([p[4] for p in parts]) if parts and len(parts[0]) > 4 else None; self.i = np.concatenate([p[2] for p in parts]); self.q = np.concatenate([p[3] for p in parts]); self.at = np.concatenate([[0], np.cumsum(self.m['n'].astype(np.int64))])
 
     def __len__(self): return len(self.x)
 
     def batch(self, idx):
         n = self.m['n'][idx].astype(np.int64); row = np.repeat(np.arange(len(idx)), n); first = np.repeat(self.at[idx] - np.concatenate([[0], np.cumsum(n)[:-1]]), n); k = np.arange(len(row)) + first
         p = np.exp(self.q[k].astype(np.float32) / -16); p /= np.bincount(row, p, len(idx)).astype(np.float32)[row]
-        return torch.from_numpy(self.x[idx]), torch.from_numpy(row), torch.from_numpy(self.i[k].astype(np.int64)), torch.from_numpy(p), torch.from_numpy(self.m['won'][idx].astype(np.float32))
+        out = torch.from_numpy(self.x[idx]), torch.from_numpy(row), torch.from_numpy(self.i[k].astype(np.int64)), torch.from_numpy(p), torch.from_numpy(self.m['won'][idx].astype(np.float32)); return out if self.v is None else (*out, torch.from_numpy(self.v[k].astype(np.float32) / 1e4))
 
 
 def read(base, L, want):  # want: 'train' or 'held'
     x = np.fromfile(base + '.x', np.uint8).reshape(-1, L); m = np.fromfile(base + '.m', META); i, q = np.fromfile(base + '.i', '<u2'), np.fromfile(base + '.q', np.uint8)
     c = (m['flags'] & 1) == 1; x, m = x[c], m[c]; assert m['n'].astype(np.int64).sum() == len(i) == len(q), base
-    k = held(m['game']) == (want == 'held'); lab = np.repeat(k, m['n']); return x[k], m[k], i[lab], q[lab]
+    k = held(m['game']) == (want == 'held'); lab = np.repeat(k, m['n']); v = (np.fromfile(base + '.v', '<i2')[lab],) if os.path.exists(base + '.v') else (); return (x[k], m[k], i[lab], q[lab], *v)
 
 
 def stream(fs, L, rng, window, batch):  # endless batches: a few files at a time, mixed; the next lot is read meanwhile
@@ -95,27 +100,45 @@ def endless(r, rng, batch, k=None):  # batches of rows k for ever, every row onc
         yield r.batch(np.concatenate(out))
 
 
-def mixed(new, old, first, rng, batch, shares):  # -> batches with a weight a row for the move loss
+def glue(parts):  # batches one after another; the scores (6th) only the comments have: 0 for the others
+    off = np.cumsum([0] + [len(q[0]) for q in parts]); out = (torch.cat([q[0] for q in parts]), torch.cat([q[1] + int(o) for q, o in zip(parts, off)]), *[torch.cat([q[k] for q in parts]) for k in (2, 3, 4)])
+    return out if len(parts[0]) < 6 else (*out, torch.cat([q[5] if len(q) > 5 else torch.zeros(len(q[2])) for q in parts]))
+
+
+class Mirrors:  # the tables of mirror.js: a row as version k of itself
+    def __init__(self, path):
+        d = json.load(open(path)); self.tab = np.array(d['tables'], np.uint8); self.frm = np.array([v['from'] for v in d['x']]); self.map = np.array([v['map'] for v in d['x']]); self.move = np.array(d['move'])
+
+    def __call__(self, b, rng):
+        x, row, col = b[0].numpy(), b[1].numpy(), b[2].numpy(); k = rng.integers(0, len(self.frm), len(x)); y = np.empty_like(x)
+        for j in range(len(self.frm)): r = k == j; y[r] = self.tab[self.map[j], x[r][:, self.frm[j]]]
+        return (torch.from_numpy(y), b[1], torch.from_numpy(self.move[k[row], col]), *b[3:])
+
+
+def mixed(new, old, first, rng, batch, shares, mirrors=None, opening=0):  # -> batches with a weight a row for the move loss
     look = (new.m['flags'] & 16) > 0; n = [int(round(batch * s / sum(shares))) for s in shares]; n[2] = batch - n[0] - n[1]
-    A, B = endless(new, rng, n[0], np.flatnonzero(look)), endless(new, rng, n[1], np.flatnonzero(~look)); count = np.zeros(4)
+    if opening:
+        o = new.m['phase'] < 4; k = int(round(n[0] * opening)); A1, A2 = endless(new, rng, k, np.flatnonzero(look & o)), endless(new, rng, n[0] - k, np.flatnonzero(look & ~o)); A = (glue([a, b]) for a, b in zip(A1, A2))
+    else: A = endless(new, rng, n[0], np.flatnonzero(look))
+    B = endless(new, rng, n[1], np.flatnonzero(~look)); count = np.zeros(4)
     while True:
-        a, b, c = next(A), next(B), next(old); x, row, col, p, _ = c
+        a, b, c = next(A), next(B), next(old); a, b, c = (mirrors(q, rng) for q in (a, b, c)) if mirrors else (a, b, c); x, row, col, p, _ = c
         with torch.no_grad(): out, _ = first(x); w = clear(policy(out, row, col).exp(), row, len(x)).float()
         ok = clear(b[3], b[1], len(b[0])); count += [len(a[0]), int(ok.sum()), len(b[0]) - int(ok.sum()), float(w.sum())]
-        W = torch.cat([torch.ones(len(a[0])), ok.float(), w]); parts = [a, b, c]; off = np.cumsum([0] + [len(q[0]) for q in parts])
-        yield (torch.cat([q[0] for q in parts]), torch.cat([q[1] + int(o) for q, o in zip(parts, off)]), *[torch.cat([q[k] for q in parts]) for k in (2, 3, 4)]), W, count
+        W = torch.cat([torch.ones(len(a[0])), ok.float(), w]); yield glue([a, b, c]), W, count
 
 
-def loss_mix(net, b, w, kv=0.25):
-    x, row, col, p, won = b; out, v = net(x); lp = policy(out, row, col)
-    pl = -(w[row] * p * lp).sum() / w.sum(); vl = Fn.binary_cross_entropy_with_logits(v.float(), won); return pl + kv * vl, pl, vl
+def loss_mix(net, b, w, kv=0.25, looks=0, T=0.01):  # looks = that many first rows are looks taught by their scores (--values)
+    x, row, col, p, won = b[:5]; out, v = net(x); lp = policy(out, row, col); by = -p * lp
+    if looks: q = lp.exp(); by = torch.where(row < looks, q * (lp - torch.log(p.clamp_min(1e-9))) - q * b[5] / T, by)
+    pl = (w[row] * by).sum() / w.sum(); vl = Fn.binary_cross_entropy_with_logits(v.float(), won); return pl + kv * vl, pl, vl
 
 
 def judge(net, r):  # does it now pick the move the look-ahead chose? changed = another one than the old net's
     net.eval(); f = r.m['flags']; hit = np.zeros(len(r), bool)
     with torch.no_grad():
         for a in range(0, len(r), 1024):
-            idx = np.arange(a, min(len(r), a + 1024)); x, row, col, p, _ = r.batch(idx); lp = policy(net(x)[0], row, col).numpy(); row, p = row.numpy(), p.numpy(); s = np.concatenate([[0], np.cumsum(np.bincount(row, minlength=len(idx)))])
+            idx = np.arange(a, min(len(r), a + 1024)); x, row, col, p = r.batch(idx)[:4]; lp = policy(net(x)[0], row, col).numpy(); row, p = row.numpy(), p.numpy(); s = np.concatenate([[0], np.cumsum(np.bincount(row, minlength=len(idx)))])
             for j in range(len(idx)): hit[a + j] = lp[s[j]:s[j + 1]].argmax() == p[s[j]:s[j + 1]].argmax()
     look, ch = (f & 16) > 0, (f & 32) > 0; part = lambda k: dict(n=int(k.sum()), same=round(100 * float(hit[k].mean()), 1) if k.any() else None)
     return dict(changed=part(ch), unchanged=part(look & ~ch), stay=part(~look), openings=part(ch & (r.m['phase'] < 4)), later=part(ch & (r.m['phase'] >= 4)))
@@ -191,7 +214,7 @@ def speed(o):
 def main():
     ap = argparse.ArgumentParser(); A = ap.add_argument
     A('--data', nargs='*', default=[]); A('--size', default='S'); A('--total', type=float, default=1e7); A('--minutes', type=float, default=300); A('--out', default='out/net'); A('--resume'); A('--init'); A('--test'); A('--speed', type=float, default=0); A('--x'); A('--info')
-    A('--batch', type=int, default=512); A('--lr', type=float, default=2e-3); A('--wd', type=float, default=0.02); A('--window', type=int, default=3000000); A('--seed', type=int, default=1); A('--compile', type=int, default=0); A('--bf16', type=int, default=-1); A('--threads', type=int, default=0); A('--ema', type=float, default=0.999); A('--new', nargs='*', default=[]); A('--judge', nargs='*', default=[]); A('--shares', default='0.3,0.1,0.6')
+    A('--batch', type=int, default=512); A('--lr', type=float, default=2e-3); A('--wd', type=float, default=0.02); A('--window', type=int, default=3000000); A('--seed', type=int, default=1); A('--compile', type=int, default=0); A('--bf16', type=int, default=-1); A('--threads', type=int, default=0); A('--ema', type=float, default=0.999); A('--new', nargs='*', default=[]); A('--judge', nargs='*', default=[]); A('--shares', default='0.3,0.1,0.6'); A('--values', type=int, default=0); A('--mirrors'); A('--open', type=float, default=0)
     o = ap.parse_args(); torch.set_num_threads(o.threads or os.cpu_count())
     if o.speed: return speed(o)
     fs = files(o.data); info = json.load(open(fs[0] + '.json'))['info']; L = info['length']; heads = [json.load(open(f + '.json')) for f in fs]; assert all(h['info']['schema'] == info['schema'] for h in heads)
@@ -212,13 +235,13 @@ def main():
     if o.new:
         assert o.init and not o.resume, 'the comments are taught to a finished net'; shares = [float(s) for s in o.shares.split(',')]; first = Net(info, cfg); first.load_state_dict(net.state_dict()); first.eval(); heads2 = [json.load(open(q + '.json')) for q in files(o.new)]; assert heads2 and all(h['label'] and h['info']['schema'] == info['schema'] for h in heads2)
         new = Rows([read(q, L, 'train') for q in files(o.new)]); old_n = o.batch - sum(int(round(o.batch * s / sum(shares))) for s in shares[:2]); say(f"comments: {int(((new.m['flags'] & 16) > 0).sum())} looks and {int(((new.m['flags'] & 16) == 0).sum())} questions to stay, arm {heads2[0]['arm']}; a step has {o.batch - old_n} of them and {old_n} old ones")
-        feed = mixed(new, stream(fs, L, rng, o.window, old_n), first, rng, o.batch, shares)
+        feed = mixed(new, stream(fs, L, rng, o.window, old_n), first, rng, o.batch, shares, Mirrors(o.mirrors) if o.mirrors else None, o.open); looks_n = int(round(o.batch * shares[0] / sum(shares))) if o.values else 0; assert not o.values or new.v is not None
     else: feed = ((b, None, None) for b in stream(fs, L, rng, o.window, o.batch))
     for b, W, kinds in feed:
         if step >= steps or time.time() - t0 > o.minutes * 60: break
         lr = o.lr * (step / warm if step < warm else 0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * (step - warm) / max(1, steps - warm))))
         for g in opt.param_groups: g['lr'] = lr
-        with torch.autocast('cpu', torch.bfloat16, enabled=bf): l, pl, vl = loss_of(f, b) if W is None else loss_mix(f, b, W)
+        with torch.autocast('cpu', torch.bfloat16, enabled=bf): l, pl, vl = loss_of(f, b) if W is None else loss_mix(f, b, W, looks=looks_n)
         opt.zero_grad(set_to_none=True); l.backward(); torch.nn.utils.clip_grad_norm_(P, 1.0); opt.step(); step += 1; seen += o.batch
         with torch.no_grad(): torch._foreach_lerp_(K, P, 1 - min(o.ema, (step + 1) / (step + 10)))
         acc += torch.stack([l, pl, vl]).detach().float()

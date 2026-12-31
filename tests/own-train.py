@@ -1,5 +1,6 @@
 # Learning from the look-ahead's comments (tools/own/train.py --new, tools/own/keep.py), with a tiny net and made-up rows.
-#   python tests/own-train.py         FAULT=mask (the old rows teach their move everywhere), FAULT=file (a byte cut off) must fail
+#   python tests/own-train.py         FAULT=mask (the old rows teach their move everywhere), FAULT=file (a byte cut off), FAULT=values (scores with the wrong sign),
+#   FAULT=mirror (moves not changed with the table) must fail
 import json, os, shutil, subprocess, sys, tempfile
 import numpy as np
 import torch
@@ -47,6 +48,25 @@ write('new/l1', 3000, 20001000, comments)
 subprocess.run([sys.executable, os.path.join(OWN, 'train.py'), '--data', D + '/old', '--new', D + '/new', '--init', D + '/first.pt', '--size', 'T', '--total', '60000', '--batch', '256', '--lr', '0.01', '--minutes', '3', '--out', D + '/out/net'], check=True, stdout=subprocess.DEVNULL)
 r = json.load(open(D + '/out/net.json')); a, b = r['judge']['before, boards learned from'], r['judge']['after, boards learned from']; print(json.dumps(r['judge'])); print(r['taught'])
 assert a['changed']['same'] < 5 and b['changed']['same'] > a['changed']['same'] + 20, 'the new moves were not learned'; assert r['judge']['after, boards held out']['changed']['n'] > 50
+# --values: every look has scores for the net's first two moves, the second truly 0.03 better where byte 0 is under 10 and 0.03 worse elsewhere, with noise twice as big
+def values(x, p): return p, np.where(np.arange(len(x)) % 2 == 0, 16, 0)
+def scores(name, x, p):  # the .v file beside it
+    o = np.argsort(-p, 1); v = np.zeros(p.shape); k = np.arange(len(x)); v[k, o[:, 1]] = np.where(x[:, 0] < 10, 0.03, -0.03) + rng.normal(0, 0.06, len(x)); v[k % 2 == 1] = 0; np.round(1e4 * v * (-1 if FAULT == 'values' else 1)).astype('<i2').tofile(os.path.join(D, name + '.v')); return o
+for name, first in (('val/l0', 20000040), ('val/l1', 20001000)): vx, vm, vp, _ = write(name, 6000, first, values); order = scores(name, vx, vp)
+subprocess.run(['node', os.path.join(OWN, 'mirror.js'), '--out', D + '/mirrors.json'], check=True)
+subprocess.run([sys.executable, os.path.join(OWN, 'train.py'), '--data', D + '/old', '--new', D + '/val', '--init', D + '/first.pt', '--size', 'T', '--total', '120000', '--batch', '256', '--lr', '0.01', '--minutes', '3', '--values', '1', '--out', D + '/out/val'], check=True, stdout=subprocess.DEVNULL)
+after = Net(info, SIZES['T']); after.load_state_dict(torch.load(D + '/out/val.pt', weights_only=False)['net']); k = np.arange(len(vx))
+with torch.no_grad(): l = after(torch.from_numpy(vx))[0].numpy()[k[:, None], vm]
+near = vp[k, order[:, 1]] > 0.1; up = l[k, order[:, 1]] > l[k, order[:, 0]]; good = vx[:, 0] < 10; a, b = up[near & good].mean(), up[near & ~good].mean(); print('values: second move picked where better, where worse', round(float(a), 2), round(float(b), 2)); assert a > b + 0.3 and a > 0.5, 'the scores were not learned'
+# --mirrors: versions drawn evenly, twice the same version is nothing, moves change with the table; --open: the asked share of openings
+M = T.Mirrors(D + '/mirrors.json'); r = T.Rows([T.read(D + '/val/l0', info['length'], 'train')]); b = r.batch(np.arange(400)); fix = lambda k: type('R', (), {'integers': lambda s, lo, hi, n: np.full(n, k)})()
+for k in range(4):
+    c = M(b, fix(k)); d = M(c, fix(k)); assert torch.equal(d[0], b[0]) and torch.equal(d[2], b[2]) and torch.equal(c[1], b[1]) and torch.equal(c[5], b[5]); assert k == 0 or not torch.equal(c[0], b[0])
+    if FAULT == 'mirror': c = (c[0], c[1], b[2], *c[3:])
+    hand = b[0].clone(); swap = k & 1; assert torch.equal(c[0][:, 0], b[0][:, 1 if swap else 0]); w = b[2] == 60 + 2 * 54 + 72 + 19 + 8; assert (c[2][w] == (61 if swap else 60) + 2 * 54 + 72 + 19 + 8).all() and w.any()
+m = M(b, np.random.default_rng(0)); kinds_ = [float((m[0] == M(b, fix(k))[0]).all(1).float().mean()) for k in range(4)]; assert all(0.18 < q < 0.32 for q in kinds_), kinds_
+r.m['phase'][:300] = 0; feed = T.mixed(r, T.endless(old, g, 60), net, g, 100, [0.3, 0.1, 0.6], M, 0.5); (x, row, col, p, won, v), W, count = next(feed); assert len(x) == 100 and len(v) == len(p) and float(v[row >= 40].abs().sum()) == 0 and float(v[row < 30].abs().sum()) > 0
+rows_ = [T.endless(r, g, 15, np.flatnonzero(((r.m['flags'] & 16) > 0) & (r.m['phase'] < 4)))]; assert (next(feed)[0][0][:15].shape[0]) == 15
 # keep.py: whole files pass, a cut one doesn't
 json.dump(info, open(D + '/info.json', 'w'))
 if FAULT == 'file': open(D + '/old/w0.q', 'r+b').truncate(100)

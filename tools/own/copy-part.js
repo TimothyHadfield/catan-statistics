@@ -5,8 +5,10 @@
 //   { id, kind: 'train', arm: 'look'|'own', half, oldFrom: run id, labelsFrom: [run ids], args, minutes }     -> artifact net-<id>
 //   { id, kind: 'exam', nets: ['A', ...], netsFrom, mapFrom: [run ids] }
 //   { id, kind: 'games', a: 'A', b: 'old'|'gs'|'v42'|'hard', netsFrom, seed, games, jobs, minutes }           nets play with v5.1's limits on offers
-//        train also takes quarter: 1, T: 0.04, sure: 2 (label.js, make); games also takes from: the first game's number
-//   { id, kind: 'judge', nets: { R1: 0, 'A-half': run id }, labelsFrom: [run ids] }     points a look on boards A-half never saw (judge.js); 0 = this run
+//        train also takes quarter: 1, other: 1, T: 0.04, sure: 2 (label.js, make), arm 'value' (then --values 1 in args), mirrors: 1 (mirror.js) and
+//        init: { run, artifact } = another net to start from; games also takes from: the first game's number
+//   { id, kind: 'judge', nets: { R1: 0, 'A-half': run id }, labelsFrom: [run ids] }     points a look on boards A-half never saw (judge.js); 0 = this run.
+//        also views: ['A'], boards: 'half'; a net's place can also be { run, artifact }
 //   { id, kind: 'peek', seed, games, minutes }                        does the player that makes the comments see hidden things? (peek.js)
 //   netsFrom: the run whose net-<id> artifacts are used; left out = this run.
 //   node tools/own/copy-part.js --plan | --fetch | (nothing: does the part in $PART) | --merge parts
@@ -26,8 +28,8 @@ function plan() {
 const get = (id, name, to) => run('gh', ['run', 'download', String(id), '-R', process.env.GITHUB_REPOSITORY, ...(name.includes('*') ? ['-p', name] : ['-n', name]), '-D', to]);
 function fetch() {
   const p = JSON.parse(process.env.PART), me = process.env.GITHUB_RUN_ID, nets = p.kind === 'exam' ? p.nets : p.kind === 'games' ? [p.a, p.b].filter(x => !['old', 'gs', 'v42', 'hard'].includes(x)) : [];
-  if (p.kind === 'judge') { for (const [n, r] of Object.entries(p.nets)) get(r || me, 'net-' + n, 'nets/' + n); for (const r of p.labelsFrom) get(r, 'part-*', 'raw/' + r); }
-  if (p.kind === 'keep') get(p.run, p.artifact, 'old'); if (p.kind === 'train') { get(p.oldFrom, 'data-keep-standard', 'old'); for (const r of p.labelsFrom) get(r, 'part-*', 'raw/' + r); }
+  if (p.kind === 'judge') { for (const [n, r] of Object.entries(p.nets)) get(r.run || r || me, r.artifact || 'net-' + n, 'nets/' + n); for (const r of p.labelsFrom) get(r, 'part-*', 'raw/' + r); }
+  if (p.kind === 'keep') get(p.run, p.artifact, 'old'); if (p.kind === 'train') { if (p.init) get(p.init.run, p.init.artifact, 'init'); get(p.oldFrom, 'data-keep-standard', 'old'); for (const r of p.labelsFrom) get(r, 'part-*', 'raw/' + r); }
   for (const n of nets) get(p.netsFrom || me, 'net-' + n, 'nets/' + n); for (const r of p.mapFrom || []) get(r, 'part-*', 'map/' + r);
 }
 async function part() {
@@ -35,10 +37,11 @@ async function part() {
   if (p.kind === 'keep') { fs.writeFileSync('info.json', JSON.stringify(require('./data.js').info())); run('python3', ['tools/own/keep.py', 'old', '--info', 'info.json', '--least', String(p.least || 0), '--out', 'out/keep.json']); return; }
   if (p.kind === 'label') return require('./label.js').main({ net: old, from: p.from, range: p.range, minutes: p.minutes, openings: p.openings, tables: p.tables, procs: CORES, out: `out/${p.id}` });
   if (p.kind === 'train') {
-    const J = require('./label.js'), sum = J.make(['raw'], 'arm', { arm: p.arm, half: p.half, quarter: p.quarter, T: p.T, sure: p.sure }); console.log('to learn from', sum); const j = p.arm === 'look' && !p.half && !p.quarter && !p.T && !p.sure ? 'arm' : 'judge'; if (j === 'judge') console.log('judged on', J.make(['raw'], 'judge', { arm: 'look' }));
-    run('python3', ['tools/own/train.py', '--data', 'old', '--new', 'arm', '--judge', j, '--init', 'net/net.pt', '--minutes', String(p.minutes), '--out', 'out/net', ...p.args.split(' ')]); return;
+    const J = require('./label.js'), sum = J.make(['raw'], 'arm', { arm: p.arm, half: p.half, quarter: p.quarter, other: p.other, T: p.T, sure: p.sure }); console.log('to learn from', sum); const j = p.arm === 'look' && !p.half && !p.quarter && !p.other && !p.T && !p.sure ? 'arm' : 'judge'; if (j === 'judge') console.log('judged on', J.make(['raw'], 'judge', { arm: 'look' }));
+    if (p.mirrors) fs.writeFileSync('mirrors.json', JSON.stringify(require('./mirror.js').forTraining()));
+    run('python3', ['tools/own/train.py', '--data', 'old', '--new', 'arm', '--judge', j, '--init', p.init ? 'init/net.pt' : 'net/net.pt', ...(p.mirrors ? ['--mirrors', 'mirrors.json'] : []), '--minutes', String(p.minutes), '--out', 'out/net', ...p.args.split(' ')]); return;
   }
-  if (p.kind === 'judge') { const J = require('./judge.js'); say(J.text(J.main({ labels: 'raw', nets: Object.keys(p.nets).map(n => `${n}=nets/${n}/net.bin`).join(), out: `out/judge-${p.id}.json` }))); return; }
+  if (p.kind === 'judge') { const J = require('./judge.js'); say(J.text(J.main({ labels: 'raw', nets: Object.keys(p.nets).map(n => `${n}=nets/${n}/net.bin`).join(), views: (p.views || []).join(), boards: p.boards, out: `out/judge-${p.id}.json` }))); return; }
   if (p.kind === 'exam') { run(process.execPath, ['tools/own/exam.js', '--positions', 'map', '--net', old, '--procs', String(CORES), '--out', 'exam']); run(process.execPath, ['--max-old-space-size=6000', 'tools/own/exam.js', '--exam', 'exam', '--map', 'map', '--net', old, '--nets', p.nets.map(n => `${n}=nets/${n}/net.bin`).join()]); return; }
   fs.writeFileSync('players.json', JSON.stringify({ v51: { limits: L51 }, plain: { limits: L51 }, label: { limits: L51, everyone: L51, looks: 12, plans: { all: require('./label.js').PLAN } } })); process.env.OWN_PLAYERS = path.resolve('players.json');
   if (p.kind === 'peek') return require('./peek.js').main({ id: p.of, name: 'own@label:' + old, seed: p.seed, games: p.games, procs: CORES, json: `out/peek-${p.id}.json` });

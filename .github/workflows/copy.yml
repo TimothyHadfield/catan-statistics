@@ -48,7 +48,7 @@ jobs:
         run: python3 -m pip install -q --break-system-packages numpy torch safetensors --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - name: Our tests
         run: |
-          node --test tests/own.test.js tests/own-deep.test.js
+          node --test tests/own.test.js tests/own-deep.test.js tests/own-mirror.test.js
           python3 tests/own-train.py
       - name: Good Settler's weights, pinned and converted
         run: |

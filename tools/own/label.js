@@ -1,6 +1,6 @@
 // What would the look-ahead do? Positions from games of our own network, with the look-ahead's scores (docs/copy-lookahead-plan.md, section 1).
 //   node tools/own/label.js --net net.bin --from 20000000 --range 0 100 --minutes 300 --procs 4 --out out/look-0 [--openings 0.5]    plays and looks
-//   node tools/own/label.js --make DIR [DIR ...] --to DIR --arm look|own [--T 0.01] [--half 1]     files for tools/own/train.py (half: half of the boards)
+//   node tools/own/label.js --make DIR [DIR ...] --to DIR --arm look|own [--T 0.01] [--half 1 | --other 1]     files for tools/own/train.py (half: half of the boards)
 //   node tools/own/label.js --report DIR [DIR ...]
 // Our network plays; at drawn questions the look-ahead is asked, in every seat our network holds, through the very player that was tested
 // (js/own/own-deep.js: choose, seat view, card counting). In half of the cases its move is also played. Openings have boards of their own.
@@ -81,7 +81,8 @@ const lines = f => fs.readFileSync(f + '.look', 'utf8').split('\n').filter(Boole
 
 // The files for training. arm look: the soft targets. arm own: everything the same, but the network's own shares. flags + 32 = the look-ahead
 // chose another move than the network. The win output learns the real result only, in both.
-// o.half, o.quarter = only the boards of inHalf, inQuarter. o.sure = 2: a changed pick less than 2 standard errors better than the old one teaches
+// o.half, o.quarter, o.other = only the boards of inHalf, inQuarter, not inHalf. arm value: the network's own shares and beside them, in .v, what every
+// tried answer scored above the old pick over as many worlds (16 bits, 1/10,000; an answer not tried has 0), for train.py --values. o.sure = 2: a changed pick less than 2 standard errors better than the old one teaches
 // the network's own shares, i.e. the old move (docs/own-deep-plan.md, step 2 after the audit)
 function sureness(q, best) { // how many standard errors the chosen answer is above the old one, over the worlds both were played in
   const n = Math.min(q[best].length, q[0].length), d = Array.from({ length: n }, (_, i) => q[best][i] - q[0][i]), m = d.reduce((a, x) => a + x, 0) / n; return m / (Math.sqrt(d.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1) / n) || 1e-9);
@@ -89,22 +90,23 @@ function sureness(q, best) { // how many standard errors the chosen answer is ab
 function make(dirs, to, o) {
   const { target } = require('./soft.js'), T = o.T || 0.01, sum = { games: 0, looks: 0, rows: 0, changed: 0, unsure: 0 }, info = require('./data.js').info(), L = info.length; fs.mkdirSync(to, { recursive: true });
   dirs.flatMap(under).forEach((f, k) => {
-    const x = fs.readFileSync(f + '.x'), m = fs.readFileSync(f + '.m'), i = fs.readFileSync(f + '.i'), q = fs.readFileSync(f + '.q'), out = { x: [], m: [], i: [], q: [] }; let row = 0, at = 0, n = 0, looks = 0, games = 0;
+    const x = fs.readFileSync(f + '.x'), m = fs.readFileSync(f + '.m'), i = fs.readFileSync(f + '.i'), q = fs.readFileSync(f + '.q'), out = { x: [], m: [], i: [], q: [], ...(o.arm === 'value' ? { v: [] } : {}) }; let row = 0, at = 0, n = 0, looks = 0, games = 0;
     for (const g of lines(f)) {
-      const use = (!o.half || inHalf(g.b)) && (!o.quarter || inQuarter(g.b)), by = new Map(g.looks.map(l => [l.row, l])); if (use) games++;
+      const use = (!o.half || inHalf(g.b)) && (!o.quarter || inQuarter(g.b)) && (!o.other || !inHalf(g.b)), by = new Map(g.looks.map(l => [l.row, l])); if (use) games++;
       for (let j = 0; j < g.n; j++, row++) {
         const M = Buffer.from(m.subarray(row * 16, row * 16 + 16)), c = M[13], I = i.subarray(at * 2, (at + c) * 2), Q = Buffer.from(q.subarray(at, at + c)), l = by.get(j); at += c; if (M.readUInt32LE(0) !== g.b) throw new Error('rows and games do not fit: ' + f); if (!!l !== !!(M[11] & 16)) throw new Error('a look at the wrong row: ' + f);
-        if (!use) continue; n++;
+        if (!use) continue; n++; const V = new Int16Array(c);
         if (l) { looks++; if (l.best > 0) M[11] |= 32;
           const ok = Array.from({ length: c }, (_, z) => I.readUInt16LE(2 * z)), idx = l.a.map(a => ok.indexOf(a)); if (idx.includes(-1)) throw new Error('an answer that was not allowed: ' + f);
           const S = l.q.map(open16), unsure = l.best > 0 && !!o.sure && sureness(S, l.best) < o.sure; if (l.best > 0) sum.changed++; if (unsure) sum.unsure++;
-          if (o.arm !== 'own' && !unsure) { const t = target(l.p, S, T), all = l.p.reduce((a, b) => a + b, 0); idx.forEach((z, y) => { Q[z] = Math.min(255, Math.round(-16 * Math.log(Math.max(1e-9, t[y] * all)))); }); }
+          if (o.arm === 'value') idx.forEach((z, y) => { if (y) V[z] = Math.round(1e4 * S[y].reduce((a, s, w) => a + s - S[0][w], 0) / S[y].length); });
+          else if (o.arm !== 'own' && !unsure) { const t = target(l.p, S, T), all = l.p.reduce((a, b) => a + b, 0); idx.forEach((z, y) => { Q[z] = Math.min(255, Math.round(-16 * Math.log(Math.max(1e-9, t[y] * all)))); }); }
         }
-        out.x.push(x.subarray(row * L, (row + 1) * L)); out.m.push(M); out.i.push(I); out.q.push(Q);
+        out.x.push(x.subarray(row * L, (row + 1) * L)); out.m.push(M); out.i.push(I); out.q.push(Q); if (out.v) out.v.push(Buffer.from(V.buffer));
       }
     }
     if (row * 16 !== m.length || at !== q.length || row * L !== x.length) throw new Error('rows left over: ' + f);
-    const base = path.join(to, 'l' + k); for (const e in out) fs.writeFileSync(base + '.' + e, Buffer.concat(out[e])); fs.writeFileSync(base + '.json', JSON.stringify({ label: true, arm: o.arm || 'look', T, half: !!o.half, quarter: !!o.quarter, sure: o.sure || 0, games, looks, questions: n, choices: n, info }));
+    const base = path.join(to, 'l' + k); for (const e in out) fs.writeFileSync(base + '.' + e, Buffer.concat(out[e])); fs.writeFileSync(base + '.json', JSON.stringify({ label: true, arm: o.arm || 'look', T, half: !!o.half, quarter: !!o.quarter, other: !!o.other, sure: o.sure || 0, games, looks, questions: n, choices: n, info }));
     sum.games += games; sum.looks += looks; sum.rows += n;
   }); return sum;
 }

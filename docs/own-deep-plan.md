@@ -43,7 +43,9 @@ Read (each once, only when complete; `$s` = an empty folder, the old runs' `part
 **Replay (52935413555): all 3 x 400 games identical in every number, so plain v5.1's old games on 5073, 5074 and 5075 are used.**
 **STEP 1, 3 HARD: PASS (run 52937621291 with 52870407561, read once 12-31 09:50 UTC): A 68.79% (68.31 to 69.27), v5.1 66.09% (65.60 to 66.58), difference +2.70 (2.16 to 3.25), 40,000 games each; bar above -1.**
 **STEP 1, 3 GS: PASS (run 52935447359 with 52875337691, read once 12-31 10:38 UTC): A 30.24% (29.26 to 31.22), v5.1 27.02% (26.11 to 27.93), difference +3.21 (1.96 to 4.46), 8,000 games each; bar above 0.**
-v4.2 (`ship-v42b` 52935466090 + `ship-v42a` 52938890914) still playing, unread. `r2-full` = 52940000241 (training, then its games against A's on 5061).
+**STEP 1, 3 v4.2: PASS (runs 52935466090 + 52938890914 with the old games, read once 12-31 11:02 UTC): A 39.59% (38.81 to 40.37), v5.1 37.45% (36.68 to 38.22), difference +2.14 (1.21 to 3.08), 16,000 games each; bar above 0.**
+**So all three bars of step 1 are passed. The remaining ship tests are queued** (base a-gates 1fdd59f; arena runs): `a-3p` (5100, 4 jobs), `a-spammer` (5101, 2), `a-hater` (5102, target 1, 2), `a-hoarder` (5103, 2), `a-open` (5104, 4 jobs). Then one speed check, then stop and report.
+`r2-full` = 52940000241 (training, then its games against A's on 5061).
 The governing plan is now `Board and Card Games/docs/48h-plan.md` (outside this repo); this work is its track B.
 
 **STEP 2, THE GAMES: MISSED, A STAYS (run 52940000241, read once 12-31 10:46 UTC). Against 3 v5.1, seed 5061, 40,000 games each: R2-full 27.66% (27.25 to 28.07), A 27.31% (26.90 to 27.72), difference +0.34 (-0.13 to 0.81);
@@ -63,6 +65,24 @@ bar above 0.** Not shown better, not shown worse; no second try. A's own number 
 
 If step 1 passes: test branch `a-gates` (from main e7b5ca9, never to be merged) plays net A through the page's own worker as `tests/site-expert.js:expert:A`; arena-run entries on it with the seeds above.
 The merge jobs' summaries show win rates too: not to be read before all of an opponent's games are in.
+
+**B4: WHY SO LITTLE GETS THROUGH (written 12-31 11:15 UTC, before any training; code and tests committed with it)**
+1. **By kind first (`copy-run/b4-kinds`, `round2/b4-kinds.json`, 1 job, no training):** `judge.js` now writes per kind of decision how often it comes a seat and game (where a look is possible), how often look-ahead changes the pick, its points
+   **chosen on half of its worlds and scored on the other half** (not flattered), and what old, B, A-half, R1, R2, R4 and `M0` pick there. M0 = the bigger net (m-all, run 52555685310) untouched: is it a fair start? **Points a game** = sum over kinds of
+   how often x points a look. The looks were drawn unevenly (an opening nearly always, `end` 5% of the time), so points a look is not what a game feels. The look builder's screen says openings and building carry half of look-ahead's gain; this table says if our labels agree.
+2. **Recipes: at most four, each written here after the table is read and before any of them trains.** What the code can do now (draft, not yet chosen):
+   - **values** (`--values 1`, arm `value`): the scores of all looked-at moves instead of the pick. Loss = distance from the old shares - expected score / T. Same best answer as the soft targets, but noise averages out over looks instead of being taught as a choice.
+   - **mirrors** (`mirrors: 1`): wood and brick swapped, numbers n to 14 - n, both. For a player the same table exactly, so four times the boards for nothing, against memorising. (Turned boards bring nothing: the net has no place numbers.) `tests/own-mirror.test.js` proves it through the engine.
+   - **openings** (`--open 0.5`): half of the look rows are openings instead of a sixth.
+   - **bigger net** (`init` + `--size M`): from m-all.
+3. **Judge, two halves that swap places** (the 38,268 looks have already picked R2, so they can't also prove the next one):
+   - *Choosing:* the recipes learn from A-half's half and are judged on the other, next to R2. The best in points a look goes on, if it is also above R2 in points a game.
+   - *Proof:* that one recipe and R2's recipe learn from the OTHER half (`other: 1`) and are judged on A-half's half (`boards: 'half'`). **Bar: recipe minus R2 there, points a look, paired by board, lower bound above 0.** Read once, no second candidate. R2's interval on such a set was +-0.016.
+4. **Do points a look become games?** R2-A-half was +0.028 a look, yet R2-full minus A in games +0.34 (-0.13 to 0.81). Those are not the same pairs: A saw each look 12 times, A-half 24, R1 and R2 8. So A resembles R1, and R1 and R2 judged the same. The measure isn't refuted, but it isn't shown either. Fixed now:
+   - *Backwards, no new games:* A-half minus B in points a game (from step 1) beside what was played: +2.63 (2.10 to 3.17), seed 5060. Reported, no bar.
+   - *Forwards:* the proven recipe on all 75,926 looks (as many draws a look), against A on the same boards: one against 3 v5.1, **seed 5105, 40,000 games each, bar: lower bound above 0.** Played only if the proof says at least +0.7 points a game over R2 (what 40,000 games find 4 times out of 5); below that it isn't played and B4 ends.
+   - If the games' upper bound is under half of what the proof promised, points a game is no longer used to choose nets, and B5 buys no labels on its word.
+5. A net that wins here still runs all of step 1's bars on its own before it could ship. New seeds then: 5106 to 5109 (5110 to 5129 belong to the Master plan). Cost: about 12 job-hours without those.
 
 ## HANDOVER 12-30 evening (a new builder can go on from this block alone; times UTC, written about 00:50 on 12-31)
 **Where:** worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-own-deep`, branch `own-deep`, all pushed. Site work: worktree `.../wt/catan-late-offers`, branch `late-offers` (= main d17f86d then). Repo `TimothyHadfield/catan-statistics`.
