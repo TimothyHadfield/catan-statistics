@@ -21,7 +21,7 @@ function find(x, n, want) { // a state in seat 1's own turn (a person on the pag
 const BASE = [['.robber', /^Robber /], ['.port .ptok', /harbour /], ['.tok:not(.red) .tokc', / tile, \d+ Rolled \d times in 36\./], ['.bld', /(town|city) \d points?\./], ['.road', / road /]];
 const SCENES = [
   ['base', null, 3, st => st.vLevel.includes(2) && E.canPay(st.players[1].res, E.COST.road) && E.legalRoads(st, 1).length > 1, BASE],
-  ['merchant', { ck: {} }, 4, st => st.x.ck.merch.p >= 0 && st.x.ck.merch.p !== 1 && st.x.ck.kn.some(k => k.p !== 1) && st.x.ck.metro.some(Boolean) && E.robberOn(st), [['.ck-stall > g', /^\w+'s merchant They trade \w+ 2:1 with the bank\. Worth 1 point to them\./], ['.ck-metro', /metropolis 4 points\./], ['.ck-kn.up', /knight Strength \d, awake|Knight/], ['.robber', /^Robber /]]],
+  ['merchant', { ck: {} }, 4, st => st.x.ck.merch.p >= 0 && st.x.ck.merch.p !== 1 && st.x.ck.kn.some(k => k.p !== 1) && st.x.ck.metro.some(Boolean) && E.robberOn(st), [['.ck-stall > g', /^\w+'s merchant They trade \w+ 2:1 with the bank\. Worth 1 point to them\./], ['.ck-metro', /metropolis 4 points\./], ['KNIGHT', /^\w+'s knight Strength \d, (awake|asleep)/], ['.robber', /^Robber /]]],
   ['sixes', { ck: {} }, 6, st => st.x.ck.merch.p === 1 && st.x.ck.walls.length > 0, [['.ck-stall > g', /^Your merchant You trade/], ['.port .ptok', /harbour /]]],
   ['traders', { tb: { scenario: 'traders' } }, 4, st => st.turns > 30, [['.tokc', / tile, \d+/], ['.road', / road/]]],
   ['ships', { sea: { scenario: 'shores' } }, 4, st => st.x.sea.ship.some(p => p >= 0), [['.sea-ship', / ship Works like a road/], ['.sea-pirate', /^Pirate /], ['.port .ptok', /harbour /]]],
@@ -40,7 +40,8 @@ try {
     await p.goto(base + '#play'); await p.waitForFunction(() => window.__catan && __catan.current()); if (wide) await p.addStyleTag({ content: '*{font-family:Verdana !important}' }); await p.waitForTimeout(500);
     const tap = async (x, y) => { await p.evaluate(() => { document.querySelector('#toast').hidden = true; }); await p.mouse.click(x, y); await p.waitForTimeout(60); return p.evaluate(() => { const t = document.querySelector('#toast'), r = t.getBoundingClientRect(); return { on: !t.hidden, text: t.innerText.replace(/\s+/g, ' ').trim(), l: r.left, r: innerWidth - r.right, top: r.top, h: r.height, logN: __catan.app.st.logN, cut: t.scrollWidth - t.clientWidth }; }); };
     const n0 = await p.evaluate(() => __catan.app.st.logN);
-    for (const [sel, want] of s.taps) {
+    for (const [sel0, want] of s.taps) {
+      const sel = sel0 === 'KNIGHT' ? `[data-xdo="ckKnight:${s.st.x.ck.kn.find(k => k.p !== 1).v}"]` : sel0; // somebody else's; your own opens what it can do
       const at = await p.evaluate(q => { const e = [...document.querySelectorAll('#board ' + q.split(' > ')[0])].map(z => (q.includes(' > ') ? z.querySelector(':scope > ' + q.split(' > ')[1]) : z)).pop(), r = e && e.getBoundingClientRect(); return r && [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
       if (!at) { check(false, `${tag} ${s.name}: ${sel} is on the board`); continue; }
       const a = await tap(...at); check(a.on && want.test(a.text) && a.l >= 8 && a.r >= 8 && a.top < 140 && a.h < 96 && a.cut <= 0 && a.logN === n0, `${tag} ${s.name}: a tap on ${sel} says what it is`, a);

@@ -2,6 +2,7 @@
 //   node tests/ui.notice.mjs <baseUrl> [outDir] [phone|laptop] [wide]     (serve the project folder first; wide = Verdana letters)
 // Computers' games are played here until something happens to seat 1 (a person on the page); the page then gets that very move.
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 const require = createRequire(import.meta.url), pw = require(path.join(os.homedir(), '.claude/tools/node_modules/playwright'));
@@ -11,19 +12,23 @@ const rng = a => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 
 const NAMES = ['Alexandra', 'Me', 'Bartholomew', 'Chris', 'Dee', 'Edward'], copy = o => JSON.parse(JSON.stringify(o));
 const has = (st, from, f) => st.log.some(e => e.n > from && f(e));
 function find(x, n, want) { // the state before a move of somebody else that does `want` to seat 1, and the move
-  for (let seed = 1; seed < 80; seed++) {
+  const play = (seed, f) => { // E.apply changes the game in place: a copy per move is slow, so a hit is played again up to there
     const r = rng(seed); let st = E.newGame(NAMES.slice(0, n).map(name => ({ name, kind: 'cpu', level: 'medium' })), x ? { vp: x.ck ? 13 : 10, x } : {}, seed);
-    for (let i = 0; i < 1600 && st.phase !== 'over'; i++) {
-      const p = E.actors(st)[0], was = copy(st), mv = CG.game.bot({ state: st }, p, r); st = E.apply(st, p, mv);
-      if (p !== 1 && st.phase !== 'over' && want(st, was.logN, was)) { was.players[1].kind = 'human'; was.gid = 'n' + seed; was.v = 1; return { was, p, mv }; }
-    }
+    for (let i = 0; i < 1600 && st.phase !== 'over'; i++) { const p = E.actors(st)[0], mv = CG.game.bot({ state: st }, p, r), from = st.logN, got = f(st, i, p, mv); if (got) return got; st = E.apply(st, p, mv); if (p !== 1 && st.phase !== 'over' && want(st, from)) return { i }; }
+  };
+  for (let seed = 1; seed < 80; seed++) {
+    const hit = play(seed, () => null); if (!hit) continue;
+    return play(seed, (st, i, p, mv) => { if (i < hit.i) return null; const was = copy(st); was.players[1].kind = 'human'; was.gid = 'n' + seed; was.v = 1; return { was, p, mv }; });
   }
   throw new Error('no such game found');
 }
+// looking takes a while: `node tests/ui.notice.mjs find` keeps the games in a file of the Temp folder, no browser needed
+const KEEP = path.join(os.tmpdir(), 'catan-ui-notice-games.json'), kept = fs.existsSync(KEEP) ? JSON.parse(fs.readFileSync(KEEP, 'utf8')) : {};
+function look(s) { const t = Date.now(), k = s[0] + s[3]; if (!kept[k]) { kept[k] = find(s[1], s[2], s[3]); fs.writeFileSync(KEEP, JSON.stringify(kept)); console.log(s[0], Date.now() - t, 'ms'); } return kept[k]; }
 const SCENES = [
   ['robbed', null, 3, (st, n) => st.turn !== 1 && has(st, n, e => e.k === 'robber' && e.from === 1 && e.r >= 0), /robbed you/],
   ['seven', null, 4, (st, n) => st.phase === 'discard' && has(st, n, e => e.k === 'roll') && st.discard[1], /rolled a 7/],
-  ['attack-lost', { ck: {} }, 4, (st, n) => has(st, n, e => e.k === 'ck.attack' && !e.win && (e.lost || []).some(q => q.p === 1)), /barbarians attacked/],
+  ['attack-lost', { ck: {} }, 4, (st, n) => has(st, n, e => e.k === 'ck.attack' && !e.win) && has(st, n, e => e.k === 'ck.fall' && e.p === 1), /barbarians attacked/],
   ['attack-pick', { ck: {} }, 5, (st, n) => st.phase === 'ck.pillage' && has(st, n, e => e.k === 'ck.attack') && E.actors(st).includes(1), /must give up a city/],
   ['attack-won', { ck: {} }, 6, (st, n) => has(st, n, e => e.k === 'ck.attack' && e.win), /The knights won/],
   ['attack-2p', { ck: {} }, 2, (st, n) => has(st, n, e => e.k === 'ck.attack'), /barbarians attacked/],
@@ -33,7 +38,7 @@ const SCENES = [
   ['ships', { sea: {}, ck: {} }, 4, (st, n) => has(st, n, e => e.k === 'ck.attack'), /barbarians attacked/],
 ];
 let bad = 0; const check = (ok, msg, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); if (!ok) bad++; };
-const G = SCENES.map(s => ({ name: s[0], x: s[1], n: s[2], see: s[4], ...find(s[1], s[2], s[3]) })); console.log('games ready');
+const G = SCENES.map(s => ({ name: s[0], x: s[1], n: s[2], see: s[4], ...look(s) })); console.log('games ready'); if (base === 'find') process.exit(0);
 const b = await pw.webkit.launch({ headless: true });
 try {
   for (const [tag, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }], ['laptop', { viewport: { width: 1280, height: 800 } }]].filter(q => !only || only === 'both' || only === q[0])) {

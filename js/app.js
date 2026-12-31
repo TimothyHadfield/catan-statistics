@@ -793,7 +793,8 @@ function zoomBy(f, cx, cy) {
 }
 function toSvg(clientX, clientY) {
   const r = $('#board').getBoundingClientRect(), vb = view.vb;
-  return [vb.x + (clientX - r.left) / r.width * vb.w, vb.y + (clientY - r.top) / r.height * vb.h];
+  const k = Math.min(r.width / vb.w, r.height / vb.h); // the picture is centred in its box: a margin at the sides or above and below
+  return [vb.x + vb.w / 2 + (clientX - r.left - r.width / 2) / k, vb.y + vb.h / 2 + (clientY - r.top - r.height / 2) / k];
 }
 (function panZoom() {
   const svg = $('#board'), pts = new Map();
@@ -2539,7 +2540,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=26&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=27&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
