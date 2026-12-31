@@ -1,5 +1,44 @@
 # Own network, deeper: where it loses win chance, and played-out look-ahead on top
 
+## AFTER THE AUDIT (12-31, 09:00 UTC; written before any game of it; rules over everything below)
+Tim: "I really want you to keep working on improveing the catan expert as much as you possibly can"; goal: "nearly impossible to have a winning record against in the long run, no matter the human."
+**Audit of training round 1: GO WITH CHANGES, accepted by the lead.** Its scripts, run again 12-31 with the same numbers: `node tools/own/audit-judge.js S` (S holds `nets/net-A`, `nets/net-A-half`, `nets/net-B` of run 52916520136 and
+`labels/` = the `part-*` of runs 52880653818 and 52900258312), `node tools/own/audit-repeat.js MAP` (the `part-*` of the leak maps 52773404450 and 52773439149).
+
+**Facts**
+- With equal draws A saw each look about 12 times, A-half about 24. So A against A-half was not a fair comparison of data.
+- Look-ahead's changed move is found, on boards learned from: A 40-41%, A-half 67%; on unseen boards: A 18.4%, A-half 19-20%.
+- Points a look on unseen boards: A +0.079 (+-0.058), A-half +0.01 and +0.06 (+-0.07, two sets of boards), look-ahead itself about 1.1 (optimistic: scored on the worlds it chose with). **Memorising is the likeliest limit.**
+- Later moves: a second set of 32 worlds repeats a changed pick 52% of the time. Changes under 2 standard errors are 53% of all changes and carry 21% of the points. Openings repeat 88%, yet A finds 23%.
+
+**STEP 1: is net A good enough to ship?** (about 15 job-hours) A minus plain v5.1, same boards and seats, interval 95% by board; bars on its LOWER bound:
+| Against three | Boards | Games each | Bar |
+|---|---|---|---|
+| GS | seed 5073 | 8,000 | above 0 |
+| v4.2 | seed 5074 (8,000) + seed 5063 (8,000 new for both) | 16,000 | above 0 |
+| Hard | seed 5075 (16,000) + seed 5064 (24,000 new for both) | 40,000 | above -1 |
+- Plain v5.1 has played 5073, 5074, 5075 (runs 52875337691, 52880648076, 52870407561). First games 3,800 to 4,199 of each again (they cross the border between two old jobs). An opponent's old games are used only if all 400 are
+  identical in every recorded number (winner, points, turns, offers, trades, cards); otherwise plain plays all of that seed again.
+- **Only if all three pass:** 3 players against 2 v5.1, 16,002 games, seed 5100, lower bound above 32.8%; trick bots against 3 A, 4,000 each, upper bound under 10%: spammer 5101, robber-hater 5102, seven-hoarder 5103; Open table, one A
+  against 3 v5.1, 16,000 games, seed 5104, lower bound above 25% (otherwise Open stays on v5.1); one speed check. Then stop and report: the coordinator decides on the ship. The site is not changed.
+
+**STEP 2, beside it: better training from the same labels** (about 3 job-hours). Learned from A-half's half of the boards, judged on ALL looks of the other half (about 38,000, never seen by A-half or R1-R4): points a look, exactly
+as `audit-judge.js` counts them (score of the net's pick minus score of the old pick; an answer that was not tried counts 0), differences paired by board.
+| Net | Recipe (otherwise as A-half: 30/10/60, rate 0.0003, T 0.01) |
+|---|---|
+| R1 | 1M draws instead of 3M |
+| R2 | R1, but changes under 2 standard errors teach the old shares (the pair's difference over the worlds both were played in) |
+| R3 | R1 with T 0.04 |
+| R4 | R1's recipe on a quarter of the boards (half of A-half's), 0.5M draws: as many draws a look as R1, the fair data curve |
+- **Bar: the best of R1-R3 minus A-half, lower bound above 0.** It is the best of three, picked on the very looks that judge it: to be said beside the number. The independent test is the games on 5061.
+- Then that recipe on all 75,926 looks (2M draws: as many a look as R1; boards held out as for A), and it and A against 3 v5.1, 40,000 games each, seed 5061. It replaces A if the paired lower bound is above 0.
+- R1 minus R4, lower bound above 0: only then are more labels worth buying. None are bought now.
+- A better net from step 2 while step 1 runs: step 1 ends as planned, both are reported, no swap midway.
+
+**For all of it:** bars are fixed; every result is read once, when complete, and never run again for a better number. A job that only ran out of time may be run again on the same games, unread. Jobs of about 2 hours with saved partial results.
+
+**STATE:** nothing started yet.
+
 ## HANDOVER 12-30 evening (a new builder can go on from this block alone; times UTC, written about 00:50 on 12-31)
 **Where:** worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-own-deep`, branch `own-deep`, all pushed. Site work: worktree `.../wt/catan-late-offers`, branch `late-offers` (= main d17f86d then). Repo `TimothyHadfield/catan-statistics`.
 **Rules:** never ask permission; no Bash tool; files only with Write/Edit; heavy work only on Actions through `Board and Card Games/keep-busy/queue.json` (Edit tool; read it first, it changes; entries at most 4 jobs, 18 unfinished jobs over all our
