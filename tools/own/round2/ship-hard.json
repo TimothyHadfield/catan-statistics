@@ -1,0 +1,6 @@
+{ "name": "ship-hard", "netFrom": 52555582770, "net": "net-52555582770-3",
+  "parts": [
+    { "id": "A-hard", "kind": "games", "a": "A", "b": "hard", "netsFrom": 52916520136, "seed": 5075, "games": 16000, "jobs": 1, "minutes": 200 },
+    { "id": "A-hard-new", "kind": "games", "a": "A", "b": "hard", "netsFrom": 52916520136, "seed": 5064, "games": 24000, "jobs": 1, "minutes": 200 },
+    { "id": "old-hard-new", "kind": "games", "a": "old", "b": "hard", "seed": 5064, "games": 24000, "jobs": 1, "minutes": 200 } ],
+  "then": [] }

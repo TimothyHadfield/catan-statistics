@@ -5,25 +5,28 @@
 //   { id, kind: 'train', arm: 'look'|'own', half, oldFrom: run id, labelsFrom: [run ids], args, minutes }     -> artifact net-<id>
 //   { id, kind: 'exam', nets: ['A', ...], netsFrom, mapFrom: [run ids] }
 //   { id, kind: 'games', a: 'A', b: 'old'|'gs'|'v42'|'hard', netsFrom, seed, games, jobs, minutes }           nets play with v5.1's limits on offers
-//   { id, kind: 'peek', seed, games, minutes }                         does the player that makes the comments see hidden things? (peek.js)
+//        train also takes quarter: 1, T: 0.04, sure: 2 (label.js, make); games also takes from: the first game's number
+//   { id, kind: 'judge', nets: { R1: 0, 'A-half': run id }, labelsFrom: [run ids] }     points a look on boards A-half never saw (judge.js); 0 = this run
+//   { id, kind: 'peek', seed, games, minutes }                        does the player that makes the comments see hidden things? (peek.js)
 //   netsFrom: the run whose net-<id> artifacts are used; left out = this run.
 //   node tools/own/copy-part.js --plan | --fetch | (nothing: does the part in $PART) | --merge parts
 'use strict';
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), CORES = require('os').cpus().length, CFG = '.github/copy-run.json', L51 = [2, 99];
 const say = s => { console.log(s); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + '\n'); }, run = (c, a) => execFileSync(c, a, { stdio: 'inherit' });
-const KINDS = ['keep', 'label', 'train', 'exam', 'games', 'peek'];
+const KINDS = ['keep', 'label', 'train', 'exam', 'games', 'peek', 'judge'];
 function split(l) {
-  return (l || []).flatMap(p => { const J = p.jobs || 1; if (!p.games) return [{ ...p, of: p.id }]; const per = Math.ceil(p.games / 8 / J) * 8; return Array.from({ length: J }, (_, j) => ({ ...p, id: J > 1 ? `${p.id}-${j}` : p.id, of: p.id, range: [Math.min(p.games, j * per), Math.min(p.games, (j + 1) * per)] })).filter(q => q.range[1] > q.range[0]); });
+  return (l || []).flatMap(p => { const J = p.jobs || 1; if (!p.games) return [{ ...p, of: p.id }]; const per = Math.ceil(p.games / 8 / J) * 8; return Array.from({ length: J }, (_, j) => ({ ...p, id: J > 1 ? `${p.id}-${j}` : p.id, of: p.id, range: [Math.min(p.games, j * per), Math.min(p.games, (j + 1) * per)] })).filter(q => q.range[1] > q.range[0]).map(q => (p.kind === 'games' && p.from ? { ...q, range: q.range.map(x => x + p.from) } : q)); });
 }
 function plan() {
   const c = JSON.parse(fs.readFileSync(CFG, 'utf8')), a = split(c.parts), b = split(c.then);
-  for (const p of [...a, ...b]) { if (!KINDS.includes(p.kind)) throw new Error('kind ' + p.kind); if (p.kind !== 'keep' && p.kind !== 'exam' && !(p.minutes > 0 && p.minutes <= 325)) throw new Error(p.id + ': minutes 1 to 325'); if (p.kind === 'label' && !(p.from >= 20000000)) throw new Error('boards from 20,000,000'); }
+  for (const p of [...a, ...b]) { if (!KINDS.includes(p.kind)) throw new Error('kind ' + p.kind); if (!['keep', 'exam', 'judge'].includes(p.kind) &&!(p.minutes > 0 && p.minutes <= 325)) throw new Error(p.id + ': minutes 1 to 325'); if (p.kind === 'label' && !(p.from >= 20000000)) throw new Error('boards from 20,000,000'); }
   if (a.length > 6 || b.length > 6) throw new Error('at most 6 jobs at once');
   const out = `parts=${JSON.stringify(a)}\nthen=${JSON.stringify(b)}\nnet=${c.net}\nfrom=${c.netFrom}`; console.log(out); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, out + '\n');
 }
 const get = (id, name, to) => run('gh', ['run', 'download', String(id), '-R', process.env.GITHUB_REPOSITORY, ...(name.includes('*') ? ['-p', name] : ['-n', name]), '-D', to]);
 function fetch() {
   const p = JSON.parse(process.env.PART), me = process.env.GITHUB_RUN_ID, nets = p.kind === 'exam' ? p.nets : p.kind === 'games' ? [p.a, p.b].filter(x => !['old', 'gs', 'v42', 'hard'].includes(x)) : [];
+  if (p.kind === 'judge') { for (const [n, r] of Object.entries(p.nets)) get(r || me, 'net-' + n, 'nets/' + n); for (const r of p.labelsFrom) get(r, 'part-*', 'raw/' + r); }
   if (p.kind === 'keep') get(p.run, p.artifact, 'old'); if (p.kind === 'train') { get(p.oldFrom, 'data-keep-standard', 'old'); for (const r of p.labelsFrom) get(r, 'part-*', 'raw/' + r); }
   for (const n of nets) get(p.netsFrom || me, 'net-' + n, 'nets/' + n); for (const r of p.mapFrom || []) get(r, 'part-*', 'map/' + r);
 }
@@ -32,9 +35,10 @@ async function part() {
   if (p.kind === 'keep') { fs.writeFileSync('info.json', JSON.stringify(require('./data.js').info())); run('python3', ['tools/own/keep.py', 'old', '--info', 'info.json', '--least', String(p.least || 0), '--out', 'out/keep.json']); return; }
   if (p.kind === 'label') return require('./label.js').main({ net: old, from: p.from, range: p.range, minutes: p.minutes, openings: p.openings, tables: p.tables, procs: CORES, out: `out/${p.id}` });
   if (p.kind === 'train') {
-    const J = require('./label.js'), sum = J.make(['raw'], 'arm', { arm: p.arm, half: p.half }); console.log('to learn from', sum); const j = p.arm === 'look' && !p.half ? 'arm' : 'judge'; if (j === 'judge') console.log('judged on', J.make(['raw'], 'judge', { arm: 'look' }));
+    const J = require('./label.js'), sum = J.make(['raw'], 'arm', { arm: p.arm, half: p.half, quarter: p.quarter, T: p.T, sure: p.sure }); console.log('to learn from', sum); const j = p.arm === 'look' && !p.half && !p.quarter && !p.T && !p.sure ? 'arm' : 'judge'; if (j === 'judge') console.log('judged on', J.make(['raw'], 'judge', { arm: 'look' }));
     run('python3', ['tools/own/train.py', '--data', 'old', '--new', 'arm', '--judge', j, '--init', 'net/net.pt', '--minutes', String(p.minutes), '--out', 'out/net', ...p.args.split(' ')]); return;
   }
+  if (p.kind === 'judge') { const J = require('./judge.js'); say(J.text(J.main({ labels: 'raw', nets: Object.keys(p.nets).map(n => `${n}=nets/${n}/net.bin`).join(), out: `out/judge-${p.id}.json` }))); return; }
   if (p.kind === 'exam') { run(process.execPath, ['tools/own/exam.js', '--positions', 'map', '--net', old, '--procs', String(CORES), '--out', 'exam']); run(process.execPath, ['--max-old-space-size=6000', 'tools/own/exam.js', '--exam', 'exam', '--map', 'map', '--net', old, '--nets', p.nets.map(n => `${n}=nets/${n}/net.bin`).join()]); return; }
   fs.writeFileSync('players.json', JSON.stringify({ v51: { limits: L51 }, plain: { limits: L51 }, label: { limits: L51, everyone: L51, looks: 12, plans: { all: require('./label.js').PLAN } } })); process.env.OWN_PLAYERS = path.resolve('players.json');
   if (p.kind === 'peek') return require('./peek.js').main({ id: p.of, name: 'own@label:' + old, seed: p.seed, games: p.games, procs: CORES, json: `out/peek-${p.id}.json` });

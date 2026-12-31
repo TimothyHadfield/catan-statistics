@@ -22,7 +22,7 @@ const LATER = Object.fromEntries(Object.keys(WANTED).map(k => [k, Math.min(1, WA
 // by the board's number. No Hard tables until the look-ahead is known to win more there (deep-run/vhard)
 const TABLES = ['own', 'own', 'own', 'own', 'own', 'v42', 'v42', 'gs'];
 const draw = (b, k) => mulberry((Math.imul(b, 2654435761) ^ Math.imul(k + 1, 0x5f356495)) >>> 0); // a board's own numbers, for separate purposes
-const inHalf = b => draw(b, 2)() < 0.5;
+const inHalf = b => draw(b, 2)() < 0.5, inQuarter = b => inHalf(b) && draw(b, 4)() < 0.5; // the quarter lies inside the half
 
 function seatsOf(b, tables) { // who sits where: with others, 1, 2 or 3 seats are ours
   const l0 = tables || TABLES, other = l0[b % l0.length], r = draw(b, 0); if (other === 'own') return ['own', 'own', 'own', 'own'];
@@ -81,24 +81,30 @@ const lines = f => fs.readFileSync(f + '.look', 'utf8').split('\n').filter(Boole
 
 // The files for training. arm look: the soft targets. arm own: everything the same, but the network's own shares. flags + 32 = the look-ahead
 // chose another move than the network. The win output learns the real result only, in both.
+// o.half, o.quarter = only the boards of inHalf, inQuarter. o.sure = 2: a changed pick less than 2 standard errors better than the old one teaches
+// the network's own shares, i.e. the old move (docs/own-deep-plan.md, step 2 after the audit)
+function sureness(q, best) { // how many standard errors the chosen answer is above the old one, over the worlds both were played in
+  const n = Math.min(q[best].length, q[0].length), d = Array.from({ length: n }, (_, i) => q[best][i] - q[0][i]), m = d.reduce((a, x) => a + x, 0) / n; return m / (Math.sqrt(d.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1) / n) || 1e-9);
+}
 function make(dirs, to, o) {
-  const { target } = require('./soft.js'), T = o.T || 0.01, sum = { games: 0, looks: 0, rows: 0 }, info = require('./data.js').info(), L = info.length; fs.mkdirSync(to, { recursive: true });
+  const { target } = require('./soft.js'), T = o.T || 0.01, sum = { games: 0, looks: 0, rows: 0, changed: 0, unsure: 0 }, info = require('./data.js').info(), L = info.length; fs.mkdirSync(to, { recursive: true });
   dirs.flatMap(under).forEach((f, k) => {
     const x = fs.readFileSync(f + '.x'), m = fs.readFileSync(f + '.m'), i = fs.readFileSync(f + '.i'), q = fs.readFileSync(f + '.q'), out = { x: [], m: [], i: [], q: [] }; let row = 0, at = 0, n = 0, looks = 0, games = 0;
     for (const g of lines(f)) {
-      const use = !o.half || inHalf(g.b), by = new Map(g.looks.map(l => [l.row, l])); if (use) games++;
+      const use = (!o.half || inHalf(g.b)) && (!o.quarter || inQuarter(g.b)), by = new Map(g.looks.map(l => [l.row, l])); if (use) games++;
       for (let j = 0; j < g.n; j++, row++) {
         const M = Buffer.from(m.subarray(row * 16, row * 16 + 16)), c = M[13], I = i.subarray(at * 2, (at + c) * 2), Q = Buffer.from(q.subarray(at, at + c)), l = by.get(j); at += c; if (M.readUInt32LE(0) !== g.b) throw new Error('rows and games do not fit: ' + f); if (!!l !== !!(M[11] & 16)) throw new Error('a look at the wrong row: ' + f);
         if (!use) continue; n++;
         if (l) { looks++; if (l.best > 0) M[11] |= 32;
           const ok = Array.from({ length: c }, (_, z) => I.readUInt16LE(2 * z)), idx = l.a.map(a => ok.indexOf(a)); if (idx.includes(-1)) throw new Error('an answer that was not allowed: ' + f);
-          if (o.arm !== 'own') { const t = target(l.p, l.q.map(open16), T), all = l.p.reduce((a, b) => a + b, 0); idx.forEach((z, y) => { Q[z] = Math.min(255, Math.round(-16 * Math.log(Math.max(1e-9, t[y] * all)))); }); }
+          const S = l.q.map(open16), unsure = l.best > 0 && !!o.sure && sureness(S, l.best) < o.sure; if (l.best > 0) sum.changed++; if (unsure) sum.unsure++;
+          if (o.arm !== 'own' && !unsure) { const t = target(l.p, S, T), all = l.p.reduce((a, b) => a + b, 0); idx.forEach((z, y) => { Q[z] = Math.min(255, Math.round(-16 * Math.log(Math.max(1e-9, t[y] * all)))); }); }
         }
         out.x.push(x.subarray(row * L, (row + 1) * L)); out.m.push(M); out.i.push(I); out.q.push(Q);
       }
     }
     if (row * 16 !== m.length || at !== q.length || row * L !== x.length) throw new Error('rows left over: ' + f);
-    const base = path.join(to, 'l' + k); for (const e in out) fs.writeFileSync(base + '.' + e, Buffer.concat(out[e])); fs.writeFileSync(base + '.json', JSON.stringify({ label: true, arm: o.arm || 'look', T, half: !!o.half, games, looks, questions: n, choices: n, info }));
+    const base = path.join(to, 'l' + k); for (const e in out) fs.writeFileSync(base + '.' + e, Buffer.concat(out[e])); fs.writeFileSync(base + '.json', JSON.stringify({ label: true, arm: o.arm || 'look', T, half: !!o.half, quarter: !!o.quarter, sure: o.sure || 0, games, looks, questions: n, choices: n, info }));
     sum.games += games; sum.looks += looks; sum.rows += n;
   }); return sum;
 }
@@ -113,7 +119,7 @@ function report(dirs) {
   const op = G.filter(g => g.opening); out.push(`\nBoards for openings: ${op.length}, ${(looks(op) / Math.max(1, seats(op))).toFixed(2)} looks a seat; others: ${G.length - op.length}, ${(looks(G.filter(g => !g.opening)) / Math.max(1, seats(G.filter(g => !g.opening)))).toFixed(2)}`);
   if (L.length >= CHECK && (changed(L) < SANE[0] || changed(L) > SANE[1])) out.push('\n**STOP: the share of changed picks is out of bounds (8 to 35%)**'); return out.join('\n');
 }
-module.exports = { asked, play, main, make, report, seatsOf, inHalf, draw, open16, pack16, under, lines, OPEN, LATER, WANTED, MOST, PLAN, LIMITS, TABLES };
+module.exports = { asked, play, main, make, report, seatsOf, inHalf, inQuarter, sureness, draw, open16, pack16, under, lines, OPEN, LATER, WANTED, MOST, PLAN, LIMITS, TABLES };
 if (require.main === module) {
   if (pool.child()) pool.serve(play);
   else {

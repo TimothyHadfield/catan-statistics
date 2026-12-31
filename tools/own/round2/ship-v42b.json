@@ -1,0 +1,5 @@
+{ "name": "ship-v42b", "netFrom": 52555582770, "net": "net-52555582770-3",
+  "parts": [
+    { "id": "A-v42-new", "kind": "games", "a": "A", "b": "v42", "netsFrom": 52916520136, "seed": 5063, "games": 8000, "jobs": 3, "minutes": 200 },
+    { "id": "old-v42-new", "kind": "games", "a": "old", "b": "v42", "seed": 5063, "games": 8000, "jobs": 3, "minutes": 200 } ],
+  "then": [] }
