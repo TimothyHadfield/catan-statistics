@@ -2232,7 +2232,7 @@ function liveChart(c) {
 // board and the chart takes the room over them (Tim 2026-12-31: "if you have more space on the left side ... move the
 // opponent's boxes down and then make the stats graph bigger aswell, but not to the point where it covers the board").
 // It is absolute in #playView, so nothing else moves; as wide as the column plus whatever is empty beside the board's
-// own box (so a zoomed board isn't covered either), and at most 1.6 times as tall as wide.
+// own box (so a zoomed board isn't covered either), and 1.2 times as tall as wide at most (1.6 with only the column).
 // Too little room there (< 80 px, e.g. 6 players on a short screen), the phone, or no column: the top bar.
 function livePlace() {
   const el = $('#liveChart'); if (!el || el.hidden) return;
@@ -2243,7 +2243,7 @@ function livePlace() {
     const top = s.top - P.top + 10, bot = f.top - P.top - 14; // 14: clear of the Longest road / Largest army tags
     const avail = Math.floor(bot - top);
     if (avail >= 80) {
-      const room = Math.max(s.width, $('#boardWrap').getBoundingClientRect().left - s.left - 8), h = Math.min(avail, Math.round(room * 1.6));
+      const room = Math.max(s.width, $('#boardWrap').getBoundingClientRect().left - s.left - 8), h = Math.min(avail, Math.round(Math.max(s.width * 1.6, room * 1.2)));
       box = { l: s.left - P.left, t: top, w: Math.floor(Math.min(room, Math.max(s.width, h * 1.6))), h };
     }
   }
@@ -2489,6 +2489,7 @@ function renderMain() {
   // has its own Stats and New game. The room code, benchmark count or expansion stays under the panel, as text.
   const bar = c.online && !ending ? 'Room ' + esc(app.net.code) : over ? '' : app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : c.g.x ? esc(xNames(c.g.x.on)) : '';
   if (bar) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><span class="grow">${bar}</span></div>`);
+  livePlace(); // again: that line lifts the opponents' boxes on the laptop
   if (!over) $('#statsSlot').innerHTML = '<button class="btn sm ghost" id="statsBtn">Stats</button>';
   $('#quitSlot').innerHTML = c.online && !ending ? '<button class="btn sm ghost" id="leaveBtn">Leave</button>' : over ? '' : '<button class="btn sm ghost" id="quitBtn">Quit<span class="q-game">&nbsp;game</span></button>';
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));

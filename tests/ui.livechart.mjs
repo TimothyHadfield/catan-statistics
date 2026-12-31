@@ -86,7 +86,7 @@ for (const [nm, opts, n, full] of runs) {
     check(!hits.length, `${tag}: overlaps nothing ${hits.join(', ')}`);
     const asp = m.el.w / m.el.h;
     check(asp >= 0.6 && asp <= 1.7, `${tag}: square-ish ${Math.round(m.el.w)}x${Math.round(m.el.h)} (w/h ${asp.toFixed(2)}; room above the boxes ${Math.round(free)} px tall)`);
-    check(m.el.h >= Math.min(free - 26, 1.6 * m.el.w - 3) && m.el.w >= m.seats.w - 2, `${tag}: fills the room (${Math.round(m.el.h)} of ${Math.round(free)} px tall, ${Math.round(m.el.w)} of ${Math.round(m.seats.w)} wide)`);
+    check(m.el.h >= Math.min(free - 26, Math.max(1.6 * m.seats.w, 1.2 * m.el.w) - 3) && m.el.w >= m.seats.w - 2, `${tag}: fills the room (${Math.round(m.el.h)} of ${Math.round(free)} px tall, ${Math.round(m.el.w)} of ${Math.round(m.seats.w)} wide)`);
     const low = m.opps[m.opps.length - 1].b;
     check(low <= m.seats.b && low >= m.seats.b - 14, `${tag}: the opponents' boxes stand at the bottom (${Math.round(low)} of ${Math.round(m.seats.b)})`);
     check(m.brand && m.ver, `${tag}: the top bar keeps its logo, title and version`);

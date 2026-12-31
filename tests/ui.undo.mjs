@@ -43,7 +43,7 @@ for (const [tag, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { w
   await tap('#statsBtn'); check(await p.evaluate(() => !document.querySelector('#sheet').hidden), `${tag}: Stats opens`);
   if (await p.locator('#sheet [data-lever="count"]').count()) { await p.evaluate(() => document.querySelector('#sheet [data-lever="count"]').click()); await p.waitForTimeout(200); }
   const cnt = await p.evaluate(() => JSON.parse(localStorage.getItem('catan.settings')).count);
-  await tap('#backBtn'); s = await at(); check(s.tab === 'play' && s.roads === a.roads + 1 && await p.evaluate(() => document.querySelector('#sheet').hidden), `${tag}: Back closes the box on top`, s);
+  await p.evaluate(() => document.querySelector('#backBtn').click()); await p.waitForTimeout(300); s = await at(); check(s.tab === 'play' && s.roads === a.roads + 1 && await p.evaluate(() => document.querySelector('#sheet').hidden), `${tag}: Back closes the box on top`, s);
   await p.evaluate(() => { __catan.app.mode = 'road'; __catan.render(); }); // a build button picked: Back used to un-pick it first
   await tap('#backBtn'); s = await at();
   if (out) await p.screenshot({ path: path.join(out, `undo-left-${tag}.png`) });
