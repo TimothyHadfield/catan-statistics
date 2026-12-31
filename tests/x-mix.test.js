@@ -200,8 +200,10 @@ test('Invention never touches a hidden tile, and a town on a new island still br
 });
 
 if (!process.env.RULES_ONLY) for (const [name, how, plan] of [['random games on every map', 'random', [[3, 5], [4, 5], [5, 5], [6, 5]]], ['computer games on every map: they end, nothing refused, ships and knights and levels', 'computers', [[3, 5], [4, 5], [5, 5], [6, 5]]]]) test(name, () => {
+  let isl = 0, seats = 0; // new islands over all tables together: five games are too few to judge (six players 0.20 here, 0.35 over 80 games)
   for (const [n, count] of plan) {
-    const R = games(how, n, 0, count); assert.strictEqual(R.refused, 0, JSON.stringify(R.last)); // (random play may run into the last turn allowed)
-    if (how === 'computers') { assert.strictEqual(R.timeout, 0); assert.ok(R.turns.max < 90 * n, JSON.stringify(R.turns)); assert.ok(R.shipsPerSeat > 1.5 && R.islandsPerSeat > 0.2 && R.levelsPerSeat > 3 && R.attacksLost < 0.6, JSON.stringify(R)); }
+    const R = games(how, n, 0, count); isl += R.islandsPerSeat * n * count; seats += n * count;assert.strictEqual(R.refused, 0, JSON.stringify(R.last)); // (random play may run into the last turn allowed)
+    if (how === 'computers') { assert.strictEqual(R.timeout, 0); assert.ok(R.turns.max < 90 * n, JSON.stringify(R.turns)); assert.ok(R.shipsPerSeat > 1.5 && R.levelsPerSeat > 3 && R.attacksLost < 0.6, JSON.stringify(R)); }
   }
+  if (how === 'computers') { console.log('new islands a seat', (isl / seats).toFixed(2)); assert.ok(isl / seats > 0.25, String(isl / seats)); }
 });
