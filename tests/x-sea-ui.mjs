@@ -162,7 +162,7 @@ const CASES = {
   async listed(size) { // without ?x=all, as everybody opens it: Islands can be switched on in Settings, and the game starts with it
     const ctx = await b.newContext(SIZE[size]), errs = [], p = await ctx.newPage(), o = { ctx, p, errs, size }; p.on('pageerror', e => errs.push(e.message)); await p.goto(base.replace(/\/?$/, '/') + '#play'); await p.waitForSelector('#startBtn');
     await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('catan.settings') || '{}'); s.x = { on: { sea: true }, opt: {} }; s.speed = 'test'; localStorage.setItem('catan.settings', JSON.stringify(s)); }); await p.reload(); await p.waitForSelector('#startBtn'); await p.waitForTimeout(500);
-    check(/Islands/.test(await text(p)), `${size}: Islands is offered to everybody`); await p.click('#startBtn'); await p.waitForTimeout(300); const st = await state(p); check(!!(st && st.x && st.x.sea), `${size}: and starts`); return o;
+    check(/Seafarers/.test(await text(p)), `${size}: Seafarers is offered to everybody`); await p.click('#startBtn'); await p.waitForTimeout(300); const st = await state(p); check(!!(st && st.x && st.x.sea), `${size}: and starts`); return o;
   },
   // ---- what lies over what
   async devs(size) { // holding all kinds of development cards (one just bought), the whole action box stays above the hand
@@ -228,7 +228,7 @@ async function play(p, stop, seen, n = 9000) {
 
 for (const size of sizes === 'all' ? ['phone', 'laptop'] : [sizes]) {
   if (only === 'all' || only.split(',').includes('settings')) {
-    const o = await open(size, 'shores', 4, null), { p } = o; await shot(o, 'new'); check(/Islands/.test(await text(p)), `${size}: the new game names it`);
+    const o = await open(size, 'shores', 4, null), { p } = o; await shot(o, 'new'); check(/Seafarers/.test(await text(p)), `${size}: the new game names it`);
     await p.waitForSelector('[data-xopt="sea:scenario"]'); await shot(o, 'settings'); const sel = '[data-xopt="sea:scenario"]', names = await p.$$eval(sel + ' option', L => L.map(q => q.textContent));
     check(names.length === Object.keys(SC).length, `${size}: ${names.length} of ${Object.keys(SC).length} maps to pick: ${names.join(', ')}`);
     for (let i = 0; i < names.length; i++) { await p.selectOption(sel, String(i)); await p.waitForTimeout(60); const row = await p.evaluate(s => document.querySelector(s).closest('.sw-row, .row, label, div').parentElement.innerText, sel); check(!(await fits(p)).side && /To \d+ points/.test(row), `${size}: ${names[i]} has its line`); const small = !K.seatsFor(Object.keys(SC).find(id => SC[id].name === names[i])).includes(5); if (small) check(/3 or 4 players/.test(row), `${size}: ${names[i]} says it is for 3 or 4`); }

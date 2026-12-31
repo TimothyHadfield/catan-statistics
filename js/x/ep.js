@@ -471,8 +471,8 @@
     on: {
       rules(R, n, seats) {
         const o = R.x.ep; o.scenario = scenOf(o); const goal = SCEN[o.scenario].goal;
-        if (Object.keys(R.x).length > 1) E.fail('Explorers can\'t be combined with the other expansions');
-        if (n < 2 || n > (o.scenario === 's1' ? 4 : 6)) E.fail(o.scenario === 's1' ? 'First Crossing is for 2-4 players' : 'Explorers is for 2-6 players');
+        if (Object.keys(R.x).length > 1) E.fail('Explorers & Pirates can\'t be combined with the other expansions');
+        if (n < 2 || n > (o.scenario === 's1' ? 4 : 6)) E.fail(o.scenario === 's1' ? 'First Crossing is for 2-4 players' : 'Explorers & Pirates is for 2-6 players');
         R.vp = Number.isInteger(o.vp) ? Math.max(goal - 2, Math.min(goal + 3, o.vp)) : goal; R.maxTurns = 900; delete R.friendly;
         if (n === 2 || (o.scenario === 's1' && n === 3)) seats.push({ name: 'Neutral', kind: 'none' }); // its towns only stand in the way
       },

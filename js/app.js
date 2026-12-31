@@ -224,7 +224,7 @@ const xKeysOfNet = s => (s.pub ? (s.pub.x ? s.pub.x.on : []) : E.X.keysOf(((s.op
 function xLog(g, d, me) {
   if (!g.x) return d;
   const real = g.players.map((P, i) => i).filter(i => g.players[i].kind !== 'none');
-  Object.assign(d, { players: real.length, level: null, opp: null, variant: [xNames(g.x.on), d.variant !== 'Standard' && d.variant].filter(Boolean).join(', ') });
+  Object.assign(d, { players: real.length, level: null, opp: null, variant: [g.x.on.map(k => CL.STORED[k] || xNames([k])).join(' + '), d.variant !== 'Standard' && d.variant].filter(Boolean).join(', ') });
   if (d.others) d.others = real.filter(i => i !== me).map(i => E.publicVP(g, i) + (g.players[i].vpCards || 0)).sort((a, b) => b - a);
   if (d.x) delete d.x.luck;
   return d;
@@ -2410,7 +2410,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=20&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=21&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
@@ -2595,6 +2595,12 @@ if (PF) {
   const me = () => { $('#meBtn').innerHTML = PF.avatarSVG(PF.avatar, 28); };
   PF.init({ game: 'catan', levels: CL.LEVELS, elo: false, modes: { friends: { name: 'Same screen' }, online: { name: 'Online' }, benchmark: { name: 'Benchmark' } }, log: CL.LOG, onChange: w => { if (w === 'me' || w === 'import') me(); } });
   me(); $('#meBtn').addEventListener('click', () => PF.openPanel());
+  // My stats (shared kit) prints the rules as they were saved: show the expansions' names of today instead
+  const names = () => document.querySelectorAll('.pf-ov [data-pf-filter="variant"] option, .pf-ov .pf-brk td:first-child, .pf-ov .pf-g p').forEach(n => {
+    const t = n.textContent.split(' · ').map(q => CL.shownRules(q, XL)).join(' · '); if (t !== n.textContent) n.textContent = t;
+  });
+  let watch = null;
+  PF.onChange(w => { if (w !== 'open' || watch) return; watch = new MutationObserver(names); watch.observe(document.querySelector('.pf-ov'), { childList: true, subtree: true }); names(); });
 }
 const saved = store.get('catan.game', null);
 // a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume
