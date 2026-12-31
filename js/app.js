@@ -181,6 +181,17 @@ const xGameName = keys => (keys.length ? keys.map(k => XL[k].name).join(' + ') :
 // the one kind of on/off button (Tim 2026-12-31: "buttons that either lighten or are crossed off"): lit = on, crossed off = off
 const tog = (at, label, on) => `<label class="tog"><input type="checkbox" ${at} ${on ? 'checked' : ''}><span>${label}</span></label>`;
 const togRow = (at, label, on, sub) => `<div class="set-row">${tog(at, label, on)}<span class="grow">${sub ? `<span class="sub">${sub}</span>` : ''}</span></div>`; // with a line that says what it does
+// the shared kits' own on/off controls in the same shape; the kits still read and set them (data-pf-chal, data-fx)
+const chalHTML = () => `<label class="pf-chal"><span class="tog"><input type="checkbox" role="switch" data-pf-chal ${PF.challengeOn() ? 'checked' : ''}><span>Challenge game</span></span><small>${esc(CL.LOG.note)}</small></label>`;
+function fxButtons(box) {
+  const rows = [...box.querySelectorAll('[data-row]')].filter(r => r.querySelector('.switch')); if (!rows.length) return;
+  rows.forEach(r => {
+    const sw = r.querySelector('.switch'), lab = r.querySelector('label.fx-lab, .fx-lab label'), q = r.querySelector('.q');
+    sw.className = 'tog'; sw.querySelector('span').textContent = lab.textContent; r.replaceChildren(sw, ...(q ? [q] : []));
+  });
+  const wrap = document.createElement('div'); wrap.className = 'set-row togs'; rows[1].before(wrap); // Sound stays above Volume, the rest share a row
+  rows.slice(1).forEach(r => { r.classList.remove('set-row', 'fx-row'); wrap.append(r); });
+}
 function xPicker() {
   const on = xPicked(), n = seatsN();
   const row = (name, sub, ctl) => `<div class="set-row"><span class="grow">${name}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>${ctl}</div>`;
@@ -1621,7 +1632,7 @@ function newGamePanel() {
   const rows = Array.from({ length: n }, (_, i) => `<div class="seat"><i style="background:${colorOf(i)}"></i><span>${E.COLORS[i].name}</span>${seatChoice(i)}</div>`).join('');
   return `<div class="phase">
     <div class="head"><span class="h">New game</span>${why('game')}<button class="btn primary sm" id="startBtn" style="min-width:96px" ${app.netBusy ? 'disabled' : ''}>${net ? 'Make room' : 'Start'}</button></div>
-    ${xPicker()}${PF ? PF.challengeHTML() : ''}
+    ${xPicker()}${PF ? chalHTML() : ''}
     <div class="seg" id="nPl" aria-label="Players">${xCounts().map(k => `<button aria-pressed="${k === n}" data-n="${k}" aria-label="${k} players">${k}<span class="pl"> players</span></button>`).join('')}</div>
     <div style="margin-top:6px">${rows}</div>
     ${xOff('board') ? shuffleHTML()
@@ -2597,7 +2608,7 @@ function demoBoard() {
 }
 function renderSettings() {
   $('#settingsView').innerHTML = settingsPanel();
-  FX.renderSettings($('#fxSet'));
+  FX.renderSettings($('#fxSet')); fxButtons($('#fxSet'));
   document.querySelectorAll('[data-set] [data-v]').forEach(b => b.addEventListener('click', () => setSetting(b.closest('[data-set]').dataset.set, b.dataset.v)));
   $('#oddsSw').addEventListener('change', e => setSetting('spotOdds', e.target.checked));
   $('#oddsAllSw').addEventListener('change', e => setSetting('oddsAll', e.target.checked));

@@ -12,7 +12,7 @@ const SIZE = { 393: { ...pw.devices['iPhone 15'], viewport: { width: 393, height
 const b = await pw.webkit.launch({ headless: true });
 async function open(size, settings, hash, more = {}) {
   const ctx = await b.newContext(SIZE[size]), errs = [];
-  await ctx.addInitScript(([s, m]) => { if (sessionStorage.s) return; sessionStorage.s = 1; localStorage.setItem('catan.settings', JSON.stringify(Object.assign({ speed: 'test' }, s))); Object.entries(m).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))); }, [settings, more]);
+  await ctx.addInitScript(([s, m]) => { if (sessionStorage.s) return; sessionStorage.s = 1; localStorage.setItem('catan.settings', JSON.stringify(Object.assign({ speed: 'test' }, s), (k, v) => (v === null ? undefined : v))); Object.entries(m).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))); }, [settings, more]);
   if (process.env.WIDE) await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>body, button, select, input { font-family: "Open Sans", Verdana, sans-serif !important; }</style>'))); // the iPhone's letters are wider than Windows'
   const p = await ctx.newPage(); p.setDefaultTimeout(20000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(base.replace(/\/?$/, '/') + hash); await p.waitForTimeout(500); return { ctx, p, errs, size };
@@ -99,22 +99,33 @@ const CASES = {
     // an address of it with another game picked, and with the files missing
     await o.ctx.close(); o = await open(size, { n: 4 }, '#maps'); await o.p.waitForTimeout(200); check(await hash(o.p) === '#menu', `${size}: #maps with the base game: its menu`); return o;
   },
-  // one kind of on/off button: every on/off control of the new-game box and Settings is lit or crossed off (only the shared kit's own switches stay)
+  // one kind of on/off button: every on/off control of the new-game box and Settings is lit or crossed off (the shared kits' Challenge and sound too); a choice of two shows which one is on
   async onoff(size) {
-    const all = (p, box) => p.evaluate(b => { const root = document.querySelector(b); const L = [...root.querySelectorAll('input[type="checkbox"], [data-assist]')].filter(e => !e.closest('#fxSet, .pf-ch, [class^="pf-"]'));
+    const all = (p, box) => p.evaluate(b => { const root = document.querySelector(b); const L = [...root.querySelectorAll('input[type="checkbox"], [data-assist]')];
       return L.map(e => { const chip = e.matches('button') ? e : e.nextElementSibling, on = e.matches('button') ? e.getAttribute('aria-pressed') === 'true' : e.checked, c = getComputedStyle(chip), r = chip.getBoundingClientRect(); return { label: chip.textContent.trim(), on, crossed: c.textDecorationLine.includes('line-through'), look: c.backgroundColor + c.borderTopColor + c.borderRadius, h: r.height, out: r.right > innerWidth + 1 || chip.scrollWidth > chip.clientWidth + 2 }; }); }, box);
     const judge = (L, tag) => { const bad = L.filter(t => !t.label || t.crossed === t.on || t.h < 30 || t.out).map(t => JSON.stringify(t)), lit = new Set(L.filter(t => t.on).map(t => t.look)), dark = new Set(L.filter(t => !t.on).map(t => t.look)); check(L.length && !bad.length && lit.size <= 1 && dark.size <= 1 && ![...lit].some(q => dark.has(q)), `${size}: ${tag}: ${L.map(t => (t.on ? t.label : `(${t.label})`)).join(', ')} ${bad.slice(0, 3)} ${lit.size}/${dark.size}`); };
     let o; const saved = { n: 4, spotOdds: true, weighted: false, advisor: false, count: true, assists: { table: false }, friendly: true };
     for (const [tag, x] of [['base', null], ['sea', sea('shores').x], ['sea-ck', { on: { sea: true, ck: true } }], ['tb', { on: { tb: true }, opt: { tb: { events: true } } }], ['ep', { on: { ep: true } }]]) {
       if (o) await o.ctx.close(); o = await open(size, x ? { ...saved, x } : saved, '#play'); const { p } = o; await p.waitForSelector('#startBtn'); await p.waitForTimeout(700);
-      judge(await all(p, '#panel'), `new game, ${tag}`); check(!(await wide(p)), `${size}: ${tag}: nothing wider than the screen`); await shot(o, 'onoff-' + tag);
-      await p.evaluate(() => window.__catan.goTab('settings')); await p.waitForTimeout(300); judge(await all(p, '#settingsView'), `settings, ${tag}`); check(!(await wide(p)), `${size}: ${tag}: settings no wider than the screen`); await shot(o, 'settings-' + tag);
+      const ng = await all(p, '#panel'); judge(ng, `new game, ${tag}`); check(ng.some(t => t.label === 'Challenge game' && !t.on) && !(await p.$('#panel .switch, #panel .pf-chal > i')), `${size}: ${tag}: Challenge game is a button, no slider left in the box`); check(!(await wide(p)), `${size}: ${tag}: nothing wider than the screen`); await shot(o, 'onoff-' + tag);
+      await p.evaluate(() => window.__catan.goTab('settings')); await p.waitForTimeout(300); judge(await all(p, '#settingsView'), `settings, ${tag}`); check(!(await p.$('#settingsView .switch')), `${size}: ${tag}: no slider left in Settings`);
+      for (const [was, want] of [[null, 'Normal'], ['fast', 'Fast']]) { // null = nothing saved, and Fast saved (this file's own 'test' speed is neither)
+        const q = await open(size, { ...saved, ...(x ? { x } : {}), speed: was }, '#settings'); await q.p.waitForSelector('#fxSet .seg'); await q.p.waitForTimeout(400);
+        const G = await q.p.evaluate(() => [...document.querySelectorAll('#settingsView .seg')].map(s => [...s.querySelectorAll('button')].map(b => { const c = getComputedStyle(b); return { t: b.textContent, on: b.getAttribute('aria-pressed') === 'true', look: [c.color, c.backgroundColor, c.boxShadow] }; })));
+        check(G.length === 2 && G.every(s => { const on = s.filter(b => b.on), off = s.find(b => !b.on); return on.length === 1 && on[0].look.every((v, i) => v !== off.look[i]) && on[0].look[2] !== 'none'; }) && G[0].find(b => b.on).t === want, `${size}: ${tag}: Computer speed ${was || 'never saved'}: ${JSON.stringify(G.map(s => s.filter(b => b.on)))}`);
+        if (!was) { await shot(q, 'speed-' + tag); await q.p.evaluate(() => document.querySelector('#fxSet').scrollIntoView({ block: 'center' })); await shot(q, 'sound-' + tag); } await q.ctx.close();
+      }
+      check(!(await wide(p)), `${size}: ${tag}: settings no wider than the screen`); await shot(o, 'settings-' + tag);
     }
     await o.ctx.close(); o = await open(size, saved, '#settings'); const { p } = o; await p.waitForSelector('#oddsSw', { state: 'attached' });
     const keep = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('catan.settings')); return [s.spotOdds, s.weighted, s.count, s.friendly, s.assists.table].join(); }), was = await keep();
     const place = () => p.evaluate(() => JSON.stringify([...document.querySelectorAll('.settings .set-row')].slice(0, 6).map(e => { const r = e.getBoundingClientRect(); return [r.top - document.querySelector('.settings').getBoundingClientRect().top, r.height].map(Math.round); }))), at = await place();
     for (const s of ['#oddsSw', '[data-sw="weighted"]', '[data-sw="friendly"]']) await p.click(`label:has(${s})`); check(was === 'true,false,true,true,false' && await keep() === 'false,true,true,false,false', `${size}: saved settings read, a tap flips each: ${was} -> ${await keep()}`); check(await place() === at, `${size}: nothing moves on a tap`);
-    await p.evaluate(() => window.__catan.goTab('play')); await p.waitForSelector('label:has([data-lever="spotOdds"])'); await p.click('label:has([data-lever="spotOdds"])'); check((await keep()).startsWith('true,true'), `${size}: and the ones in the new-game box`); return o;
+    // sound and Challenge still do what they did: the kits hear the tap and keep it
+    const fx = () => p.evaluate(() => { const s = k => document.querySelector(`[data-fx="${k}"]`).checked; return [s('sound'), s('alerts'), !!document.querySelector('[data-row="alerts"].dim')].join(); }), f0 = await fx(); await p.click('label:has([data-fx="alerts"])'); const f1 = await fx(); await p.click('label:has([data-fx="sound"])'); const f2 = await fx(); await p.reload(); await p.waitForSelector('[data-fx="sound"]', { state: 'attached' }); await p.waitForTimeout(300); const f3 = await fx();
+    check(f0 !== f1 && f1.split(',')[0] !== f2.split(',')[0] && f2.split(',')[2] !== f1.split(',')[2] && f3 === f2, `${size}: sound buttons work and are kept: ${[f0, f1, f2, f3].join(' -> ')}`);
+    await p.evaluate(() => window.__catan.goTab('play')); await p.waitForSelector('.pf-chal'); const ch = () => p.evaluate(() => { const c = document.querySelector('.pf-chal').getBoundingClientRect(); return [document.querySelector('[data-pf-chal]').checked === window.Profile.challengeOn() && window.Profile.challengeOn(), Math.round(c.height), document.querySelector('#nPl').getBoundingClientRect().top - c.top].join(); }), c0 = await ch(); await p.click('.pf-chal .tog'); const c1 = await ch(); await p.click('.pf-chal small'); const c2 = await ch(); check(c0.startsWith('false') && c1 === c0.replace('false', 'true') && c2 === c0, `${size}: Challenge on and off by a tap, nothing moves: ${[c0, c1, c2].join(' -> ')}`);
+    await p.waitForSelector('label:has([data-lever="spotOdds"])'); await p.click('label:has([data-lever="spotOdds"])'); check((await keep()).startsWith('true,true'), `${size}: and the ones in the new-game box`); return o;
   },
 };
 for (const size of sizes === 'all' ? Object.keys(SIZE) : [sizes]) for (const id of only === 'all' ? Object.keys(CASES) : only.split(',')) {

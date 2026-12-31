@@ -30,7 +30,10 @@ body:not([data-x="base"])[data-x] #startBtn { background: var(--tint); border-co
 .tog:active span { transform: scale(.97); }
 /* a row of them; one with a line beside it (js/app.js togRow()): the lines start under each other */
 .set-row > .tog { min-width: 132px; } .set-row > .tog span { flex: 1; }
-.set-row.togs { flex-wrap: wrap; gap: 8px 12px; } .set-row.togs > span { display: inline-flex; align-items: center; gap: 5px; }
+.set-row.togs { flex-wrap: wrap; gap: 8px 12px; } .set-row.togs > * { display: inline-flex; align-items: center; gap: 5px; } .set-row.togs > .dim { opacity: .4; }
+.pf-chal .tog { display: inline-flex; flex-direction: row; min-width: 132px; } .pf-chal .tog input { inset: 0; width: 100%; height: 100%; } .pf-chal .tog span { flex: 1; } .pf-chal > small { flex: 1; min-width: 0; }
+/* a choice of two (Computer speed, Effects speed): the current one has the same lit edge */
+.settings .seg button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--tint); }
 /* the Allowed buttons are the same kind */
 .ng-al .tog span, .ng-al .chip { min-height: 32px; padding: 4px 8px; border-radius: 8px; line-height: 1.2; }
 .ng-al .chip[aria-pressed="true"] { border-color: var(--tint); }
