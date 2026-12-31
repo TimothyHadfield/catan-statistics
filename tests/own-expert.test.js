@@ -5,7 +5,7 @@ const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), path = require('path');
 const E = require('../js/engine.js'), AI = require('../js/ai.js'), AD = require('../js/adapter.js'), XP = require('../js/expert.js'), BN = require('../js/bench.js'), RV = require('../js/review.js');
 const N = require('../js/own/own-encode.js'), Net = require('../js/own/own-net.js'), Own = require('../js/own/own-expert.js'), Client = require('../js/expert-client.js'), OV = require('../tools/own-versions.js'), Site = require('./site-expert.js');
-const { mulberry } = require('./arena.js'), { toHalf } = require('../tools/own-weights.js');
+const ARENA = require('./arena.js'), PAIR = require('./arena-pair.js'), { mulberry } = ARENA, { toHalf } = require('../tools/own-weights.js');
 const W = require('../js/nets/expert-net-w-v5.0.js');
 const J = o => JSON.parse(JSON.stringify(o));
 const game = (n, rules, seed) => E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: 'expert' })), rules || {}, seed || 5);
@@ -84,6 +84,19 @@ test('v5.0 still plays every move it shipped with, also through the page when a 
   const { X } = page(), memory = new Map(); let st = OV.newGame(3);
   for (const [p, a] of FX['v5.0'][3]) { const r = await X.move(st, p, memory, { ver: 'v5.0' }); assert.strictEqual(r.by + r.ver, 'expertv5.0', r.error); assert.deepStrictEqual(r.a, a); st = E.apply(st, p, a); for (let q = 0; q < 4; q++) Own.observe(st, q, { memory, key: 'game' }); }
   assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.fell, 0); assert.throws(() => ai.choose(AD.seatView(game(4), 0), 0, null, 'v9.9'), /no version/);
+});
+
+test('the arena names v5.0 through the site\'s worker, at the same table as v5.1; two runs compared board by board', () => {
+  const T = ['tests/site-expert.js:expert', 'tests/site-expert.js:expert:v5.0'].map(s => ARENA.spec(s)), FX = JSON.parse(fs.readFileSync(OV.FILE, 'utf8'))['v5.0'], ai = Own.player(W);
+  assert.deepStrictEqual(T.map(t => t.tag), ['expert@v5.1/s30m/site', 'expert@v5.0/s30m/site']); assert.throws(() => ARENA.spec('tests/site-expert.js:expert:v9'), /no version/); let other = 0;
+  for (const g of [0, 1, 2, 3]) { // v5.1 asked first about every position, with notes of its own
+    let st = OV.newGame(g); const mem = [new Map(), new Map()], see = () => { for (let q = 0; q < 4; q++) T.forEach((t, i) => t.ai.observe(st, q, { memory: mem[i] })); };
+    for (const [p, a] of FX[g]) { const near = st.players.some((_, q) => q !== p && E.publicVP(st, q) >= 8); if (near || g === 3) { const b = T[0].ai.choose(st, p, () => 0.5, { memory: mem[0] }); if (JSON.stringify(b) !== JSON.stringify(a)) other++; assert.deepStrictEqual(T[1].ai.choose(st, p, () => 0.5, { memory: mem[1] }), a); } st = E.apply(st, p, a); see(); }
+  }
+  assert.ok(other > 3, 'v5.1 did something else ' + other + ' times');
+  const run = (who, x) => Object.assign({ seed: 1, players: 4, games: 8, rules: {}, table: ['a', 'h', 'h', 'h'], raw: { who, wins: Object.values(who).join('').split('0').length - 1 } }, x);
+  const r = PAIR.pair(run({ 4: '0011', 0: '0001' }), run({ 0: '0123', 4: '0123' })); assert.deepStrictEqual([r.a, r.b, r.difference, r.boards], [62.5, 25, 37.5, 2]); assert.ok(Math.abs(r.high - 62) < 1e-9 && Math.abs(r.low - 13) < 1e-9);
+  assert.throws(() => PAIR.pair(run({ 0: '01230123' }), run({ 0: '01230123' }, { seed: 2 })), /seed/); assert.throws(() => PAIR.pair(run({ 0: '0123' }), run({ 0: '01230123' })), /missing/);
 });
 
 test('v5.1 differs from v5.0 only while somebody else has 8 points or more, and then it still offers', () => {
