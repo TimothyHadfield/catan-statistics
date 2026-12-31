@@ -1,0 +1,78 @@
+{
+  "name": "r2-train",
+  "netFrom": 52555582770,
+  "net": "net-52555582770-3",
+  "parts": [
+    {
+      "id": "R1",
+      "kind": "train",
+      "arm": "look",
+      "half": 1,
+      "oldFrom": 52860226196,
+      "labelsFrom": [
+        52880653818,
+        52900258312
+      ],
+      "minutes": 200,
+      "args": "--size S --total 1000000 --lr 0.0003 --shares 0.3,0.1,0.6"
+    },
+    {
+      "id": "R2",
+      "kind": "train",
+      "arm": "look",
+      "half": 1,
+      "sure": 2,
+      "oldFrom": 52860226196,
+      "labelsFrom": [
+        52880653818,
+        52900258312
+      ],
+      "minutes": 200,
+      "args": "--size S --total 1000000 --lr 0.0003 --shares 0.3,0.1,0.6"
+    },
+    {
+      "id": "R3",
+      "kind": "train",
+      "arm": "look",
+      "half": 1,
+      "T": 0.04,
+      "oldFrom": 52860226196,
+      "labelsFrom": [
+        52880653818,
+        52900258312
+      ],
+      "minutes": 200,
+      "args": "--size S --total 1000000 --lr 0.0003 --shares 0.3,0.1,0.6"
+    },
+    {
+      "id": "R4",
+      "kind": "train",
+      "arm": "look",
+      "quarter": 1,
+      "oldFrom": 52860226196,
+      "labelsFrom": [
+        52880653818,
+        52900258312
+      ],
+      "minutes": 200,
+      "args": "--size S --total 500000 --lr 0.0003 --shares 0.3,0.1,0.6"
+    }
+  ],
+  "then": [
+    {
+      "id": "judge",
+      "kind": "judge",
+      "nets": {
+        "A-half": 52916520136,
+        "R1": 0,
+        "R2": 0,
+        "R3": 0,
+        "R4": 0
+      },
+      "labelsFrom": [
+        52880653818,
+        52900258312
+      ]
+    }
+  ]
+}
