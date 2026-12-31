@@ -1,0 +1,41 @@
+{
+  "name": "smoke-train",
+  "netFrom": 52555582770,
+  "net": "net-52555582770-3",
+  "parts": [
+    {
+      "id": "A",
+      "kind": "train",
+      "arm": "look",
+      "half": 1,
+      "oldFrom": 52860226196,
+      "labelsFrom": [
+        52860226196
+      ],
+      "minutes": 30,
+      "args": "--size S --total 520000 --lr 0.0003 --shares 0.3,0.1,0.6"
+    }
+  ],
+  "then": [
+    {
+      "id": "exam",
+      "kind": "exam",
+      "nets": [
+        "A"
+      ],
+      "mapFrom": [
+        52773404450,
+        52773439149
+      ]
+    },
+    {
+      "id": "A-games",
+      "kind": "games",
+      "a": "A",
+      "b": "old",
+      "seed": 5030,
+      "games": 160,
+      "minutes": 20
+    }
+  ]
+}
