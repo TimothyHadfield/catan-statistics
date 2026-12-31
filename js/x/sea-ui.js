@@ -38,6 +38,10 @@
   const ids = on => { const L = K().scenariosWith(x0(on)); return Object.keys(MAPS).filter(id => L.includes(id)); };
   const fits = (id, n) => K().seatsFor(id).includes(n), small = id => !K().seatsFor(id).includes(5);
   const goal = (id, on) => K().goalOf(id, x0(on)), T0 = id => K().SC[id].name;
+  // what is special about a map, on its card in the map menu (players and points stand beside it)
+  const NOTE = { shores: e => `+${e} on each new island`, four: e => `Start anywhere, +${e} per new island`, fog: () => 'Hidden tiles to discover', desert: e => `+${e} past the desert`, world: () => 'New islands every game',
+    tribe: () => 'Points and cards lie at sea', cloth: () => '2 cloth = 1 point', wonders: () => 'Or finish a great work', pirates: () => 'Take your fortress back' };
+  const noteOf = id => NOTE[id](K().SC[id].each);
   let now = { n: 4, o: { scenario: 'shores' } }; // what Settings is drawing (`show` is asked right before `sub`)
   const mapSub = () => (small(now.o.scenario) ? 'For 3 or 4 players. ' : '') + MAPS[now.o.scenario].line + ` To ${goal(now.o.scenario, now.on)} points.` + (x0(now.on).ck && ['four', 'fog'].includes(now.o.scenario) ? ' Not the best map for Cities & Knights.' : '');
 
@@ -347,7 +351,8 @@
     options: [
       { id: 'scenario', label: 'Map', def: 'shores', get sub() { return mapSub(); },
         show: (n, o, on) => { now = { n, o, on }; return true; },
-        values: (n, o, on) => ids(on).map(id => [id, T0(id) + (fits(id, n) ? '' : ' (3-4 players)'), fits(id, n)]) },
+        values: (n, o, on) => ids(on).map(id => [id, T0(id) + (fits(id, n) ? '' : ' (3-4 players)'), fits(id, n)]),
+        card: id => ({ name: T0(id), note: noteOf(id) }) },
       { id: 'mixed', label: 'Mixed board', at: 'board', def: true /* only for who never chose (Tim 2026-12-31) */, off: false, show: (n, o) => o.scenario !== 'world' && !(K().SC[o.scenario] || {}).noMix },
     ],
     off: ['board', 'balanced', 'spread'],

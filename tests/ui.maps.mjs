@@ -1,5 +1,5 @@
 // The new-game screens of Seafarers (Tim 2026-12-31), headless WebKit.
-//   node tests/ui.maps.mjs <baseUrl> [outDir] [393|small|1440|all] [cases: shuffle,mixed | all]     (serve the folder first)
+//   node tests/ui.maps.mjs <baseUrl> [outDir] [393|small|1440|all] [cases: shuffle,mixed,menu | all]     (serve the folder first)
 // shuffle: the button names what it changes: every map, 3 to 6 players, tapped until the drawn board really changed (or never does)
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -55,6 +55,47 @@ const CASES = {
     for (const was of [false, true]) { const o = await open(size, { n: 4, ...sea('desert', { mixed: was }) }, '#play'); await o.p.waitForSelector(sel, { state: 'attached' }); await o.p.waitForTimeout(200); check((await look(o.p)).on === was && (await start(o.p)).mixed === was, `${size}: chose ${was ? 'on' : 'off'} before: kept`); await o.ctx.close(); }
     let o; for (const id of ['world', 'pirates']) { if (o) await o.ctx.close(); o = await open(size, { n: 4, ...sea(id) }, '#play'); await o.p.waitForSelector('[data-xopt="sea:scenario"]'); await o.p.waitForTimeout(200); check(!(await o.p.$(sel)) && (await start(o.p)).mixed === false, `${size}: ${id}: no switch, and the game isn't mixed`); }
     return o;
+  },
+  // the map menu: Seafarers on the first screen -> a picture card per map -> that game's menu. Each card is compared with the game that map really starts
+  async menu(size) {
+    const rects = p => p.evaluate(() => { const v = document.querySelector('#pageView'), L = [...document.querySelectorAll('.mp')], bad = [];
+      if (v.scrollHeight > v.clientHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1) bad.push('scrolls');
+      L.forEach(e => { const r = e.getBoundingClientRect(), t = e.querySelector('b').textContent, s = e.querySelector('svg').getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push(t + ' off screen'); if (s.height < 40 || s.width < 60) bad.push(`${t}: picture ${Math.round(s.width)}x${Math.round(s.height)}`);
+        e.querySelectorAll('b, small, small span').forEach(q => { const z = q.getBoundingClientRect(); if (z.right > r.right + 0.5 || z.bottom > r.bottom + 0.5 || z.top < s.top || q.scrollWidth > q.clientWidth + 1 && q.clientWidth) bad.push(`"${q.textContent}" cut off`); }); }); return bad; });
+    const cards = p => p.$$eval('.mp', L => L.map(e => ({ name: e.querySelector('b').textContent, text: e.innerText.replace(/\s+/g, ' '), hexes: e.querySelectorAll('.hex').length, now: e.getAttribute('aria-pressed') === 'true' })));
+    const hash = p => p.evaluate(() => location.hash);
+    for (const ck of [false, true]) {
+      const key = ck ? 'sea+ck' : 'sea', tag = `${size}${ck ? ' with C&K' : ''}`, o = await open(size, { n: 4 }, '#home'), { p } = o; await p.waitForSelector(`[data-xgame="${key}"]`); await p.click(`[data-xgame="${key}"]`); await p.waitForSelector('.mp', { timeout: 8000 }); await p.waitForTimeout(300);
+      const L = await cards(p), want = await p.evaluate(on => { const E = window.CatanEngine, S = E.X.mods.sea.tools, all = E.X.uis.sea.options.find(q => q.id === 'scenario').values(4, {}, on ? ['sea', 'ck'] : ['sea']).map(c => c[0]); return all.map(id => ({ id, name: S.SC[id].name, n: S.SC[id].players })); }, ck);
+      check(L.length === want.length && L.length === (ck ? 5 : 9) && L.every((c, i) => c.name === want[i].name) && L.filter(c => c.now).length === 1, `${tag}: a card per map: ${L.map(c => c.name).join(', ')}`);
+      const bad = await rects(p); check(!bad.length, `${tag}: all of it on screen ${bad.join('; ')}`); await shot(o, 'menu' + (ck ? '-ck' : ''));
+      for (const c of L) { // what the card says against the game itself
+        await p.evaluate(() => window.__catan.goTab('maps')); await p.waitForSelector('.mp'); await p.click(`.mp:has(b:text-is("${c.name.replace(/"/g, '')}"))`); await p.waitForTimeout(150);
+        const m = await p.evaluate(() => [location.hash, document.querySelector('.mn-t').innerText]); await p.click('[data-menu="setup"]'); await p.waitForSelector('#startBtn'); await p.waitForSelector('[data-xopt="sea:scenario"]');
+        const seats = await p.$$eval('#nPl [data-n]:not([disabled])', q => q.map(e => +e.dataset.n)), hexes = await p.evaluate(() => { const q = document.querySelector('[data-xopt="sea:mixed"]'); if (q && q.checked) q.click(); return document.querySelectorAll('#static .hex').length; });
+        await p.click('#startBtn'); await p.waitForFunction(() => window.__catan.app.st); const g = await p.evaluate(() => { const st = window.__catan.app.st, r = { goal: st.rules.vp, id: st.rules.x.sea.scenario, each: window.CatanEngine.X.mods.sea.tools.SC[st.rules.x.sea.scenario].each }; return r; });
+        const w = want.find(q => q.name === c.name), said = `${seats[0]}-${seats[seats.length - 1]} players ${g.goal} points`, plus = (c.text.match(/\+(\d)/) || [])[1];
+        check(m[0] === '#menu' && m[1].includes(c.name) && g.id === w.id && c.text.includes(said) && (plus == null || +plus === g.each) && c.hexes === hexes, `${tag}: "${c.text}" is what it starts: ${said}, ${hexes} hexes${plus ? `, +${g.each}` : ''}`);
+        await p.evaluate(() => { localStorage.removeItem('catan.game'); window.__catan.app.st = null; window.__catan.app.setup = true; }); // the next card starts from nothing
+      }
+      check(!o.errs.length, `${tag}: no page errors ${o.errs.slice(0, 3)}`); await o.ctx.close();
+    }
+    // back: one step at a time, by the button and on a page opened by its link; the picked map is remembered and its players fit
+    let o = await open(size, { n: 5, ...sea('fog') }, '#home'), { p } = o; await p.click('[data-xgame="sea"]'); await p.waitForSelector('.mp'); check((await cards(p)).find(c => c.now).name === await p.evaluate(() => window.CatanEngine.X.mods.sea.tools.SC.fog.name), `${size}: the last map is marked`);
+    await p.click('.mp >> nth=6'); await p.waitForTimeout(200); check(await hash(p) === '#menu' && await p.evaluate(() => JSON.parse(localStorage.getItem('catan.settings')).n) === 4, `${size}: five players and a map for 3-4: four`); await shot(o, 'after');
+    await p.click('[data-menu="setup"]'); await p.waitForSelector('#startBtn'); const trail = []; for (let i = 0; i < 3; i++) { await p.click('#backBtn'); await p.waitForTimeout(250); trail.push(await hash(p)); } check(trail.join() === '#menu,#maps,#home', `${size}: back: ${trail.join()}`); await o.ctx.close();
+    o = await open(size, { n: 4, ...sea('fog') }, '#menu'); p = o.p; const t2 = []; for (let i = 0; i < 2; i++) { await p.click('#backBtn'); await p.waitForTimeout(300); t2.push(await hash(p)); } check(t2.join() === '#maps,#home', `${size}: back on a page opened by its link: ${t2.join()}`);
+    await p.click('[data-xgame=""]'); await p.waitForTimeout(250); check(await hash(p) === '#menu', `${size}: a game without maps goes straight to its menu`); await o.ctx.close();
+    // a game under way: Continue on the map menu; picking a map offers a new game and keeps the old one
+    o = await open(size, { n: 4, ...sea('fog') }, '#play'); p = o.p; await p.waitForSelector('[data-xopt="sea:scenario"]'); await p.click('#startBtn'); await p.waitForFunction(() => window.__catan.app.st); const gid = await p.evaluate(() => window.__catan.app.st.gid);
+    await p.evaluate(() => window.__catan.goTab('home')); await p.waitForTimeout(200); await p.click('[data-xgame="sea"]'); await p.waitForSelector('.mp'); check(await p.locator('.maps .ed-cont').count() === 1 && !(await rects(p)).length, `${size}: Continue under the maps, still no scrolling ${await rects(p)}`); await shot(o, 'menu-continue');
+    await p.click('.mp >> nth=0'); await p.waitForTimeout(250); const mt = await p.innerText('.mn-main'); check(/^Play/.test(mt) && /Continue/.test(mt), `${size}: a map picked: Play it, or go on with the old one: ${mt.replace(/\s+/g, ' ')}`); await shot(o, 'picked');
+    await p.click('.mn-more'); await p.waitForTimeout(300); check(await p.evaluate(() => window.__catan.app.st.gid) === gid, `${size}: and that goes on with it`);
+    // how long the pictures take: first time and after
+    const ms = await p.evaluate(async () => { const go = window.__catan.goTab, t = []; go('home'); for (let i = 0; i < 2; i++) { const a = performance.now(); go('maps'); document.querySelector('.maps').getBoundingClientRect(); t.push(Math.round(performance.now() - a)); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); go('home'); } return t; }); console.log(`INFO ${size}: opening the map menu again: ${ms.join(' and ')} ms`);
+    await p.reload(); await p.waitForTimeout(500); await p.evaluate(() => window.__catan.goTab('home')); const first = await p.evaluate(async () => { const a = performance.now(); window.__catan.goTab('maps'); while (!document.querySelector('.mp')) await new Promise(r => setTimeout(r, 5)); document.querySelector('.maps').getBoundingClientRect(); const b = performance.now(); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); return [b - a, performance.now() - a].map(Math.round); }); check(first[1] < 1500 && ms[1] < 100, `${size}: first time ${first[0]} ms drawn, ${first[1]} ms on screen`);
+    // an address of it with another game picked, and with the files missing
+    await o.ctx.close(); o = await open(size, { n: 4 }, '#maps'); await o.p.waitForTimeout(200); check(await hash(o.p) === '#menu', `${size}: #maps with the base game: its menu`); return o;
   },
 };
 for (const size of sizes === 'all' ? Object.keys(SIZE) : [sizes]) for (const id of only === 'all' ? Object.keys(CASES) : only.split(',')) {

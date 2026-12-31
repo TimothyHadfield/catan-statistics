@@ -134,7 +134,7 @@ function needX(keys) { // -> true when every file of these expansions is here
 function xTry(keys) { // load what is picked, once, and draw again
   if (xLoaded(keys) || app.xTried === keys.join()) return;
   app.xTried = keys.join();
-  needX(keys).then(ok => { if (ok) { app.xTried = null; render(); } else xSorry(keys); });
+  needX(keys).then(ok => { if (ok) { app.xTried = null; render(); } else { xSorry(keys); if (app.tab === 'maps') render(); } });
 }
 // ---- the options of the next game
 function xOptsOf(k, n, on = xPicked()) { // on: the game it is asked for (a card's rules on the first screen may not be the picked one's)
@@ -193,7 +193,7 @@ function xPicker() {
 // key: 'sea', 'sea+ck', '' = the base game
 function pickGame(key) {
   if (key === xPicked().join('+')) return;
-  app.xTried = null; S.x = { on: Object.fromEntries(key.split('+').filter(Boolean).map(k => [k, true])), opt: Object.assign({}, S.x && S.x.opt) }; saveSettings();
+  app.xTried = null; app.mapPick = false; S.x = { on: Object.fromEntries(key.split('+').filter(Boolean).map(k => [k, true])), opt: Object.assign({}, S.x && S.x.opt) }; saveSettings();
 }
 // the look of the page: the game on the table, else the one picked; the first screen and Benchmark keep the plain one
 function themeKey() {
@@ -418,7 +418,8 @@ const humans = st => st.players.map((P, i) => (P.kind === 'human' ? i : -1)).fil
 // Sections: menu, play (vs computer, the table), online (join + make a room), bench (Benchmark), series-<n> (a
 // series review), review-<deal> (one benchmark game: board + replay), tracker (In-person), stats (vs each level), settings.
 // home (2026-12-29) = the first screen, which game; menu = that game's own menu.
-const SECTIONS = ['home', 'menu', 'play', 'online', 'bench', 'series', 'review', 'tracker', 'stats', 'settings'];
+// maps (2026-12-31) = between the two for a game with maps of its own (Seafarers): a picture card per map.
+const SECTIONS = ['home', 'maps', 'menu', 'play', 'online', 'bench', 'series', 'review', 'tracker', 'stats', 'settings'];
 const ICON = {
   play: '<path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   bench: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
@@ -452,7 +453,7 @@ function goBackTo(id, arg = null) {
 // header back with nothing left to take back here: where you were before, or the menu
 function navBack() {
   if (app.tab === 'home') return;
-  if (history.state && history.state.d > 0) history.back(); else goTab(app.tab === 'menu' ? 'home' : 'menu', 'replace');
+  if (history.state && history.state.d > 0) history.back(); else goTab(app.tab === 'maps' || (app.tab === 'menu' && !hasMaps()) ? 'home' : app.tab === 'menu' ? 'maps' : 'menu', 'replace');
 }
 addEventListener('popstate', e => {
   if (!$('#sheet').hidden) { closeSheet(true); return; }
@@ -1662,7 +1663,7 @@ function startGame() {
   const old = savedLocal(); if (old && !keepGame(old)) { toast('No room to save your other game'); return; }
   const sl = freeSlot(old); if (sl !== 'g') st.sl = sl;
   // random starter (Tim 2026-11-24); the board shown before Start
-  app.st = st; app.setup = false;
+  app.st = st; app.setup = false; app.mapPick = false;
   app.st.gid = Date.now().toString(36); logBegin(null);
   app.boardSeed = newBoardSeed();
   app.viewer = 0; app.coverFor = -1; app.mode = null; app.robHex = -1; app.logN = 0; app.freshGame = true; app.finale = null;
@@ -1872,9 +1873,9 @@ function menuGame(r) { // the game shown on the menu: the one to go on with, els
   if (r.go === 'x') return demoBoard();
   const c = current(); return c ? c.g : demoBoard();
 }
-function boardPic(g) { // a still copy of the board; its own ids, because the hidden table's patterns don't draw
+function boardPic(g, pre = 'mn') { // a still copy of the board; its own ids, because the hidden table's patterns don't draw
   const G0 = G, I0 = GI; setKinds(g); G = E.geo(g); GI = infoOf(G, g);
-  const f = GI.fit, h = (staticHTML(g) + (g.eOwner && g.phase ? piecesHTML(g) : '')).replace(/id="/g, 'id="mn-').replace(/url\(#/g, 'url(#mn-');
+  const f = GI.fit, h = (staticHTML(g) + (g.eOwner && g.phase ? piecesHTML(g) : '')).replace(/id="/g, `id="${pre}-`).replace(/url\(#/g, `url(#${pre}-`);
   const big = GI.big; G = G0; GI = I0;
   return `<svg class="mn-board${big ? ' big' : ''}" viewBox="${f.x} ${f.y} ${f.w} ${f.h}" aria-hidden="true">${h}</svg>`;
 }
@@ -1886,7 +1887,7 @@ function setupLine() {
   return line;
 }
 const goAttr = r => `data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r.lv}"` : ''}${r.id ? ` data-id="${esc(r.id)}"` : ''}${r.x == null ? '' : ` data-x="${r.x}"`}`;
-const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinished games</span><button class="btn sm ghost" data-close>Close</button></div>${ofGame(xPicked().join('+')).slice(1).map((r, i) => `<button class="btn block"${i ? ' style="margin-top:8px"' : ''} ${goAttr(r)}>${esc(r.sub)}</button>`).join('')}`, sh => {
+const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinished games</span><button class="btn sm ghost" data-close>Close</button></div>${ofGame(xPicked().join('+')).slice(freshMap() ? 0 : 1).map((r, i) => `<button class="btn block"${i ? ' style="margin-top:8px"' : ''} ${goAttr(r)}>${esc(r.sub)}</button>`).join('')}`, sh => {
   sh.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => closeSheet(false, () => onMenu(b))));
 });
 // the first screen: a card per game (its picture, its rules behind the ?), and the game you left
@@ -1899,16 +1900,65 @@ function homeHTML() {
   };
   return `<div class="home"><div class="ed-grid">${G.map(card).join('')}</div>${r ? `<button class="mn-go ed-cont" ${goAttr(r)}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">Continue</span><span class="mn-gs">${esc(r.sub)}</span></span></button>` : ''}</div>`;
 }
+// ---- the maps of a game (Tim 2026-12-31: "a secondary seafares menu that shows the different map types on them with a few
+// small details for each one"). For every expansion with `maps` in js/x/list.js: a card per value of the option that has a
+// `card` (js/x/<key>-ui.js); its picture, players and points come from the map itself.
+const mapsOf = () => xPicked().find(k => XL[k].maps), hasMaps = () => !!mapsOf();
+const freshMap = () => !!app.mapPick && !(app.net && app.net.status !== 'none'); // a map was just picked: the menu is about a new game on it
+function mapCards() {
+  const on = xPicked(), k = mapsOf(), n = seatsN(), o = E.X.uis[k].options.find(q => q.card), now = xOptsOf(k, n);
+  return xValues(o, n, now, on).map(([v]) => {
+    const opts = Object.fromEntries(on.map(q => [q, Object.assign(xOptsOf(q, n), q === k ? { [o.id]: v } : {})]));
+    const seats = on.reduce((L, q) => { const f = E.X.mods[q].players, ok = f ? f(opts[q]) : [3, 4, 5, 6]; return L.filter(i => ok.includes(i)); }, [2, 3, 4, 5, 6]);
+    const goals = on.map(q => { const f = E.X.uis[q].vp; return typeof f === 'function' ? f(opts[q], on) : f; }).filter(x => x != null);
+    return Object.assign({ v, k, id: o.id, seats, goal: Math.max(...goals), now: now[o.id] === v, opts }, o.card(v, on));
+  });
+}
+// the map as printed, with its harbours and whatever lies on it; drawn once and kept, a shuffle doesn't change it
+const mapPics = {};
+function mapPic(c, i) {
+  const n = c.seats.includes(seatsN()) ? seatsN() : c.seats[c.seats.length - 1], x = {};
+  Object.keys(c.opts).forEach(k => { x[k] = Object.assign({}, c.opts[k]); E.X.uis[k].options && E.X.uis[k].options.forEach(o => { if (o.at === 'board') x[k][o.id] = o.off; }); });
+  const key = n + JSON.stringify(x);
+  return mapPics[key] || (mapPics[key] = boardPic(E.newGame(Array.from({ length: n }, () => ({})), { board: 'random', x, layout: { seed: 7 } }, 7), 'mp' + i + '-' + n));
+}
+let mapGrid = { sig: '', el: null };
+function mapsPage(pg) {
+  const on = xPicked(), key = on.join('+'), r = ofGame(key)[0];
+  pg.innerHTML = `<div class="maps"><div class="mp-h">${esc(xGameName(on))}</div>${r ? `<button class="mn-go ed-cont" ${goAttr(r)}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">Continue</span><span class="mn-gs">${esc(r.sub)}</span></span></button>` : ''}</div>`;
+  const top = pg.querySelector('.mp-h');
+  if (!xLoaded(on)) {
+    const bad = app.xTried === on.join() && !on.some(k => xLoading[k]);
+    top.insertAdjacentHTML('afterend', bad ? '<div class="mp-wait"><button class="btn" id="mapsAgain">Try again</button></div>' : '<div class="mp-wait muted">Loading…</div>');
+    if (bad) pg.querySelector('#mapsAgain').addEventListener('click', () => { app.xTried = null; render(); }); else xTry(on);
+    return;
+  }
+  const L = mapCards(), sig = key + seatsN() + L.map(c => c.v + c.goal).join();
+  if (mapGrid.sig !== sig) { // the same cards again: the drawn ones are put back
+    const el = document.createElement('div'); el.className = 'mp-grid' + (L.length > 6 ? ' many' : ''); el.style.setProperty('--w2', 2 - (L.length + 1) % 2); el.style.setProperty('--w3', 3 - (L.length + 2) % 3);
+    const say = a => (a.length > 1 ? a[0] + '-' + a[a.length - 1] : a[0]) + ' players';
+    el.innerHTML = L.map((c, i) => `<button class="mp" data-map="${i}"><span class="mp-pic">${mapPic(c, i)}</span><span class="mp-tx"><b>${esc(c.name)}</b><small><span>${say(c.seats)}</span><span>${c.goal} points</span></small><small class="mp-n">${esc(c.note)}</small></span></button>`).join('');
+    el.addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (b) pickMap(mapCards()[+b.dataset.map]); });
+    mapGrid = { sig, el };
+  }
+  mapGrid.el.querySelectorAll('[data-map]').forEach((b, i) => { b.setAttribute('aria-pressed', L[i].now); });
+  top.after(mapGrid.el);
+}
+function pickMap(c) {
+  const opt = Object.assign({}, S.x.opt); opt[c.k] = Object.assign({}, opt[c.k], { [c.id]: c.v });
+  if (!c.seats.includes(S.n)) S.n = c.seats.reduce((a, b) => (Math.abs(b - S.n) < Math.abs(a - S.n) ? b : a)); // a map for fewer players
+  S.x = { on: S.x.on, opt }; app.mapPick = true; saveSettings(); goTab('menu');
+}
 const IN_PERSON = ['', 'ck']; // the games the In-person page knows
 function menuHTML() {
-  const on = xPicked(), key = on.join('+'), all = ofGame(key), r = all[0] || null, more = all.slice(1), net = r && app.net && app.net.status !== 'none';
+  const on = xPicked(), key = on.join('+'), all = ofGame(key), fresh = freshMap(), r = (!fresh && all[0]) || null, more = fresh ? all : all.slice(1), net = r && app.net && app.net.status !== 'none';
   const tile = (id, label) => `<button class="mn-tile" data-menu="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg><span class="mn-l">${label}</span></button>`;
   const go = r ? goAttr(r) : 'data-menu="start"';
   // beside it: change the setup, or a new game (the unfinished ones stay saved); under it: the other unfinished games
   const side = net ? '' : !r ? '<button class="mn-side" data-menu="setup">Change</button>' : '<button class="mn-side" data-menu="new">New game</button>';
   const others = !more.length ? '' : more.length === 1 ? `<button class="mn-side mn-more" ${goAttr(more[0])}>Continue ${esc(more[0].sub)}</button>` : `<button class="mn-side mn-more" data-menu="games">${more.length} more unfinished games</button>`;
   return `<div class="menu">
-    <div class="mn-t">${window.CatanScene(key)}<span class="ed-tx"><b>${esc(xGameName(on))}</b></span></div>
+    <div class="mn-t">${window.CatanScene(key)}<span class="ed-tx"><b>${esc(xGameName(on))}</b>${!r && hasMaps() && xLoaded(on) ? `<small>${esc(mapCards().find(c => c.now).name)}</small>` : ''}</span></div>
     <button class="mn-pic" ${go} tabindex="-1" aria-hidden="true">${boardPic(menuGame(r))}</button>
     <div class="mn-main"><button class="mn-go" ${go}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">${r ? 'Continue' : 'Play'}</span><span class="mn-gs">${esc(r ? r.sub : setupLine())}</span></span></button>${side}${others}</div>
     <div class="mn-row">${ONLINE ? tile('online', 'Online') : ''}${IN_PERSON.includes(key) ? tile('tracker', 'In-person') : ''}${tile('rules', 'Rules')}${tile('stats', 'Stats')}</div>
@@ -1919,7 +1969,7 @@ function clearOver() { if (app.st && app.st.phase === 'over' && !app.bench) { if
 function onMenu(b) {
   const id = b.dataset.menu;
   if (id === 'resume') {
-    const go = b.dataset.go; if (b.dataset.x != null) pickGame(b.dataset.x); // Back then leads to that game's menu
+    const go = b.dataset.go; app.mapPick = false; if (b.dataset.x != null) pickGame(b.dataset.x); // Back then leads to that game's menu
     if (go === 'bench') { if (!resumeBench(b.dataset.lv || benchPick())) return; }
     else if (go === 'local') { if (app.bench) setBenchAside(); else loadLocal(); }
     else if (go === 'kept') { if (!resumeKept(b.dataset.id)) return; }
@@ -1987,11 +2037,12 @@ function statsPageHTML() {
 }
 function renderPage() {
   const pg = $('#pageView');
-  pg.innerHTML = app.tab === 'home' ? homeHTML() : app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
+  if (app.tab === 'maps' && !hasMaps()) { goTab('menu', 'replace'); return; } // a link to it while another game is picked
+  if (app.tab === 'maps') mapsPage(pg); else pg.innerHTML = app.tab === 'home' ? homeHTML() : app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
   pg.scrollTop = 0;
   const on = (sel, f) => pg.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
   on('[data-menu]', onMenu);
-  on('[data-xgame]', b => { pickGame(b.dataset.xgame); goTab('menu'); });
+  on('[data-xgame]', b => { pickGame(b.dataset.xgame); app.mapPick = false; goTab(hasMaps() ? 'maps' : 'menu'); });
   on('#benchBtn', b => { const lv = benchPick(); setBenchAside(); if (b.dataset.bench !== 'resume' || !resumeBench(lv)) startBench(lv); goTab('play'); scheduleBots(); });
   on('[data-blv]', b => { store.set('catan.bench.pick', b.dataset.blv); renderPage(); });
   const sArg = v => (v.includes(':') ? v : +v);
@@ -2467,7 +2518,7 @@ function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab; document.body.dataset.x = themeKey();
   liveHide(); $('#statsSlot').innerHTML = $('#quitSlot').innerHTML = ''; // shown again below, at a game's table only
-  const page = ['home', 'menu', 'bench', 'series', 'stats'].includes(app.tab);
+  const page = ['home', 'maps', 'menu', 'bench', 'series', 'stats'].includes(app.tab);
   $('#playView').hidden = !['play', 'online', 'review'].includes(app.tab);
   $('#trackerView').hidden = app.tab !== 'tracker';
   $('#settingsView').hidden = app.tab !== 'settings';
