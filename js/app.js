@@ -1941,7 +1941,7 @@ function mapsPage(pg) {
   }
   const L = mapCards(), sig = key + seatsN() + L.map(c => c.v + c.goal).join();
   if (mapGrid.sig !== sig) { // the same cards again: the drawn ones are put back
-    const el = document.createElement('div'); el.className = 'mp-grid' + (L.length > 6 ? ' many' : ''); el.style.setProperty('--w2', 2 - (L.length + 1) % 2); el.style.setProperty('--w3', 3 - (L.length + 2) % 3);
+    const el = document.createElement('div'); el.className = 'mp-grid' + (L.length > 6 ? ' many' : '') + (L.length % 2 ? ' odd' : '') + ' r' + L.length % 3; // odd, r1, r2: the last row fills its width
     const say = a => (a.length > 1 ? a[0] + '-' + a[a.length - 1] : a[0]) + ' players';
     el.innerHTML = L.map((c, i) => `<button class="mp" data-map="${i}"><span class="mp-pic">${mapPic(c, i)}</span><span class="mp-tx"><b>${esc(c.name)}</b><small><span>${say(c.seats)}</span><span>${c.goal} points</span></small><small class="mp-n">${esc(c.note)}</small></span></button>`).join('');
     el.addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (b) pickMap(mapCards()[+b.dataset.map]); });
