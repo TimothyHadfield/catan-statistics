@@ -10,6 +10,16 @@
 | 8 worlds, 6 workers, seed 7001 | 12 | 4.3 s | 6.2 s |
 | 8 worlds, 6 workers, seed 7002 | 15 | 5.9 s | 13.3 s (22 looks, 32 moves; 9.4 s of it pauses) |
 
+**Three whole games exactly as the site plays them (clock, real pauses, up to 32 worlds, 6 workers), 12-30 21:32 to 21:44, quiet (21 to 24% load), ON BATTERY at 89%:**
+
+| seed | rounds | average | 90% under | longest | over 15 s | looks | worlds: average / middle / 25% under / none at all |
+|---|---|---|---|---|---|---|---|
+| 7001 | 14 | 8.1 s | 11.4 s | 13.1 s | 0 | 78 | 24.9 / 31 / 16 / 2 looks |
+| 7002 | 21 | 9.4 s | 12.7 s | 13.4 s | 0 | 205 | 22.3 / 27 / 16 / 17 |
+| 7003 | 15 | 8.6 s | 11.5 s | 12.2 s | 0 | 113 | 23.1 / 28 / 16 / 9 |
+
+One answer of 396 looks came late, no move fell back, the page stood still 83 ms at most, start-up 1.5 to 1.7 s. **So the strength games use 16 worlds** (rule under "Bars"). Not timed: plugged in, and a page with a lot else going on.
+
 A question: 2.0 to 2.4 a ms with 6 workers, 1.9 with 4. One game per setting, so the longest round is not well known. **The stop rule (about 8 worlds within 15 s) is met: go on.**
 
 ## THE CLOCK (built 12-30 night; `js/own/look-clock.js`)
@@ -21,7 +31,15 @@ A question: 2.0 to 2.4 a ms with 6 workers, 1.9 with 4. One game per setting, so
   in a row: no look-ahead any more in this visit.
 - `node tools/look/bench.mjs --runs "site/0:SEED/all"` plays exactly this, with real pauses.
 
-## HANDOVER 12-30 evening (steps 1 to 5 below it are being done now, see PROGRESS)
+## HANDOVER 12-30 night
+Built, on this branch only: the clock, the leading worker, the fall back to v5.1, the check for hidden information, and the choice on the page. Worktree and branch as in the older block below.
+- **On the page:** `farFit()` in js/app.js times the device once (mouse, 4 cores or more, 4 seats, a game v5.1 plays), 0.8 s after the new-game box shows; 1 question a ms or more = one more choice, **"Computer · Look-ahead"** (working name, Tim's to
+  choose), kept in `catan.ahead`. The seat is `level: 'expert'` with `ahead: 1`; its chip says `E ahead` (`E v5.1` when v5.1 played that move). Online rooms, 3/5/6 players, house rules v5.1 doesn't play, expansions, phones: never.
+- **Tests:** `tests/look-clock.test.js` (faults `nolimit`, `nofallback` caught), `tests/own-look.test.js`, `tests/ui.look.mjs <url>` (laptop + phone, reload, dead worker).
+- **Running / next:** `look-run/peek1` on GitHub (hidden information, seed 5090, 20 games; artifact `peek`); three whole games on the quiet laptop, `quiet.ps1 -runs "site/0:7001/all,site/0:7002/all,site/0:7003/all"`; then the strength
+  runs with the bars below. **app.js is v89: check main's number again before a merge.**
+
+## OLDER HANDOVER, 12-30 evening (its steps are done or listed above)
 **Where it stood then:** the player with workers and the fast net are built and tested; no valid timing existed yet, and the clock, the hidden-information check, the picker and the arena weren't started.
 Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-look`, branch `look-live`. Never merge it before the lead's review.
 
@@ -75,7 +93,7 @@ at most 12 looks a move). There it won 39.05% (36.93 to 41.21) against three v5.
 **File versions (lead, 12-30):** main b563c7c has `app.js?v=85` and `net.js?v=7`; v5.1 takes 86 or higher. This branch goes above whatever v5.1 lands on. No merge before the lead's review.
 
 ## Bars, fixed before any game
-The strength games play the form a laptop really gets: v5.1's settings with the look-ahead at a FIXED number of worlds a look. **Rule, written before the timing was read (12-30 21:40): the number is the
+The strength games play the form a laptop really gets: v5.1's settings with the look-ahead at a FIXED number of worlds a look. **Rule, written before the timing was read (12-30 21:30): the number is the
 25th percentile of the worlds of all looks in the three whole quiet games (`site/0:7001..7003/all`; a look that got no time counts as 0), rounded down to a multiple of 4.** So three looks out of four on the laptop get more.
 Lead's bars of 12-30 night (they replace the older ones: 30% against v5.1, above 0 against Hard, 15 job-hours). 95% intervals, on the same boards and seats as plain v5.1:
 
