@@ -132,6 +132,9 @@ in the site's worker. Nothing ships.
   together). 15.3 job-hours; 119,724 questions a game. So the gain is real against players it can't foresee exactly. vs v4.2 (52828267345 + 52831155769) still running.
 - **Gate a of v5.1: pass, +0.42 (0.20 to 0.65)** vs 3 Hard against v5.0. Main b563c7c merged into `late-offers` (a05b66f), unit tests and page check pass on it.
 - `copy-run/step0` = 52859813059 failed in setup (numpy not seen by `python3 -I`), fixed in 8f8c46f, again as `copy-run/step0b`.
+- **`copy-run/step0b` = run 52860226196: all three good.** (1) Old GS choices: every file whole, a second copy `data-keep-standard` in THIS run until 2027-03-30: use `oldFrom: 52860226196` for training.
+  (2) Trial of the labels: 6,701 looks in 35 minutes (more than the 5,000 allowed: the job stops by time, not by number), 11,422 a job-hour, so 75,000 = about 7 job-hours; 26.9% changed; 16 worlds choose the
+  same as 32 in about 91%. (3) Hidden information, the player that makes the labels, seed 5027: clean, 0 of 2,628 different, both planted faults caught.
 - **Look-ahead training: audited (START WITH CHANGES) and approved by Tim.** `docs/copy-lookahead-plan.md`, its AUDIT block rules. Starts by itself when look-ahead gains against both GS and v4.2, v5.1 is on main and the
   mix keeps 18.4 points or more (calculated: 20.1). One of them missing = stop and report. Code for labels, training, exam and games is in place (`copy.yml`, branches `copy-run/**`).
 - In the queue: `copy-run/step0` (old GS choices of run 52716285262 checked and kept 90 more days; a trial of the labels, boards from 29,000,000, never used for training; hidden-information check of the player
