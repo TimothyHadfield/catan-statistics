@@ -2,6 +2,8 @@
 
 Written 2026-12-30, 13:00; changed the same day after the audit. *M* = measured, *C* = calculated from measurements, *G* = reasoned or a guess.
 
+**ROUND 1 RESULT (12-31): one against three v5.1, 40,000 games each: A 27.61% (27.20 to 28.02), A-half 27.30%, B 24.66%; A minus B +2.95 (2.43 to 3.48); A minus A-half +0.32 (-0.21 to 0.85). Both bars cleared; the auditor is next.** Details: top of `own-deep-plan.md`.
+
 ## AUDIT, 2026-12-30: START WITH CHANGES. This block rules over everything below it
 **Approved by Tim** ("the look ahead training seems smart and really nice, so let's do it if you recommend"; "do whatever you think actually needs to be done in the order you would recommend").
 **The first round starts by itself when all hold:** (1) look-ahead gains, lower bound above 0, against both GS and v4.2; (2) v5.1 is on main, and it is the player in labels, games and exams; (3) the mix keeps at least

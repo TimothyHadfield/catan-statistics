@@ -8,7 +8,20 @@ Every commit ends with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
 
 **Done today:** v5.1 live (merge 7760f6b, all gates passed). Look-ahead vs 3 GS **+10.9 points (8.2 to 13.6): PASS**. Openings tests 1 and 2 pass. Old GS choices kept until 2027-03-30 (run 52860226196). Mix calculated: keeps 20.1 of 20.1 points (needs 18.4).
 
-**NOW (04:30 UTC, 12-31; rules over the EXACT NEXT STEP below):**
+**NOW (08:40 UTC, 12-31; rules over everything below in this block): TRAINING ROUND 1 IS DONE, BOTH BARS CLEARED. STOPPED HERE: the auditor looks before 300,000 (coordinator's order). Nothing plays, the queue is empty, nothing shipped.**
+| One against three v5.1, seed 5060, same 40,000 boards and seats (runs 52928821264 + 52928837073, read once, together) | win rate (by board) |
+|---|---|
+| A (75,926 looks) | **27.61% (27.20 to 28.02)** |
+| A-half (37,658 looks) | 27.30% (26.89 to 27.71) |
+| B (same training without look-ahead's choices) | 24.66% (24.31 to 25.01) |
+
+- Bars: A's upper bound 28.02 (stop if under 25.5): clear. **A minus B +2.95 (2.43 to 3.48)**, needed above 0: clear. A-half minus B +2.63 (2.10 to 3.17).
+- **For the auditor: A minus A-half only +0.32 (-0.21 to 0.85).** Twice the labels showed no sure gain, at the same 3M draws. Held out, A picks look-ahead's changed move in 18.5% (43.2% on boards it learned from).
+  So 300,000 labels are not shown to help; more draws, a bigger net or other shares are untested. Labels cost 6,033 looks a job-hour (not 11,422): 225,000 more = about 37 job-hours.
+- **NOT measured for net A:** against GS, v4.2, Hard, 3 players, trick bots, people. Openings look-ahead gained against copies of itself and nearly nothing against v4.2, so a gain against v5.1 alone proves little.
+  Seeds 5061 to 5064 are free. A net that would ship: vs 3 Hard lower bound above -2 at 16,000 games. Nets: artifacts of run 52916520136, until about 2027-03-31.
+
+**How it got here (from 04:30 UTC):**
 - `r1-labels` (52880653818) done: only **45,511 looks** (slower machines, 6,049 a job-hour), 23.5% changed, openings 15.5%, no Hard tables. All good except the number (65,000 needed), so as planned a second run:
   **`copy-run/r1-labels2` = run 52900258312**, 2,664 boards from 21,000,000, about 30,000 looks, 100 minutes. **Then: check it the same way, and queue `r1-train` with `labelsFrom: [52880653818, 52900258312]`** (`train.json` has both).
 - **06:32 UTC: `r1-labels2` good. Both together: 75,926 looks, 6,705 boards, 23.5% changed, openings 15.8%, no Hard tables, 12.6 job-hours. STEP 2 RUNS: `copy-run/r1-train` = run 52916520136** (about 1.5 to 2 hours).
