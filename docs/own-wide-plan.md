@@ -1,5 +1,33 @@
 # One network for more kinds of table
 
+## HANDOVER 12-30 evening (the builder and its watchers stopped; nothing below has been merged)
+**Job: ship our network at the Open table.** Its gate is passed (table under "Results so far"). Code: branch `open-ship`, da55851, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-open-ship`,
+`app.js?v=88`, own files v=3. Paths below: this branch (`own-wide`) is `.../wt/catan-own-wide`.
+
+1. **Read `wopen-late`** (run **52864174597**, seed 3131, 16,000 games, 3 play jobs; still playing at 18:00 local, started 16:42). Read it once, only when complete:
+   `node tools/own/open-late.js` (from this branch). It prints the result and the rule's answer. Never cancel or re-run it to get another number.
+2. **The rule, fixed before the first game:** lower end of the 95% interval above 25% = Open ships as **v5.1**, as `open-ship` stands. Otherwise Open ships with the limits [2, 8] and the
+   label **v5.0** at that table only: NOT built; build it, redo the page checks and send the lead the screenshots before any merge.
+
+**The lead's four conditions. All hold = merge `open-ship` to main and ship without asking again:**
+
+| condition | 12-30 evening |
+|---|---|
+| 1. `wopen-late`'s lower end above 25% | **open** |
+| 2. newest main merged in, app.js above main's, then the FULL unit suite passes | met for main d17f86d (446 of 446). **Main has moved, so do it again:** Explorers is in (92227cc: list.js v10, ep v5, app.js still 86), save-kit is coming (app.js 87, online.js, standin.js v2, net.js v8) |
+| 3. Standard move for move the same as main's v5.1 | met for d17f86d: 1,979 moves in 6 games (3 and 4 players), 0 different; v5.0 by name 1,060, 0 different. Repeat if main changed `js/own/` or `js/ai.js` |
+| 4. one Open game on the final merged code, phone width, no errors or fallbacks | to do on the final code. Before the last merges: 309 moves, all v5.1, p95 59 ms, 0 errors; the lead approved those screenshots |
+
+**Merge main only once, right before shipping, when 1 is in** (lead). Commands, in this order:
+- `git fetch`, `git merge origin/main` in `catan-open-ship`; settle conflicts by hand; every `?v=` and `js/x/list.js` entry as in main, app.js one above main's (and at least 88), own files v=3, `own=3` in `js/app.js` and `speed.html`.
+- `node --test --test-concurrency=3 (Get-ChildItem tests/*.test.js | % { "tests/$($_.Name)" })`, in the background: about 10 minutes.
+- `node tools/own/open-same.js <folder under wt that holds main's code>` (it was `catan-late-offers`, at d17f86d; check that its HEAD is main first, or make a new worktree of origin/main).
+- `node tools/own/open-page.mjs C:/Users/timha/AppData/Local/Temp/claude/wt/catan-open-ship <screenshot folder> v5.1`. It plays an Open phone, an Open laptop and a Standard phone game. Good = `notWanted` 0, `errors` 0, `tooWide` 0; look at the pictures.
+- Fetch again; if main moved, start over. `git push origin open-ship:main` (never forced), then `python ~/.claude/hooks/live-check.py <repo>`. Report the commit and the file numbers.
+- After: `wopen-late`'s result into this file and `docs/ai-strength.md` (its Open section speaks of v5.0's limits), Catan `progress.md`, and the ship list in `docs/late-offers.md`.
+
+13 points and No trades missed their gate and keep v4.2. The big training run below is on hold. Other work of this builder: `docs/look-live-plan.md` on branch `look-live`.
+
 Written 2026-12-30, before any run. Branch `own-wide`, made from `own-net` (152dc9c). Main line: `own-net-plan.md`.
 **Authorized: everything up to and including the small end-to-end run. The big training run waits for the lead's review.**
 

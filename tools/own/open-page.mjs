@@ -1,0 +1,23 @@
+// open-ship on the page: menu, chips, a whole game vs 3 Experts at the Open table (phone + laptop) and at the standard one (phone).
+//   node ui-open.mjs <site folder> <outDir> <version expected>
+import { createRequire } from 'node:module'; import path from 'node:path'; import os from 'node:os'; import { createServer } from 'node:http'; import { readFileSync, mkdirSync } from 'node:fs';
+const require = createRequire(import.meta.url), pw = require(path.join(os.homedir(), '.claude/tools/node_modules/playwright')), [site, out, want] = process.argv.slice(2), q = (a, f) => a[Math.min(a.length - 1, Math.floor(f * a.length))]; mkdirSync(out, { recursive: true });
+const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' };
+const srv = createServer((a, r) => { let p = decodeURIComponent(new URL(a.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html'; try { const b = readFileSync(path.join(site, p)); r.writeHead(200, { 'content-type': type[path.extname(p)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }); await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
+const base = `http://127.0.0.1:${srv.address().port}/`;
+for (const [name, engine, view, set] of [['open-phone', 'webkit', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }, { trade: 'open' }], ['open-laptop', 'chromium', { viewport: { width: 1440, height: 900 } }, { trade: 'open' }], ['standard-phone', 'webkit', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }, {}]]) {
+  const b = await pw[engine].launch(engine === 'chromium' ? { headless: true, channel: 'chrome' } : { headless: true }), ctx = await b.newContext(view);
+  await ctx.addInitScript(s => {
+    localStorage.clear(); localStorage.setItem('catan.settings', JSON.stringify(Object.assign({ speed: 'test', n: 4, seats: ['human', 'expert', 'expert', 'expert', 'medium', 'medium'] }, s)));
+    const W0 = window.Worker; window.__xt = []; window.Worker = function (u, o) { const w = new W0(u, o), t = new Map(), post = w.postMessage.bind(w); w.postMessage = d => { if (d && d.id && d.view) t.set(d.id, [performance.now(), d]); post(d); }; w.addEventListener('message', ev => { const s = t.get(ev.data && ev.data.id); if (s) window.__xt.push({ rt: performance.now() - s[0], ver: ev.data.ver || null, bad: ev.data.error || ev.data.fell || null, a: ev.data.a && ev.data.a.t, ask: !!(s[1].view.offer && s[1].view.offer.ask) }); }); return w; };
+  }, set);
+  const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('response', r => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); }); p.on('console', m => { if (m.type() === 'error' || /Expert/.test(m.text())) errs.push(m.text()); });
+  const wide = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await p.goto(base + '#play'); await p.waitForTimeout(2000); await p.screenshot({ path: path.join(out, name + '-menu.png') }); const w1 = await wide();
+  await p.click('#startBtn'); await p.waitForTimeout(800); const chips = await p.evaluate(() => [...document.querySelectorAll('.opp .lv')].map(e => e.textContent).join());
+  const run = most => p.evaluate(most => new Promise(res => { const C = window.__catan, t0 = Date.now(), iv = setInterval(() => { const c = C.current(); if (!c || c.g.phase === 'over' || c.g.turns >= most || Date.now() - t0 > 400000) { clearInterval(iv); res(c && [c.g.phase, c.g.turns, c.g.rules]); return; } if (c.toAct.includes(c.seat)) { try { const s = JSON.parse(JSON.stringify(C.app.st)); s.players[c.seat].level = 'hard'; C.act(window.CatanAI.choose(s, c.seat, Math.random)); } catch (e) {} } }, 10); }), most);
+  await run(24); await p.waitForTimeout(500); await p.screenshot({ path: path.join(out, name + '-game.png') }); const w2 = await wide(), end = await run(1e9); await p.waitForTimeout(800); await p.screenshot({ path: path.join(out, name + '-end.png') });
+  const xt = await p.evaluate(() => window.__xt), rt = xt.map(x => x.rt).sort((x, y) => x - y), c = {}; for (const x of xt) if (x.ask || x.a === 'ask') { const k = (x.ask ? 'to an ask: ' : 'own ') + x.a; c[k] = (c[k] || 0) + 1; }
+  console.log(JSON.stringify({ name, chips, end, moves: xt.length, notWanted: xt.filter(x => x.ver !== want || x.bad).length, p50: Math.round(q(rt, 0.5)), p95: Math.round(q(rt, 0.95)), max: Math.round(rt[rt.length - 1]), asks: c, tooWide: [w1, w2], errors: errs.length, first: errs.slice(0, 3) })); await b.close();
+}
+srv.close();
