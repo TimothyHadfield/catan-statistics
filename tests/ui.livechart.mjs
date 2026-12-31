@@ -202,6 +202,7 @@ for (const [nm, opts, n, full] of runs) {
     await p.evaluate(() => window.__catan.goTab('settings')); await p.selectOption('#lcSel', 'off'); await p.evaluate(() => window.__catan.goTab('play')); await p.waitForTimeout(300);
     const off = await p.evaluate(geom);
     check(!off.el && off.brand && off.ver, `${tag}: Off hides it and the logo and title come back`);
+    check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#meBtn').getBoundingClientRect().right <= innerWidth), `${tag}: Off: the whole top bar fits`);
     check(Math.abs(off.board.h - m.board.h) < 1 && Math.abs(off.board.w - m.board.w) < 1, `${tag}: the board is the same size with the chart on (${Math.round(m.board.w)}x${Math.round(m.board.h)}) and off (${Math.round(off.board.w)}x${Math.round(off.board.h)})`);
     // Off stays off when the Stats drop-down changes
     await p.click('#statsBtn'); await p.waitForTimeout(300);
