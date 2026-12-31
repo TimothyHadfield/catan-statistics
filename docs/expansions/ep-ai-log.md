@@ -20,8 +20,8 @@ One g2a against old Hards (`tests/ep-ai-old.js`), as for g1c, and against g1c (`
 | 6 players (16.7%) | 615, 3,000 | |
 | trick bots one against three g2a: no lower bound above 25% | spam 621, hater 622, hoard 623, gold 624, 3,000 each | hoard **passed**: 0.4% (0.2-0.7); gold **passed**: 25.6% (24.1-27.2); refused 0 (run 52950936726) |
 | 2, 3, 5 and 6 players against g1c: not proven worse (upper bound not under the even share) | 632, 633, 635, 636, 3,000 each | |
-| WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | |
-| headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | |
+| WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | **passed**: p95 53 ms with 4 (4,294 moves, longest 134) and 53 ms with 6 (5,274, longest 256); refused 0, page errors 0 |
+| headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | **passed**: p95 582 ms with 4 (4,129 moves, longest 1,173) and 411 ms with 6 (5,282, longest 1,049); a seat's whole turn p95 3.7 s and 2.3 s, longest 6.4 s |
 | Easy and Medium the same move for move; refused moves 0; base game and the other expansions unchanged; nothing hidden read | tests | |
 
 ### Kept games
