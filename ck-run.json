@@ -1,0 +1,64 @@
+{
+  "x": "ep",
+  "data": {
+    "jobs": 3,
+    "games": 13500,
+    "args": "--mix 0.15 --keep 0.25 --eps 0.05 --gift 0.05 --seed 32 --ap net=nets/g1c.json"
+  },
+  "reuse": [
+    52503290796,
+    52766781122
+  ],
+  "train": [
+    {
+      "name": "g2a",
+      "args": "--h 192,48 --epochs 6 --lr 0.0007 --td 0.3 --from nets/g1c.json"
+    },
+    {
+      "name": "g2b",
+      "args": "--h 192,48 --epochs 6 --lr 0.0007 --td 0.3 --from nets/g1c.json --fresh"
+    },
+    {
+      "name": "g2c",
+      "args": "--h 256,64 --epochs 8 --lr 0.0015 --td 0.3"
+    }
+  ],
+  "arena": [
+    {
+      "name": "g2a",
+      "args": "--seed 401 --stats --ap net=nets/g2a.json",
+      "games": 1440,
+      "jobs": 1
+    },
+    {
+      "name": "g2b",
+      "args": "--seed 401 --stats --ap net=nets/g2b.json",
+      "games": 1440,
+      "jobs": 1
+    },
+    {
+      "name": "g2c",
+      "args": "--seed 401 --stats --ap net=nets/g2c.json",
+      "games": 1440,
+      "jobs": 1
+    },
+    {
+      "name": "g2a-parent",
+      "args": "--seed 402 --stats --ap net=nets/g2a.json --b js/x/ep-ai.js --bp net=nets/g1c.json",
+      "games": 1440,
+      "jobs": 1
+    },
+    {
+      "name": "g2b-parent",
+      "args": "--seed 402 --stats --ap net=nets/g2b.json --b js/x/ep-ai.js --bp net=nets/g1c.json",
+      "games": 1440,
+      "jobs": 1
+    },
+    {
+      "name": "g2c-parent",
+      "args": "--seed 402 --stats --ap net=nets/g2c.json --b js/x/ep-ai.js --bp net=nets/g1c.json",
+      "games": 1440,
+      "jobs": 1
+    }
+  ]
+}
