@@ -41,7 +41,7 @@ try {
         wide: [sh, side, document.documentElement, $('.st-chart')].map(e => e.scrollWidth - e.clientWidth), low: Math.max(...kids.map(k => k.bottom), ...inner) - cr.bottom, btn: Math.min(...[...document.querySelectorAll('#sheet .st-groups button')].map(e => e.getBoundingClientRect().height)),
         rows: [...T.querySelectorAll('tr[data-k]')].map(e => e.dataset.k), rowH: Math.min(...[...T.querySelectorAll('tr[data-k]')].map(e => e.getBoundingClientRect().height)), cols: T.rows[0].cells.length - 1, cur: [...T.querySelectorAll('[aria-current]')].map(e => e.dataset.k).join(), groups: [...document.querySelectorAll('#sheet .st-groups button')].map(e => e.dataset.grp) };
     });
-    const first = await look(), hist = !!(st.hist && st.hist.length);
+    const told = new Set(), first = await look(), hist =!!(st.hist && st.hist.length);
     check(first.groups.length === 7, `${tag}: seven groups`);
     for (const g of first.groups) {
       await p.click(`#sheet .st-groups [data-grp="${g}"]`); const s0 = await look();
@@ -51,9 +51,11 @@ try {
         await p.click(`#sheet .st-tab:not([hidden]) tr[data-k="${k}"]`); const s = await look(), at = `${tag} ${g}/${k}`;
         check(s.fixed === first.fixed, `${at}: nothing moves\n  ${first.fixed}\n  ${s.fixed}`); check(s.cur === k, `${at}: is the one drawn (${s.cur})`);
         check(s.drawn || (!hist && /Graphs start once|No graph/.test(s.says)), `${at}: draws something (${s.says.slice(0, 60)})`); check(s.tip.length > 8 && !s.tipCut, `${at}: explained in full: ${s.tip}`);
+        if (/^(dots|dot\d|gave|took|gain|acc|hurt|luck)$/.test(k)) { told.add(k); check(!!st.rec && await p.evaluate(() => document.querySelectorAll('#sheet .st-plot polyline').length > 1), `${at}: a line per player`); }
         check(s.wide.every(w => w <= 0) && s.low <= 1, `${at}: nothing sticks out (${s.wide}; ${s.low})`); check(!s.cut.length, `${at}: cut off: ${s.cut}`);
       }
     }
+    check(st.rec ? ['dots', 'dot0', 'gave', 'took', 'gain', 'acc', 'luck'].every(k => told.has(k)) : !told.size, `${tag}: the recorded rows: ${[...told]}`); // a game from before has none
     if (hist) { // a tap on the graph tells the turn; the small chart follows a tapped row
       await p.click('#sheet [data-grp="income"]'); await p.click('#sheet .st-tab:not([hidden]) tr[data-k="got"]');
       const h = p.locator('#sheet .st-hit'), box = await h.boundingBox(); await h.click({ position: { x: box.width * .6, y: 40 } });

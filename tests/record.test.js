@@ -174,6 +174,12 @@ test('a game under way from before never gets a record: plays on, today\'s bars'
   assert.ok(![].concat(...S.values(CG.game.publicView(st)).map(q => q.rows.map(x => x.k))).includes('dots'));
 });
 
+test('a replay shows the record too: the seat\'s view plus the public record of that moment', () => {
+  const RV = require('../js/review.js'); let st = K.start({ n: 4, seed: 15 }); const r = mulberry(3); while (st.turns < 6) { const p = E.actors(st)[0]; st = E.apply(st, p, AI.choose(st, p, r)); }
+  const g = RV.view(CG, { st }, 0); eq(copy(g.rec), copy(st.rec)); delete g.rec; eq(copy(g), copy(CG.seatView(st, 0)));
+  const old = copy(st); delete old.rec; assert.ok(!('rec' in RV.view(CG, { st: old }, 0)));
+});
+
 test('the sheet: lines turn by turn, the moment itself, no luck or efficiency before there is one', () => {
   let st = K.start({ n: 4, seed: 71 }), want = []; const r = mulberry(9), hist = () => (st.hist || []).length;
   while (st.turns < 24 || st.phase !== 'main') { const p = E.actors(st)[0], h = hist(); st = E.apply(st, p, AI.choose(st, p, r)); if (hist() > h) want.push([0, 1, 2, 3].map(q => ({ bank: st.stats[q].bank, got1: st.stats[q].got[1], gain: st.rec.c[q].took - st.rec.c[q].gave, dots: sum(E.dots(st)[q]) }))); }
