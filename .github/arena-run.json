@@ -1,0 +1,9 @@
+{
+  "games": 16000,
+  "table": "tests/site-expert.js:expert:A,tests/site-expert.js:expert*3",
+  "jobs": 4,
+  "seed": 5104,
+  "rules": {
+    "trade": "open"
+  }
+}
