@@ -37,7 +37,10 @@ Built, on this branch only: the clock, the leading worker, the fall back to v5.1
   choose), kept in `catan.ahead`. The seat is `level: 'expert'` with `ahead: 1`; its chip says `E ahead` (`E v5.1` when v5.1 played that move). Online rooms, 3/5/6 players, house rules v5.1 doesn't play, expansions, phones: never.
 - **Tests:** `tests/look-clock.test.js` (faults `nolimit`, `nofallback` caught), `tests/own-look.test.js`, `tests/ui.look.mjs <url>` (laptop + phone, reload, dead worker).
 - **Timing: done** (table above). **app.js is v89: check main's number again before a merge.**
-- **On GitHub:** `look-run/peek1` = 52901697632 (hidden information, seed 5090, 20 games; artifact `peek`; the strength games count only if it is clean). Strength, 16 worlds, bars below: `deep-run/live-v51` = 52903682285,
+- **Hidden information, first run NOT clean:** `look-run/peek1` = 52901697632, 20 games, 930 looks: all three planted leaks caught, 0 of 2,329 moves or scores different, dice and next card at chance (z 1.7 and 2.1), but 56 questions
+  differed. Cause: `offer.resp` in the seat's view says beforehand which later players can't pay an offer. The player never used it (it deals that anew, `own-deep.js` line 78), so moves and strength are the same; `farView` in
+  js/expert-client.js now blanks it. The same field still goes to v5.1's own worker, as on main; it ignores it too (`heard` in own-player.js). **Second run on the fixed code: `look-run/peek2`, same games; must be clean.**
+- **On GitHub:** strength, 16 worlds, bars below: `deep-run/live-v51` = 52903682285,
   `deep-run/live-gs` = 52903694523, `deep-run/live-v42` and `deep-run/live-hard` start by themselves from keep-busy's queue.
 - **Read each once, when all its jobs are done:** `gh run download RUN -R TimothyHadfield/catan-statistics -p "part-*" -D DIR`, then in a worktree of `own-deep`: `node tools/own/deep-part.js --merge DIR`. Each must show 2,000 games a side; the
   last line is the paired difference (`live-v51` has only the win rate: even is 25%).

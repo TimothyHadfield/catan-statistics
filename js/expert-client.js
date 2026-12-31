@@ -44,6 +44,11 @@
       warmed = ask({ warm: true }, 60000).then(d => { own.ready = !!d.ok; warmed = null; });
     }
     /** Does this seat look ahead in this game? */
+    // the seat's view for it; the engine's list of answers to an offer says beforehand who can't pay: nobody may know that of those who answer later
+    function farView(st, seat) {
+      const v = Expert.seatView(Object.assign({}, st, { hist: undefined, histVp: undefined }), seat), O = v.offer, turn = q => (q - O.from + st.n) % st.n;
+      if (O && O.stage === 'ask' && O.resp) v.offer = Object.assign({}, O, { resp: O.resp.map((x, q) => (turn(q) > turn(seat) ? null : x)) }); return v;
+    }
     const aheads = (st, seat, ver) => !!Ahead && !ver && !!st.players[seat].ahead && st.n === 4 && Ahead.ok() && owns(st);
     async function move(st, seat, memory, knobs, rng, budget) {
       const ctx = { memory, knobs, key: o.key ? o.key(st) : 'game' }, mine = owns(st, knobs && knobs.ver), ver = mine && ((knobs && knobs.ver) || Own.VERSION), t0 = Date.now();
@@ -54,7 +59,7 @@
       const done = more => Object.assign({ ms: Date.now() - t0 }, more), stop = error => done({ a: hard(st, seat, rng), by: 'hard', error });
       const fell = why => { own.fell++; own.last = why; if (typeof console !== 'undefined') console.warn('Expert ' + ver + ' did not play a move:', why); };
       if (far) {
-        const d = await Ahead.move({ view: Expert.seatView({ ...st, hist: undefined, histVp: undefined }, seat), seat, notes, tracker: memory.get(key) || null, budget, seed: Math.floor(Math.random() * 2147483647) });
+        const d = await Ahead.move({ view: farView(st, seat), seat, notes, tracker: memory.get(key) || null, budget, seed: Math.floor(Math.random() * 2147483647) });
         if (d.gone) return done({ gone: true }); // a newer question took its place
         if (d.a && legal(st, seat, d.a)) { Own.keep(memory, ctx.key, seat, d.notes); return done({ a: d.a, by: 'expert', ver, ahead: true, think: d.ms, looks: d.looks }); }
         if (d.a) Ahead.fell++; if (typeof console !== 'undefined') console.warn('The look-ahead did not play a move:', d.error || 'move refused ' + JSON.stringify(d.a));
