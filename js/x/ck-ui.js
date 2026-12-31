@@ -1,11 +1,41 @@
 // Cities and Knights (key ck): the page part (docs/expansions/API.md, section 8). Rules: js/x/ck.js.
-// One bar above your hand is always there: how far the raiders are and who would win, your improvements, your cards.
+// One bar above your hand is always there: how far the barbarians are and who would win, your improvements, your cards.
 // Names, texts and drawings are our own. T.S (page memory): kn = the knight picked on the board, play = the card being
 // aimed, imp = the metropolis being placed, pay = cards picked to give, al = the two dice picked.
 (function (root) {
   'use strict';
   const E = root.CatanEngine, K = E.X.mods.ck.tools;
   const X = g => g.x.ck, INK = '#15110d', GOLD = '#f2c14e';
+
+  const KINDS = { // the three commodities, 20x20
+    cloth: '<path d="M3 6q3-3 7 0t7 0v9q-3 3-7 0t-7 0z" fill="#f6e3c0" stroke="#7a4d12" stroke-width="1"/><path d="M3 9q3-3 7 0t7 0M3 12q3-3 7 0t7 0" fill="none" stroke="#c0453b" stroke-width="1"/>',
+    coin: '<circle cx="12" cy="12" r="5" fill="#c9962a" stroke="#5f430c" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="#f0c64c" stroke="#5f430c" stroke-width="1"/><path d="M8 5l2 2L8 11 5 8z" fill="#a8780f"/>',
+    paper: '<path d="M4 2h8l3 3v11H4z" fill="#fbf6e8" stroke="#4d4a3d" stroke-width="1" stroke-linejoin="round"/><path d="M12 2V6H16" fill="#d8d0b8" stroke="#4d4a3d" stroke-width="1"/><path d="M6 8h6M6 11h6M6 13h4" stroke="#5b7f94" stroke-width="1"/>',
+  };
+  // what each level builds, 28x24, in the track's colour (var(--k)): [track][level - 1]
+  const BLD = [
+    [
+      `<path d="M4 3h14q3 0 3 3v13q0 3-3 3H7q-3 0-3-3z" fill="#f6ead0"/><path d="M8 9h7M8 12.5h7M8 16h5" fill="none"/><path d="M26.5 1.5Q18 5 15.5 16.5Q24 13 26.5 1.5Z"/>`,
+      `<path d="M3.5 22V12h21v10z" fill="#f6ead0"/><path d="M11.5 7V2.5h5V7z" fill="#f6ead0"/><path d="M1.5 13.4L14 5l12.5 8.4z"/><path d="M12 22v-5h4v5z" fill="${INK}"/><path d="M6 16h3v3H6zM19 16h3v3h-3z" fill="#9fd3ea"/>`,
+      `<path d="M1.5 7h25v15h-4v-6a3.2 3.2 0 0 0-6.4 0v6h-4.2v-6a3.2 3.2 0 0 0-6.4 0v6h-4z" fill="#f6ead0"/><path d="M1.5 5.5q3.1-3.4 6.2 0t6.2 0 6.2 0 6.4 0V9h-25z" fill="#5fb4e6"/>`,
+      `<path d="M5 22v-8h18v8z" fill="#f6ead0"/><path d="M4 14a10 10 0 0 1 20 0z"/><path d="M13.6 10.6l8.6-9 3.2 2.8-8.6 9z" fill="#f6ead0"/><path d="M12 22v-5h4v5z" fill="${INK}"/>`,
+      `<path d="M4 9h20v10H4z" fill="#f6ead0"/><path d="M7.5 10v8.5M11.8 10v8.5M16.2 10v8.5M20.5 10v8.5" stroke-width="1.8"/><path d="M1.5 9.4L14 1.6l12.5 7.8zM1.5 19h25v3h-25z"/><circle cx="14" cy="6.4" r="1.6" fill="${GOLD}"/>`,
+    ],
+    [
+      `<path d="M5 10v12M23 10v12" stroke-width="1.8"/><path d="M4 16h20v4H4z" fill="#a9743f"/><circle cx="9" cy="14.2" r="1.9" fill="#d9534a"/><circle cx="14" cy="14.2" r="1.9" fill="#7fbf5a"/><circle cx="19" cy="14.2" r="1.9" fill="#d9534a"/><path d="M5.5 2.5h17l3.5 8H2z"/><path d="M9.8 2.5L8 10.5h4l.6-8zM15.4 2.5l.6 8h4l-1.8-8z" fill="#f6ead0"/>`,
+      `<path d="M2.5 22V9.5h23V22z" fill="#f6ead0"/><path d="M1 10.4L14 2.4l13 8z"/><path d="M7.5 22v-8.5h13V22z" fill="#a9743f"/><path d="M7.5 13.5l13 8.5M20.5 13.5L7.5 22" fill="none"/>`,
+      `<path d="M3.5 22V9h21v13z" fill="#f6ead0"/><path d="M1.5 9.8L14 1.4l12.5 8.4z"/><path d="M14 11v9M11 20h6M7.5 12.4h13" fill="none"/><path d="M7.5 12.4L5 17.2h5zM20.5 12.4L18 17.2h5z" fill="${GOLD}"/>`,
+      `<path d="M14 6V.9l5.4 1.7L14 4.3" fill="#d9534a"/><path d="M2.5 22V11h23v11z" fill="#f6ead0"/><path d="M1 11.6l4-6.2h18l4 6.2z"/><path d="M5 22v-4.6a2.2 2.2 0 0 1 4.4 0V22zM11.8 22v-4.6a2.2 2.2 0 0 1 4.4 0V22zM18.6 22v-4.6a2.2 2.2 0 0 1 4.4 0V22z" fill="${INK}"/>`,
+      `<path d="M14 5V.8l5.4 1.6L14 4" fill="#d9534a"/><path d="M3 22v-9h22v9z" fill="#f6ead0"/><path d="M1.2 13.6Q9 11 14 4q5 7 12.8 9.6z"/><path d="M14 4q-1.4 5.4-4.6 9.6h9.2Q15.4 9.4 14 4z" fill="#f6ead0"/><path d="M11 22v-3.600a3 3 0 0 1 6 0V22z" fill="${INK}"/><path d="M6 15v7M22 15v7" stroke-width="1.8"/>`,
+    ],
+    [
+      `<path d="M3 14q0-5.5 4-5.500t4 5.500zM17 14q0-5.5 4-5.500t4 5.500zM10 13q0-6 4-6t4 6z"/><circle cx="7" cy="6.6" r="2.5" fill="#edc9a0"/><circle cx="21" cy="6.6" r="2.5" fill="#edc9a0"/><circle cx="14" cy="4.6" r="2.5" fill="#edc9a0"/><path d="M6 18v4M22 18v4" stroke-width="1.8"/><ellipse cx="14" cy="15.8" rx="12" ry="3.8" fill="#a9743f"/>`,
+      `<path d="M5 11h18v8H5z" fill="#f6ead0"/><path d="M9 11.500v7M14 11.500v7M19 11.500v7" stroke-width="2.2"/><path d="M2.5 11.400L14 4l11.5 7.400zM2.5 19h23v3h-23z"/>`,
+      `<path d="M3 22V6h4v3h4.500V6h5v3H21V6h4v16z"/><path d="M9.5 12.500l9 7.500M18.5 12.500l-9 7.5" stroke-width="3.4"/><path d="M9.5 12.500l9 7.500M18.5 12.500l-9 7.5" stroke="#eef2f8" stroke-width="1.5"/>`,
+      `<path d="M14 8V2l5 1.5-5 1.6" fill="#d9534a"/><path d="M2 22v-9h24v9z" fill="#f6ead0"/><path d="M8 13a6 6 0 0 1 12 0z"/><path d="M5.5 14v7.500M9.8 14v7.500M18.2 14v7.500M22.5 14v7.5" stroke-width="1.6"/><path d="M12.4 22v-5h3.2v5z" fill="${INK}"/>`,
+      `<path d="M5 22V12h18v10z" fill="#f6ead0"/><path d="M2 22V9h5v13zM21 22V9h5v13zM10.8 22V7h6.400v15z" fill="#f6ead0"/><path d="M1 9.400l3.5-6 3.5 6zM20 9.400l3.5-6 3.5 6zM9.6 7.400L14 .9l4.4 6.500z"/><path d="M12.4 22v-5h3.2v5z" fill="${INK}"/>`,
+    ],
+  ];
 
   // ------------------------------------------------------------ names and texts
   const BASE = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
@@ -62,7 +92,7 @@
 .ck-i { width: 16px; height: 16px; flex: none; display: block; }
 .ck-bar { display: flex; gap: 5px; margin-top: 5px; }
 .ck-b { appearance: none; min-height: 42px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--text); padding: 3px 7px; display: flex; flex-direction: column; justify-content: center; gap: 3px; font-size: 12px; font-weight: 650; line-height: 1; min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ck-ship { flex: 1; } .ck-ship svg.way { width: 100%; height: 15px; display: block; color: #ff9d8a; } .ck-ship .t { display: flex; gap: 8px; justify-content: space-between; }
+.ck-ship { flex: 1; } .ck-ship { padding: 2px 5px; gap: 1px; } .ck-ship svg.way { width: 100%; height: 22px; display: block; } .ck-ship .t { display: flex; gap: 6px; justify-content: space-between; }
 .ck-ship.bad { border-color: #e05a4a; background: #3a1c1e; } .ck-ship.bad b.r { color: #ff9d8a; } .ck-ship .t b { font-size: 13px; }
 .ck-tr { flex: none; width: 92px; } .ck-tr .t { display: flex; justify-content: space-between; } .ck-cards { flex: none; width: 58px; align-items: center; gap: 1px; } .ck-cards b { font-size: 16px; line-height: 1; } .ck-cards.has { background: linear-gradient(#7f6aa5, #5d4a80); border-color: #9a86c0; color: #fff; }
 .ck-b.go { border-color: var(--accent-warm); box-shadow: 0 0 0 1px var(--accent-warm) inset; }
@@ -74,21 +104,29 @@
 .ck-die { width: var(--die-size); height: var(--die-size); border-radius: 18%; display: grid; place-items: center; flex: none; background: #232838; border: 1px solid currentColor; box-shadow: 0 2px 4px rgba(0,0,0,.45); } .ck-die .ck-i { width: 72%; height: 72%; }
 .ck-x { margin: 5px 0 -4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.3; } .ck-x .grow { flex: 1; min-width: 8em; }
 .ck-x .btn, .ck-row .btn { min-height: 42px; } .ck-row { display: flex; align-items: center; gap: 8px; padding: 6px 0 6px 9px; border-left: 4px solid var(--k); margin-bottom: 6px; background: rgba(255,255,255,.03); border-radius: 6px; } .ck-row .grow { flex: 1; min-width: 0; line-height: 1.3; }
-.ck-imp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ck-col { border: 1px solid var(--line); border-top: 4px solid var(--k); border-radius: 10px; padding: 7px 6px; display: flex; flex-direction: column; gap: 5px; text-align: center; font-size: 12px; line-height: 1.25; }
-.ck-col .n { font-weight: 750; font-size: 14px; display: flex; gap: 4px; align-items: center; justify-content: center; color: var(--k); } .ck-lv { display: flex; gap: 3px; justify-content: center; } .ck-lv i { width: 13px; height: 8px; border-radius: 2px; background: #39405a; } .ck-lv i.on { background: var(--k); }
-.ck-col .nx { font-weight: 700; min-height: 1.25em; } .ck-col .br { min-height: 3.9em; color: var(--muted); } .ck-col .btn { padding: 4px 2px; min-height: 44px; width: 100%; flex-direction: column; gap: 2px; } .ck-col .btn .cost { display: flex; gap: 2px; justify-content: center; }
-.ck-red { display: inline-flex; gap: 2px; } .ck-red i { width: 15px; height: 15px; border-radius: 3px; background: #c8262f; color: #fff; font: 700 10px/15px system-ui, sans-serif; text-align: center; } .ck-red i.no { opacity: .25; }
+.ck-imp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .ck-col { display: flex; flex-direction: column; gap: 4px; text-align: center; font-size: 12px; line-height: 1.25; min-width: 0; }
+.ck-roof { height: 44px; margin-bottom: -4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; padding-bottom: 3px; background: var(--k); color: #14110d; clip-path: polygon(50% 0, 100% 48%, 100% 100%, 0 100%, 0 48%); font-size: 13.5px; line-height: 1; } .ck-roof .ck-i { width: 17px; height: 17px; }
+.ck-lvls { border: 2px solid var(--k); border-top: 0; border-radius: 0 0 6px 6px; background: #1a1d28; overflow: hidden; } .ck-l { position: relative; display: grid; grid-template-columns: 31px minmax(0, 1fr); column-gap: 4px; align-content: center; height: 42px; padding: 3px 4px; text-align: left; border-top: 1px solid #39405a; line-height: 1.1; color: #c3c9da; }
+.ck-l:first-child { border-top: 0; } .ck-l.l5, .ck-l.l4 { height: 58px; } .ck-l.l3 { height: 71px; } .ck-bl { width: 31px; height: 27px; grid-row: 1 / 3; align-self: center; } .ck-l .nm { font-size: 11.5px; font-weight: 700; white-space: nowrap; letter-spacing: -.01em; align-self: end; } .ck-l .pr { display: flex; align-items: center; gap: 1px; font-size: 13px; padding-top: 1px; } .ck-l .pr .ri, .ck-col .go .ri, .ck-col .ck-hv .ri { width: 15px; height: 15px; }
+.ck-l .mo { grid-column: 1 / 3; font-size: 11px; line-height: 1.15; padding-top: 3px; display: flex; align-items: center; gap: 1px; white-space: nowrap; } .ck-l .mo .ck-who { overflow: hidden; text-overflow: ellipsis; margin-right: 3px; } .ck-l.l3 .mo { white-space: normal; min-height: 2.3em; } .ck-l .mo .ck-i { flex: none; width: 12px; height: 12px; margin-left: -2px; color: var(--k); }
+.ck-rd { background: #c8262f; color: #fff; border-radius: 3px; padding: 2px 4px; font: 700 11px/1 system-ui, sans-serif; white-space: nowrap; } .ck-l .ck-rd { margin-left: auto; } .ck-l.on .ck-rd:not(.now) { opacity: .4; }
+.ck-l:not(.on):not(.next) .ck-bl { opacity: .5; } .ck-l.on { background: color-mix(in srgb, var(--k) 34%, #1a1d28); color: #fff; } .ck-l.on .ok { font-size: 11.5px; } .ck-l.next { color: #fff; box-shadow: 0 0 0 2px ${GOLD} inset; background: #2b2718; }
+.ck-key { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin: -2px 0 6px; } .ck-col .go { display: flex; align-items: center; gap: 3px; font-size: 14px; } .ck-col .ck-hv { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--muted); min-height: 1.3em; }
+.ck-col .btn { padding: 4px 2px; min-height: 44px; width: 100%; flex-direction: column; gap: 2px; } .ck-col .btn .cost { display: flex; gap: 2px; justify-content: center; }
 .ck-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .ck-kinds.k3 { grid-template-columns: repeat(3, 1fr); } .ck-kinds.k5 { grid-template-columns: repeat(5, 1fr); } .ck-kinds .btn { min-height: 48px; padding: 4px; flex-direction: column; gap: 1px; font-size: 12px; } .ck-kinds .ri { width: 22px; height: 22px; }
 .ck-pick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .ck-pick .btn { min-width: 48px; min-height: 44px; padding: 3px 8px; } .ck-pick .ri { width: 21px; height: 21px; }
 .ck-give { display: flex; gap: 4px; margin-top: 2px; } .ck-give .btn { flex: 1 1 0; max-width: 72px; min-width: 0; min-height: 46px; padding: 2px 0; flex-direction: column; gap: 1px; position: relative; font-size: 13px; line-height: 1; } .ck-give .ri { width: 22px; height: 22px; } .ck-give em { position: absolute; top: 2px; right: 3px; font-style: normal; font-weight: 800; color: #ffb0a4; font-size: 12px; }
 .ck-dice { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 4px 0 10px; } .ck-dice .btn { padding: 0; min-height: 46px; font-size: 18px; font-weight: 800; } .ck-dice.y .btn.on { background: #eebc3d; color: #2a1d05; } .ck-dice.r .btn.on { background: #c8262f; color: #fff; }
 .ck-tab { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .ck-tab th { font-size: 11px; color: var(--muted); font-weight: 600; } .ck-tab th, .ck-tab td { padding: 5px 3px; text-align: center; border-bottom: 1px solid var(--line); } .ck-tab td:first-child, .ck-tab th:first-child { text-align: left; } .ck-tab .ck-bars { width: 46px; display: inline-block; vertical-align: middle; } .ck-tab .pc { display: inline-block; margin-right: 5px; } .ck-tab .no { color: #ff9d8a; font-weight: 700; }
 .ck-news { position: fixed; z-index: 35; pointer-events: none; background: rgba(15,17,23,.97); border: 2px solid var(--k); border-radius: 12px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; line-height: 1.3; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.55); transition: opacity .3s; } .ck-news .ck-i { width: 30px; height: 30px; color: var(--k); } .ck-news b { font-size: 16px; }
+#board .ck-kn, #board .ck-track { cursor: pointer; } #board .ck-tf { fill: var(--frame, #6b4a2b); stroke: var(--frame-edge, #3a2614); stroke-width: 9; stroke-linejoin: round; } .ck-ship b.left { display: none; }
+@media (max-width: 899px), (max-height: 500px) { #board .ck-track { display: none; } }
+@media (min-width: 900px) and (min-height: 501px) { #mine .ck-ship svg.way { display: none; } #mine .ck-ship b.left { display: block; } }
 #board .ck-kn { cursor: pointer; } body:has(.ck-seat) .hv.zero { display: none; }
 .ck-sel { fill: none; stroke: #fff; stroke-width: 2; }
 @media (max-width: 899px) { body.at-table:not(.game-over):has(.ck-bar) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 346px); } .bld-btn .cost { gap: 1px; } }
 @media (min-width: 900px) { .dfx-dice:has(.ck-die) { --die-size: 60px; gap: 12px; } }
-@media (min-width: 900px) and (min-height: 501px) { .ck-bar { justify-content: flex-end; } .ck-ship { flex: 0 1 230px; } .ck-tr { width: 120px; } .ck-cards { width: 66px; } .ck-seat { gap: 11px; padding-top: 5px; font-size: 14px; } .ck-seat .ck-bars { width: 44px; height: 16px; } .ck-seat .ck-i { width: 14px; height: 14px; } .ck-news { flex-direction: column; text-align: center; } }`;
+@media (min-width: 900px) and (min-height: 501px) { .ck-bar { justify-content: flex-end; } .ck-ship { flex: 0 1 230px; min-width: max-content; } .ck-tr { width: 120px; } .ck-cards { width: 66px; } .ck-seat { gap: 11px; padding-top: 5px; font-size: 14px; } .ck-seat .ck-bars { width: 44px; height: 16px; } .ck-seat .ck-i { width: 14px; height: 14px; } .ck-news { flex-direction: column; text-align: center; } }`;
   if (typeof document !== 'undefined' && !document.getElementById('ckCss')) { const s = document.createElement('style'); s.id = 'ckCss'; s.textContent = CSS; document.head.appendChild(s); }
 
   // ------------------------------------------------------------ helpers
@@ -115,10 +153,43 @@
 
   // ------------------------------------------------------------ on the board
   function knightSVG(T, k, sel) {
-    const [x, y] = T.pt(k.v), U = T.U, w = U * .36, h = U * .42, col = T.colorOf(k.p);
-    const shape = `M${x - w},${y - h}H${x + w}V${y + h * .15}Q${x + w},${y + h * .75} ${x},${y + h * 1}Q${x - w},${y + h * .75} ${x - w},${y + h * .15}Z`;
-    // awake: full colour with a gold rim. Asleep: dark, only the rim in the player's colour.
-    return `<g class="ck-kn" data-xdo="ckKnight:${k.v}" aria-label="Knight ${k.s}${k.on ? ' awake' : ' asleep'}">${sel ? `<circle cx="${x}" cy="${y}" r="${U * .6}" class="ck-sel"/>` : ''}<path d="${shape}" fill="${k.on ? col : '#2b2f3a'}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path d="${shape}" fill="${k.on ? col : '#2b2f3a'}" stroke="${k.on ? '#ffd84d' : col}" stroke-width="3" stroke-linejoin="round"/><text x="${x}" y="${y + U * .19}" text-anchor="middle" style="font:800 ${U * .56}px system-ui,sans-serif;fill:${k.on ? '#fff' : '#aab0c0'};stroke:${INK};stroke-width:3px;paint-order:stroke">${k.s}</text>${k.on && k.rest ? `<circle cx="${x + w}" cy="${y - h}" r="${U * .14}" fill="#c9ced6" stroke="${INK}" stroke-width="1"/><path d="M${x + w},${y - h - U * .08}v${U * .09}h${U * .06}" fill="none" stroke="${INK}" stroke-width="1"/>` : ''}<circle cx="${x}" cy="${y}" r="${U * .5}" fill="transparent"/></g>`;
+    const [x, y] = T.pt(k.v), U = T.U, col = T.colorOf(k.p), on = !!k.on;
+    // a small figure, 20 units to a tile radius: helmet, tunic in the player's colour, a taller crest for more strength.
+    // Awake: upright with its sword raised. Asleep: the same figure lying on its back, darker, the sword put away.
+    const steel = on ? '#dfe4ec' : '#8d95a6', gold = on ? GOLD : '#a58a45';
+    const crest = k.s === 1 ? '' : `<path d="${k.s === 2 ? 'M-1.5,-10.2Q-1.7,-13.2 .2,-13.6Q1.9,-12.4 1.5,-10.2Z' : 'M-3.2,-9.3L-3.9,-13.4L-1.6,-11.8L0,-14.4L1.6,-11.8L3.9,-13.4L3.2,-9.3Z'}" fill="${gold}" stroke-width="1"/>`;
+    const man = `${crest}<path d="M-5.2,-2Q0,-4.2 5.2,-2L6.8,7.6Q0,9.6 -6.8,7.6Z" fill="${col}"/>${on ? '' : '<path d="M-5.2,-2Q0,-4.2 5.2,-2L6.8,7.6Q0,9.6 -6.8,7.6Z" fill="rgba(12,14,24,.24)" stroke="none"/>'}<path d="M-3.3,-3.4V-7A3.3,3.6 0 0 1 3.3,-7V-3.4Q0,-2 -3.3,-3.4Z" fill="${steel}"/><path d="M-2,-6.3H2M0,-6.3V-3.9" fill="none" stroke-width="1.2"/>`;
+    const sword = '<path d="M7,2.6V-9.4" stroke-width="3.2" stroke-linecap="round"/><path d="M7,2.6V-9.4M5.4,-.4H8.6" stroke="#f1f4f9" stroke-width="1.5" stroke-linecap="round"/>';
+    const text = (tx, ty) => `<text x="${tx}" y="${ty}" text-anchor="middle" style="font:800 10px system-ui,sans-serif;fill:${on ? '#fff' : '#d3d8e3'};stroke:${INK};stroke-width:2px;paint-order:stroke;stroke-linejoin:round">${k.s}</text>`;
+    const fig = on ? `<ellipse cx="0" cy="8.6" rx="7.6" ry="2" fill="rgba(0,0,0,.4)" stroke="none"/>${sword}${man}${text(0, 6.7)}` : `<ellipse cx="0" cy="5.4" rx="10.5" ry="1.8" fill="rgba(0,0,0,.4)" stroke="none"/><g transform="translate(1.4,.4)rotate(-90)">${man}</g>${text(4, 4.3)}`;
+    return `<g class="ck-kn ${on ? 'up' : 'flat'}" data-xdo="ckKnight:${k.v}" aria-label="Knight ${k.s}${on ? ' awake' : ' asleep'}">${sel ? `<circle cx="${x}" cy="${y}" r="${U * .6}" class="ck-sel"/>` : ''}<g transform="translate(${x},${y})scale(${U * .038})" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round">${fig}${on && k.rest ? `<circle cx="-7" cy="-7.5" r="3.4" fill="#c9ced6" stroke-width="1"/><path d="M-7,-9.6v2.3h1.7" fill="none" stroke-width="1.1"/>` : ''}</g><circle cx="${x}" cy="${y}" r="${U * .5}" fill="transparent"/></g>`;
+  }
+  // ------------------------------------------------------------ the barbarians' way to the island (also in the bar, waySVG)
+  // the ship, 24 x 24: its sail says how many steps are left; the sail turns red for the last two
+  const shipArt = left => `<path d="M12 13v4" stroke="${INK}" stroke-width="2"/><path d="M4.6 1.6Q12 3.6 19.4 1.6Q18.2 7.4 19.4 13.6Q12 12 4.6 13.6Q5.8 7.4 4.6 1.6Z" fill="${left < 3 ? '#ff8d78' : '#f6ead0'}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M.9 12.6Q1.6 18.6 5.4 21.2Q12 23.6 18.6 21.2Q22.4 18.6 23.1 12.6Q20.8 16.4 17.4 16.8H6.6Q3.2 16.4 .9 12.6Z" fill="#7d3423" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.6 19.2h12.8" stroke="#e2b27a" stroke-width="1.2" stroke-dasharray="2 2"/><text x="12" y="11.6" text-anchor="middle" style="font:800 11px system-ui,sans-serif;fill:${INK}">${left}</text>`;
+  // the robber's cell, 24 x 24: he sits behind bars until the first attack, then it stands open and empty
+  const cellArt = locked => `<path d="M2 23V8Q2 1.5 12 1.5T22 8V23Z" fill="${locked ? '#aeb6c6' : '#2a3044'}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>${locked ? `<path d="M7.6 23Q6.8 13.6 9.6 11.2A3.6 3.6 0 1 1 14.4 11.2Q17.2 13.6 16.4 23Z" fill="#26222b"/><path d="M7.4 2.8V23M16.6 2.8V23M2 17h20" stroke="${INK}" stroke-width="2.8"/><path d="M7.4 2.8V23M16.6 2.8V23M2 17h20" stroke="#eef2f8" stroke-width="1.3"/>` : `<path d="M2 23V8Q2 5 4 3.6L8 6V21Z" fill="none" stroke="#dfe4ec" stroke-width="1.3"/><path d="M5 5V22" stroke="#dfe4ec" stroke-width="1.1"/>`}`;
+  const locked = g => X(g).attacks === 0;
+  // The track as a piece of the board's frame, in the empty top right corner (laptop; on a phone the bar shows it).
+  // B = the board: { fit, poly, big } of js/app.js. The hexagon boards have their outline here.
+  const HULL = [[-5.55, 0], [-2.775, -4.806]], HULL_BIG = [[-7.05, -3.3], [-1.2, -6.45]];
+  function trackAt(T) { // worked out for the top left, then mirrored: the frame's edge that faces that corner, moved out a little, and where it meets the top and the left of the picture
+    const B = T.frame, U = T.U; if (!B) return null; const x = -(B.fit.x + B.fit.w) / U, y = B.fit.y / U, s = B.fit.w / U / 11.2; let best = null;
+    const P = B.poly && B.poly.map(p => [-p[0], p[1]]), L = P ? P.map((p, i) => [p, P[(i + 1) % P.length]]) : [B.big ? HULL_BIG : HULL];
+    for (const [a, b] of L) {
+      let nx = b[1] - a[1], ny = a[0] - b[0]; const l = Math.hypot(nx, ny); if (l < 1e-6) continue; nx /= l; ny /= l; if (nx * a[0] + ny * a[1] < 0) { nx = -nx; ny = -ny; }
+      if (nx > -.2 || ny > -.2) continue; const d = nx * a[0] + ny * a[1] + .2 * s, x0 = x + .1 * s, y0 = y + .1 * s, A = [(d - ny * y0) / nx, y0], C = [x0, (d - nx * x0) / ny]; // A on the top edge, C on the left edge
+      const w = A[0] - x0, h = C[1] - y0; if (w <= 0 || h <= 0) continue; const r = w + h - Math.hypot(w, h); if (!best || r > best.r) best = { r, w, h, x0, y0, A, C, d, nx, ny, s };
+    }
+    return best && best.r > 1.4 * best.s ? best : null;
+  }
+  function trackSVG(g, T) {
+    const q = trackAt(T); if (!q) return ''; const D = X(g), { s, d, nx, ny, A, C, x0, y0 } = q, U = T.U, f = n => (n * U).toFixed(1), fx = n => f(-n), left = K.STEPS - D.ship;
+    // the steps run along the frame, from the narrow tip to the wide part with the cell, everywhere far enough from the edges for the ship
+    const c = .4 * s, low = [x0 + c, (d + c - nx * (x0 + c)) / ny], top = [(d + c - ny * (y0 + c)) / nx, y0 + c], [p, z] = q.h > q.w ? [low, top] : [top, low], at = i => [p[0] + (z[0] - p[0]) * i / K.STEPS, p[1] + (z[1] - p[1]) * i / K.STEPS];
+    const dots = Array.from({ length: K.STEPS + 1 }, (_, i) => { const [px, py] = at(i); return i === K.STEPS ? `<path d="M${fx(px)},${f(py - .16 * s)}l${f(.16 * s)},${f(.16 * s)}l${f(-.16 * s)},${f(.16 * s)}l${f(-.16 * s)},${f(-.16 * s)}z" fill="#ff8d78" stroke="${INK}" stroke-width="1.5"/>` : `<circle cx="${fx(px)}" cy="${f(py)}" r="${f(.08 * s)}" fill="${i < D.ship ? '#5f86a3' : '#f3e7c9'}" stroke="${INK}" stroke-width="1.2"/>`; }).join('');
+    const pic = (art, [px, py], k) => `<svg x="${fx(px + k / 2)}" y="${f(py - k / 2)}" width="${f(k)}" height="${f(k)}" viewBox="0 0 24 24" overflow="visible">${art}</svg>`, tri = `${fx(x0)},${f(y0)} ${fx(A[0])},${f(A[1])} ${fx(C[0])},${f(C[1])}`;
+    return `<g class="ck-track" data-xdo="ckShip" data-left="${left}" aria-label="Barbarians: ${plural(left, 'step')} away${locked(g) ? '. The robber is locked up until they land' : ''}"><polygon class="ck-tf" points="${tri}"/><polygon points="${tri}" fill="url(#seaG)"/><polygon points="${tri}" fill="url(#waves)"/>${dots}${pic(cellArt(locked(g)), [x0 + .47 * s, y0 + .5 * s], .8 * s)}${pic(shipArt(left), at(D.ship), .74 * s)}</g>`;
   }
   function wallSVG(T, v) {
     const [x, y] = T.pt(v), U = T.U, a = x - U * .56, b = y + U * .2, w = U * 1, n = 5, s = w / (2 * n - 1);
@@ -129,12 +200,15 @@
     const [x, y] = T.pt(v), U = T.U, w = U * .2, t = y - U * .78, b = y + U * .28;
     return `<g class="ck-metro"><path d="M${x - w},${b}V${t + U * .14}h${-U * .06}V${t}h${w * .55}v${U * .08}h${w * .5}V${t}h${w * .5}v${U * .08}h${w * .5}V${t}h${w * .55}v${U * .14}h${-U * .06}V${b}Z" fill="${TRACK[k].col}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/><path d="M${x - w * .5},${b}v${-U * .2}a${w * .5},${w * .5} 0 0 1 ${w},0v${U * .2}z" fill="${INK}"/><circle cx="${x}" cy="${y - U * .32}" r="${U * .08}" fill="#fff3c4" stroke="${INK}"/></g>`;
   }
-  function stallSVG(T, h, p) { // the market stall, right of the number
-    const [hx, hy] = T.hexAt(h), U = T.U, x = hx + U * .56, y = hy - U * .02, w = U * .24, col = T.colorOf(p);
-    return `<g class="ck-stall"><path d="M${x - w * .8},${y}V${y + U * .3}H${x + w * .8}V${y}" fill="#6b4a2c" stroke="${INK}" stroke-width="1"/><path d="M${x - w},${y}l${w * .3},${-U * .22}h${w * 1}l${w * .3},${U * .22}z" fill="${col}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/><path d="M${x - w * .33},${y}l${w * .1},${-U * .22}h${w * .46}l${w * .1},${U * .22}z" fill="#fff6df"/></g>`;
+  // the merchant: a man in a wide hat and a robe in his owner's colour, a coin in his hand and a sack beside him, right of the
+  // number; the tile he trades for has a rim in the same colour
+  function stallSVG(T, h, p) {
+    const [hx, hy] = T.hexAt(h), U = T.U, col = T.colorOf(p), rim = T.hexPts(h).map(([a, b]) => (hx + (a - hx) * .86).toFixed(1) + ',' + (hy + (b - hy) * .86).toFixed(1)).join(' ');
+    return `<g class="ck-stall" data-h="${h}" aria-label="Merchant"><polygon points="${rim}" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linejoin="round"/><polygon points="${rim}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>
+      <g transform="translate(${hx + U * .57},${hy + U * .06})scale(${U * .042})" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"><ellipse cx="0" cy="9" rx="8.6" ry="1.8" fill="rgba(0,0,0,.4)" stroke="none"/><path d="M-5.6,9Q-9.6,8.6 -8.8,5.2Q-8.2,3 -6.6,2.4L-7.4,.8H-4.4L-5,2.4Z" fill="#c79a5b"/><path d="M-5.2,9Q-5.4,.2 -2.4,-1.4H2.4Q5.4,.2 5.2,9Z" fill="${col}"/><path d="M-4.6,5.2H4.6" stroke="${GOLD}" stroke-width="1.6"/><circle cx="0" cy="-3.6" r="2.9" fill="#edc9a0"/><path d="M-6.6,-5.2Q0,-7.4 6.6,-5.2Q0,-3 -6.6,-5.2Z" fill="#5b3a1e"/><path d="M-3.2,-5.8Q-3,-10.4 0,-10.4Q3,-10.4 3.2,-5.8Q0,-4.8 -3.2,-5.8Z" fill="#5b3a1e"/><path d="M-3,-6.6Q0,-5.6 3,-6.6" fill="none" stroke="${GOLD}" stroke-width="1.3"/><circle cx="6.4" cy="1.4" r="3" fill="#f5cf52"/><path d="M6.4,-.1v3" stroke="#8f640c" stroke-width="1.1"/></g></g>`;
   }
   function over(c, T) {
-    const g = c.g, D = X(g), sel = picked(c, T), a = aiming(T); let s = '';
+    const g = c.g, D = X(g), sel = picked(c, T), a = aiming(T); let s = trackSVG(g, T);
     if (a && a.h != null) s += `<polygon points="${T.hexPts(a.h).map(q => q.join(',')).join(' ')}" fill="none" stroke="${GOLD}" stroke-width="5"/>`;
     D.metro.forEach((m, k) => { if (m) s += metroSVG(T, m.v, k); });
     D.walls.forEach(v => { s += wallSVG(T, v); });
@@ -243,7 +317,7 @@
   function panel(c, T) {
     const g = c.g, d = E.phaseData(g), me = c.seat, D = X(g), L = legal(g, me).filter(m => m.t === g.phase), nm = p => T.name(p);
     switch (g.phase) {
-      case 'ck.pillage': return { title: 'The raiders take a city', text: 'Tap the city that becomes a town.' };
+      case 'ck.pillage': return { title: 'The barbarians take a city', text: 'Tap the city that becomes a town.' };
       case 'ck.reward': return { title: 'You held the island', text: 'Take a progress card.', html: `<div class="ck-kinds k3" style="margin-top:6px">${TRACK.map((t, k) => `<button class="btn" data-xdo="ckReward:${k}" style="color:${t.col}" ${L.some(m => m.k === k) ? '' : 'disabled'}>${ic(ICON[k])}${t.name}</button>`).join('')}</div>` };
       case 'ck.toss': return { title: `Put back ${plural(d.left[me], 'card')}`, text: 'You may keep 4 progress cards.', buttons: [{ label: 'Pick a card', primary: true, do: (cc, TT) => cardSheet(cc, TT) }] };
       case 'ck.aqua': return { title: TRACK[0].levels[2], text: 'Your roll gave nothing: take one resource.', html: `<div class="ck-give">${[0, 1, 2, 3, 4].map(r => `<button class="btn" data-xdo="ckAqua:${r}" ${L.some(m => m.r === r) ? '' : 'disabled'} aria-label="${BASE[r]}">${T.resIcon(r)}</button>`).join('')}<button class="btn" data-xdo="ckAqua:-1">None</button></div>` };
@@ -276,23 +350,32 @@
   function shipSheet(c, T) {
     const g = c.g, D = X(g), o = outlook(g), left = K.STEPS - D.ship;
     const end = p => (o.hit.includes(p) ? '<span class="no">loses a city</span>' : o.best.includes(p) ? (o.best.length > 1 ? 'a card' : '1 point') : '');
-    T.sheet(`${head('Raiders')}<p class="small" style="margin:0 0 8px">Every ship on the event die is one step. <b>${plural(left, 'step')} to go.</b><br>Strength ${o.barb}: one for each city. Awake knights: ${o.def}.</p>
+    T.sheet(`${head('Barbarians')}<p class="small" style="margin:0 0 8px">Every ship on the event die is one step. <b>${plural(left, 'step')} to go.</b><br>Strength ${o.barb}: one for each city. Awake knights: ${o.def}.</p>
       <table class="ck-tab"><tr><th>If they land now</th><th>Awake</th><th>Knights</th><th>Tracks</th><th></th></tr>${K.seats(g).map(p => `<tr><td>${dot(T, p)}${T.esc(T.name(p))}</td><td><b>${o.by[p]}</b></td><td>${K.knightsOf(g, p).reduce((a, k) => a + k.s, 0)}</td><td>${barsSVG(g, p)}</td><td>${end(p)}</td></tr>`).join('')}</table>
-      ${D.last ? `<p class="small muted" style="margin:10px 0 0">Last time: ${T.esc(attackText(g, D.last, c.seat).join(' '))}</p>` : '<p class="small muted" style="margin:10px 0 0">The robber sleeps until they have landed once.</p>'}`);
+      ${D.last ? `<p class="small muted" style="margin:10px 0 0">Last time: ${T.esc(attackText(g, D.last, c.seat).join(' '))}</p>` : '<p class="small muted" style="margin:10px 0 0">The robber is locked up until they have landed once.</p>'}`);
+  }
+  // the improvement board: one column a track, level 5 at the top. A level shows its building, its price, the numbers of the red die
+  // that bring a card from then on, and what else it gives. o = { l: level now, off: cheaper by, own: the metropolis is yours,
+  // holder: the name of another player who has it, last: that player is at level 5 }. Also on the In-person page
+  const payIcon = k => `<svg viewBox="0 0 20 20" class="ri" aria-hidden="true">${KINDS[K.PAYS[k]]}</svg>`;
+  const impRoof = k => `<div class="ck-roof">${ic(ICON[k])}<b>${TRACK[k].name}</b></div>`;
+  function impRows(k, o) {
+    const t = TRACK[k], tower = '<svg viewBox="0 0 20 20" class="ck-i" aria-hidden="true"><path d="M5 18V7H4V2h3v2h2V2h2v2h2V2h3v5h-1v11z" fill="currentColor"/></svg>';
+    return '<div class="ck-lvls">' + [5, 4, 3, 2, 1].map(i => {
+      const on = i <= o.l, next = i === o.l + 1, more = i === 3 ? t.third : i === 4 ? tower + (o.own ? 'Yours: 2 points' : o.holder ? `<span class="ck-who">${o.holder}</span> has it` : 'Metropolis: 2 points') : i === 5 ? (o.own ? (on ? 'Yours for good' : 'Keeps it yours') : o.holder ? (o.last ? '' : tower + 'Takes it over') : tower + 'Keeps it yours') : '';
+      return `<div class="ck-l l${i}${on ? ' on' : next ? ' next' : ''}" data-l="${i}"><svg viewBox="0 0 28 24" class="ck-bl" aria-hidden="true"><g fill="var(--k)" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round">${BLD[k][i - 1]}</g></svg><div class="nm">${t.levels[i - 1]}</div><div class="pr">${on ? '<b class="ok">built</b>' : `<b>${Math.max(0, i - (next ? o.off || 0 : 0))}</b>${payIcon(k)}`}<span class="ck-rd${i === o.l ? ' now' : ''}">1–${i + 1}</span></div>${more ? `<div class="mo">${more}</div>` : ''}</div>`;
+    }).join('') + '</div>';
   }
   function improveSheet(c, T, card) { // card = played with Scaffolding, 1 cheaper
     const g = c.g, p = c.seat, D = X(g), off = card ? 1 : 0, L = card ? moves(c, 'play').filter(m => m.card === card) : moves(c, 'improve');
     const col = (t, k) => {
       const l = D.lvl[p][k], next = l + 1, m = D.metro[k], own = m && m.p === p, ok = L.some(q => q.k === k), why = K.improveWhy(g, p, k, off), price = Math.max(0, next - off);
-      const brings = next > 5 ? 'Nothing left to build' : K.winsMetro(g, p, k, next) ? '<b style="color:#ffe9a8">Metropolis: 2 points, safe from raiders</b>' : next === 3 ? t.third : 'More progress cards';
-      const reds = Math.min(5, next) + 1;
-      return `<div class="ck-col" style="--k:${t.col}"><div class="n">${ic(ICON[k])}${t.name}</div><div class="ck-lv">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= l ? 'on' : ''}"></i>`).join('')}</div>
-        <div class="nx">${next > 5 ? t.levels[4] : t.levels[next - 1]}</div><div class="br">${brings}${own ? '<br>Metropolis yours' : m ? `<br>${T.esc(T.name(m.p))}: metropolis` : ''}</div>
-        <div>Card on red<br><span class="ck-red">${[1, 2, 3, 4, 5, 6].map(i => `<i class="${i <= reds ? '' : 'no'}">${i}</i>`).join('')}</span></div>
-        <button class="btn${ok ? ' primary' : ''}" data-xdo="ckDoImp:${k}${card ? ':' + card : ''}" ${ok ? '' : 'disabled'}>${next > 5 ? 'Top' : `<span>${price} ${K.PAYS[k]}</span>`}</button>
-        ${ok || next > 5 ? '' : `<div class="small muted">${T.esc(!building(c) ? 'On your turn' : why && !/^Need \d/.test(why) ? why : `You have ${g.players[p].res[E.kindAt(g, K.PAYS[k])] || 0}`)}</div>`}</div>`;
+      const rows = impRows(k, { l, off, own, holder: m && !own ? T.esc(T.name(m.p)) : '', last: !!m && D.lvl[m.p][k] > 4 }), have = g.players[p].res[E.kindAt(g, K.PAYS[k])] || 0;
+      return `<div class="ck-col" style="--k:${t.col}" data-track="${k}" data-level="${l}">${impRoof(k)}${rows}
+        <button class="btn${ok ? ' primary' : ''}" data-xdo="ckDoImp:${k}${card ? ':' + card : ''}" aria-label="${next > 5 ? t.name + ' is complete' : `Build ${t.levels[next - 1]}: ${price} ${K.PAYS[k]}`}" ${ok ? '' : 'disabled'}>${next > 5 ? 'Complete' : `<span class="go">Build <b>${price}</b>${payIcon(k)}</span>`}</button>
+        <div class="ck-hv">${ok || next > 5 || !building(c) || !why || /^Need \d/.test(why) ? `You have ${have}${payIcon(k)}` : T.esc(why)}</div></div>`;
     };
-    T.sheet(`${head(card ? cName(card) : 'Improve your cities')}<div class="ck-imp">${TRACK.map(col).join('')}</div>`);
+    T.sheet(`${head(card ? cName(card) : 'Improve your cities')}<div class="ck-key"><span class="ck-rd">1–2</span>on the red die, with this colour rolled: a card${building(c) ? '' : ' · build on your turn'}</div><div class="ck-imp">${TRACK.map(col).join('')}</div>`);
   }
   function rowHTML(id, btn, note, sea) { return `<div class="ck-row" style="--k:${TRACK[K.DECK[id]].col}"><div class="grow"><b>${cName(id)}</b><div class="small muted">${cText(id, sea)}${note ? `<br><i>${note}</i>` : ''}</div></div>${btn}</div>`; }
   function cardSheet(c, T) { // own cards to look at and play; or the ones to put back, or a spied hand to take from
@@ -324,15 +407,15 @@
   }
 
   // ------------------------------------------------------------ the bar above the hand, the line in the other players' cards
-  function waySVG(ship) { // the raiders' way to the island: 7 steps
-    const x = i => 9 + i * 22;
-    return `<svg class="way" viewBox="0 0 182 18" aria-hidden="true"><path d="M9 11H163" stroke="#5a6484" stroke-width="2"/>${[1, 2, 3, 4, 5, 6].map(i => `<circle cx="${x(i)}" cy="11" r="3" fill="${i <= ship ? '#ff9d8a' : '#5a6484'}"/>`).join('')}<path d="M155 17V6h4v3h3V6h4v3h3V6h4v11z" fill="#d9c9a5"/><g transform="translate(${x(ship) - 10},-1)">${SHIP}</g></svg>`;
+  function waySVG(ship, free) { // the same track in one line: 7 steps over the water, then the robber's cell (free: he is out)
+    const x = i => 13 + i * 21, left = K.STEPS - ship;
+    return `<svg class="way" viewBox="0 0 190 24" aria-hidden="true"><rect x=".5" y="3.5" width="189" height="20" rx="5" fill="#1f4f73" stroke="#6b4a2b" stroke-width="1"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<circle cx="${x(i)}" cy="13.5" r="2.6" fill="${i < ship ? '#5f86a3' : '#f3e7c9'}"/>`).join('')}<path d="M${x(7) - 5},13.5l5,-5l5,5l-5,5z" fill="#ff8d78"/><g transform="translate(${x(ship) - 12},0)">${shipArt(left)}</g><g transform="translate(168,2)scale(.88)">${cellArt(!free)}</g></svg>`;
   }
   function mine(c, T) {
     const g = c.g, D = X(g), p = c.seat; if (p < 0 || !g.players[p]) return '';
-    const o = outlook(g), n = K.nCards(g, p) + D.pts[p].length, left = K.STEPS - D.ship, way = waySVG(D.ship);
+    const o = outlook(g), n = K.nCards(g, p) + D.pts[p].length, left = K.STEPS - D.ship, way = waySVG(D.ship, !locked(g));
     const go = building(c) && moves(c, 'improve').length > 0, play = moves(c, 'play').length > 0 || moves(c, 'alchemy').length > 0;
-    return `<div class="ck-bar"><button class="ck-b ck-ship${o.lose ? ' bad' : ''}" data-xdo="ckShip" aria-label="Raiders: ${plural(left, 'step')} away, strength ${o.barb} against ${o.def}. Your knights ${o.by[p]}">${way}<span class="t"><span>Raiders <b class="r">${o.barb}</b></span><span>Knights <b>${o.def}</b></span><span>You <b>${o.by[p]}</b></span></span></button>
+    return `<div class="ck-bar"><button class="ck-b ck-ship${o.lose ? ' bad' : ''}" data-xdo="ckShip" aria-label="Barbarians: ${plural(left, 'step')} away, strength ${o.barb} against ${o.def}. Your knights ${o.by[p]}">${way}<b class="left">${plural(left, 'step')} to go</b><span class="t"><span>Barbarians <b class="r">${o.barb}</b></span><span>Knights <b>${o.def}</b></span><span>You <b>${o.by[p]}</b></span></span></button>
       <button class="ck-b ck-tr${go ? ' go' : ''}" data-xdo="ckImprove" aria-label="Improve your cities: ${lvlText(g, p)}">${barsSVG(g, p)}<span>Improve</span></button>
       <button class="ck-b ck-cards${n ? ' has' : ''}${play ? ' go' : ''}" data-xdo="ckCards" aria-label="${plural(n, 'progress card')}"><b>${n}</b><span>Progress</span></button></div>`;
   }
@@ -342,22 +425,22 @@
   }
   function dice(g) {
     const ev = X(g).ev, f = ev ? ev.f : null, col = f === 'ship' ? '#ff9d8a' : f == null ? '#6b7390' : TRACK[f].col;
-    return { cls: ['yellow', 'red'], html: `<div class="ck-die" style="color:${col}" aria-label="${f === 'ship' ? 'Raiders' : f == null ? 'Event die' : TRACK[f].name}">${f == null ? '' : ic(f === 'ship' ? SHIP : ICON[f])}</div>` };
+    return { cls: ['yellow', 'red'], html: `<div class="ck-die" style="color:${col}" aria-label="${f === 'ship' ? 'Barbarians' : f == null ? 'Event die' : TRACK[f].name}">${f == null ? '' : ic(f === 'ship' ? SHIP : ICON[f])}</div>` };
   }
 
   // ------------------------------------------------------------ log lines and news
   function attackText(g, a, me) { // [what happened, what came of it]
-    const Nm = p => (p === me ? 'You' : g.players[p].name), won = `Knights ${a.def} held off raiders ${a.barb}.`;
+    const Nm = p => (p === me ? 'You' : g.players[p].name), won = `Knights ${a.def} held off barbarians ${a.barb}.`;
     const list = L => { const N = L.slice().sort((p, q) => (q === me) - (p === me)).map(Nm); return N.length > 1 ? N.slice(0, -1).join(', ') + ' and ' + N[N.length - 1] : N[0]; }; // you first
     if (a.win) return [won, a.hero >= 0 ? `${Nm(a.hero)} fought hardest: 1 point.` : a.tied.length ? `${list(a.tied)} fought hardest: a card each.` : ''];
     const lost = [...new Set((a.lost || []).map(q => q.p))];
-    return [`Raiders ${a.barb} beat knights ${a.def}.`, lost.length ? `${list(lost)} lost a city.` : ''];
+    return [`Barbarians ${a.barb} beat knights ${a.def}.`, lost.length ? `${list(lost)} lost a city.` : ''];
   }
   const own = (g, e, k) => ((X(g).me && X(g).me.notes) || []).find(q => q.n === e.n && (!k || q.k === k));
   function describe(g, e, me, who) {
     const of = p => (p === me ? 'you' : (g.players[p] || {}).name), tr = k => TRACK[k].name.toLowerCase();
     switch (e.k) {
-      case 'ck.event': return e.f === 'ship' ? (e.ship >= K.STEPS ? 'The raiders land!' : `The raiders sail closer: ${plural(K.STEPS - e.ship, 'step')} to go`) : '';
+      case 'ck.event': return e.f === 'ship' ? (e.ship >= K.STEPS ? 'The barbarians land!' : `The barbarians sail closer: ${plural(K.STEPS - e.ship, 'step')} to go`) : '';
       case 'ck.point': return `${who} drew ${cName(e.card)}: 1 point`;
       case 'ck.draw': { const q = own(g, e, 'draw'); return q ? `You drew ${cName(q.card)}` : `${who} drew a ${tr(e.deck)} card`; }
       case 'ck.improve': return `${who} built ${TRACK[e.track].levels[e.lvl - 1]} (${tr(e.track)} ${e.lvl})`;
@@ -370,7 +453,7 @@
       case 'ck.displace': return `${who} pushed away ${e.q === me ? 'your' : of(e.q) + '\'s'} knight`;
       case 'ck.flee': return e.to < 0 ? `${who} lost a knight: nowhere to go` : `${who} moved a knight away`;
       case 'ck.chase': return `${who} chased the ${e.pirate ? 'pirate' : 'robber'}`;
-      case 'ck.fall': return `${who} lost a city to the raiders`;
+      case 'ck.fall': return `${who} lost a city to the barbarians`;
       case 'ck.attack': return attackText(g, e, me).join(' ').trim();
       case 'ck.give': { const q = own(g, e), what = q && q.cards ? cardsText(g, q.cards) : plural(e.c, 'card'); return e.to < 0 ? `${who} lost ${what}` : `${who} gave ${of(e.to)} ${what}`; }
       case 'ck.swap': { const q = own(g, e, 'swap'); return !e.ok ? `${who} asked ${of(e.to)}: no commodity` : q ? `You gave ${kindName(g, q.gave)} and got ${kindName(g, q.got)}` : `${who} swapped with ${of(e.to)}`; }
@@ -395,13 +478,19 @@
     b.innerHTML = `${ic(a.win ? SHIELD : SHIP)}<div><b></b><div class="d"></div></div>`; b.querySelector('b').textContent = x; b.querySelector('.d').textContent = y || (pick ? 'The weakest defenders lose a city.' : '');
     clearTimeout(newsT); newsT = setTimeout(() => { b.style.opacity = 0; newsT = setTimeout(() => b.remove(), 350); }, 3200);
   }
+  // our own three sounds, short and soft: a wave as the ship moves on, two low drums when the barbarians win, two notes when they are held off
+  if (root.FX) {
+    root.FX.define('ckShip', k => { k.noise({ f: 700, f2: 350, filter: 'lowpass', q: .7, dur: .28, a: .08, vol: .22 }); k.tone({ f: 196, f2: 165, dur: .24, a: .05, vol: .08 }); }, 'moves');
+    root.FX.define('ckRaid', k => { [[0, 110, 55, .3], [.16, 90, 45, .26]].forEach(([at, f, f2, vol]) => { k.tone({ at, f, f2, dur: .2, a: .008, vol }); k.noise({ at, f: 500, filter: 'lowpass', dur: .06, vol: .14 }); }); }, 'moves');
+    root.FX.define('ckHeld', k => { k.tone({ f: 523, dur: .18, a: .01, vol: .1, type: 'triangle' }); k.tone({ f: 659, dur: .24, a: .01, vol: .1, type: 'triangle', at: .12 }); }, 'moves');
+  }
   function fx(c, T, e) {
     if (typeof e.k !== 'string' || !e.k.startsWith('ck.')) return undefined;
     const g = c.g, other = e.p !== c.seat, say = s => { if (s) T.toast(s); }, line = () => describe(g, e, c.seat, other ? (g.players[e.p] || {}).name : 'You');
     const spot = v => { if (other && v >= 0) T.mark('v', v); };
     switch (e.k) {
-      case 'ck.event': if (e.f === 'ship') T.FX.play('splash'); break;
-      case 'ck.attack': T.FX.play(e.win ? 'capture' : 'explosion'); news(c, X(g).last || e); break;
+      case 'ck.event': if (e.f === 'ship') T.FX.play('ckShip'); break;
+      case 'ck.attack': T.FX.play(e.win ? 'ckHeld' : 'ckRaid'); news(c, X(g).last || e); break;
       case 'ck.fall': T.mark('v', e.v); break; // the news above already says whose city it was
       case 'ck.draw': case 'ck.point': if (!other) { T.FX.play('cardFlip'); say(line()); } break;
       case 'ck.metro': T.FX.play('ding'); say(line()); T.mark('v', e.v); break;
@@ -423,9 +512,9 @@
   const deckText = (k, sea) => `<p><b style="color:${TRACK[k].col}">${TRACK[k].name} cards</b></p><ul>${Object.keys(K.COUNT[k]).map(id => `<li><b>${cName(id)}</b>: ${cText(id, sea)}</li>`).join('')}</ul>`;
   const RULES = `<p><b>13 points win.</b> Your second start building is a city.</p>
 <p><b>Cities</b> on wood, sheep and ore give 1 resource and 1 commodity: paper, cloth or coin. On brick and wheat they give 2 as always.</p>
-<p><b>Improve.</b> Paper buys science, cloth buys trade, coin buys politics. Level 1 costs 1, level 2 costs 2, up to level 5. At level 3, science gives you a resource whenever a roll brings you nothing, trade lets you trade commodities 2:1, and politics lets knights reach strength 3. The first player at level 4 gets that track's metropolis: 2 more points, and raiders can't take that city. A player who reaches level 5 first takes it away.</p>
+<p><b>Improve.</b> Paper buys science, cloth buys trade, coin buys politics. Level 1 costs 1, level 2 costs 2, up to level 5. At level 3, science gives you a resource whenever a roll brings you nothing, trade lets you trade commodities 2:1, and politics lets knights reach strength 3. The first player at level 4 gets that track's metropolis: 2 more points, and barbarians can't take that city. A player who reaches level 5 first takes it away.</p>
 <p><b>Event die.</b> Each roll has a third die: 3 sides show the ship, the others one track each. On a track, everyone whose level is high enough for the red die draws a progress card. You keep at most 4, and you can play as many as you like after your roll.</p>
-<p><b>Raiders.</b> Each ship is one step. At step 7 they land with strength 1 for every city on the island. Awake knights of all players defend together. Too weak: whoever defended least loses a city (it becomes a town). Strong enough: whoever defended most gets 1 point; if tied, a card each. Then all knights fall asleep. The robber stays asleep until the first landing.</p>
+<p><b>Barbarians.</b> Each ship is one step. At step 7 they land with strength 1 for every city on the island. Awake knights of all players defend together. Too weak: whoever defended least loses a city (it becomes a town). Strong enough: whoever defended most gets 1 point; if tied, a card each. Then all knights fall asleep. The robber is locked up until the first landing.</p>
 <p><b>Knights</b> stand on an empty corner at your road. Placing one costs sheep and ore; it starts asleep with strength 1. Wheat wakes it. Sheep and ore make it stronger, once per turn. Tap a knight to use it. A knight woken on an earlier turn can move along your roads, push away a weaker knight, or chase the robber; then it sleeps again. Other players can't build on its corner or past it.</p>
 <p><b>Walls</b> cost 2 brick and go under a city, 3 at most. Each lets you hold 2 more cards when a 7 is rolled.</p>
 <p><b>Not in this game:</b> development cards and Largest Army.</p>`;
@@ -463,13 +552,14 @@
 
   E.X.ui('ck', {
     kinds: {
-      cloth: { name: 'Cloth', col: TRACK[1].col, icon: '<path d="M3 6q3-3 7 0t7 0v9q-3 3-7 0t-7 0z" fill="#f6e3c0" stroke="#7a4d12" stroke-width="1"/><path d="M3 9q3-3 7 0t7 0M3 12q3-3 7 0t7 0" fill="none" stroke="#c0453b" stroke-width="1"/>' },
-      coin: { name: 'Coin', col: TRACK[2].col, icon: '<circle cx="12" cy="12" r="5" fill="#c9962a" stroke="#5f430c" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="#f0c64c" stroke="#5f430c" stroke-width="1"/><path d="M8 5l2 2L8 11 5 8z" fill="#a8780f"/>' },
-      paper: { name: 'Paper', col: TRACK[0].col, icon: '<path d="M4 2h8l3 3v11H4z" fill="#fbf6e8" stroke="#4d4a3d" stroke-width="1" stroke-linejoin="round"/><path d="M12 2V6H16" fill="#d8d0b8" stroke="#4d4a3d" stroke-width="1"/><path d="M6 8h6M6 11h6M6 13h4" stroke="#5b7f94" stroke-width="1"/>' },
+      cloth: { name: 'Cloth', col: TRACK[1].col, icon: KINDS.cloth },
+      coin: { name: 'Coin', col: TRACK[2].col, icon: KINDS.coin },
+      paper: { name: 'Paper', col: TRACK[0].col, icon: KINDS.paper },
     },
-    draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText }, // for In-person play (tracker.html)
+    draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText, impRoof, impRows, payIcon }, // for In-person play (tracker.html)
     over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, actions,
     seatOff: ['dev', 'knights'],
+    noTown: (g, v) => !!K.knightAt(g, v), // nobody builds where a knight stands: no odds on top of it
     pace: { 'ck.attack': 3600, 'ck.fall': 3600, 'ck.play': 1500, 'ck.recruit': 1200, 'ck.wall': 1100, 'ck.metro': 1900, 'ck.improve': 1200, 'ck.move': 1200, 'ck.displace': 1500, 'ck.flee': 1200, 'ck.chase': 900 },
     vp: () => 13,
     rules: (o, on) => { const sea = (on || []).includes('sea'); return (sea ? RULES.replace('<b>13 points win.</b>', '<b>The map says how many points win.</b>') : RULES) + [0, 1, 2].map(k => deckText(k, sea)).join(''); },
