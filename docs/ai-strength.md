@@ -555,6 +555,19 @@ with the same 16-bit weights, 5,121 positions: largest difference 0.00004, same 
 Speed: WebKit (laptop) at 393 px p95 84 ms, 1280 px 126 ms; first move waits for the weights (2.4 s at most here). Chromium, the
 worker's code slowed (asked 4x, 6-7x measured): p95 221 ms, loading 1.4 s. Real iPhone NOT measured. Strength against people NOT measured.
 
+### Our network at the Open table, and at 13 points and without trades (2026-12-30, v5.0's limits on offers)
+It never learned these tables, so each had its own gate (bars fixed before: `docs/own-wide-plan.md` on branch `own-wide`). 4 players, through the page's worker.
+| Table | Games | v5.0 | v4.2 on the same boards |
+|---|---|---|---|
+| **Open: one vs 3 v4.2** | 4,000 | **38.0% (36.5-39.5)**, fair 25% | |
+| Open: one v4.2 vs 3 v5.0 | 4,000 | | 13.4% (12.4-14.5) |
+| Open: vs 3 Hard | 2,000 | 67.4% (65.3-69.4) | 66.7%; difference +0.65 (-2.1 to 3.4) |
+| 13 points: vs 3 Hard | 2,000 | 56.7% (54.5-58.8) | 63.4%; **-6.75 (-9.6 to -3.9), gate missed** |
+| No trades: vs 3 Hard | 2,000 | 55.7% (53.5-57.9) | 59.6%; **-3.9 (-6.7 to -1.1), gate missed** |
+
+So it also plays the Open table with 4 players; 13 points, No trades and everything else stay v4.2's. Runs 52832040004, 52832728828, 52799875520,
+52800112793 (seeds 3111-3113). It never learned to answer an ask: `js/ai.js` `trading` asks it "would you take this offer?" for a few prices.
+
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
    (production, buys, trades, steals) so Monopoly and trade offers use real estimates, and refuse trades
