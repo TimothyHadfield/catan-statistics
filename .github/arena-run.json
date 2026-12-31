@@ -1,0 +1,8 @@
+{
+  "games": 4000,
+  "table": "tests/bots/robber-hater.js:hard,tests/site-expert.js:expert:A*3",
+  "jobs": 2,
+  "seed": 5102,
+  "target": 1,
+  "rules": {}
+}
