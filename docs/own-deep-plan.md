@@ -8,6 +8,12 @@ Every commit ends with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
 
 **Done today:** v5.1 live (merge 7760f6b, all gates passed). Look-ahead vs 3 GS **+10.9 points (8.2 to 13.6): PASS**. Openings tests 1 and 2 pass. Old GS choices kept until 2027-03-30 (run 52860226196). Mix calculated: keeps 20.1 of 20.1 points (needs 18.4).
 
+**NOW (04:30 UTC, 12-31; rules over the EXACT NEXT STEP below):**
+- `r1-labels` (52880653818) done: only **45,511 looks** (slower machines, 6,049 a job-hour), 23.5% changed, openings 15.5%, no Hard tables. All good except the number (65,000 needed), so as planned a second run:
+  **`copy-run/r1-labels2` = run 52900258312**, 2,664 boards from 21,000,000, about 30,000 looks, 100 minutes. **Then: check it the same way, and queue `r1-train` with `labelsFrom: [52880653818, 52900258312]`** (`train.json` has both).
+- `copy-run/smoke-train` (52896885577, thrown away): train, exam and games all work on Actions. 609 decisions a second = about 82 minutes for 3M draws; disk 74 GB free. Its nets and numbers mean nothing (trial labels, 0.5M draws).
+- v5.1's yardstick and skill level are LIVE (main c475c6f; 448 unit tests and the page checks pass).
+
 **UPDATE 01:45 UTC, 12-31: LOOK-AHEAD VS 3 v4.2: PASS. 45.9% with, 39.1% without, difference +6.8 points (4.0 to 9.5), 2,000 games each, seed 5052, read once.** 17.4 job-hours, 44.9 of the 48 for all three parts.
 **So ALL conditions of the training round are met, and STEP 1 IS RUNNING: `copy-run/r1-labels` = run 52880653818** (setup job passed 01:44 UTC; 3 label jobs of 150 minutes, so done at about 04:30 UTC).
 **EXACT NEXT STEP when it has finished well:** (1) `gh run download 52880653818 -R TimothyHadfield/catan-statistics -p "part-*" -D $s/labels`, `node tools/own/copy-part.js --merge $s/labels`: 65,000 looks or more, changed between 8 and 35%, openings about 15% of
