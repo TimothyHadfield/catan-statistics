@@ -101,3 +101,10 @@
 - **Decided (plainest, Tim's call):** the short notes on the cards; tapping a card leads to the game's menu (Play / Change), not straight into a game; a map for 3-4 players sets 5-6 players to 4; Mixed board has no meaning on Random islands and Pirate islands, so it is hidden there; the six odds settings stand together as buttons with their ?; the New game box calls your own ones "Shown to you", beside "Allowed"; not used for Explorers & Pirates and Traders & Barbarians.
 - **Verified** (headless WebKit, 393x659, 320x568, 1440x900): every map with 3-6 players, printed and mixed, tapped on the page and compared with the drawn board; each card against the game it starts; games saved by the first Islands release (133e7ed) open unchanged. `tests/ui.maps.mjs` failed 75 checks on main. Menu pictures: 0.3-0.4 s on screen the first time, about 0.05 s after (laptop, one measurement at 1 s while it was very busy).
 - **Open:** real iPhone; at the table, in the dots table, the Stats sheet and In-person the switches are still switches.
+
+## 2026-12-31 — six page checks that failed only with wide letters (builder, branch page-tests)
+- **Asked (manager):** for each failure in `ui.names` (2), `ui.livechart` (3) and `ui.skill` (1): is the page wrong or the test? Compared 442b842 with 924d2eb in both letter widths; none fails with the laptop's own letters.
+- **Page was wrong, fixed:** at 320 px the profile icon left the screen before the first roll (new with the Stats and Quit buttons); at 320 px with a game going the longest name stuck out of its card and one touched the "?" (already so in 442b842); "Ore + wheat + sheep dots" was cut on the skill charts, and so was their "100%" (already so in 442b842; the name also at 360 px with the laptop's letters).
+- **Test was wrong, fixed:** the live chart takes all the room Stats and Quit leave; the check wanted a fixed 175 px, now two fifths of the screen.
+- **Versions:** style.css 56, stats.css 4, editions.css 3.
+- **Verified:** the three tests pass on the laptop with its own letters and with wide ones; screenshots looked at.

@@ -79,13 +79,13 @@
   .st-full .hands li:has(> span:nth-of-type(10)) > .hn { flex: 1 0 calc(100% - 20px); }
 }
 /* "By skill level" on the Stats page (js/skill.js): small charts, 2 across on the phone, 5 on the laptop */
-.stats.sk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; margin-top: 8px; }
+.stats.sk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 12px 10px; margin-top: 8px; } /* end: a name on two lines leaves the two charts level */
 .sk-c { position: relative; min-width: 0; outline-offset: 2px; }
-.sk-h { font-size: 12.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sk-p { min-height: 92px; touch-action: pan-y; cursor: crosshair; }
+.sk-h { font-size: 12.5px; font-weight: 650; } /* a long name takes a second line on a narrow phone, never "..." */
+.sk-p { min-height: 92px; touch-action: pan-y; cursor: crosshair; } .sk-p .st-svg { overflow: visible; } /* "100%" whole in wide letters */
 .sk-line { stroke: var(--accent); } .sk-pt, .sk-dot { fill: var(--accent); } .sk-band { fill: var(--accent); opacity: .16; }
 .stats .sk-tip { top: auto; bottom: 100%; min-width: 0; white-space: nowrap; }
 @media (min-width: 900px) {
   .pg-stats { max-width: 1100px; } .pg-stats > .phase:first-child { width: 100%; max-width: 560px; align-self: center; }
-  .stats.sk-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; gap: 14px 18px; }
+  .stats.sk-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 18px; }
 }

@@ -116,7 +116,7 @@ body.lc-on .top { gap: 7px; }
   body.at-table:not([data-tab="review"]) .top:has([data-pf-mark] .pf-mark) :is(.brand, .ver) { display: none; }
   body.at-table .top:has([data-pf-mark] .pf-mark) #quitSlot, body.at-table .top:has([data-pf-mark] .pf-mark) #quitSlot:empty + .me-btn { margin-left: auto; }
 }
-@media (max-width: 374px) { body.at-table:not([data-tab="review"]) .top .ver { display: none; } body.at-table .top #quitSlot { margin-left: auto; } }
+@media (max-width: 374px) { body.at-table .top { gap: 6px; } body.at-table:not([data-tab="review"]) .top .ver { display: none; } body.at-table .top #quitSlot { margin-left: auto; } }
 /* phone table: the row of buttons under the panel is gone (2026-12-31), so the bar takes 16 px of that room and the
    values can stand on top of each other; the board keeps its size (268 - 16 below) */
 @media (max-width: 899px) and (min-height: 501px) {
