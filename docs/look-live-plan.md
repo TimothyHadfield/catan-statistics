@@ -31,7 +31,14 @@ A question: 2.0 to 2.4 a ms with 6 workers, 1.9 with 4. One game per setting, so
   in a row: no look-ahead any more in this visit.
 - `node tools/look/bench.mjs --runs "site/0:SEED/all"` plays exactly this, with real pauses.
 
-## HANDOVER 12-30 night
+## HANDOVER 12-31
+- **LIVE:** merged to main by the lead (f9704b1, app.js v91); `ui.look.mjs` passes on the live site. All bars met (RESULTS). The name on the page stays "Look-ahead" until Tim picks one (his candidates: Expert+, Master, Grandmaster,
+  Expert Deep).
+- **Running: how strong is it at only 8 worlds?** See "MEASUREMENT, 8 worlds" for the runs and how to read them. It ships nothing. The tool change (each look written down) is on branch `look-light`, worktree
+  `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-light`, made from `own-deep`.
+- **NOT verified:** rounds timed only on battery, and with the harness's browser instead of Tim's own Chrome; a slower laptop than Tim's; the strength of the timed form itself (16 fixed worlds stood in for it).
+
+## OLDER HANDOVER, 12-30 night (done: live since f9704b1)
 Built, on this branch only: the clock, the leading worker, the fall back to v5.1, the check for hidden information, and the choice on the page. Worktree and branch as in the older block below.
 - **On the page:** `farFit()` in js/app.js times the device once (mouse, 4 cores or more, 4 seats, a game v5.1 plays), 0.8 s after the new-game box shows; 1 question a ms or more = one more choice, **"Computer · Look-ahead"** (working name, Tim's to
   choose), kept in `catan.ahead`. The seat is `level: 'expert'` with `ahead: 1`; its chip says `E ahead` (`E v5.1` when v5.1 played that move). Online rooms, 3/5/6 players, house rules v5.1 doesn't play, expansions, phones: never.
@@ -127,6 +134,17 @@ together (12 to 15 for 2,000 games at 32, measured on `own-deep`); above 40 the 
 | against 3 Hard | 52911587895 | 71.3% | 67.1% | +4.2 (1.7 to 6.7) | above -1: PASS |
 
 35.2 job-hours for the four. They are games with a fixed 16 worlds, not with the clock itself; the clock gave 16 or more in three looks out of four, but fewer or none in the rest.
+
+## MEASUREMENT, 8 worlds a look (written 12-31, before any of its games)
+**Why:** Tim wants a light, choosy form that could run on a phone. This only measures; no pass mark, nothing ships. Each result is read once, when all its jobs are done.
+- **Player:** exactly the 16-world player (best 4 answers, at least 2% share, no look when the network is over 90% sure, 2 of my turns on, at most 12 looks a move), only 8 worlds instead of 16.
+- **Games:** 2,000 a side. Against 3 v5.1, **seed 5095** (plain = 25% by symmetry, so no plain games). Against 3 v4.2, **seed 5096**, with plain v5.1 played anew on the same boards and seats. New seeds, so **the boards differ from
+  the 16-world test**: 8 against 16 is a comparison of two separate tests, and its interval is wider than either.
+- **Cost expected:** about 10 job-hours in 6 jobs (2 + 3 look-ahead, 1 plain), each about 2 h or less. Runs `deep-run/light-v51` and `deep-run/light-v42`, from branch `look-light`.
+- **Written down for each look:** kind of decision, turn, answers tried, the network's share for its own answer and for the chosen one, whether the answer changed, the gain the look saw, and the **fair gain**: answer chosen by the first
+  half of the worlds, gain measured on the other half. The gain it saw is always flattered by luck (the best of several noisy numbers); only the fair gain says which decisions are worth a look. With 8 worlds that is 4 against 4, so it
+  understates what a full look finds. Gains are in the network's own estimate after the played-out turns, not in games won.
+- **Read:** `gh run download RUN -R TimothyHadfield/catan-statistics -p "part-*" -D DIR`; in the `look-light` worktree `node tools/own/deep-part.js --merge DIR` and `node tools/own/look-kinds.js DIR`.
 
 ## PROGRESS
 - 12-31: main e7b5ca9 merged (app.js 91, own files 4). v5.1 now also plays the Open table; **the look-ahead stays with Standard trading** (`aheads` in js/expert-client.js, `farRules` in js/app.js), it was never tested elsewhere.
