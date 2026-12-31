@@ -29,6 +29,7 @@
   const row = (T, name, sub, btn) => `<div class="set-row"><span class="grow">${name}${sub ? `<span class="sub">${sub}</span>` : ''}</span>${btn}</div>`;
   const doBtn = (T, m, label) => (m ? `<button class="btn primary" ${mv(T, m)}>${label}</button>` : `<button class="btn" disabled>${label}</button>`);
   const mid = (T, e) => { const [[ax, ay], [bx, by]] = T.edgeAt(e); return [(ax + bx) / 2, (ay + by) / 2]; };
+  const own = (c, p) => (p === c.seat ? 'Your' : `${c.g.players[p].name}'s`); // for what a part tells about a tapped thing: info(c, T), js/board-info.js
   const r1 = x => Math.round(x * 10) / 10;
 
   const I = {
@@ -106,17 +107,18 @@
   parts.push({
     on: s => !!s.ev,
     over: (c, T) => S(c.g).ev.broken.map(e => quakeRoad(T, c.g, e)).join(''),
+    info: c => S(c.g).ev.broken.map(e => ({ e, t: `${own(c, c.g.eOwner[e])} damaged road`, d: ['Repair it with 1 wood and 1 brick.'] })),
     spots: (c, T) => (c.g.phase === 'tb.quake' ? all(c, 'tb.quake') : T.mode === 'tb.repair' ? all(c, 'tb.repair') : []).map(m => ({ e: m.e, do: m, ring: true })),
     buttons(c, T, L) { if (F.brokenOf(c.g, c.seat).length) L.splice(0, 1, { id: 'tb.repair', label: 'Repair', cost: E.costOf(c.g, c.seat, 'tb.repair'), ok: !!one(c, 'tb.repair') }); },
     panel: {
-      quake: () => ({ title: 'Earthquake: tap a road of yours', text: 'It gets damaged.' }),
-      give: (c, T) => ({ title: `Give ${T.name(nextSeat(c))} a card`, html: cardBtns(T, all(c, 'tb.give'), m => c.g.players[c.seat].res[m.r]) }),
+      quake: () => ({ title: 'Earthquake: tap a road of yours', text: 'Event card: everybody damages one road.' }),
+      give: (c, T) => ({ title: `Give ${T.name(nextSeat(c))} a card`, text: 'Good neighbours: everybody gives one.', html: cardBtns(T, all(c, 'tb.give'), m => c.g.players[c.seat].res[m.r]) }),
     },
     wait: { quake: (c, who) => `Earthquake: waiting for ${who}`, give: (c, who) => `Good neighbours: waiting for ${who}` },
     log: {
       'tb.year': () => 'The event cards were shuffled again', 'tb.event': (g, e) => evText(g)[e.ev].join(': '),
-      'tb.quake': (g, e, me, who) => `${who} had a road damaged`, 'tb.repair': (g, e, me, who) => `${who} repaired a road`,
-      'tb.give': (g, e, me, who) => `${who} gave ${nm(g, e.to, me)} a card`, 'tb.help': (g, e, me, who) => `${who} gave ${nm(g, e.to, me)} 1 ${RES[e.r]}`,
+      'tb.quake': (g, e, me, who) => `${who} had a road damaged (Earthquake)`, 'tb.repair': (g, e, me, who) => `${who} repaired a road`,
+      'tb.give': (g, e, me, who) => `${who} gave ${nm(g, e.to, me)} a card (Good neighbours)`, 'tb.help': (g, e, me, who) => `${who} gave ${nm(g, e.to, me)} 1 ${RES[e.r]} (Helping hand)`,
     },
   });
   const nextSeat = c => { const L = F.real(c.g); return L[(L.indexOf(c.seat) + 1) % L.length]; };
@@ -136,14 +138,15 @@
         const back = to.length > 1 ? '<button class="btn" data-xdo="tbTo:-1" aria-label="Another player">‹</button>' : '';
         return { title: `Give ${T.name(t)} a card`, html: cardBtns(T, L.filter(m => m.to === t), m => c.g.players[c.seat].res[m.r]).replace('<div class="tb-cards">', '<div class="tb-cards">' + back) };
       },
-      roads: (c, T) => { const n = data(c).left; return { title: `${plural(n, 'free road')}: ${all(c, 'tb.roads').some(m => m.fix !== undefined) ? 'build or repair' : 'tap an edge'}`, html: `<div class="tb-b"><button class="btn" ${mv(T, { t: 'tb.roads', stop: 1 })}>Done</button></div>` }; },
+      roads: (c, T) => { const n = data(c).left; return { title: `${plural(n, 'free road')}: ${all(c, 'tb.roads').some(m => m.fix !== undefined) ? 'build or repair' : 'tap an edge'}`, text: 'Road building card, no resources.', html: `<div class="tb-b"><button class="btn" ${mv(T, { t: 'tb.roads', stop: 1 })}>Done</button></div>` }; },
     },
     wait: { pick: (c, who) => `${who} takes a card`, steal: (c, who) => `${who} takes a card from somebody`, help: (c, who) => `${who} gives a card`, roads: (c, who) => `${who} builds free roads` },
     log: {
-      'tb.pick': (g, e, me, who) => `${who} took 1 ${RES[e.r]} from the bank`,
+      'tb.pick': (g, e, me, who) => `${who} took 1 ${RES[e.r]} from the bank${pickWhy[e.why] ? ` (${pickWhy[e.why]})` : ''}`,
       'tb.steal'(g, e, me, who) { // which card: only for the two of them
         const L = S(g).me && S(g).me.last, c = L && L.n === e.n && (me === e.p || me === e.from) ? ` (${L.cards.map(r => RES[r]).join(', ')})` : '';
-        return `${who} took ${plural(e.c, 'card')} from ${nm(g, e.from, me)}${c}`;
+        const why = { fish: 'paid with fish', force: 'paid with tokens', barb: 'barbarian on the road' }[e.why] || stealWhy(g, e.why);
+        return `${who} took ${plural(e.c, 'card')} from ${nm(g, e.from, me)}${c}${why ? ` (${why})` : ''}`;
       },
     },
     fx(c, T, e) { if (e.k === 'tb.steal') { T.FX.play('cardSlide'); if (e.from === c.seat) T.toast(`${T.name(e.p)} took ${plural(e.c, 'card')} from you`); return true; } },
@@ -173,9 +176,9 @@
     panel: {
       neutral(c, T) {
         const N = neutralNow(c, T), w = N.L[0] && N.L[0].v !== undefined ? 'town' : data(c).what === 'bridge' && N.L.some(m => S(c.g).rivers && F.sites(c.g).includes(m.e)) ? 'bridge' : 'road';
-        return { title: `Now a ${w} for a neutral colour`, html: `<div class="tb-seats">${N.P.map(p => seatBtn(T, p, `data-xdo="tbNeutral:${p}"`, '', p === N.p)).join('')}</div>` };
+        return { title: `Now a free ${w} for a neutral colour`, html: `<div class="tb-seats">${N.P.map(p => seatBtn(T, p, `data-xdo="tbNeutral:${p}"`, '', p === N.p)).join('')}</div>` };
       },
-      back: c => ({ title: `Give back ${plural(data(c).c, 'card')}`, html: '<div class="tb-b"><button class="btn primary" data-xdo="tbBack">Choose</button></div>' }),
+      back: c => ({ title: `Your swap: give back ${plural(data(c).c, 'card')}`, html: '<div class="tb-b"><button class="btn primary" data-xdo="tbBack">Choose</button></div>' }),
     },
     wait: { neutral: (c, who) => `${who} builds for a neutral colour`, back: (c, who) => `${who} gives cards back` },
     log: {
@@ -241,10 +244,13 @@
 
   // ============================================================ 5. fishermen
   const tokenCount = (g, p) => { const h = S(g).fish.have[p]; return Array.isArray(h) ? F.tokens(h) : h; };
-  const groundArt = (g, T, q, n) => { // a fishing ground: water along two coast edges, off the corner between them
+  const groundBox = (g, T, q) => { // a fishing ground: water along two coast edges, off the corner between them
     const N = geo(g), m = N.E[q.ce[0]].v.find(v => N.E[q.ce[1]].v.includes(v)), P = T.pt(m), [A, B] = q.c.filter(v => v !== m).map(T.pt);
     const c = [A[0] + B[0] - P[0], A[1] + B[1] - P[1]], l = Math.hypot(c[0] - P[0], c[1] - P[1]), d = [(c[0] - P[0]) / l * T.U, (c[1] - P[1]) / l * T.U], to = (a, k) => [a[0] + d[0] * k, a[1] + d[1] * k];
-    const pts = [P, A, to(A, .34), to(P, 1.06), to(B, .34), B].map(a => a.map(r1).join(',')).join(' '), z = to(P, .66);
+    return { P, A, B, to, z: to(P, .66) };
+  };
+  const groundArt = (g, T, q, n) => {
+    const { P, A, B, to, z } = groundBox(g, T, q), pts = [P, A, to(A, .34), to(P, 1.06), to(B, .34), B].map(a => a.map(r1).join(',')).join(' ');
     return `<polygon points="${pts}" fill="#7cc4de" fill-opacity=".5" stroke="#d9f1fa" stroke-width="1.4" stroke-dasharray="4 3" stroke-linejoin="round"/>${at(I.fish, z[0], z[1] - T.U * .24, T.U * .4)}${badge(z[0], z[1] + T.U * .16, n, T.U * .24, isRed(n))}`;
   };
   const fishView = (c, T) => { // the sheet: what fish buy
@@ -267,6 +273,8 @@
       const f = S(c.g).fish; return F.grounds(c.g).map((q, i) => groundArt(c.g, T, q, f.spots[i].n)).join('')
         + f.lakes.map(l => { const [x, y] = T.hexAt(l.h), k = l.nums.length; return l.nums.map((n, i) => (k === 2 ? badge(x + (i ? .42 : -.42) * T.U, y, n, T.U * .23) : badge(x + (i % 2 ? .42 : -.42) * T.U, y + (i > 1 ? .38 : -.38) * T.U, n, T.U * .21))).join(''); }).join('');
     },
+    info: (c, T) => F.grounds(c.g).map((q, i) => { const n = S(c.g).fish.spots[i].n; return { xy: groundBox(c.g, T, q).z, r: .5, t: `Fishing ground, ${n}`, d: [`On a ${n} a town beside it catches 1 fish token, a city 2.`] }; })
+      .concat(S(c.g).fish.lakes.map(l => ({ h: l.h, t: `Lake, ${l.nums.slice().sort((a, b) => a - b).join(' ')}`, only: 1, d: ['On these numbers a town beside it catches 1 fish token, a city 2.'] }))),
     spots: (c, T) => (T.mode === 'tb.fishRoad' ? all(c, 'tb.fishRoad').map(m => ({ e: m.e, do: m })) : []),
     buttons(c, T, L) { L.splice(L.findIndex(q => q.id === 'trade' || q.id === 'end'), 0, { id: 'tb.fish', label: 'Fish', sub: F.fishSum(F.fishOf(c.g, c.seat)), ok: true, do: (c2, T2) => actions.tbFish(c2, T2, '') }); },
     seat: (c, T, p) => chip(ico(I.fish), tokenCount(c.g, p), 'Fish tokens') + (S(c.g).fish.boot === p ? chip(ico(I.boot), '', 'Old boot: needs 1 point more to win') : ''),
@@ -278,6 +286,7 @@
       'tb.boot': (g, e, me, who) => (e.from < 0 ? `${who} fished up the old boot` : `${who} got the old boot from ${nm(g, e.from, me)}`), 'tb.swapFish': (g, e, me, who) => `${who} swapped a fish token`,
       'tb.fish': (g, e, me, who) => ({ robber: `${who} sent the robber away for fish`, steal: `${who} paid fish to rob ${nm(g, e.from, me)}`, card: `${who} took 1 ${RES[e.r]} for fish`, road: `${who} paid fish for a road`, dev: `${who} took a development card for fish` }[e.what]),
     },
+    extra: (c, T) => (T.mode === 'tb.fishRoad' ? `<div class="small muted" style="margin-top:4px">Paid with ${F.fishCost(c.g, c.seat, 'fishRoad')} fish, no resources.</div>` : ''),
     fx(c, T, e) { if (e.k === 'tb.boot' && e.p === c.seat) T.toast('You have the old boot: 1 point more to win'); },
   });
 
@@ -300,6 +309,12 @@
       + F.sites(c.g).filter(e => c.g.eOwner[e] < 0).map(e => { const [a, b] = along(T, e, .2, 0); return seg(a, b, 'stroke="#2a1d12" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="1.5 7.5"') + seg(a, b, 'stroke="#f0d9a4" stroke-width="3" stroke-linecap="round" stroke-dasharray="1.5 7.5"'); }).join('')
       + (S(c.g).rivers.twelve >= 0 ? (([x, y]) => badge(x + T.U * .36, y + T.U * .5, 2, T.U * .2))(T.hexAt(S(c.g).rivers.twelve)) : ''),
     over: (c, T) => S(c.g).rivers.bridges.map(e => [-6, 6].map(o => { const [a, b] = along(T, e, .14, o); return seg(a, b, 'stroke="#15110d" stroke-width="4" stroke-linecap="round"') + seg(a, b, 'stroke="#e7cf9b" stroke-width="2" stroke-linecap="round"'); }).join('')).join(''),
+    info(c) {
+      const g = c.g, r = S(g).rivers;
+      return F.sites(g).map(e => (g.eOwner[e] >= 0 ? { e, t: `${own(c, g.eOwner[e])} bridge`, d: ['Counts as a road.'] } : { e, t: 'Bridge spot', d: ['Only a bridge fits: 1 wood and 2 brick, and you get 3 gold.'] }))
+        .concat([].concat(...D.RIVERS[g.rules.big ? 1 : 0].map(q => q.tiles.map(t => t[0]))).map(h => (g.hexRes[h] === D.SWAMP ? { h, t: 'Swamp', only: 1, d: ['Gives no cards. A road or town by the river is worth 1 gold.'] } : { h, d: ['A road or town by the river is worth 1 gold.'] })))
+        .concat(r.twelve >= 0 ? { h: r.twelve, d: ['It also pays on a 2.'] } : []);
+    },
     spots: (c, T) => (T.mode === 'road' ? all(c, 'tb.bridge').map(m => ({ e: m.e, do: m })) : []),
     buttons(c, T, L) { // Road also builds bridges: they only fit where a road can't go
       const q = L.find(x => x.id === 'road'), b = all(c, 'tb.bridge').length, only = b && !q.ok; if (!q) return;
@@ -334,6 +349,8 @@
         + g.vOwner.map((o, v) => { if (o < 0 || F.wagonsAt(g, v) < 2) return ''; const [x, y] = T.pt(v); return `<g pointer-events="none"><rect x="${r1(x + 4)}" y="${r1(y - 21)}" width="19" height="13" rx="4" fill="#f5d76e" stroke="#2b190c" stroke-width="1.2"/><text x="${r1(x + 13.5)}" y="${r1(y - 11)}" text-anchor="middle" style="font:800 11px system-ui,sans-serif;fill:#22190f">+1</text></g>`; }).join('')
         + Object.keys(by).map(e => { const [x, y] = mid(T, +e); return badge(x, y - T.U * .3, by[e], T.U * .2); }).join('');
     },
+    info: (c, T) => S(c.g).caravans.wagons.map(w => ({ xy: mid(T, w.e), r: .34, t: 'Caravan wagon', d: ['A town or city beside 2 wagons is worth 1 point more. A road here counts double.'] }))
+      .concat(c.g.hexRes.map((r, h) => (r === D.OASIS ? { h, t: 'Oasis', only: 1, d: ['The caravans start here. Gives no cards.'] } : null)).filter(Boolean)),
     spots: (c, T) => (c.g.phase === 'tb.vote' ? wagonSpots(c, T, 'tb.vote') : c.g.phase === 'tb.wagon' ? wagonSpots(c, T, 'tb.wagon') : []),
     seat: (c, T, p) => { const b = c.g.phase === 'tb.bid' && data(c).bids[p]; return chip(ico(I.wagon), '+' + carPoints(c.g, p), 'Points beside caravans') + (b ? chip('', `bid ${b[0] + b[1]}`, 'Votes bid') : ''); },
     mine: c => chip(ico(I.wagon), `Beside caravans +${carPoints(c.g, c.seat)}`, 'Points beside caravans') + chip('', plural(S(c.g).caravans.left, 'wagon') + ' left', 'Wagons left'),
@@ -381,6 +398,13 @@
       if (T.mode === 'tb.chase' && T.S.from !== undefined) { const [x, y] = T.hexAt(T.S.from); h += ringAt(x, y, T.U * .8); }
       return h;
     },
+    info(c, T) {
+      const g = c.g, A = S(g).attack, out = A.knights.map(k => ({ xy: mid(T, k.e), r: .34, t: `${own(c, k.p)} knight`, d: ['Fights barbarians on the tiles beside it. It may move at the end of the turn.'] }));
+      g.hexRes.forEach((r, h) => { if (r === D.CASTLE) out.push({ h, t: 'Castle', only: 1, d: ['New knights start here. Gives no cards.'] }); });
+      A.barb.forEach((n, h) => { if (n) out.push(F.conquered(g, h) ? { h, t: 'Conquered tile', only: 1, d: [`${plural(n, 'barbarian')}: it gives no cards until the knights win it back.`] } : { h, d: [`${plural(n, 'barbarian')} here. 3 conquer the tile.`] }); });
+      g.vOwner.forEach((o, v) => { if (o >= 0 && F.lost(g, v)) out.push({ v, pts: 0, only: 1, d: ['All its tiles are conquered.'] }); });
+      return out;
+    },
     spots(c, T) {
       if (c.g.phase === 'tb.knight') return all(c, 'tb.knight').map(m => ({ e: m.e, do: m }));
       if (c.g.phase === 'tb.capture') return all(c, 'tb.capture').map(m => ({ h: m.h, do: m }));
@@ -395,18 +419,18 @@
     seat: (c, T, p) => chip(ico(I.barb), prisoners(c.g, p), 'Prisoners: 1 point for 2'),
     mine: c => chip(ico(I.barb), `Prisoners ${prisoners(c.g, c.seat)}`, 'Prisoners: 1 point for 2'),
     panel: {
-      knight(c) { const d = data(c), who = d.own === c.seat ? 'Knight' : `Knight for ${c.g.players[d.own].name}`; return { title: `${who}: tap an edge${d.castle ? ' at the castle' : ''}`, html: '<div class="tb-b"></div>' }; },
-      capture: () => ({ title: 'Take a prisoner: tap a tile', html: '<div class="tb-b"></div>' }),
+      knight(c) { const d = data(c), who = d.own === c.seat ? 'Knight' : `Knight for ${c.g.players[d.own].name}`; return { title: `${who}: tap an edge${d.castle ? ' at the castle' : ''}`, text: 'From the card, no resources.', html: '<div class="tb-b"></div>' }; },
+      capture: () => ({ title: 'Take a prisoner: tap a tile', text: 'From your card, without a fight.', html: '<div class="tb-b"></div>' }),
       treason(c, T) {
         const d = data(c), L = all(c, 'tb.treason'), s = L.find(m => m.h === -1), k = L.find(m => m.skip);
-        return { title: d.step < 2 ? `Take barbarian ${d.step + 1} of 2 from a tile` : `Put ${plural(d.held, 'barbarian')} on other coast tiles`, html: `<div class="tb-b">${s ? `<button class="btn" ${mv(T, s)}>Take one from the supply</button>` : ''}${k ? `<button class="btn" ${mv(T, k)}>Go on</button>` : ''}</div>` };
+        return { title: d.step < 2 ? `Take barbarian ${d.step + 1} of 2 from a tile` : `Put ${plural(d.held, 'barbarian')} on other coast tiles`, text: 'Your treason card.', html: `<div class="tb-b">${s ? `<button class="btn" ${mv(T, s)}>Take one from the supply</button>` : ''}${k ? `<button class="btn" ${mv(T, k)}>Go on</button>` : ''}</div>` };
       },
       march(c, T) { const N = marchNow(c, T); return { title: N.k === undefined ? 'Knights: tap one to move it' : N.to.some(m => m.w) ? 'Tap where it goes (gold: 1 wheat)' : 'Tap where the knight goes', html: `<div class="tb-b"><button class="btn${N.k === undefined ? ' primary' : ''}" ${N.done ? mv(T, { t: 'tb.march', done: 1 }) : 'disabled'}>${N.done ? 'Done' : 'First leave the castle'}</button></div>` }; },
     },
     wait: { knight: (c, who) => `${who} places a knight`, capture: (c, who) => `${who} captures a barbarian`, treason: (c, who) => `${who} moves barbarians`, march: (c, who) => `${who} moves knights` },
     log: {
       'tb.attack': (g, e) => `Barbarians land on ${e.rolls.join(', ')}: ${e.hit.length || 'none'}`, 'tb.conquered': () => 'A coast tile was conquered', 'tb.freed': () => 'A coast tile is free again',
-      'tb.card': (g, e, me, who) => `${who} drew ${CARDS[e.card]}`, 'tb.knight': (g, e, me, who) => `${e.own === e.p ? who : g.players[e.own].name} got a knight`, 'tb.capture': (g, e, me, who) => `${who} took a prisoner`,
+      'tb.card': (g, e, me, who) => `${who} drew ${CARDS[e.card]}`, 'tb.knight': (g, e, me, who) => `${e.own === e.p ? who : g.players[e.own].name} got a knight (free: card)`, 'tb.capture': (g, e, me, who) => `${who} took a prisoner`,
       'tb.treason': (g, e, me, who) => `${who} ${e.on ? 'put a barbarian on the coast' : 'took a barbarian away'}`, 'tb.march': (g, e, me, who) => `${who} moved a knight${e.w ? ' (1 wheat)' : ''}`,
       'tb.victory'(g, e, me) {
         const n = p => (p === me ? 'You' : g.players[p].name), got = Object.keys(e.got).filter(p => e.got[p]).map(p => `${n(+p)} ${e.got[p]}`).join(', ');
@@ -474,6 +498,15 @@
       Object.keys(at2).forEach(n => { const [x, y] = nodeAt(g, T, +n), L = at2[n]; L.forEach((p, i) => { h += cart(T, x + (i - (L.length - 1) / 2) * T.U * .36, y - T.U * .3, T.U * .52, T.colorOf(p)); }); });
       return h;
     },
+    info(c, T) {
+      const g = c.g, N = F.net(g), X = S(g).traders, low = L => L.map(k => GOOD[k].toLowerCase()).join(' and '), at2 = {}, out = [];
+      N.T.tiles.forEach(t => out.push({ h: t.h, t: PLACE[t.k], only: 1, d: [`Wants ${low(D.WANTS[t.k])}. Wagons load ${low(D.GIVES[t.k]).replace(' and ', ' or ')} here.`] }));
+      N.ids.filter(id => id >= N.nE && X.inner[id - N.nE] >= 0).forEach(id => out.push({ line: pathAt(g, T, id), r: .24, t: `${own(c, X.inner[id - N.nE])} road` }));
+      X.barb.forEach(id => out.push({ xy: pathMid(g, T, id), r: .36, t: 'Barbarian', d: ['Passing it costs a wagon 2 moves more.'] }));
+      X.wagon.forEach((n, p) => { if (n >= 0) (at2[n] = at2[n] || []).push(p); });
+      Object.keys(at2).forEach(n => { const [x, y] = nodeAt(g, T, +n), L = at2[n]; L.forEach((p, i) => { const k = X.load[p]; out.push({ xy: [x + (i - (L.length - 1) / 2) * T.U * .36, y - T.U * .3], r: L.length > 1 ? .24 : .32, t: `${own(c, p)} wagon`, d: [k ? `Carries ${GOOD[k].toLowerCase()} to a ${wantedAt(k).map(q => PLACE[q].toLowerCase()).join(' or ')}.` : 'Empty.', `Delivered ${X.done[p]}.`] }); }); });
+      return out;
+    },
     spots(c, T) {
       const g = c.g, N = F.net(g), inner = m => N.nE + 6 * m.c + m.i;
       if (g.phase === 'tb.wagon2') return T.S.path && T.S.path.length ? [] : [...waysNow(c).keys()].map(n => nodeSpot(g, n, { do: (c2, T2) => { T2.S.goal = n; T2.render(); } }));
@@ -493,7 +526,7 @@
         const title = d.over ? 'Wagon arrived' : w ? `Costs ${plural(w.mp, 'move')}${w.gold ? ` and ${w.gold} gold` : ''}` : `Wagon: ${plural(d.mp, 'move')} left`;
         return { title, html: `<div class="tb-b">${d.over ? '' : `<button class="btn primary" data-xdo="tbGo" ${w && !walking ? '' : 'disabled'}>Go</button>`}${b(L.find(m => m.wheat), `+2 for ${T.resIcon(3)}`)}${L.filter(m => m.off !== undefined).slice(0, 1).map(m => b(m, `Chase ${D.TRACK.off[S(c.g).traders.col[c.seat]]}+`)).join('')}${b(L.find(m => m.swift), 'Swift')}${b(L.find(m => m.stay), 'Stop')}</div>` };
       },
-      barb: (c, T) => ({ title: T.S.b === undefined ? 'Tap a barbarian to move' : 'Tap the path it goes to', html: '<div class="tb-b"></div>' }),
+      barb: (c, T) => ({ title: T.S.b === undefined ? 'Tap a barbarian to move' : 'Tap the path it goes to', text: 'On a player\'s road it takes a card from them.', html: '<div class="tb-b"></div>' }),
       push: () => ({ title: 'It fled: tap the path it goes to', html: '<div class="tb-b"></div>' }),
     },
     wait: { wagon2: (c, who) => `${who} drives the wagon`, barb: (c, who) => `${who} moves a barbarian`, push: (c, who) => `${who} moves a barbarian` },
@@ -528,10 +561,10 @@
   // ============================================================ How to play
   const RULES = {
     fish: '<p><b>Fishermen.</b> Six fishing grounds lie along the coast, eight on the big board, and a lake lies inland. When their number is rolled, a town beside them catches 1 fish token, a city 2. A token shows 1 to 3 fish. You can hold 7.</p><p>Tap Fish on your turn: 2 fish send the robber off the board, 3 take a card from a player, 4 a card from the bank, 5 build a road, 7 give a development card. The old boot is in the pile too: its owner needs 1 point more to win, and can pass it on to a player with at least as many points.</p>',
-    rivers: '<p><b>Rivers.</b> You get 1 gold for each road or town beside a river, and 3 for a bridge (1 wood, 2 brick). Bridges go on the dashed spots, 3 per player, and count as roads. The Road button builds them too.</p><p>On your turn 2 gold buy a card, twice at most. You can also sell cards for 1 gold at your trading rate. The player with the most gold has 1 point more. Those with the least have 2 points less.</p>',
+    rivers: '<p><b>Rivers.</b> You get 1 gold for each road or town beside a river, and 3 for a bridge (1 wood, 2 brick). Cities earn no gold. Bridges go on the dashed spots, 3 per player, and count as roads. The Road button builds them too.</p><p>On your turn 2 gold buy a card, twice at most. You can also sell cards for 1 gold at your trading rate. The player with the most gold has 1 point more. Those with the least have 2 points less.</p>',
     caravans: '<p><b>Caravans.</b> Wagons leave the oasis in three directions, or six on the big board. After a turn with a new town or city, everybody bids sheep and wheat: each card is a vote for where the next wagon goes. The bids are paid either way. With more votes than all others together you decide alone.</p><p>A town or city with 2 wagons beside it is worth 1 point more. A road with a wagon on it counts double for the longest road. You play to 12.</p>',
-    attack: '<p><b>Barbarian attack.</b> Every new town or city brings barbarians to three coast tiles. Three of them conquer a tile: it pays nothing, and a town with only conquered tiles around it counts no points until the tile is free again.</p><p>Cards are played as soon as you buy them. Most give you a knight. At the end of your turn each knight may move 3 paths, or 5 for 1 wheat. When more knights than barbarians stand around a tile, the barbarians become prisoners. 2 prisoners are 1 point. A die then decides if knights are lost (you get 3 gold for each).</p><p>There is no robber: a 7 lets you take a card from a player. You start with a town and a city and play to 12.</p>',
-    traders: '<p><b>Traders.</b> Your wagon carries goods between the castle, the quarries and the glassworks. At the end of your turn, tap where it should drive, then Go. A step costs 1 move on a road, 2 without one, and 2 more past a barbarian. Another player\'s road also costs 1 gold.</p><p>The castle wants glass and marble, quarries want tools, glassworks want sand. A ring shows where your load is wanted. A delivery is 1 point and gold, and you load something new. In the Shop you improve the wagon: more moves, more gold per delivery, and it can chase barbarians off. 1 wheat gives 2 more moves, once a turn.</p><p>There is no robber: a 7 or a knight moves a barbarian. Put it on a player\'s road to take a card from them. You start with a town and a city and play to 13.</p>',
+    attack: '<p><b>Barbarian attack.</b> Every new town or city brings barbarians to three coast tiles. Three of them conquer a tile: it pays nothing, and a town with only conquered tiles around it counts no points until the tile is free again.</p><p>Cards are played as soon as you buy them. Most give you a knight. At the end of your turn each knight may move 3 paths, or 5 for 1 wheat. When more knights than barbarians stand around a tile, the barbarians become prisoners. 2 prisoners are 1 point. A die then decides if knights are lost (you get 3 gold for each). On your turn 2 gold buy a card, twice at most.</p><p>There is no robber: a 7 lets you take a card from a player. You start with a town and a city and play to 12.</p>',
+    traders: '<p><b>Traders.</b> Your wagon carries goods between the castle, the quarries and the glassworks. At the end of your turn, tap where it should drive, then Go. A step costs 1 move on a road, 2 without one, and 2 more past a barbarian. Another player\'s road also costs 1 gold.</p><p>The castle wants glass and marble, quarries want tools, glassworks want sand. A ring shows where your load is wanted. A delivery is 1 point and gold, and you load something new. In the Shop you improve the wagon: more moves, more gold per delivery, and it can chase barbarians off. 1 wheat gives 2 more moves, once a turn. On your turn 2 gold buy a card, twice at most.</p><p>There is no robber: a 7 or a knight moves a barbarian. Put it on a player\'s road to take a card from them. You start with a town and a city and play to 13.</p>',
     base: '<p><b>Mix as you like.</b> The small variants work together and with one scenario. Not with the other expansions yet.</p>',
     friendly: '<p><b>Friendly robber.</b> The robber can\'t stand next to a town of a player who has only 2 points, and can\'t rob them. If no tile is left, it goes to the desert.</p>',
     harbour: '<p><b>Harbour master.</b> A town on a harbour counts 1, a city 2. The first with 3 gets 2 points. Whoever gets more takes them over. You play to 1 point more.</p>',
@@ -542,7 +575,32 @@
   // ============================================================ put together
   const part = (c, f, ...a) => on(c.g).map(q => (q[f] ? q[f](c, ...a) || '' : '')).join('');
   const inPhase = (c, table) => { const k = c.g.phase.slice(3); for (const q of on(c.g)) if (q[table] && q[table][k]) return q[table][k]; return null; };
+  // the notice in the middle (js/notice.js): attacks, and what somebody else did to this seat
+  function notice(c, T, e, newer) {
+    const g = c.g, me = c.seat, D = S(g), nmN = p => (p === me ? 'You' : (g.players[p] || {}).name), N = nmN(e.p);
+    const and = L => (L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0]);
+    if (e.k === 'tb.attack' && D.attack) {
+      const now = h => newer.some(q => q.k === 'tb.conquered' && q.h === h), full = e.hit.filter(now), nums = [...new Set(e.hit.map(h => g.hexNum[h]))];
+      const mine = E.geo(g).V.map((_, v) => v).filter(v => g.vOwner[v] === me && F.lost(g, v) && E.geo(g).V[v].hexes.some(now)).length;
+      return { t: 'Barbarians landed', nums: [[`More on the coast`, e.hit.length, '#ff9d8a']], d: [e.hit.length ? `On the ${nums.length > 1 ? 'tiles' : 'tile'} ${and(nums)}.` : 'No tile had room for them.', full.length ? `${plural(full.length, 'tile')} conquered: no cards from there.` : '', mine ? `You lost the use of ${plural(mine, 'building')}.` : ''].filter(Boolean) };
+    }
+    if (e.k === 'tb.victory') {
+      const got = Object.keys(e.got).filter(p => e.got[p]).map(p => `${nmN(+p)} ${e.got[p]}`), own = e.gone.filter(k => k.p === me).length, rest = [...new Set(e.gone.filter(k => k.p !== me).map(k => nmN(k.p)))];
+      return { t: 'The knights won', good: true, nums: [['Barbarians beaten', e.c, '#ff9d8a']], d: [`Prisoners: ${got.join(', ')}.`, own ? `You lost ${plural(own, 'knight')} and got gold for it.` : '', rest.length ? `${and(rest)} lost a knight.` : '', e.freed ? 'The tile is free again.' : ''].filter(Boolean) };
+    }
+    if (me < 0) return null;
+    if (e.k === 'tb.event' && e.ev === 'quake' && g.phase === 'tb.quake' && c.toAct.includes(me)) return { t: evText(g).quake[0], d: ['One of your roads is damaged.', 'Pick which one.'] };
+    if (e.p === me) return e.k === 'tb.boot' && e.from >= 0 && e.from !== me ? { t: `${nmN(e.from)} gave you the old boot`, d: ['You need 1 point more to win.'] } : null;
+    if (e.k === 'tb.steal' && e.from === me) {
+      const L = D.me && D.me.last, q = L && L.n === e.n ? L.cards : null, k = {}; (q || []).forEach(r => { k[r] = (k[r] || 0) + 1; });
+      const why = { fish: 'They paid with fish.', force: 'They paid with tokens.', barb: 'They moved a barbarian to your road.' }[e.why] || (stealWhy(g, e.why) ? `Event: ${stealWhy(g, e.why)}.` : '');
+      return { t: `${N} took ${plural(e.c, 'card')} from you`, d: [e.c ? `You lost ${q ? and(Object.keys(k).map(r => `${k[r]} ${RES[r]}`)) : plural(e.c, 'card')}.` : 'You had no cards to take.', why].filter(Boolean) };
+    }
+    return null;
+  }
   E.X.ui('tb', {
+    notice,
+    info: (c, T) => [].concat(...on(c.g).map(q => (q.info && q.info(c, T)) || [])),
     cards: { 'tb.road': { name: 'Road building' }, 'tb.knight': { name: 'Knight' }, 'tb.swift': { name: 'Swift journey' } },
     under: (c, T) => part(c, 'under', T),
     over: (c, T) => part(c, 'over', T) + pathTaps(c, T),

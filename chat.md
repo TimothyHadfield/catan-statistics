@@ -131,3 +131,9 @@
 - **Also fixed, already so before:** with wide letters or at 320 px the barbarians button, the event dice and the sixth colour were cut off or off the screen; on the laptop the last button of that row left the screen with 6 colours.
 - **Decided (plainest, Tim's call):** Edit / ? / Finish at the board's upper left on the laptop in Cities & Knights (the track has the upper right); narrow phones show a ship and a shield instead of "Barbarians" and "Knights"; Undo also takes back a tapped option or colour, as before.
 - **Open:** real iPhone; the merchant on his tile (the save would have to keep the tile).
+
+## 2026-12-31 — What just happened (builder, branch notices, manager brief)
+- **Asked (Tim):** "there should be a notice on the screen in the middle that says what happened ... Or maybe this should be a setting"; "when you click on anything on the catan board there should be a message at the top as to what it is"; "make sure it's clear that you are using a progress card and not actually spending any resources"; "an "auto improve" switch ... Make the default turned off". Plus Claude's idea: why a trade rate applies.
+- **Built:** `js/notice.js`, `js/board-info.js`, official progress card names, `docs/say-why-checklist.md`, Auto in the Improve window, the line under the bank row. Also: "Metropolis: 2 points" no longer cut; river gold and buying with gold in the Traders & Barbarians rules text.
+- **Decided (plainest, Tim's call):** the notice covers only the board; your own next move closes it; "Never" still shows it for 4.5 s; "Auto" lights in the track's colour; two cities for a metropolis = it asks, the next End turn just ends.
+- **Found on the way:** a tap was placed wrong when the board had margins (6 players on a phone), zooming too: `toSvg()`.
