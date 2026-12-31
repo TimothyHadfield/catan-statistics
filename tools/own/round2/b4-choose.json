@@ -1,0 +1,7 @@
+{ "name": "b4-choose", "netFrom": 52555582770, "net": "net-52555582770-3",
+  "parts": [
+    { "id": "V", "kind": "train", "arm": "value", "half": 1, "oldFrom": 52860226196, "labelsFrom": [52880653818, 52900258312], "minutes": 200, "args": "--size S --total 1000000 --lr 0.0003 --shares 0.3,0.1,0.6 --values 1" },
+    { "id": "VM", "kind": "train", "arm": "value", "half": 1, "mirrors": 1, "oldFrom": 52860226196, "labelsFrom": [52880653818, 52900258312], "minutes": 200, "args": "--size S --total 1000000 --lr 0.0003 --shares 0.3,0.1,0.6 --values 1" },
+    { "id": "VMO", "kind": "train", "arm": "value", "half": 1, "mirrors": 1, "oldFrom": 52860226196, "labelsFrom": [52880653818, 52900258312], "minutes": 200, "args": "--size S --total 1000000 --lr 0.0003 --shares 0.3,0.1,0.6 --values 1 --open 0.5" },
+    { "id": "RM", "kind": "train", "arm": "look", "half": 1, "sure": 2, "mirrors": 1, "oldFrom": 52860226196, "labelsFrom": [52880653818, 52900258312], "minutes": 200, "args": "--size S --total 1000000 --lr 0.0003 --shares 0.3,0.1,0.6" } ],
+  "then": [ { "id": "choose", "kind": "judge", "nets": { "R2": 52935429766, "V": 0, "VM": 0, "VMO": 0, "RM": 0 }, "labelsFrom": [52880653818, 52900258312] } ] }

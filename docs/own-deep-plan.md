@@ -75,6 +75,26 @@ The merge jobs' summaries show win rates too: not to be read before all of an op
    - **mirrors** (`mirrors: 1`): wood and brick swapped, numbers n to 14 - n, both. For a player the same table exactly, so four times the boards for nothing, against memorising. (Turned boards bring nothing: the net has no place numbers.) `tests/own-mirror.test.js` proves it through the engine.
    - **openings** (`--open 0.5`): half of the look rows are openings instead of a sixth.
    - **bigger net** (`init` + `--size M`): from m-all.
+   **THE TABLE (run 52958632940, read once 12-31; no bar, it only chooses recipes; points a seat and game, look-ahead's own number not flattered):**
+   | Kind | Look-ahead | R2 | A-half |
+   |---|---|---|---|
+   | all | 22.2 (20.7 to 23.7) | 1.43 (0.81 to 2.05) | 0.44 (-0.34 to 1.22) |
+   | openings | 5.8 (5.5 to 6.1) | 0.95 (0.75 to 1.15) | 0.79 |
+   | building | 2.9 (2.6 to 3.3) | 0.46 (0.28 to 0.64) | 0.29 |
+   | offers, their cards and answers | 7.4 | -0.09 | -0.24 |
+   | everything else | 6.0 | about 0.1 | about -0.4 |
+   - **Openings and building: 8.7 of 22.2 (39%); the look builder's screen: 9.2 of 17.6 (52%).** Same size, smaller share: our labels also see about 7 points in trading. For the student they are nearly all it learns: 1.41 of R2's 1.43. R2 takes over 16% of what openings hold and 3% of the later moves; its `offer` picks got worse (-0.23, -0.36 to -0.09).
+   - **M0, the bigger net untouched: -1.60 (-2.60 to -0.60).** Not a fair start, and A knows 43% of its changed moves where it learned and 18% elsewhere: that is memorising, which more weights don't cure. So no recipe with the bigger net.
+   - **Averaging the four mirror views is worse:** old*4 -1.41 (-2.06 to -0.76), R2*4 minus R2 -0.61 (-1.29 to 0.06). Not shipped or used. Likely cause (reasoned, not measured): the scores come from games the old net plays on, so they favour its own plans. That also holds back every net that merely picks differently, M0 too.
+   - **Backwards check of 4: A-half minus B is +0.86 (0.10 to 1.61) here, +2.63 (2.10 to 3.17) in games.** Right sign, but about a third: points a game understate games. The +0.7 in 4 stays as written, so it is a strict bar; changing it is the coordinator's call, before the proof is read.
+
+   **THE FOUR RECIPES (fixed 12-31 before any training; `round2/b4-choose.json`; all like R2: half of the boards, 1M draws, lr 0.0003, shares 0.3/0.1/0.6, net S):**
+   | Recipe | Values | Mirrors | Openings half of the look rows | What it asks |
+   |---|---|---|---|---|
+   | V | yes | - | - | does learning scores beat learning the pick (R2)? |
+   | VM | yes | yes | - | do four times the boards help on top? |
+   | VMO | yes | yes | yes | is there more in the openings, where the student does learn? |
+   | RM | R2's soft targets | yes | - | mirrors by themselves |
 3. **Judge, two halves that swap places** (the 38,268 looks have already picked R2, so they can't also prove the next one):
    - *Choosing:* the recipes learn from A-half's half and are judged on the other, next to R2. The best in points a look goes on, if it is also above R2 in points a game.
    - *Proof:* that one recipe and R2's recipe learn from the OTHER half (`other: 1`) and are judged on A-half's half (`boards: 'half'`). **Bar: recipe minus R2 there, points a look, paired by board, lower bound above 0.** Read once, no second candidate. R2's interval on such a set was +-0.016.
