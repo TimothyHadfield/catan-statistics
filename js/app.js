@@ -2218,7 +2218,7 @@ function liveChart(c) {
     el.innerHTML = ST.miniHTML(c.g, c.seat, colorOf, k);
     el.setAttribute('aria-label', `${ST.label(k)} chart: open Stats`);
   }
-  const n = c.g.players.length; el.style.setProperty('--lc-cols', n <= 3 ? n : n === 4 ? 2 : 3);
+  const n = c.g.players.filter(P => P.kind !== 'none').length; el.dataset.n = n; el.style.setProperty('--lc-rows', n === 4 ? 2 : Math.min(n, 3)); // top bar: 2 or 3 values on top of each other
   livePlace();
 }
 // Where the live chart goes (Tim 2026-12-18: "just the empty space above the opponents boards that is a nice
@@ -2240,11 +2240,12 @@ function livePlace() {
   }
   if (box) {
     if (el.parentNode !== pv) pv.append(el);
-    el.classList.add('lc-side'); el.classList.toggle('lc-tight', box.h < 120); document.body.classList.remove('lc-on');
+    el.classList.add('lc-side'); document.body.classList.remove('lc-on');
+    el.style.setProperty('--lc-fs', Math.max(10, Math.min(16, Math.floor((box.h - 14) / el.dataset.n) - 2)) + 'px'); // one value per line, all in the box's height
     Object.assign(el.style, { left: box.l + 'px', top: box.t + 'px', width: box.w + 'px', height: box.h + 'px' });
   } else {
     if (el.previousElementSibling !== $('#backBtn')) $('#backBtn').after(el);
-    el.classList.remove('lc-side', 'lc-tight'); document.body.classList.add('lc-on');
+    el.classList.remove('lc-side'); document.body.classList.add('lc-on');
     Object.assign(el.style, { left: '', top: '', width: '', height: '' });
   }
 }
@@ -2433,7 +2434,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=21&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=22&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }

@@ -151,20 +151,32 @@
     return r && r.slice(2).some((v, j) => v !== last[2 + j]) ? H.concat([r]) : H;
   }
   const label = k => (MEASURES.find(m => m[0] === k) || MEASURES[0])[1];
-  // thin lines in player colours (yours on top), no axes; the measure's name in small type
+  // The mini chart's window (Tim 2026-12-31: "I think the X axis should only show maybe the last 20 rolls?"): the last
+  // MINI turns and where they started from; the Y axis fits those turns only. The Stats sheet keeps the whole game.
+  const MINI = 20;
+  // Everything the mini chart shows, as numbers: rows = the window, lo/hi = its Y range, order = players greatest to
+  // least by the last FINISHED turn, so nobody changes place in the middle of a turn (the values themselves are live).
+  function miniData(g, k) {
+    const all = liveRows(g), done = g.hist.length - 1, gg = Object.assign({}, g, { hist: all }), N = all.length, first = Math.max(0, N - 1 - MINI);
+    const who = g.players.map((P, p) => p).filter(p => g.players[p].kind !== 'none'), at = [];
+    for (let i = first; i < N; i++) at.push(g.players.map((_, p) => val(gg, i, p, k)));
+    const seen = [].concat(...at.map(r => who.map(p => r[p])));
+    let lo = Math.min(...seen), hi = Math.max(...seen);
+    if (lo === hi) { hi += 1; if (lo) lo -= 1; } // all the same: a flat line in the middle (on the floor at 0)
+    const rank = who.map(p => [p, val(gg, done, p, k)]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(o => o[0]);
+    return { at, lo, hi, order: rank, now: at[at.length - 1], cut: first > 0 };
+  }
+  // thin lines in player colours (yours on top), the lowest and highest value at the left, the measure's name in small
+  // type, and beside the lines the players' latest values, greatest first (Tim 2026-12-31: "stacked virtically next to it")
   function miniHTML(g, seat, colorOf, k) {
     if (!g.hist || !g.hist.length || !MEASURES.some(m => m[0] === k)) return '';
-    const gg = Object.assign({}, g, { hist: liveRows(g) }), N = gg.hist.length, n = g.players.length;
-    const W = 100, Hh = 60, P = 4;
-    let max = 1, min = 0; for (let i = 0; i < N; i++) for (let p = 0; p < n; p++) { const v = val(gg, i, p, k); max = Math.max(max, v); min = Math.min(min, v); }
-    const x = i => P + (N > 1 ? i / (N - 1) : 1) * (W - 2 * P), y = v => P + (1 - (v - min) / (max - min)) * (Hh - 2 * P);
-    const order = g.players.map((_, p) => p).filter(p => p !== seat).concat(seat >= 0 && seat < n ? [seat] : []);
-    const lines = order.map(p => `<polyline fill="none" stroke="${colorOf(p)}" stroke-width="${p === seat ? 2 : 1.5}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" points="${gg.hist.map((_, i) => x(i).toFixed(1) + ',' + y(val(gg, i, p, k)).toFixed(1)).join(' ')}"/>`).join('');
-    // latest value per player at the right end (player order, so nothing jumps around)
-    const vals = g.players.map((_, p) => `<b${p === seat ? ' class="me"' : ''}><i style="background:${colorOf(p)}"></i>${val(gg, N - 1, p, k)}</b>`).join('');
-    return `<span class="lc-k">${esc(label(k))}</span><svg class="lc-svg" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg><span class="lc-v">${vals}</span>`;
+    const D = miniData(g, k), N = D.at.length, W = 100, Hh = 60, P = 4;
+    const x = i => P + (N > 1 ? i / (N - 1) : 1) * (W - 2 * P), y = v => P + (1 - (v - D.lo) / (D.hi - D.lo)) * (Hh - 2 * P);
+    const lines = D.order.filter(p => p !== seat).concat(D.order.includes(seat) ? [seat] : []).map(p => `<polyline fill="none" stroke="${colorOf(p)}" stroke-width="${p === seat ? 2 : 1.5}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" points="${D.at.map((r, i) => x(i).toFixed(1) + ',' + y(r[p]).toFixed(1)).join(' ')}"/>`).join('');
+    const vals = D.order.map(p => `<b${p === seat ? ' class="me"' : ''} data-p="${p}"><i style="background:${colorOf(p)}"></i>${D.now[p]}</b>`).join('');
+    return `<span class="lc-k"${D.cut ? ` data-n=" · last ${MINI}"` : ''}>${esc(label(k))}</span><span class="lc-y"><i>${D.hi}</i><i>${D.lo}</i></span><svg class="lc-svg" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg><span class="lc-v">${vals}</span>`;
   }
   const setPick = k => { if (MEASURES.some(m => m[0] === k)) pick = k; };
 
-  root.CatanStats = { sheetHTML, mount, MEASURES, val, nowRow, liveRows, miniHTML, setPick, label };
+  root.CatanStats = { sheetHTML, mount, MEASURES, val, nowRow, liveRows, miniData, miniHTML, setPick, label };
 })(window);
