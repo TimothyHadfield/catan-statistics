@@ -39,7 +39,7 @@
   const fits = (id, n) => K().seatsFor(id).includes(n), small = id => !K().seatsFor(id).includes(5);
   const goal = (id, on) => K().goalOf(id, x0(on)), T0 = id => K().SC[id].name;
   let now = { n: 4, o: { scenario: 'shores' } }; // what Settings is drawing (`show` is asked right before `sub`)
-  const mapSub = () => (small(now.o.scenario) ? 'For 3 or 4 players. ' : '') + MAPS[now.o.scenario].line + ` To ${goal(now.o.scenario, now.on)} points.` + (x0(now.on).ck && ['four', 'fog'].includes(now.o.scenario) ? ' Not the best map for Cities &amp; Knights.' : '');
+  const mapSub = () => (small(now.o.scenario) ? 'For 3 or 4 players. ' : '') + MAPS[now.o.scenario].line + ` To ${goal(now.o.scenario, now.on)} points.` + (x0(now.on).ck && ['four', 'fog'].includes(now.o.scenario) ? ' Not the best map for Cities & Knights.' : '');
 
   // ------------------------------------------------------------ drawing
   const f1 = x => +x.toFixed(1), mid = ([[ax, ay], [bx, by]]) => [(ax + bx) / 2, (ay + by) / 2];
