@@ -5,7 +5,10 @@
 ## WHERE THIS STANDS (2026-12-31)
 - Branch `mix` with main 9011df3 (the name Master) merged in, no conflicts; the pair is called "Seafarers + Cities & Knights" everywhere. Versions: list.js 12, app.js 93, editions.css 2, sea 8, ck 7 (also in tracker.html).
 - Passed on 9169349 (before that last merge): page cases (first screen, settings, ten table cases) on phone and laptop; all 487 unit tests on GitHub (run 52948977611).
-- On the merged commit: all unit tests again on GitHub (`mix-test/2`), and the page case `seats` (seats that remember Master and Expert play as Hard with the pair; the base game has them back). Results are in the report to the lead, who merges.
+- After the last merge: 489 unit tests on GitHub (98c5863, run 52953467376). New page case `seats`: seats that remember Master and Expert play as Hard with the pair; the base game has them back.
+- Whole games on the five maps: phone all passed; laptop all played to the end, and found one flaw: with 5 or 6 players the extra build has seven buttons and "Knight" touched the edge of its button. Now two rows (98c5863), page case `extra`.
+- `ui.names.mjs` found another: at 320 x 568 the sixth card left the names of two cards under the ? and the turn. The narrow cards get more height on small phones (`editions.css`).
+- Last run for both: `mix-test/pages-1` (page cases, names, Master, whole games at laptop size, all unit tests). Then the lead merges.
 - `x-mix.test.js` failed once: six players had 0.20 new islands a seat and the bar was "over 0.2", on five games. Not the merge and not chance in timing (the same five games give the same again); 80 games of six players on GitHub (run 52510816511) had 0.30 to 0.40. The bar is now over all 20 games together: over 0.25.
 - Seen, not changed (Cities & Knights alone has it on the live site too): with 6 players on a phone the wall count sticks out of the seat cards.
 - Commands, from the worktree with a server for it on port 8481, one at a time: `node tests/x-mix-ui.mjs http://127.0.0.1:8481/ <outDir> all all none` (cases); `... all none all` (whole games, about 10 minutes a map on a busy laptop); `node --test tests/x-mix.test.js`.

@@ -1,4 +1,4 @@
-// The official expansion names (Tim 2026-12-30) wherever a player reads them, headless WebKit at 393, 360, 320 and 1280 px:
+// The official expansion names (Tim 2026-12-30) wherever a player reads them, headless WebKit at 393, 375, 360, 320 and 1280 px:
 // first screen, each game's menu, rules and setup, an unfinished game, the online lobby, My stats with records saved
 // under the first names, In-person. Every name is whole (nothing cut off or on top of it) and no old one is left.
 //   node tests/ui.names.mjs <baseUrl> [outDir]      (serve the folder first)
@@ -15,7 +15,7 @@ const day = 1798000000, rec = (i, v) => ({ i: 'r' + i, s: day + i * 100, e: day 
 const LOG = JSON.stringify({ v: 1, g: ['Islands', 'Islands + Cities and Knights, To 14', 'Cities and Knights', 'Variants, Friendly robber', 'Explorers', 'Standard'].map((v, i) => rec(i, v)), old: { g: 0, w: 0, l: 0, d: 0 } });
 const old = t => (t.match(/Cities and Knights|\bVariants\b|\bExplorers\b(?! & Pirates)|\bIslands\b|&amp;/g) || []).join();
 const b = await pw.webkit.launch({ headless: true });
-for (const [n, opts] of [['393', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }], ['360', { ...pw.devices['iPhone 15'], viewport: { width: 360, height: 640 } }], ['320', { ...pw.devices['iPhone 15'], viewport: { width: 320, height: 568 } }], ['1280', { viewport: { width: 1280, height: 800 } }]]) {
+for (const [n, opts] of [['393', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }], ['360', { ...pw.devices['iPhone 15'], viewport: { width: 360, height: 640 } }], ['320', { ...pw.devices['iPhone 15'], viewport: { width: 320, height: 568 } }], ['375', { ...pw.devices['iPhone 15'], viewport: { width: 375, height: 553 } }],['1280', { viewport: { width: 1280, height: 800 } }]]) {
   const ctx = await b.newContext(opts);
   await ctx.addInitScript(l => { if (!sessionStorage.s) { sessionStorage.s = '1'; localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test' })); localStorage.setItem('gamelog:catan', l); } }, LOG);
   const p = await ctx.newPage(); p.setDefaultTimeout(30000); const errs = [];
