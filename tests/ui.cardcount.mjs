@@ -95,13 +95,13 @@ for (const [nm, opts] of [['phone', PHONE], ['laptop', LAP]]) for (const n of [3
     check(s.open && /Confirmed/i.test(s.t) && /Mystery: \d/i.test(s.t) && /%/.test(s.t) && /Knight/i.test(s.t) && s.scroll <= 0, `${tag}: tap opens the details, all in view: ${s.t}`);
     if (out) await q.p.screenshot({ path: path.join(out, `cc-open-${tag}.png`) });
     await q.p.evaluate(() => document.querySelector('#sheet [data-close]').click()); await q.p.waitForTimeout(300);
-    // off, then on from the Dice box: already counted
-    await q.p.click('#diceBtn'); await q.p.waitForTimeout(300);
+    // off, then on from the Stats sheet: already counted
+    await q.p.click('#statsBtn'); await q.p.waitForTimeout(300);
     await q.p.evaluate(() => document.querySelector('#diceLive [data-lever="count"]').click()); await q.p.waitForTimeout(200);
     const o1 = await q.p.evaluate(() => [document.querySelectorAll('.cc').length, JSON.parse(localStorage.getItem('catan.settings')).count]);
     await q.p.evaluate(() => document.querySelector('#diceLive [data-lever="count"]').click()); await q.p.waitForTimeout(200);
     const m3 = await look(q.p);
-    check(o1[0] === 0 && o1[1] === false && right(m3) && JSON.stringify(m3.rows) === JSON.stringify(m.rows), `${tag}: the switch in the Dice box turns it off and on again`);
+    check(o1[0] === 0 && o1[1] === false && right(m3) && JSON.stringify(m3.rows) === JSON.stringify(m.rows), `${tag}: the switch in the Stats sheet turns it off and on again`);
     if (out) await q.p.screenshot({ path: path.join(out, `cc-dice-${tag}.png`) });
     check(!q.errs.length, `${tag}: no page errors ${q.errs.join(' | ')}`);
     await q.ctx.close();
@@ -116,8 +116,8 @@ for (const [nm, opts] of [['phone', PHONE], ['laptop', LAP]]) for (const n of [3
 // where it is not offered
 {
   const G = midGame(4, { count: false }), { ctx, p } = await open(base, PHONE, { 'catan.game': G.st, 'catan.settings': { speed: 'test', count: true } });
-  await p.click('#diceBtn'); await p.waitForTimeout(300);
-  check(await p.evaluate(() => !document.querySelector('.cc') && !document.querySelector('[data-lever="count"]')), 'not allowed in this game: no counts, no switch');
+  await p.click('#statsBtn'); await p.waitForTimeout(300);
+  check(await p.evaluate(() => !!document.querySelector('#diceLive') && !document.querySelector('.cc') && !document.querySelector('[data-lever="count"]')), 'not allowed in this game: no counts, no switch');
   await ctx.close();
 }
 for (const [nm, opts] of [['phone', PHONE], ['laptop', LAP]]) {

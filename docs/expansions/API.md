@@ -170,7 +170,7 @@ Return a move, or `next()` to let the expansion before you, and at the bottom th
 
 ## 8. Page file: `E.X.ui(key, {...})`
 All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state this seat may see: other hands are numbers, the deck is a number). For the still picture on the menu `seat` is -1. `T` = tools:
-- drawing: `U` (svg units per tile radius) · `pt(v)` `hexAt(h)` = `[x, y]` · `edgeAt(e)` = `[[x, y], [x, y]]` · `hexPts(h)` · `colorOf(p)` · `resIcon(r)` · `costHTML(cost)` · `esc(text)` · `name(p)` ("You" or the player's name)
+- drawing: `U` (svg units per tile radius) · `pt(v)` `hexAt(h)` = `[x, y]` · `edgeAt(e)` = `[[x, y], [x, y]]` · `hexPts(h)` · `frame` (the board picture's own box and measures, for pieces in the open sea) · `colorOf(p)` · `resIcon(r)` · `costHTML(cost)` · `esc(text)` · `name(p)` ("You" or the player's name)
 - doing: `act(move)` · `render()` · `toast(text)` · `sheet(html, onMount)` (starts with `<div class="sheet-h"><span class="h">Title</span><button class="btn sm ghost" data-close>Close</button></div>`; called again while one is open it replaces what is in it) · `closeSheet(then)` (`then()` runs once it is gone: open the next one there) · `mode` / `setMode(id)` (the build button that is on; `null` = none) · `mark(what, id)` (a ring for a moment: `what` = `'v'`, `'e'`, `'h'`) · `FX`
 - `pickCards({ title, count, from, onDone })` = a sheet to pick exactly `count` cards out of `from` (list per kind, default the seat's own hand); `onDone(cards)` gets a list per kind. `any: true` = any number up to `count`.
 - `S` = your own page memory for this game (an object, empty at first; not saved)
@@ -196,10 +196,10 @@ All fields are optional. `c` = `{ g, seat, toAct, online }` (`g` = the state thi
 | `dice(g, d)` | `{ cls: ['', 'red'], html }`: a class per die (`red`, `black`) and html after the dice (a third die). Shown in the action box and in the roll; `d` = `[a, b]`. |
 | `describe(g, e, me, who)` | the log line. Asked first for **every** entry, also base ones (a `robber` entry of yours with `pirate: 1`): return nothing to leave it alone, `''` to show no line. `me` = the seat reading, `who` = "You" or the name of `e.p` |
 | `fx(c, T, e)`, `pace: { 'sea.ship': 1000 }` | sound or effect for a new log entry, also asked first for every entry: return `true` = handled; how long (ms) the table pauses after it |
-| `options: [{ id, label, sub, values, def, show }]` | rows under your switch in Settings. No `values` = a switch. `values` = `[[v, label]]` or `(n, opts) => [[v, label, ok]]` (`ok` `false` = greyed; `n` = players); `show(n, opts)` `false` = row hidden. If the choice doesn't fit any more, the first one that does is taken. It arrives as `st.rules.x.<key>[id]`. |
+| `options: [{ id, label, sub, values, def, show }]` | rows under your switch in Settings. No `values` = a switch. `values` = `[[v, label]]` or `(n, opts) => [[v, label, ok]]` (`ok` `false` = greyed; `n` = players); `show(n, opts)` `false` = row hidden. If the choice doesn't fit any more, the first one that does is taken. It arrives as `st.rules.x.<key>[id]`. Both functions get a third value, `on` = the keys that are switched on (`sea` offers fewer maps with `ck`). |
 | `off: ['board', 'balanced', 'spread', 'friendly', 'trade']` | base rules that do nothing with you on: their switches are hidden and they are off in the game (list or `opts => list`) |
-| `vp(opts)` | the points to win your options ask for, or null (then the player's own setting, whose row is hidden when you answer) |
-| `rules` | html for "How to play", in our own words (string or `opts => string`) |
+| `vp(opts, on)` | the points to win your options ask for, or null (then the player's own setting, whose row is hidden when you answer). With several on, the highest answer counts |
+| `rules` | html for "How to play", in our own words (string or `(opts, on) => string`) |
 
 Any element in your html with `data-xdo="name:arg"` calls `actions[name](c, T, arg)` on tap: `actions: { swap(c, T, arg) { T.act({ t: 'ck.swap', to: +arg }); } }`. Several expansions can be on: start action names with your key.
 

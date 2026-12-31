@@ -1,15 +1,16 @@
 // The page's side of the look-ahead (docs/look-live-plan.md): starts js/own/look-lead.js once somebody wants it, times it, and asks it for
 // moves with the budget of js/own/look-clock.js. An answer that doesn't come in time, or a worker that fails, gives { error }: the caller
-// (js/expert-client.js) then lets Expert v5.1 play the move, which needs a few ms.
+// (js/expert-client.js) then lets Expert v5.1 (MASTER.rest) play the move, which needs a few ms.
 //   const L = CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=1'), weights, limits, cores });
 //   L.fit() -> Promise: is this device fast enough?   L.move({ view, seat, notes, tracker, budget }) -> Promise of { a, notes, looks } or { error }
 (function (root) {
   'use strict';
   const FAST = 1, OPEN = 25000, SLACK = 700, STRIKES = 3; // FAST = questions a ms it takes for about 8 worlds a look in a full round; Tim's laptop makes 2 (docs/look-live-plan.md)
-  // What Master plays with, by name: its own network, its limits on offers and its tag in the game log. Today's Expert may change without it.
-  const MASTER = { weights: 'v5.0', limits: [2, 99], tag: 'expert@v5.1-ahead/s30m' };
+  // What Master plays with, by name: its own network, its limits on offers, its tag in the game log, and the Expert (that same network) that
+  // plays what it can't. Today's Expert may change without it.
+  const MASTER = { weights: 'v5.0', limits: [2, 99], tag: 'expert@v5.1-ahead/s30m', rest: 'v5.1' };
   function make(o) {
-    let w = null, seq = 0, opening = null, broken = o.cores < 4 ? 'too few cores' : '', late = 0; const waiting = new Map(), me = { rate: 0, moves: 0, fell: 0, last: null, looks: [] };
+    let w = null, seq = 0, opening = null, broken = o.cores < 4 ? 'too few cores' : '', late = 0; const waiting = new Map(), me = { rest: MASTER.rest, rate: 0, moves: 0, fell: 0, last: null, looks: [] };
     const stop = why => { broken = broken || why; if (w) w.terminate(); w = null; for (const f of waiting.values()) f({ error: why }); waiting.clear(); };
     const ask = (msg, wait) => new Promise(done => {
       const id = ++seq, timer = setTimeout(() => { waiting.delete(id); done({ error: 'timeout' }); }, wait); waiting.set(id, d => { clearTimeout(timer); done(d); });

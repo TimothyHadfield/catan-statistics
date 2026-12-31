@@ -5,8 +5,8 @@
 (function (root) {
   'use strict';
   const LIST = {
-    sea: { name: 'Seafarers', sub: 'Ships, new islands and gold', v: 7, ready: true, clash: ['ck', 'tb', 'ep'] },
-    ck: { name: 'Cities & Knights', sub: 'Better cities, knights and a raider ship', v: 6, ready: true, clash: ['sea', 'tb', 'ep'] },
+    sea: { name: 'Seafarers', sub: 'Ships, new islands and gold', v: 9, ready: true, clash: ['tb', 'ep'] },
+    ck: { name: 'Cities & Knights', sub: 'Better cities, knights and a barbarian ship', v: 8, ready: true, clash: ['tb', 'ep'] },
     tb: { name: 'Traders & Barbarians', sub: 'Small extra rules and 5 scenarios', v: 4, ready: true, clash: ['sea', 'ck', 'ep'] },
     ep: { name: 'Explorers & Pirates', sub: 'Sail out and discover the map', v: 6, ready: true, clash: ['sea', 'ck', 'tb'] },
   };

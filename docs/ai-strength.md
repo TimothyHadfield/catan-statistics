@@ -568,6 +568,19 @@ v5.0's network without one hand-made limit: v5.0 made no more offers once somebo
 
 On the site since 12-30: its yardstick (run 52869785206, 300 games a deal) and "By skill level" numbers (run 52874004206: 65.1% +-2.1 vs 3 Hard, 2,000 games; v5.0 64.9%). Real iPhone and strength against people NOT measured.
 
+### v5.2 (2026-12-31): a network that also learned what the look-ahead chooses (`expert@v5.2/s30m`)
+v5.1's rules with a newly trained network of the same size (net A, run 52916520136, artifact `net-A`; weights `js/nets/expert-net-w-v5.2.js`). Bars fixed before, all runs and what was tried beside it: `docs/own-deep-plan.md` on branch `own-deep`. "Same boards" = both played the same deals, difference in points of games won per 100.
+| Table | Games | Result |
+|---|---|---|
+| **vs 3 v4.2, same boards as v5.1** | 16,000 each | **39.6% against 37.4%: +2.1 (1.2-3.1)** |
+| **vs 3 Good Settler, same boards** | 8,000 each | **30.2% against 27.0%: +3.2 (2.0-4.5)** |
+| **vs 3 Hard, same boards** | 40,000 each | **68.8% against 66.1%: +2.7 (2.2-3.3)** |
+| Trick bots vs 3 v5.2: offer spammer, hater, hoarder | 4,000 each | 3.0%, 2.8%, 0.7% |
+| One v5.2 vs 2 v5.1 (3 players) | 16,002 | **35.4% (34.7-36.2)**, fair 33.3% (run 52985328495) |
+| Open table: one v5.2 vs 3 v5.1 | 16,000 | **27.1% (26.4-27.8)**, fair 25% (run 52988390158) |
+
+Speed: a move takes 20.0 ms against 18.8 ms for v5.1 (median, laptop). Real iPhone and strength against people NOT measured.
+
 ### Our network at the Open table, and at 13 points and without trades (2026-12-30; the table below is v5.0, with its limits on offers)
 **The Open table with 4 players is v5.1's since 2026-12-31** (84749ae): one v5.1 vs 3 v5.0 there won **26.07% (25.40-26.76)** of 16,000 games, fair 25% (run 52864174597, seed 3131).
 v5.1 itself was not played against v4.2 or Hard at the Open table; those numbers are v5.0's.

@@ -8,7 +8,7 @@ const XP = require('../js/expert.js'), AI = require('../js/ai.js'), { E, X } = K
 const table = seed => { const st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: i ? 'cpu' : 'human', level: 'expert' })), {}, seed); st.players.forEach((P, i) => { if (i) P.ahead = 1; }); return st; };
 
 test('Master keeps its own network, offer limits and tag, whatever version today\'s Expert is', () => {
-  assert.deepStrictEqual(LC.MASTER, { weights: 'v5.0', limits: [2, 99], tag: 'expert@v5.1-ahead/s30m' });
+  assert.deepStrictEqual(LC.MASTER, { weights: 'v5.0', limits: [2, 99], tag: 'expert@v5.1-ahead/s30m', rest: 'v5.1' }); assert.strictEqual(X.weights(LC.MASTER.rest), LC.MASTER.weights, 'what it can\'t give is played by that same network');
   const app = require('fs').readFileSync(require('path').join(__dirname, '../js/app.js'), 'utf8'), make = app.match(/CatanLookClient\.make\(\{.*\}\)/)[0];
   assert.match(make, /weights: MASTER\.weights, limits: MASTER\.limits/); assert.ok(!/XO\./.test(make), 'nothing of it comes from today\'s Expert'); assert.ok(!app.includes('XO.AHEAD') && app.includes('MASTER.tag'));
 });
@@ -48,7 +48,7 @@ test('budgets: towns get the most, later seats keep their share, answers to my o
 
 // the page with a leading worker that misbehaves
 function page(lead) {
-  let made = 0; const Ahead = LC.make({ weights: X.WEIGHTS, limits: K.LIMITS, cores: 8, worker: () => { made++; const w = { terminate() {}, postMessage(d) { d = J(d); setImmediate(() => { if (d.open) { const r = lead.open ? lead.open() : { ok: true, rate: 2 }; if (r) w.onmessage({ data: { id: d.id, ...r } }); return; } lead.move(d, r => w.onmessage({ data: { id: d.id, ...r } }), w); }); } }; return w; } });
+  let made = 0; const Ahead = LC.make({ weights: LC.MASTER.weights, limits: K.LIMITS, cores: 8, worker: () => { made++; const w = { terminate() {}, postMessage(d) { d = J(d); setImmediate(() => { if (d.open) { const r = lead.open ? lead.open() : { ok: true, rate: 2 }; if (r) w.onmessage({ data: { id: d.id, ...r } }); return; } lead.move(d, r => w.onmessage({ data: { id: d.id, ...r } }), w); }); } }; return w; } });
   const W = Site.startWorker(), C = Client.make({ Expert: XP, Own: X, Ahead, AI, E, timeoutMs: 60000, capMs: 1e9, key: () => 'g', worker: () => { const w = { postMessage(m) { setImmediate(() => { if (FAULT !== 'nofallback') w.onmessage({ data: W.ask(m) }); }); } }; return w; } }); C.warm(); return { Ahead, C, made: () => made };
 }
 const quiet = async f => { const w = console.warn; console.warn = () => {}; try { return await f(); } finally { console.warn = w; } }, B = { free: 50, left: 100, ahead: 1 };
@@ -57,10 +57,11 @@ test('no answer, an error, a crash, a move against the rules: v5.1 plays the ver
   const bad = { silent: { move() {} }, error: { move(d, say) { say({ error: 'x' }); } }, crash: { move(d, say, w) { w.onerror(); } }, broken: { move(d, say, w) { w.onmessage({ data: { broken: 'worker' } }); } }, rules: { move(d, say) { say({ a: { t: 'end' }, notes: d.notes, looks: [], rate: 1 }); } }, 'no start': { open: () => ({ error: 'no' }), move() {} } };
   for (const k in bad) {
     const { Ahead, C } = page(bad[k]), t = Date.now(); await Ahead.open(); const r = await C.move(st, 1, new Map(), null, null, B); assert.deepStrictEqual(r.a, own, k); assert.strictEqual(r.ver, 'v5.1', k); assert.ok(!r.ahead, k); assert.ok(Date.now() - t < 6000, k + ' took ' + (Date.now() - t));
+    const st2 = J(st); delete st2.players[1].ahead; assert.strictEqual((await C.move(st2, 1, new Map())).ver, X.VERSION, 'the seat beside it: today\'s Expert'); assert.deepStrictEqual([C.version(st, 1), C.version(st2, 1), C.version(st, 1, 'v5.0')], ['v5.1', X.VERSION, 'v5.0']);
     if (k === 'silent') { await C.move(st, 1, new Map(), null, null, B); await C.move(st, 1, new Map(), null, null, B); const t2 = Date.now(); await C.move(st, 1, new Map(), null, null, B); assert.ok(!Ahead.ok() && Date.now() - t2 < 400, 'after three in a row it isn\'t asked any more'); }
   }
 }));
-test('only a seat marked for it, at four, in a game v5.1 covers, and never in the Benchmark; the question holds the seat\'s view and nothing more', () => quiet(async () => {
+test('only a seat marked for it, at four, in a game the Expert covers, and never in the Benchmark; the question holds the seat\'s view and nothing more', () => quiet(async () => {
   const seen = [], { Ahead, C } = page({ move(d, say) { seen.push(d); say({ a: { t: 'settle', v: 20 }, notes: d.notes, looks: [], rate: 2 }); } }); await Ahead.open(); const st = table(5); st.order = [1, 2, 3, 0, 0, 3, 2, 1];
   assert.deepStrictEqual([C.aheads(st, 1), C.aheads(st, 0), C.aheads(st, 1, 'v5.1')], [true, false, false]); const f = J(st); f.rules.friendly = true; assert.ok(!C.aheads(f, 1)); const open = J(st); open.rules.trade = 'open'; assert.ok(C.owns(open) && !C.aheads(open, 1), 'an Open table is plain v5.1\'s'); const three = E.newGame([0, 1, 2].map(i => ({ kind: 'cpu', level: 'expert' })), {}, 5); three.players[1].ahead = 1; assert.ok(!C.aheads(three, 1));
   const memory = new Map(), r = await C.move(st, 1, memory, null, null, B); assert.ok(r.ahead); assert.strictEqual(seen.length, 1); const q = seen[0]; assert.strictEqual(typeof q.view.deck, 'number'); assert.ok(!('seed' in q.view) && !('hist' in q.view)); assert.ok(q.view.players.every((P, i) => i === 1 || typeof P.res === 'number')); assert.strictEqual(q.notes.pub.length, 4);
