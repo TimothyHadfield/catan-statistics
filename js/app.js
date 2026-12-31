@@ -53,8 +53,8 @@ const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || ''
 const benchBuild = lv => (XO && XO.has(BN.version(lv)) ? XO.tag(BN.version(lv)) : BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
-// Expert v5.1 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
-const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=4';
+// Expert v5.2 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
+const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=5';
 // The look-ahead (js/own/look-*.js, docs/look-live-plan.md): v5.1 that plays its best moves on before it chooses, for seats with players[i].ahead.
 // People see it as "Master" (Tim 2026-12-31; "Grandmaster" is kept for the final version). Everything stored still says "ahead".
 // Only on a computer that a short timing found fast enough (farFit); all computers' turns between two of yours share one clock.
@@ -68,9 +68,8 @@ const xNext = n => xVer({ players: Array(n).fill({ kind: 'cpu' }), rules: gameRu
 // its notes follow every move; the last few games' are kept on this device, so a reload doesn't lose what it has counted
 function ownFollow(st) {
   if (!XPC || !XPC.owns(st, app.bench ? BN.version(app.bench.level) : null)) return;
-  XPC.warm();
-  const key = st.gid || 'g', all = store.get('catan.own', []), was = all.find(q => q.key === key), seats = {};
-  st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') seats[i] = XO.observe(st, i, { memory: xmem, key, saved: was && was.seats, pub: XPC.aheads(st, i) }); });
+  const key = st.gid || 'g', ver = app.bench ? BN.version(app.bench.level) : null, all = store.get('catan.own', []), was = all.find(q => q.key === key), seats = {};
+  st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') XPC.warm(XPC.version(st, i, ver)), seats[i] = XO.observe(st, i, { memory: xmem, key, saved: was && was.seats, pub: XPC.aheads(st, i) }); });
   store.set('catan.own', (st.phase === 'over' ? [] : [{ key, seats }]).concat(all.filter(q => q.key !== key)).slice(0, 4));
 }
 // is this device fast enough for the look-ahead? Asked once, when a new game for 4 is set up on a computer with a mouse; the answer is kept

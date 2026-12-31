@@ -3,16 +3,17 @@
 // (Expert's tracker) live here, in the caller's Map, and travel to the worker with each question.
 //   const XC = CatanExpertClient.make({ Expert, Own, AI, E, worker: () => new Worker('js/expert-worker.js?v=1'), timeoutMs: 4000 });
 //   XC.move(st, seat, memory, knobs).then(({ a, by, ver, ms }) => ...)   by = 'expert' | 'hard' (fallback), ver = which Expert
-// Own (js/own/own-expert.js) = Expert v5.1: asked when knobs.ver names one of its versions, or no version is named and it covers the game. A move
-// it can't give, or that breaks the rules, is v4.2's (Expert); XC.own counts both. XC.warm() loads its weights ahead of time.
-// Ahead (js/own/look-client.js) = the look-ahead, for a seat marked players[seat].ahead: asked when move() gets a budget; what it can't give is v5.1's.
+// Own (js/own/own-expert.js) = Expert v5.2: asked when knobs.ver names one of its versions, or no version is named and it covers the game. A move
+// it can't give, or that breaks the rules, is v4.2's (Expert); XC.own counts both. XC.warm(ver) loads that version's weights ahead of time.
+// Ahead (js/own/look-client.js) = the look-ahead, for a seat marked players[seat].ahead: asked when move() gets a budget; what it can't give is
+// played by the Expert it is made of (Ahead.rest, v5.1), so a new Expert doesn't change that computer.
 (function (root) {
   'use strict';
   const FIRST = 20000; // its weights may still be on their way: wait longer until they are here
   function make(o) {
     const { Expert, Own, AI, Ahead } = o, timeoutMs = o.timeoutMs || 4000, capMs = o.capMs || 2500;
-    let w = null, broken = false, seq = 0, warmed = null;
-    const waiting = new Map(), own = { moves: 0, fell: 0, last: null, ready: false };
+    let w = null, broken = false, seq = 0; const ready = {}, warmed = {}; // by the name of the weights
+    const waiting = new Map(), own = { moves: 0, fell: 0, last: null };
     function worker() {
       if (w || broken || !o.worker) return w;
       try {
@@ -39,9 +40,11 @@
     const legal = (st, seat, a) => { try { o.E.apply(JSON.parse(JSON.stringify(st)), seat, a); return true; } catch (e) { return false; } };
     /** Does our own network play this game? ver = the version a benchmark names, if any. */
     const owns = (st, ver) => !!Own && (ver ? Own.has(ver) : Own.covers(st));
-    function warm() {
-      if (!Own || own.ready || warmed) return;
-      warmed = ask({ warm: true }, 60000).then(d => { own.ready = !!d.ok; warmed = null; });
+    /** Which of its versions plays this seat: the one a benchmark names, the look-ahead's own, or today's. */
+    const version = (st, seat, ver) => ver || (Ahead && Ahead.rest && st.players[seat].ahead ? Ahead.rest : Own.VERSION);
+    function warm(ver) {
+      const n = Own && Own.weights(ver); if (!n || ready[n] || warmed[n]) return;
+      warmed[n] = ask({ warm: true, ver: ver || Own.VERSION }, 60000).then(d => { ready[n] = ready[n] || !!d.ok; warmed[n] = null; });
     }
     /** Does this seat look ahead in this game? */
     // the seat's view for it; the engine's list of answers to an offer says beforehand who can't pay: nobody may know that of those who answer later
@@ -51,7 +54,7 @@
     }
     const aheads = (st, seat, ver) => !!Ahead && !ver && !!st.players[seat].ahead && st.n === 4 && !(st.rules && st.rules.trade) && Ahead.ok() && owns(st); // Standard trading only
     async function move(st, seat, memory, knobs, rng, budget) {
-      const ctx = { memory, knobs, key: o.key ? o.key(st) : 'game' }, mine = owns(st, knobs && knobs.ver), ver = mine && ((knobs && knobs.ver) || Own.VERSION), t0 = Date.now();
+      const ctx = { memory, knobs, key: o.key ? o.key(st) : 'game' }, mine = owns(st, knobs && knobs.ver), ver = mine && version(st, seat, knobs && knobs.ver), net = mine && Own.weights(ver), t0 = Date.now();
       const far = !!budget && aheads(st, seat, knobs && knobs.ver); ctx.pub = far;
       if (mine) ctx.knobs = knobs = null; // if it can't, today's v4.2 can
       Expert.observe(st, seat, ctx); // the tracker follows the log on this side
@@ -70,10 +73,10 @@
         catch (e) { return stop(String(e && e.message || e)); }
       }
       const q = { view, seat, knobs: knobs || null, key: ctx.key, tracker: memory ? memory.get(key) || null : null, capMs, seed: Math.floor(Math.random() * 2147483647) };
-      let d = await ask(mine ? Object.assign({ own: true, notes, ver }, q) : q, mine && !own.ready ? Math.max(FIRST, timeoutMs) : timeoutMs);
+      let d = await ask(mine ? Object.assign({ own: true, notes, ver }, q) : q, mine && !ready[net] ? Math.max(FIRST, timeoutMs) : timeoutMs);
       if (mine) {
         if (d.a && d.ver === ver) {
-          own.ready = true;
+          ready[net] = true;
           if (legal(st, seat, d.a)) { own.moves++; if (memory) Own.keep(memory, ctx.key, seat, d.notes); return done({ a: d.a, by: 'expert', ver: d.ver, think: d.ms }); }
           fell('move refused ' + JSON.stringify(d.a)); d = await ask(q, timeoutMs);
         } else { fell(d.fell || d.error || 'no move'); if (!d.a && d.error !== 'timeout') d = await ask(q, timeoutMs); }
@@ -83,7 +86,7 @@
       return done({ a: d.a, by: 'expert', ver: (knobs && knobs.ver) || Expert.VERSION, think: d.ms });
     }
     const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    return { move, hard, owns, aheads, warm, own, terminate() { if (w) w.terminate(); w = null; } };
+    return { move, hard, owns, aheads, version, warm, own, terminate() { if (w) w.terminate(); w = null; } };
   }
   const api = { make };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CatanExpertClient = api;

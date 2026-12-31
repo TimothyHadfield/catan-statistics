@@ -22,7 +22,7 @@ if (require.main === module) {
   if (!/^v\d+(\.\d+)*$/.test(ver || '')) throw new Error('which version? e.g. v5.0');
   if (!(Own.VERSIONS ? Own.VERSIONS.includes(ver) : ver === Own.VERSION)) throw new Error('js/own/own-expert.js does not play ' + ver);
   if (was[ver]) throw new Error(ver + ' is recorded already: a shipped version must not change');
-  const ai = Own.player(require('../js/nets/expert-net-w-v5.0.js')); was[ver] = Array.from({ length: games }, (_, g) => play(ai, ver, g));
+  const ai = Own.player(require('../js/nets/expert-net-w-' + Own.weights(ver) + '.js')); was[ver] = Array.from({ length: games }, (_, g) => play(ai, ver, g));
   fs.writeFileSync(FILE, '{\n' + Object.keys(was).map(v => JSON.stringify(v) + ': [\n' + was[v].map(m => JSON.stringify(m)).join(',\n') + '\n]').join(',\n') + '\n}\n');
   console.log(ver, was[ver].map(m => m.length + ' moves').join(', '));
 }
