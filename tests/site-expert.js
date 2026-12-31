@@ -18,11 +18,13 @@ function startWorker(files) {
   return { ask(m) { out.length = 0; ctx.onmessage({ data: plain(m) }); return out[0] && plain(out[0]); }, loaded };
 }
 
-let W = null; const count = { own: 0, old: 0 };
+// TEST BRANCH ONLY: tests/site-expert.js:expert:A = the same worker with net A's weights in place of the page's
+const WA = path.join(__dirname, 'net-a', 'expert-net-w-v5.0.js'), files = { A: p => (p === 'nets/expert-net-w-v5.0.js' ? fs.readFileSync(WA, 'utf8') : null) }, workers = {}; const count = { own: 0, old: 0 };
 function choose(st, seat, rng, ctx) {
-  const memory = ctx.memory, key = 'g', at = key + ':' + seat, view = XP.seatView(st, seat); W = W || startWorker();
+  const memory = ctx.memory, key = 'g', at = key + ':' + seat, view = XP.seatView(st, seat), net = (ctx.knobs && ctx.knobs.net) || 'page', W = workers[net] || (workers[net] = startWorker(files[net]));
   const seed = Math.floor(rng() * 2147483647);
   if (!Own.covers(st)) {
+    if (net === 'A') throw new Error('net A does not cover this table');
     XP.observe(st, seat, { memory, key }); count.old++;
     const d = W.ask({ id: 1, view, seat, knobs: null, key, tracker: memory.get(at) || null, capMs: 1e9, seed }); if (!d.a) throw new Error('v4.2: ' + d.error);
     if (d.tracker) memory.set(at, d.tracker); return d.a;
@@ -35,7 +37,9 @@ function choose(st, seat, rng, ctx) {
 function observe(st, seat, ctx) { if (Own.covers(st)) Own.observe(st, seat, { memory: ctx.memory, key: 'g' }); else XP.observe(st, seat, { memory: ctx.memory, key: 'g' }); }
 /** An older version in the arena: tests/site-expert.js:expert:v5.0 */
 function withKnobs(ver) {
-  if (!ver) return module.exports; if (!Own.has(ver)) throw new Error('no version ' + ver);
+  if (!ver) return module.exports;
+  if (ver === 'A') return { choose: (st, seat, rng, ctx) => choose(st, seat, rng, Object.assign({}, ctx, { knobs: { net: 'A' } })), observe, tag: () => 'net A/site' };
+  if (!Own.has(ver)) throw new Error('no version ' + ver);
   return { choose: (st, seat, rng, ctx) => choose(st, seat, rng, Object.assign({}, ctx, { knobs: { ver } })), observe, tag: () => Own.tag(ver) + '/site' };
 }
 module.exports = { choose, observe, startWorker, count, withKnobs, tag: () => Own.tag() + '/site', seatView: AD.seatView };
