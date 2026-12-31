@@ -6,6 +6,8 @@
 (function (root) {
   'use strict';
   const FAST = 1, OPEN = 25000, SLACK = 700, STRIKES = 3; // FAST = questions a ms it takes for about 8 worlds a look in a full round; Tim's laptop makes 2 (docs/look-live-plan.md)
+  // What Master plays with, by name: its own network, its limits on offers and its tag in the game log. Today's Expert may change without it.
+  const MASTER = { weights: 'v5.0', limits: [2, 99], tag: 'expert@v5.1-ahead/s30m' };
   function make(o) {
     let w = null, seq = 0, opening = null, broken = o.cores < 4 ? 'too few cores' : '', late = 0; const waiting = new Map(), me = { rate: 0, moves: 0, fell: 0, last: null, looks: [] };
     const stop = why => { broken = broken || why; if (w) w.terminate(); w = null; for (const f of waiting.values()) f({ error: why }); waiting.clear(); };
@@ -32,6 +34,6 @@
     }
     return Object.assign(me, { open, move, fit: () => open().then(r => r >= FAST), ok: () => !broken, close() { stop('closed'); broken = ''; opening = null; me.rate = 0; late = 0; } });
   }
-  const api = { make, FAST };
+  const api = { make, FAST, MASTER };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CatanLookClient = api;
 })(typeof window !== 'undefined' ? window : globalThis);

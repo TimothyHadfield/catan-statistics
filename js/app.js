@@ -58,7 +58,8 @@ const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WO
 // The look-ahead (js/own/look-*.js, docs/look-live-plan.md): v5.1 that plays its best moves on before it chooses, for seats with players[i].ahead.
 // People see it as "Master" (Tim 2026-12-31; "Grandmaster" is kept for the final version). Everything stored still says "ahead".
 // Only on a computer that a short timing found fast enough (farFit); all computers' turns between two of yours share one clock.
-const XA = XO && window.CatanLookClient && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look1'), weights: XO.WEIGHTS, limits: XO.LIMITS[XO.VERSION], cores: navigator.hardwareConcurrency || 0 }) : null;
+// Its network is named in look-client.js (MASTER), so a new Expert doesn't change it.
+const MASTER = (window.CatanLookClient || {}).MASTER, XA = XO && MASTER && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look1'), weights: MASTER.weights, limits: MASTER.limits, cores: navigator.hardwareConcurrency || 0 }) : null;
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, Ahead: XA, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 // which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one
@@ -933,7 +934,7 @@ function logEnd(s) {
   const d = xLog(g, CL.details(g, me, s ? null : app.st.lk), me), many = !s && humans(app.st).length > 1, help = [S.weighted && 'weighted', S.advisor && 'advisor', S.count && 'count'].filter(Boolean).join(',');
   const bsl = !s && !!app.bench && sl === benchSlot(app.bench.level);
   if (bsl) Object.assign(d.x, { bench: app.bench.deal, build: app.bench.build }); // which deal, which computers
-  else if (!s && XP && hasExpert(app.st)) d.x.build = xVer(app.st) === XP.VERSION ? XP.tag({}) : hasAhead(app.st) ? XO.AHEAD : XO.tag(); // which Expert (version / budget / slip / style)
+  else if (!s && XP && hasExpert(app.st)) d.x.build = xVer(app.st) === XP.VERSION ? XP.tag({}) : hasAhead(app.st) && MASTER ? MASTER.tag : XO.tag(); // which Expert (version / budget / slip / style)
   PF.recordResult({ mode: s ? 'online' : bsl ? 'benchmark' : many ? 'friends' : 'computer', level: d.level, won: many ? null : g.winner === me, score: d.score, log: Object.assign(d, { slot: sl, help: challenge() || many ? null : help || null }) });
 }
 // local game loop: save, draw, then let computers move

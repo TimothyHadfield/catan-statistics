@@ -7,6 +7,12 @@ const K = require('../tools/look/kit.js'), Clock = require('../js/own/look-clock
 const XP = require('../js/expert.js'), AI = require('../js/ai.js'), { E, X } = K, FAULT = process.env.FAULT || '', J = x => JSON.parse(JSON.stringify(x));
 const table = seed => { const st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: i ? 'cpu' : 'human', level: 'expert' })), {}, seed); st.players.forEach((P, i) => { if (i) P.ahead = 1; }); return st; };
 
+test('Master keeps its own network, offer limits and tag, whatever version today\'s Expert is', () => {
+  assert.deepStrictEqual(LC.MASTER, { weights: 'v5.0', limits: [2, 99], tag: 'expert@v5.1-ahead/s30m' });
+  const app = require('fs').readFileSync(require('path').join(__dirname, '../js/app.js'), 'utf8'), make = app.match(/CatanLookClient\.make\(\{.*\}\)/)[0];
+  assert.match(make, /weights: MASTER\.weights, limits: MASTER\.limits/); assert.ok(!/XO\./.test(make), 'nothing of it comes from today\'s Expert'); assert.ok(!app.includes('XO.AHEAD') && app.includes('MASTER.tag'));
+});
+
 // whole rounds on a clock of numbers: moves and looks drawn at random, a question takes as long as "slow" says
 function rounds(slow, moves, looks, n) {
   const rng = K.mulberry(9), out = { longest: 0, worlds: [], none: 0 }, st = J(table(3)); st.phase = 'main'; let t = 0;
