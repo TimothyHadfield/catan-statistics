@@ -141,7 +141,7 @@ async function board(p, at, ring, id) {
 async function step(p, s, name) {
   if (s.maybe) { try { await step(p, s.maybe, name); } catch (e) { /* not asked this time */ } return; }
   if (s.any) return board(p, s.any, s.ring);
-  if (s.sel) return press(p, p.locator(s.sel).first());
+  if (s.sel) return press(p, p.locator(s.sel + ':visible').first());
   if (s.btn) return press(p, p.locator('#panel button', { hasText: s.btn }).first());
   if (s.undo) return p.click('#undoBtn');
   if (s.sum) { // three dice and the total fit in the box of the roll

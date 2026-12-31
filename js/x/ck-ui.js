@@ -92,7 +92,7 @@
 .ck-i { width: 16px; height: 16px; flex: none; display: block; }
 .ck-bar { display: flex; gap: 5px; margin-top: 5px; }
 .ck-b { appearance: none; min-height: 42px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--text); padding: 3px 7px; display: flex; flex-direction: column; justify-content: center; gap: 3px; font-size: 12px; font-weight: 650; line-height: 1; min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ck-ship { flex: 1; } .ck-ship { padding: 2px 5px; gap: 1px; } .ck-ship svg.way { width: 100%; height: 23px; display: block; } .ck-ship .t { display: flex; gap: 6px; justify-content: space-between; }
+.ck-ship { flex: 1; } .ck-ship { padding: 2px 5px; gap: 1px; } .ck-ship svg.way { width: 100%; height: 22px; display: block; } .ck-ship .t { display: flex; gap: 6px; justify-content: space-between; }
 .ck-ship.bad { border-color: #e05a4a; background: #3a1c1e; } .ck-ship.bad b.r { color: #ff9d8a; } .ck-ship .t b { font-size: 13px; }
 .ck-tr { flex: none; width: 92px; } .ck-tr .t { display: flex; justify-content: space-between; } .ck-cards { flex: none; width: 58px; align-items: center; gap: 1px; } .ck-cards b { font-size: 16px; line-height: 1; } .ck-cards.has { background: linear-gradient(#7f6aa5, #5d4a80); border-color: #9a86c0; color: #fff; }
 .ck-b.go { border-color: var(--accent-warm); box-shadow: 0 0 0 1px var(--accent-warm) inset; }
