@@ -78,9 +78,10 @@ test('Open table: an ask is answered with a price the network itself would take,
   assert.ok(asks.price > 5 && asks.pass > 5 && asks.pick + asks.none > 3, JSON.stringify(asks));
 });
 
-test('v5.0 still plays every move it shipped with, also through the page when a benchmark names it', async () => {
-  const FX = JSON.parse(fs.readFileSync(OV.FILE, 'utf8')), ai = Own.player(W); assert.deepStrictEqual(Object.keys(FX), ['v5.0']);
-  FX['v5.0'].forEach((m, g) => assert.deepStrictEqual(OV.play(ai, 'v5.0', g), m, 'game ' + g));
+test('v5.0 and v5.1 still play every move they shipped with, v5.0 also through the page when a benchmark names it', async () => {
+  const FX = JSON.parse(fs.readFileSync(OV.FILE, 'utf8')), ai = Own.player(W); assert.deepStrictEqual(Object.keys(FX), Own.VERSIONS || ['v5.0', 'v5.1']);
+  for (const v in FX) FX[v].forEach((m, g) => assert.deepStrictEqual(OV.play(ai, v, g), m, v + ' game ' + g));
+  assert.notDeepStrictEqual(FX['v5.1'], FX['v5.0'].slice(0, FX['v5.1'].length), 'the recorded games show the difference');
   const { X } = page(), memory = new Map(); let st = OV.newGame(3);
   for (const [p, a] of FX['v5.0'][3]) { const r = await X.move(st, p, memory, { ver: 'v5.0' }); assert.strictEqual(r.by + r.ver, 'expertv5.0', r.error); assert.deepStrictEqual(r.a, a); st = E.apply(st, p, a); for (let q = 0; q < 4; q++) Own.observe(st, q, { memory, key: 'game' }); }
   assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.fell, 0); assert.throws(() => ai.choose(AD.seatView(game(4), 0), 0, null, 'v9.9'), /no version/);
