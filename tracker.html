@@ -169,7 +169,7 @@
             .ip .phase { padding: 9px 11px; }
             .pad .btn b { font-size: 28px; } .pad .btn small { font-size: 12px; } .pad .btn.clr { font-size: 15px; }
         }
-        /* ---- Cities and Knights (only with its switch on: .ip.ck). Phone: colours / modes, board, tools / raiders,
+        /* ---- Cities and Knights (only with its switch on: .ip.ck). Phone: colours / modes, board, tools / barbarians,
            Improve, last roll / one box (Table, Odds, Dice) that never changes size / both dice and the event die.
            Computer: the same pieces, board on the left, table and Odds | Dice boxes both shown. */
         .ip.ck { grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: auto minmax(0, 1fr) auto auto auto; column-gap: 4px;
@@ -302,8 +302,8 @@ const CkHelp = ({ onClose }) => (
     <Sheet title="Cities &amp; Knights here" onClose={onClose} act="ck-help">
         <b>What it does</b>
         <ul>
-            <li><b>Every roll, 3 taps in any order:</b> yellow die, red die, event die (green gate = Science, yellow = Trade, blue = Politics). It then shows who collects what, who draws a card, and moves the raiders. ◀ next to Improve takes the roll back.</li>
-            <li><b>Raiders:</b> when they land, the point, the lost city and the sleeping knights are done for you. With more than one city, tap the one that falls.</li>
+            <li><b>Every roll, 3 taps in any order:</b> yellow die, red die, event die (green gate = Science, yellow = Trade, blue = Politics). It then shows who collects what, who draws a card, and moves the barbarians. ◀ next to Improve takes the roll back.</li>
+            <li><b>Barbarians:</b> when they land, the point, the lost city and the sleeping knights are done for you. With more than one city, tap the one that falls.</li>
             <li><b>Knight:</b> tap an empty corner to place one, then its buttons: strength, awake, move. Moving onto a weaker knight pushes it away.</li>
             <li><b>Wall:</b> tap a city. <b>Town:</b> tap for a town, again for a city, again to remove. Your second starting building becomes a city by itself.</li>
             <li><b>Improve:</b> levels, metropolis, defender points, point cards and the market stall of the picked colour. To put a metropolis on another city, tap it there.</li>
@@ -331,7 +331,7 @@ const CkPlayer = ({ S, me, setMe, act, onClose }) => {
             <div className="ck-who">{colors.map(({ c, name }) => <button key={c} className="ip-col" aria-pressed={c === me} onClick={() => setMe(c)} style={{ backgroundColor: COLOR_HEX[c] }} aria-label={nameOf(colors, c)} data-who={c}>{name ? name[0].toUpperCase() : ''}</button>)}</div>
             <div className="ck-imp">{CD.TRACK.map((t, k) => {
                 const l = L[k], m = ck.metro[k], up = l < 5 ? TC.up(S, me, k) : { why: '' };
-                const brings = l > 4 ? 'Top level' : up.ck && up.ck.metro[k] !== m ? <b style={{ color: '#ffe9a8' }}>Metropolis: 2 points, safe from raiders</b> : l === 2 ? t.third : `Card on red 1 to ${Math.min(5, l + 1) + 1}`;
+                const brings = l > 4 ? 'Top level' : up.ck && up.ck.metro[k] !== m ? <b style={{ color: '#ffe9a8' }}>Metropolis: 2 points, safe from barbarians</b> : l === 2 ? t.third : `Card on red 1 to ${Math.min(5, l + 1) + 1}`;
                 return (
                     <div key={k} className="ck-col" style={{ '--k': t.col }} data-track={k} data-level={l}>
                         <div className="n"><Html className="contents" h={CD.ic(CD.ICON[k])}/>{t.name}</div>
@@ -393,7 +393,7 @@ const PastGames = ({ onClose }) => {
             <Sheet title={when(g.at)} onClose={onClose} act="game">
                 <button className="btn sm ghost" onClick={() => setOpen(null)} data-act="list">‹ Past games</button>
                 {g.ck ? (<>
-                <p className="small muted mt-2">Cities &amp; Knights. The raiders landed {g.ck.landed === 1 ? 'once' : `${g.ck.landed} times`}.</p>
+                <p className="small muted mt-2">Cities &amp; Knights. The barbarians landed {g.ck.landed === 1 ? 'once' : `${g.ck.landed} times`}.</p>
                 <table data-detail="ck">
                     <thead><tr><th>Player</th><th>Points</th><th>Tracks</th><th>Towns</th><th/></tr></thead>
                     <tbody>{g.players.map(p => (
@@ -866,7 +866,7 @@ setCkNote(''); setSettlements(next); setCk(TC.tidy({...S, settlements: next}).ck
 const ckTile = id => { // the robber: tap its tile, then the new one
 if (ckFalls.length) return;
 if (ckAim && ckAim.robber) { if (id === TC.robberAt(S)) setCkAim(null); else if (ckAct(TC.moveRobber(S, id))) setCkAim(null); return; }
-if (id === TC.robberAt(S) && !ckAim) { if (ckLand) setCkSeen(ckRoll1.i); if (ck.attacks) { setCkSel(null); setCkAim({robber: true}); } else setCkNote('The robber sleeps until the raiders have landed once'); }
+if (id === TC.robberAt(S) && !ckAim) { if (ckLand) setCkSeen(ckRoll1.i); if (ck.attacks) { setCkSel(null); setCkAim({robber: true}); } else setCkNote('The robber is locked up until the barbarians have landed once'); }
 };
 
 // Port mode: one tap on a coast edge puts a harbour of the picked kind there, on both its corners at once
@@ -1025,7 +1025,7 @@ const ckBoard = () => {
 const B = {U, pt: k => [vertices[k].x, vertices[k].y], colorOf: c => playerColors[c]}, on = k => !!vertices[k]; let h = '';
 const ring = (k, col, r) => `<circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${r * U}" fill="none" stroke="#15110d" stroke-width="5"/><circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${r * U}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
 const rb = hexes.find(x => x.id === TC.robberAt(S)), up = ckAim && ckAim.robber;
-if (rb) h += `<g class="robber" data-robber="${rb.id}"${ck.attacks ? '' : ' opacity=".4"'} transform="translate(${rb.x - 0.52 * U},${rb.y + 0.05 * U})">${up ? `<circle cy="${0.08 * U}" r="${0.44 * U}" fill="none" stroke="#ffe08a" stroke-width="2.5" stroke-dasharray="6 4"/>` : ''}<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/></g>`;
+if (rb) h += `<g class="robber" data-robber="${rb.id}"${ck.attacks ? '' : ' opacity="0"'} transform="translate(${rb.x - 0.52 * U},${rb.y + 0.05 * U})">${up ? `<circle cy="${0.08 * U}" r="${0.44 * U}" fill="none" stroke="#ffe08a" stroke-width="2.5" stroke-dasharray="6 4"/>` : ''}<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/></g>`;
 ck.metro.forEach((m, k) => { if (m && m.v && on(m.v)) h += CD.metroSVG(B, m.v, k); });
 ck.walls.filter(on).forEach(k => { h += CD.wallSVG(B, k); });
 if (placementMode === 'knight' && !ckAim) TC.recruitSpots(S, selectedPlayer).forEach(k => { h += `<circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${0.3 * U}" fill="none" stroke="${playerColors[selectedPlayer]}" stroke-width="3" stroke-dasharray="4 3" data-spot=""/>`; });
@@ -1344,8 +1344,8 @@ return (<>
 <div className="ckt"><button onClick={unlockBoard} className="btn" data-act="edit">Edit</button><button onClick={() => setSheet('ck-help')} className="btn" aria-label="What this page does" data-act="ck-help">?</button><button onClick={() => setSheet('finish')} className="btn" data-act="finish">Finish</button>
 {placementMode === 'port' && <button onClick={standardPorts} className="btn std" data-act="std-ports">Standard</button>}</div>
 {board}
-<div className="ck-bar"><button className={`ck-b ck-ship${o.lose ? ' bad' : ''}`} onClick={() => setSheet('ck-ship')} data-act="ck-ship" data-ship={ck.ship} aria-label={`Raiders: ${left} ${left === 1 ? 'step' : 'steps'} away, strength ${o.barb} against ${o.def}. ${who.map(c => nameOf(colors, c)).join(', ')} ${end}`}><Html className="contents" h={CD.waySVG(ck.ship)}/>
-<span className="t"><span>Raiders <b className="r">{o.barb}</b></span><span>Knights <b>{o.def}</b></span><span className="who" data-end={who.join()}>{who.map(c => <Dot key={c} c={c}/>)}{end}</span></span></button>
+<div className="ck-bar"><button className={`ck-b ck-ship${o.lose ? ' bad' : ''}`} onClick={() => setSheet('ck-ship')} data-act="ck-ship" data-ship={ck.ship} aria-label={`Barbarians: ${left} ${left === 1 ? 'step' : 'steps'} away, strength ${o.barb} against ${o.def}. ${who.map(c => nameOf(colors, c)).join(', ')} ${end}`}><Html className="contents" h={CD.waySVG(ck.ship, ck.attacks > 0)}/>
+<span className="t"><span>Barbarians <b className="r">{o.barb}</b></span><span>Knights <b>{o.def}</b></span><span className="who" data-end={who.join()}>{who.map(c => <Dot key={c} c={c}/>)}{end}</span></span></button>
 <button className="ck-b ck-tr" onClick={() => setSheet('ck-player')} style={{borderColor: playerColors[selectedPlayer]}} data-act="ck-improve"><Bars lvl={TC.lvlOf(ck, selectedPlayer)} metro={ck.metro} c={selectedPlayer}/><span>Improve</span></button>
 <button className="ck-b ck-undo" onClick={ckBack} disabled={!totalRolls} aria-label={R ? `Take back the ${t}` : 'Take back the last roll'} title="Take back the last roll" data-act="undo-roll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
 {R ? <><i className="d1 y">{R.d[0]}</i><i className="d1 r">{R.d[1]}</i><i className="d1 e" style={{color: evOf(R.f).col}}><EvIcon f={R.f}/></i></> : <b>{lastRoll || '–'}</b>}</button></div>
@@ -1357,7 +1357,7 @@ return (<>
 {sheet === 'ck-ship' && (<><div className="sheet-back" onClick={() => setSheet(null)}/><Html as="div" className="sheet" role="dialog" aria-modal="true" data-sheet="ck-ship" onClick={e => { if (e.target.closest('[data-close]')) setSheet(null); }} h={shipSheet()}/></>)}
 </>);
 };
-// Online play's own raiders sheet, with this table's names
+// Online play's own barbarians sheet, with this table's names
 const shipSheet = () => {
 const {g} = TC.engine(S), L = [...ck.rolls].reverse().find(r => r.land); let out = '';
 g.players.forEach((p, i) => { p.name = nameOf(colors, colors[i].c); });

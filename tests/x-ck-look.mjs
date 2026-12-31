@@ -32,7 +32,7 @@ const SIZE = { phone: { ...pw.devices['iPhone 15'], viewport: { width: 393, heig
 let b; const url = base && base.replace(/\/?$/, '/');
 export async function open(size, st, o = {}) {
   const ctx = await b.newContext(SIZE[size]), errs = []; await ctx.route(/js\/net\.js/, r => r.fulfill({ contentType: 'text/javascript', body: '' }));
-  if (o.init) await ctx.addInitScript(o.init);
+  if (o.init) await ctx.addInitScript(o.init); if (o.clock) await ctx.clock.install();
   await ctx.addInitScript(([s, speed]) => { if (sessionStorage.s) return; sessionStorage.s = 1; localStorage.setItem('catan.settings', JSON.stringify({ speed, x: { on: { ck: true }, opt: {} } })); localStorage.setItem('catan.game', JSON.stringify(s)); }, [st, o.speed || 'test']);
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto((o.url || url) + '?x=all#play'); await p.waitForFunction(() => window.__catan && window.__catan.app.st && document.querySelector('#live .bld'), null, { timeout: 30000 }); await p.waitForTimeout(o.wait || 500);
@@ -58,6 +58,81 @@ const PARTS = {
       const mean = L.reduce((a, k) => a + k.w * k.h, 0) / L.length; check(mean < 0.5, `${size} ${n} players: smaller than the old shield (0.60 without its rims): ${mean.toFixed(2)} on average`);
       check(L.every(k => k.text === String(k.s)), `${size} ${n} players: each shows its strength`); check([1, 2, 3].every(s => up.some(k => k.s === s) && flat.some(k => k.s === s)), `${size} ${n} players: every strength is there, awake and asleep`);
       check(L.every(k => Math.abs(k.tap - 0.5) < 0.01 && k.mid < 3 && k.off < 0.2), `${size} ${n} players: the tap circle is as big as ever, in the middle`); check(!o.errs.length, `${size} ${n} players: no page errors ${o.errs}`); await o.ctx.close();
+    }
+  },
+  async track(size) {
+    const look = p => p.evaluate(() => {
+      const $ = s => document.querySelector(s), shown = e => !!e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none', tr = $('#live .ck-track, #board .ck-track'), sea = $('#board polygon.frame'), box = (sea.ownerSVGElement || sea).getBoundingClientRect(), way = $('#mine .ck-ship svg.way');
+      const out = { board: shown(tr), bar: shown(way), robber: !!$('#board .robber:not([data-xdo])'), left: tr && tr.dataset.left, text: ($('#mine .ck-ship') || {}).innerText || '', pic: way ? way.textContent.trim() : '', hits: 0, outside: false, wayH: way ? way.getBoundingClientRect().height : 0, sideways: document.documentElement.scrollWidth - innerWidth };
+      if (out.board) {
+        const f = tr.querySelector('.ck-tf'), r = f.getBoundingClientRect(), q = box.width ? box : r, m = f.getScreenCTM().inverse(), ms = sea.getScreenCTM().inverse(); out.size = [r.width, r.height].map(Math.round); out.outside = r.left < q.left - 6 || r.right > q.right + 6 || r.top < q.top - 6;
+        const tiles = [...document.querySelectorAll('#board .tok, #board .ck-kn, #board .port')].map(e => e.getBoundingClientRect());
+        for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) { const x = r.left + r.width * i / 24, y = r.top + r.height * j / 24; if (!f.isPointInFill(new DOMPoint(x, y).matrixTransform(m))) continue; if (sea.isPointInFill(new DOMPoint(x, y).matrixTransform(ms)) || tiles.some(t => x > t.left && x < t.right && y > t.top && y < t.bottom)) out.hits++; }
+        const s = [...tr.querySelectorAll('svg')].map(e => e.getBoundingClientRect()); out.pics = s.map(b => Math.round(b.width)); const zoom = [...document.querySelectorAll('.zoom-bar button')].map(e => e.getBoundingClientRect()); out.zoom = zoom.some(z => z.width && z.right > r.left && z.left < r.right && z.bottom > r.top && z.top < r.bottom);
+      }
+      return out;
+    });
+    const wide = size === 'laptop' || size === 'big';
+    for (const [n, sea] of [[4], [6], [2], [4, 'shores'], [6, 'shores']]) {
+      const name = `${size} ${n} players${sea ? ' with islands' : ''}`, st = position(n, sea), o = await open(size, st), a = await look(o.p); await o.shot(`track-${n}${sea ? '-sea' : ''}`);
+      check(wide ? a.board && !a.bar : !a.board && a.bar, `${name}: the track is ${wide ? 'beside the board' : 'the bar'} ${JSON.stringify(a.size || a.wayH)}`);
+      check(wide ? a.left === '3' && /3 steps/.test(a.text) : a.pic === '3', `${name}: 3 steps to go can be read`); check(!a.robber, `${name}: the robber is not on the tiles yet`);
+      check(!a.hits && !a.outside && !a.zoom && a.sideways <= 0, `${name}: nothing covered, nothing sticks out ${JSON.stringify([a.hits, a.outside, a.zoom, a.sideways, a.pics])}`); check(!/raider/i.test(a.text), `${name}: barbarians, not raiders`); check(!o.errs.length, `${name}: no page errors ${o.errs}`);
+      if (n === 4) {
+        await o.p.click(wide ? '#board .ck-track' : '#mine .ck-ship'); await o.p.waitForTimeout(400); check(/Barbarians/.test(await o.p.innerText('.sheet')), `${name}: a tap opens the details`);
+      }
+      await o.ctx.close();
+      if (n === 4) { st.x.ck.attacks = 1; st.x.ck.ship = 0; const q = await open(size, st), c = await look(q.p); await q.shot(`track-free-${n}${sea ? '-sea' : ''}`); check(c.robber && (wide ? c.left === '7' : c.pic === '7'), `${name}: after the first attack the robber is on the tiles and the ship starts again`); await q.ctx.close(); }
+    }
+  },
+  async merchant(size) {
+    for (const [n, p] of [[4, 0], [6, 4], [2, 1]]) {
+      const st = position(n), G = E.geo(st), D = st.x.ck, h = G.HEXES.findIndex((_, i) => st.hexNum[i] > 0 && st.hexRes[i] >= 0 && i > 5); D.merch = { h, p }; D.kn = D.kn.slice(0, 4);
+      const o = await open(size, st), a = await o.p.evaluate(hex => {
+        const g = document.querySelector('#board .ck-stall, #live .ck-stall'); if (!g) return null; const col = getComputedStyle(document.documentElement), tok = document.querySelector('#board [data-num="' + hex + '"] circle').getBoundingClientRect(), man = g.querySelector('g'), r = man && man.getBoundingClientRect(), rim = [...g.querySelectorAll('polygon')].map(q => q.getAttribute('stroke'));
+        return { h: g.dataset.h, label: g.getAttribute('aria-label'), rim, man: !!man, over: r ? Math.max(0, Math.min(r.right, tok.right) - Math.max(r.left, tok.left)) / tok.width : 1, tall: r ? r.height / tok.height : 0 };
+      }, h); await o.shot('merchant-' + n);
+      check(a && a.man && a.label === 'Merchant' && a.tall > 0.7, `${size} ${n} players: the merchant is a figure ${JSON.stringify(a)}`); check(a && a.h === String(h) && a.rim.includes(E.COLORS[p].hex), `${size} ${n} players: his tile has a rim in his owner's colour`);
+      check(a && a.over < 0.35, `${size} ${n} players: the number stays readable`); check(!o.errs.length, `${size} ${n} players: no page errors ${o.errs}`); await o.ctx.close();
+    }
+  },
+  async improve(size) {
+    const st = position(4), D = st.x.ck, mine = K.buildings(st, 0).filter(v => st.vLevel[v] === 2)[0] ?? K.buildings(st, 0)[0], his = K.buildings(st, 2).filter(v => st.vLevel[v] === 2)[0] ?? K.buildings(st, 2)[0];
+    st.vLevel[mine] = 2; st.vLevel[his] = 2; D.lvl[0] = [2, 4, 0]; D.lvl[2][2] = 4; D.metro = [null, { p: 0, v: mine }, { p: 2, v: his }]; st.players[0].res = [2, 2, 2, 2, 2, 1, 1, 1]; st.players[0].res[E.kindAt(st, 'paper')] = 4;
+    const o = await open(size, st); await o.p.click('[data-xdo=ckImprove]'); await o.p.waitForTimeout(500); await o.shot('improve');
+    const a = await o.p.evaluate(() => { const box = document.querySelector('.sheet'), R = box.getBoundingClientRect(); return { fits: R.top >= 0 && R.bottom <= innerHeight + 1 && box.scrollHeight <= box.clientHeight + 1, cut: [...box.querySelectorAll('.ck-imp *')].filter(e => e.children.length === 0 && e.textContent.trim() && !e.closest('svg') && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > e.closest('.ck-col').getBoundingClientRect().right + 1)).map(e => e.textContent), small: Math.min(...[...box.querySelectorAll('.ck-l *')].filter(e => e.textContent.trim() && !e.closest('svg')).map(e => parseFloat(getComputedStyle(e).fontSize))),
+      cols: [...box.querySelectorAll('.ck-col')].map(c => ({ rows: [...c.querySelectorAll('.ck-l')].map(l => [l.dataset.l, l.classList.contains('on') ? 'on' : l.classList.contains('next') ? 'next' : '', l.innerText.replace(/\s+/g, ' ').trim(), !!l.querySelector('svg.ck-bl')]), text: c.innerText.replace(/\s+/g, ' '), btn: c.querySelector('.btn').getBoundingClientRect().height, dis: c.querySelector('.btn').disabled })) }; });
+    const rows = a.cols.map(c => c.rows); check(rows.length === 3 && rows.every(r => r.map(x => x[0]).join('') === '54321' && r.every(x => x[3])), `${size}: three columns of five levels, 5 at the top, each with its own drawing`);
+    check(rows.length && rows.map(r => r.filter(x => x[1] === 'on').length + ':' + (r.find(x => x[1] === 'next') || [])[0]).join(' ') === '2:3 4:5 0:1', `${size}: what is built and what comes next ${rows.map(r => r.map(x => x[1] || '-'))}`);
+    check(rows.every(r => r.length && r.every(x => (x[1] === 'on' ? /built/ : new RegExp('\\b' + x[0] + '\\b')).test(x[2]) && x[2].includes('1–' + (+x[0] + 1)))), `${size}: each level says its price and its numbers on the red die`);
+    check(rows.length && /Yours/.test(rows[1][1][2]) && /Max has it/.test(rows[2][1][2]) && /Takes it over/.test(rows[2][0][2]) && /Metropolis/.test(rows[0][1][2]), `${size}: who has the metropolis`); check(a.cols.every((c, i) => c.btn >= 43 && c.dis === (i !== 0)), `${size}: only science can be paid ${JSON.stringify(a.cols.map(c => [c.btn, c.dis]))}`);
+    check(a.fits, `${size}: the board fits without scrolling`); check(!a.cut.length, `${size}: no text is cut off ${a.cut}`); check(a.small >= 11, `${size}: smallest text ${a.small} px`);
+    await o.p.click('[data-xdo="ckDoImp:0"]'); await o.p.waitForTimeout(300); check(await o.p.evaluate(() => window.__catan.app.st.x.ck.lvl[0][0]) === 3, `${size}: Build builds it`); check(!o.errs.length, `${size}: no page errors ${o.errs}`); await o.ctx.close();
+  },
+  async sounds(size) { // 200 rolls of computers at Fast on a hurried clock, then a minute at Normal on the real one: every sound's start and end
+    for (const [speed, want] of size === 'phone' ? [['fast', 200], ['normal', 8]] : [['fast', 40]]) {
+      const st = position(4); st.players[0].kind = 'cpu'; st.players[0].level = 'medium';
+      const o = await open(size, st, { speed, clock: speed === 'fast', init: () => {
+        const L = window.__sounds = []; let master = null, cur = null; const now = () => performance.now() / 1000, param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
+        const node = x => Object.assign({ connect(to) { if (to === master && x === 'gain') { cur = { at: now(), from: 1e9, to: 0, vol: 0 }; L.push(cur); } }, frequency: param(), gain: param(), Q: param(), pan: param() }, x === 'src' ? { start(t) { if (this.g = cur) cur.from = Math.min(cur.from, t || 0); }, stop(t) { if (this.g) this.g.to = Math.max(this.g.to, t); } } : {});
+        window.AudioContext = window.webkitAudioContext = class { constructor() { this.state = 'running'; this.sampleRate = 8000; this.destination = {}; } get currentTime() { return now(); } createGain() { const g = node('gain'); if (!master) master = g; return g; } createDynamicsCompressor() { return node('c'); } createOscillator() { return node('src'); } createBufferSource() { return node('src'); } createBiquadFilter() { return node('f'); } createStereoPanner() { return node('p'); } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; } resume() { return Promise.resolve(); } };
+      } });
+      await o.p.evaluate(() => { window.FX.unlock(); window.__names = []; const f = window.FX.play; window.FX.play = (n, q) => { window.__names.push(n); return f(n, q); }; window.__sounds.length = 0; });
+      let rolls = 0, turn = await o.p.evaluate(() => window.__catan.app.st.turns); const end = Date.now() + 240000, first = JSON.stringify(st);
+      while (rolls < want && Date.now() < end) {
+        if (speed === 'fast') await o.p.clock.runFor(4000); else await o.p.waitForTimeout(1500);
+        const q = await o.p.evaluate(s => { const C = window.__catan, a = { t: C.app.st.turns, over: C.app.st.phase === 'over' }; if (a.over) { C.app.st = JSON.parse(s); C.app.st.gid += 'x' + a.t; C.app.logN = C.app.st.logN; C.changed(); } return a; }, first); rolls += q.t - turn; turn = q.over ? st.turns : q.t;
+      }
+      const r = await o.p.evaluate(() => { const S = window.__sounds.filter(s => s.to > 0).map(s => [s.from, s.to]).sort((a, b) => a[0] - b[0]); let n = 0, most = 0; for (let i = 1; i < S.length; i++) if (S[i][0] < S[i - 1][1]) { n++; most = Math.max(most, S[i - 1][1] - S[i][0]); } return { sounds: S.length, both: n, most: +most.toFixed(2), long: +Math.max(...S.map(s => s[1] - s[0])).toFixed(2), kinds: [...new Set(window.__names)].join(' ') }; });
+      check(rolls >= want && r.sounds >= want, `${size} ${speed}: ${rolls} rolls, ${r.sounds} sounds (${r.kinds})`); check(r.both === 0, `${size} ${speed}: never two sounds at once: ${r.both} times, ${r.most} s at most`); check(r.long < 1.25, `${size} ${speed}: the longest sound ${r.long} s`); check(!o.errs.length, `${size} ${speed}: no page errors ${o.errs}`); await o.ctx.close();
+    }
+  },
+  async old(size) { // games out of the first published Cities and Knights, 12-27 (tests/data/ck-saves.json), opened and played on
+    const S = JSON.parse(require('node:fs').readFileSync(new URL('./data/ck-saves.json', import.meta.url), 'utf8'));
+    for (const k of Object.keys(S)) {
+      const o = await open(size, S[k]), before = await o.p.evaluate(() => { const s = window.__catan.app.st; return [s.phase, s.turns, s.x.ck.kn.length, document.querySelectorAll('#live .ck-kn').length]; }); await o.shot('old-' + k);
+      check(before[1] === S[k].turns && before[2] === before[3], `${size} saved game ${k} opens: ${before}`); await o.p.evaluate(() => { const C = window.__catan; C.app.st.players.forEach(p => { p.kind = 'cpu'; p.level = 'medium'; }); C.changed(); }); await o.p.waitForTimeout(2500);
+      check(await o.p.evaluate(t => window.__catan.app.st.turns > t || window.__catan.app.st.phase === 'over', before[1]) && !o.errs.length, `${size} saved game ${k} goes on ${o.errs}`); await o.ctx.close();
     }
   },
 };
