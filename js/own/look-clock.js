@@ -6,7 +6,7 @@
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
   // ms: LIMIT = what thinking may use up to; HARD = pauses get shorter towards it; REPLY = answers to an offer of the human's, or discards in his turn
-  const LIMIT = 13000, HARD = 14500, REPLY = 2500, TURN = 1350, REST = 500, STEP = 270; // TURN, REST, STEP = pauses still to come: a later turn, this one, a setup step
+  const LIMIT = 12800, HARD = 14200, REPLY = 2500, TURN = 1350, REST = 500, STEP = 270; // TURN, REST, STEP = pauses still to come: a later turn, this one, a setup step
   const MOST = 32, LEAST = 8, LONGEST = 3500; // worlds of a look; the longest a look may take
   // how much of the time a kind of question gets, against looks still to come: towns decide most (leak map in docs/own-deep-plan.md on branch own-deep)
   const WEIGHT = { town1: 3, town2: 3, build: 1, offer: 1, 'offer cards': 1, end: 1 }, weight = k => WEIGHT[k] || 0.7;
@@ -32,7 +32,7 @@
       go(st, now) { const m = human(st, onTurn(st)); if (m !== mine || (m && from === null)) { used = extra = 0; from = null; } mine = m; if (from === null) from = now; },
       stop(st, now) { if (from !== null) used += now - from; from = null; if (st.phase === 'over' || human(st, onTurn(st))) mine = true; },
       /** the pause before a move: the usual one, shorter when the round is getting long */
-      pause(usual, now) { return mine ? usual : Math.min(usual, Math.max(40, (o.hard - spent(now)) / 8)); },
+      pause(usual, now) { return mine ? usual : Math.min(usual, Math.max(15, (o.hard - spent(now)) / 10)); },
       /** at Normal the pauses are longer than at Fast: what is over doesn't count */
       longer(ms) { extra += Math.max(0, ms); },
       /** free = the pause, during which thinking costs nothing; left = time after it, for this look and all still to come */

@@ -26,7 +26,7 @@
         const t = Date.now(); let timer; await Promise.race([open(), new Promise(f => { timer = setTimeout(f, 6000); })]); clearTimeout(timer); if (!me.rate) return { error: broken || 'not started yet' };
         q = Object.assign({}, q, { budget: Object.assign({}, q.budget, { left: Math.max(0, q.budget.left - (Date.now() - t)) }) });
       }
-      const d = await ask(q, q.budget.free + q.budget.left + SLACK);
+      const d = await ask(q, q.budget.free + q.budget.left + (o.slack || SLACK));
       if (d.a) { late = 0; me.moves++; me.rate = d.rate; for (const l of d.looks) me.looks.push(l); if (me.looks.length > 4000) me.looks.splice(0, 1000); return d; }
       if (d.gone) return d; me.fell++; me.last = d.error; if (d.error === 'timeout' && ++late >= STRIKES) stop('too slow'); return d; // three in a row: no more waiting for it in this visit
     }
