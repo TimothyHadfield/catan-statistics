@@ -21,11 +21,14 @@ the looks, no Hard tables. (2) Queue step 2, with the content of `tools/own/roun
 `{ "run": "copy-run/r1-train", "base": "SHA of origin/own-deep", "file": ".github/copy-run.json", "jobs": 3, "after": [52880653818], "config": ... }`, then run keep_busy.py. Then step 3 below. A label job that failed: its boards again
 (labels-0 = from 20,000,000, labels-1 = 20,020,000, labels-2 = 20,040,000) as a new run, `"games": 20000, "jobs": 1`; both run ids in `labelsFrom` (only finished parts are fetched).
 **TEST 3, OPENINGS IN THE PHONE FORM, 12-31 03:55 UTC, each read once: vs 3 GS PASS, 31.15% against 27.02%, +4.13 points (3.02 to 5.23), 8,000 games each (bar: above 0; run 52875337691). vs 3 Hard PASS, 67.89% against
-65.89%, +2.00 (1.23 to 2.77), 16,000 each (bar: above -1; run 52870407561).** About 3,500 to 3,700 questions a game. vs v4.2 (`open3b`) is still playing.
-All of test 3 is running now too: `open3a` = 52875337691, `open3b` = 52880648076, `open3c` = 52870407561. The queue is empty.
+65.89%, +2.00 (1.23 to 2.77), 16,000 each (bar: above -1; run 52870407561).** About 3,500 to 3,700 questions a game. **vs v4.2: MISSED, 38.09% against 37.51%, +0.57 (-0.59 to 1.74), 8,000 each (bar: above 0; run 52880648076, read once 05:35 UTC). So TEST 3 AS A WHOLE IS NOT MET: openings look-ahead does not ship on this evidence.**
+No second try on the same bar (that would be choosing the luckier number); what to do with it is the coordinator's or auditor's call. Not explained: against copies of itself +5.8, GS +4.1, Hard +2.0, v4.2 +0.6.
+**LOOK-AHEAD (the label maker) vs 3 HARD: PASS, 73.99% against 69.30%, +4.75 (2.13 to 7.37), seed 5085, run 52866959708, read once.** 1,938 of the 2,000 look-ahead games: one job ran out of time, so 62 games were never
+handed out (by the clock, not by result); both numbers compared on the 1,938. So Hard tables MAY be used for labels in a later round. This round has none.
+All of test 3 ran as: `open3a` = 52875337691, `open3b` = 52880648076, `open3c` = 52870407561. The queue is empty.
 `bench-run/expert-v5.1` and `skill-run/expert-v5.1` have finished well too; their numbers are not on the site yet (how: below).
 
-### Still playing or queued: what each decides (the lines for v4.2, bench-run and skill-run are done, see above)
+### What each run decided (12-31: ALL of these are done and read, results above; kept for the bars)
 | Run | Decides | Bar, fixed before |
 |---|---|---|
 | `deep-run/v42a` 52828267345 (complete, NOT read) + `deep-run/v42b` 52831155769 (2 jobs playing since 20:13) | look-ahead vs 3 v4.2, seed 5052, 2,000 games each: the LAST condition of the training round | "look minus plain", lower bound above 0. Not above: stop, report, no training |

@@ -194,6 +194,7 @@ At most one more round without the auditor. Outside evidence is thin: a small Ca
 - **RESULTS, 12-31 UTC, each read once, code version 8bf7c48 (v5.0's limits on both sides): test 1 PASS, 30.5% (29.6 to 31.4 by board), run 52861265163; test 2, the phone form, 30.8% (29.9 to 31.8), run
   52862717331.** The two are the same within error, so the phone form (3,653 questions a game, on average 1,250 a look) goes on. 4.2 job-hours. So openings are cut to about 15% of the labels (`openings: 0.3`).
 - **Test 3 as it runs** (`open3a` GS, `open3b` v4.2, `open3c` Hard): the phone form in v5.1 (limits [2, 99], all four seats imagined with them) minus v5.1. Seeds, games and bars as written on the next line, before any game. About 18 job-hours.
+- **RESULTS OF TEST 3 (12-31, each read once): GS +4.13 (3.02 to 5.23) pass; Hard +2.00 (1.23 to 2.77) pass; v4.2 +0.57 (-0.59 to 1.74) MISSED. All three were needed, so it is not worth shipping by the bar fixed before.**
 - **Test 3**, the better affordable one minus v5.0, same boards: 8,000 each vs 3 GS (5073), vs 3 v4.2 (5074), 16,000 each vs 3 Hard (5075). Lower bound above 0 against GS and v4.2, above -1 against Hard.
   All three tests: about 35 job-hours, but tests 1 and 2 (4 job-hours) already tell if it's worth going on.
 - **Time on the phone, phone form:**
