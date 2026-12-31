@@ -15,7 +15,8 @@ const A = 'expert@v5.1-ahead/s30m', B = 'expert@v5.1/s30m', LOG = [rec(1, 'w', '
 for (const [n, opts, eng] of [['laptop', { viewport: { width: 1280, height: 800 } }, engine || 'chromium'], ['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }, 'webkit']]) {
   const b = await pw[eng].launch({ headless: true }), ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('catan.ahead', '1'); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'normal', n: 4, seats: ['human', 'ahead', 'ahead', 'expert', 'medium', 'medium'] })); sessionStorage.setItem('seeded', '1'); } } catch (e) {} });
+  // catan.ahead = 1 is what a laptop writes down after its timing; a phone is never timed (js/app.js farAsk), so it never has it
+  await ctx.addInitScript(fast => { try { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); if (fast) localStorage.setItem('catan.ahead', '1'); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'normal', n: 4, seats: ['human', 'ahead', 'ahead', 'expert', 'medium', 'medium'] })); sessionStorage.setItem('seeded', '1'); } } catch (e) {} }, n === 'laptop');
   const shot = name => (out ? p.screenshot({ path: path.join(out, `master-${n}-${name}.png`) }) : null), wide = () => p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), text = () => p.evaluate(() => document.body.innerText);
   await p.goto(base + '#play'); await p.waitForTimeout(1500);
   const seats = await p.evaluate(() => [...document.querySelectorAll('select[data-seat] option:checked')].map(o => o.textContent)); await shot('seats');
