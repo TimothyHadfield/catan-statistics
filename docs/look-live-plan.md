@@ -1,5 +1,28 @@
 # Look-ahead on the site, on a laptop
 
+## HANDOVER 12-30 evening (the builder and its watchers stopped)
+**Where it stands:** the player with workers and the fast net are built and tested; **no valid timing exists yet**, and the clock, the hidden-information check, the picker and the arena aren't started.
+Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-look`, branch `look-live`. Never merge it before the lead's review.
+
+**Next step, before anything else: time whole rounds on Tim's laptop.** From the worktree, in the background:
+`powershell -NoProfile -File tools/look/quiet.ps1`
+- It waits (5 h at most, `-hours`) and then runs `node tools/look/bench.mjs --runs "slow/1/4,slow/4/6,fast/1/6,fast/4/all"`: today's JS on 1 core, with 4 workers, the fast net on 1 core, the fast net with 4 workers
+  over a whole game. One headless Chrome; the numbers of every round go to `%TEMP%\catan-look-rounds.json`.
+- **Quiet** = no test browser of anybody open (WebKitWebProcess, chrome, chrome-headless-shell) and the processor under 25% in five samples of 12 s in a row. At 17:56 it was 37 to 75% (save-kit's browser tests and
+  its Firebase test server). OneDrive and Explorer alone took about 9%. If Tim's own Chrome is open the script waits forever: count only headless ones then.
+- **The laptop was on battery, 37%.** The script prints the battery state (1 = on battery). A timing on battery is only a hint: repeat it plugged in before it decides anything.
+- Not in the bench yet: how many worlds fit in 15 s. Work it out from the measured time a question, the questions a round and the pauses, then check with `--worlds 8`, `16`.
+
+**Limit:** all computers' turns between two of Tim's turns take at most **15 s at Fast, pauses included** (260 ms a move, 350 more after a roll, `scheduleBots` in js/app.js), the longest round, not only p95.
+**Stop rule (lead):** if it can't reach about **8 worlds a look** on average within that limit, stop and report. Report the timing in any case before going on.
+
+**Then, in this order:** (1) one shared clock for a round, thinking during the pauses, best move so far when time is up (`ctx.until` in own-look.js is only a limit for one look). (2) Hidden-information check on this
+player with planted leaks, after `tools/own/peek.js` of branch `own-deep`. (3) Picker: one more plain choice beside Expert, only at standard 4-player games to 10 where v5.x plays, only where a quick timing says fast
+enough; name and wording are Tim's; load the design-taste and phone-check skills. (4) app.js above main's number, page tests. (5) Strength on GitHub with the bars below. **No arena game before `t32p`'s result
+against 3 v4.2 is in** (lead passes it on). Before a merge of main: rerun `node --test tests/own-look.test.js` (2 tests; not rerun since main 7760f6b was merged in).
+
+*Hint only, busy laptop:* fast net with 4 workers, all 32 worlds, 4 rounds: average 8.4 s, longest 21.6 s; a question 8.15 -> 2.36 ms.
+
 Started 2026-12-30. Branch `look-live` (from `late-offers`). NOT merged, nothing on the site.
 
 ## Tim's words
@@ -20,6 +43,7 @@ at most 12 looks a move). There it won 39.05% (36.93 to 41.21) against three v5.
 | `js/own/own-look.js`, `look-worker.js` | the same with the made-up tables shared out over workers; `ctx.until` = time limit |
 | `js/own/own-fast.js`, `own-fast-code.js` | the whole net in WebAssembly, from `tools/look/fast.c`, built on GitHub (push to `fast-run/<name>`) |
 | `tools/look/bench.mjs`, `netspeed.js`, `profile.js` | whole rounds in headless Chrome; one question; where the time goes |
+| `tools/look/quiet.ps1` | waits for a quiet laptop, then runs the rounds |
 
 ## Order
 1. Time of whole rounds on Tim's laptop. **Under about 8 worlds a look on average within the 15 s: stop.**
