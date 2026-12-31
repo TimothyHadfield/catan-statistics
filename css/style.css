@@ -110,12 +110,13 @@ body.lc-on .top { gap: 7px; }
 .live-chart .lc-v b { display: flex; align-items: center; gap: 3px; font-size: 11.5px; line-height: 1; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
 .live-chart .lc-v b.me { font-weight: 800; }
 .live-chart .lc-v i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-/* phone table before the chart is there (setup, or the chart switched off): Stats and Quit take the version's place,
-   and the logo steps aside for a Challenge / Rated mark, which would push the profile icon off the screen */
+/* phone table before the chart is there (setup, or the chart switched off): the logo and version step aside for a
+   Challenge / Rated mark, which would push the profile icon off the screen */
 @media (max-width: 899px) {
-  body.at-table:not([data-tab="review"]) .top .ver, body.at-table:not([data-tab="review"]) .top .brand:has(+ [data-pf-mark] .pf-mark) { display: none; }
-  body.at-table .top #quitSlot, body.at-table .top #quitSlot:empty + .me-btn { margin-left: auto; }
+  body.at-table:not([data-tab="review"]) .top:has([data-pf-mark] .pf-mark) :is(.brand, .ver) { display: none; }
+  body.at-table .top:has([data-pf-mark] .pf-mark) #quitSlot, body.at-table .top:has([data-pf-mark] .pf-mark) #quitSlot:empty + .me-btn { margin-left: auto; }
 }
+@media (max-width: 374px) { body.at-table:not([data-tab="review"]) .top .ver { display: none; } body.at-table .top #quitSlot { margin-left: auto; } }
 /* phone table: the row of buttons under the panel is gone (2026-12-31), so the bar takes 16 px of that room and the
    values can stand on top of each other; the board keeps its size (268 - 16 below) */
 @media (max-width: 899px) and (min-height: 501px) {
@@ -661,7 +662,7 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .last.fit > span { min-width: 0; overflow-wrap: anywhere; }
 /* Cities and Knights on a phone: with a city wall there is a fourth number on the seat card; it stays inside */
 @media (max-width: 899px) { body .seats .ck-seat:has(> :nth-child(4)) { gap: 4px; } body .seats.many .ck-seat:has(> :nth-child(4)) { gap: 2px; font-size: 10px; } body .seats.many .ck-seat:has(> :nth-child(4)) .ck-bars { width: 16px; } body .seats.many .ck-seat:has(> :nth-child(4)) .ck-i { width: 8px; height: 8px; } body .seats.many .ck-seat:has(> :nth-child(4)) span { gap: 0; } }
-@media (max-width: 899px) { .phase:has(.undo-btn) .levers-line .levers { flex: 0 1 auto; flex-wrap: wrap; row-gap: 2px; } .phase:has(.undo-btn) .levers-line #cancelMode { display: none; } } /* Undo cancels */
+@media (max-width: 899px) { .phase:has(.undo-btn) .levers-line .levers { flex: 0 1 auto; flex-wrap: wrap; row-gap: 2px; margin: -7px 0; } .phase:has(.undo-btn) .levers-line #cancelMode { display: none; } } /* Undo cancels; the margin: two lines of switches keep the row as high as one */
 .levers { display: inline-flex; align-items: center; gap: 10px; flex: none; }
 .levers-line { display: flex; align-items: center; gap: 10px; overflow: visible; min-height: 22px; }
 /* four levers (with Advisor) don't fit one line beside "Place a town": they wrap, the title stays whole */

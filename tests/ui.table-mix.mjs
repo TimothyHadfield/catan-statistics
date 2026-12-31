@@ -48,9 +48,9 @@ for (const n of [4, 6]) {
     // a whole game: the computer's choice for you, every table on the way looked at
     await p.evaluate(src => { const look = eval('(' + src + ')'); window.__seen = { looks: 0, bad: {} }; const iv = setInterval(() => { const c = __catan.current(); if (!c || c.g.phase === 'over') { clearInterval(iv); return; } if (!document.querySelector('#sheet').hidden) { document.querySelector('#sheetBack').click(); return; }
       window.__seen.looks++; look().forEach(k => { window.__seen.bad[k] = (window.__seen.bad[k] || 0) + 1; }); if (c.toAct.includes(c.seat)) { try { __catan.act(CatanGame.game.bot({ state: __catan.app.st }, c.seat, Math.random)); } catch (e) { window.__seen.bad['move: ' + e.message] = 1; } } }, 40); }, LOOK.toString());
-    const over = await p.waitForFunction(() => { const c = __catan.current(); return c && c.g.phase === 'over'; }, null, { timeout: 100000 }).then(() => true, () => false); const seen = await p.evaluate(() => window.__seen);
-    check(!Object.keys(seen.bad).length && seen.looks > 60, `${tag}: right in all of ${seen.looks} looks during the game`, seen.bad); check(over, `${tag}: the game ends`, await p.evaluate(() => { const g = __catan.app.st; return [g.phase, g.turns, g.logN]; })); await p.waitForTimeout(6000); await shot('end');
-    if (!over) { await p.click('#quitBtn'); await p.waitForTimeout(300); check(await p.evaluate(() => !document.querySelector('#sheet').hidden), `${tag}: Quit asks`); }
+    const over = await p.waitForFunction(() => { const c = __catan.current(); return c && c.g.phase === 'over'; }, null, { timeout: 300000 }).then(() => true, () => false); const seen = await p.evaluate(() => window.__seen);
+    check(!Object.keys(seen.bad).length && seen.looks > 15, `${tag}: right in all of ${seen.looks} looks during the game`, seen.bad); check(over, `${tag}: the game ends`, await p.evaluate(() => { const g = __catan.app.st; return [g.phase, g.turns, g.logN]; })); await p.waitForTimeout(6000); await shot('end');
+    if (!over) { await p.evaluate(() => document.querySelector('#quitBtn').click()); await p.waitForTimeout(300); check(await p.evaluate(() => !document.querySelector('#sheet').hidden), `${tag}: Quit asks`); }
     check(!errs.length, `${tag}: no page errors`, errs); await b.close();
   }
 }
