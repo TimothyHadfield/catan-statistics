@@ -314,9 +314,9 @@
   }
 
   // ------------------------------------------------------------ How to play
-  const WITH_CK = `<p><b>With Cities &amp; Knights:</b></p><ul><li>Raiders count the cities on all islands, and every awake knight helps.</li>
+  const WITH_CK = `<p><b>With Cities &amp; Knights:</b></p><ul><li>Barbarians count the cities on all islands, and every awake knight helps.</li>
     <li>A knight may stand on the coast at your ship and walk along your ships, also out to sea. A knight of somebody else on your line cuts it.</li>
-    <li>The pirate sleeps until the raiders have landed once, like the robber. A knight beside him can chase him away.</li>
+    <li>The pirate sleeps until the barbarians have landed once, like the robber. A knight beside him can chase him away.</li>
     <li>Road crew and Road closed work on ships too.</li></ul>`;
   const rulesOf = (o, on) => { const id = o && MAPS[o.scenario] ? o.scenario : 'shores', S = K().SC[id], ck = x0(on).ck; return `<p><b>${T0(id)}</b>, first to ${goal(id, on)} points.</p>${MAPS[id].how}
     <p><b>Ships</b> cost 1 wood and 1 sheep. They are roads on water: each one joins your town or another ship of yours. A road and a ship join only at your own town. You have 15. At the start a town on the coast may get a ship in place of its road.</p>

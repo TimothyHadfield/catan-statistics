@@ -101,7 +101,7 @@ const SCENES = [
   ['place no knight', ask('ck.post', { s: 2, on: 1 }), [btn('No knight')], g => g.phase === 'main'],
   ['free roads, done', ask('ck.roads', { left: 2, why: 'roads' }), [any('e'), btn('Done')], g => g.phase === 'main'],
   ['spy, take none', setup(st => { st.x.ck.hand[1] = []; card(st, 1, 'tax'); open(st, 'ck.spy', { to: 1 }); }), [btn('Take none')], g => last(g, 'ck.spy').c === 0],
-  ['the raiders sheet', setup(st => { st.x.ck.ship = 5; st.x.ck.last = { barb: 5, def: 3, by: [1, 0, 2, 0], win: false, hero: -1, tied: [], lost: [{ p: 1, v: 0 }] }; }), [xdo('ckShip'), { see: /2 steps/ }, { close: 1 }], () => true],
+  ['the barbarians sheet', setup(st => { st.x.ck.ship = 5; st.x.ck.last = { barb: 5, def: 3, by: [1, 0, 2, 0], win: false, hero: -1, tied: [], lost: [{ p: 1, v: 0 }] }; }), [xdo('ckShip'), { see: /2 steps/ }, { close: 1 }], () => true],
   ['the ship lands', setup(st => { st.x.ck.ship = 6; card(st, 0, 'alchemy'); st.phase = 'roll'; st.dice = null; }), [{ land: 1 }], g => !!last(g, 'ck.attack')],
 ];
 
@@ -141,7 +141,7 @@ async function board(p, at, ring, id) {
 async function step(p, s, name) {
   if (s.maybe) { try { await step(p, s.maybe, name); } catch (e) { /* not asked this time */ } return; }
   if (s.any) return board(p, s.any, s.ring);
-  if (s.sel) return press(p, p.locator(s.sel).first());
+  if (s.sel) return press(p, p.locator(s.sel + ':visible').first());
   if (s.btn) return press(p, p.locator('#panel button', { hasText: s.btn }).first());
   if (s.undo) return p.click('#undoBtn');
   if (s.sum) { // three dice and the total fit in the box of the roll
@@ -226,7 +226,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   await ctx.close();
   if (!scene1 || scene1 === 'games') for (let i = 0; i < 2; i++) { // whole games, from the New game button, 4 and then 6 players
     const o = await openPage(b, n, opts, { n: i ? 6 : 4 }); const q = o.p; await q.goto(url); await q.waitForSelector('#startBtn'); await q.waitForFunction(() => window.CatanEngine.X.uis.ck);
-    await q.waitForTimeout(200); check(/raider ship/.test(await q.innerText('#panel')), `${n}: the new game names the expansion`); if (!i) await shot(q, `${n}-new.png`);
+    await q.waitForTimeout(200); check(/barbarian ship/.test(await q.innerText('#panel')), `${n}: the new game names the expansion`); if (!i) await shot(q, `${n}-new.png`);
     if (!i) { await q.click('[data-why="game"]'); await q.waitForTimeout(300); const t = await q.innerText('#sheet'); check(/Event die/.test(t) && /Turncoat/.test(t) && !/undefined|\[object/.test(t), `${n}: How to play explains it`); await shot(q, `${n}-rules.png`); await q.click('#sheet [data-close]'); await q.waitForTimeout(300); }
     await q.click('#startBtn'); await q.waitForFunction(() => window.__catan.app.st);
     let r = await game(q, s => s[1] >= 12 && s[2] === 'main' && s[3]); check(r === 'stopped', `${n}: game ${i + 1}, first part: ${r}`); await shot(q, `${n}-game${i + 1}.png`); check(!(await overflow(q)), `${n}: no sideways overflow in play`);

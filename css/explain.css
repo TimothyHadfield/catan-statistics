@@ -1,0 +1,24 @@
+/* "What's new if you know Catan": the top of an expansion's rules sheet (js/explain.js). */
+.ex-defs { position: absolute; }
+.ex-lead { margin: 2px 0 10px; font-size: 16px; font-weight: 650; line-height: 1.35; }
+.ex-gl { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
+/* the parts: small rules and scenarios, basics and missions */
+.ex-t { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.ex-t button { background: var(--card); border: 1px solid var(--line); border-radius: 9px; color: var(--muted); font-weight: 650; font-size: 13.5px; min-height: 40px; padding: 5px 10px; flex: 1 1 auto; }
+.ex-t button[aria-pressed="true"] { background: var(--tint, var(--accent)); border-color: transparent; color: var(--tint-ink, #0b1020); }
+.ex-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ex-r { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 11px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 7px; }
+.ex-r b { font-size: 15px; } .ex-r p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.36; overflow-wrap: break-word; }
+.ex-p { display: block; width: 100%; border-radius: 8px; }
+.ex-cs { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 4px; }
+.ex-c { display: inline-flex; align-items: center; gap: 1px; } .ex-c i { font-style: normal; font-size: 12.5px; color: var(--muted); margin-right: 3px; } .ex-c svg { width: 17px; height: 17px; }
+.ex-more { margin: 10px 0 0; font-size: 13.5px; } .ex-more ul { margin: 3px 0 0; padding-left: 18px; line-height: 1.4; }
+.ex-full { margin-top: 14px; border-top: 1px solid var(--line); }
+.ex-full > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 650; list-style: none; }
+.ex-full > summary::-webkit-details-marker { display: none; } .ex-full > summary::after { content: ""; width: 8px; height: 8px; margin-left: auto; margin-right: 6px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); } .ex-full[open] > summary::after { transform: rotate(-135deg); }
+/* inside the pictures: the board's own strokes and letters (css/style.css has them for the board only) */
+.ex-p .ex-felt { fill: var(--bg-soft); } .ex-p .ex-hedge { stroke: #e9dcb4; stroke-width: 1.5; stroke-linejoin: round; } .ex-p .ex-b { stroke: #15110d; stroke-width: 1.5; stroke-linejoin: round; }
+.ex-p .ex-tok { fill: #f3e7c9; stroke: #9b8457; stroke-width: 1.1; } .ex-p .ex-num { font-weight: 800; font-family: Georgia, "Times New Roman", serif; fill: #22190f; text-anchor: middle; } .ex-p .ex-num.red { fill: #b8321f; }
+.ex-p .ex-w, .ex-p .ex-d { font-family: system-ui, sans-serif; font-weight: 800; text-anchor: middle; } .ex-p .ex-w { fill: #fff; stroke: #15110d; stroke-width: 2.6px; paint-order: stroke; stroke-linejoin: round; } .ex-p .ex-d { fill: #15110d; }
+@media (max-width: 359px) { .ex-r { grid-template-columns: 108px minmax(0, 1fr); gap: 9px; } }
+@media (min-width: 900px) { .ex-r { grid-template-columns: 150px minmax(0, 1fr); } .ex-r p { font-size: 14px; } }

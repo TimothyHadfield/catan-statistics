@@ -16,7 +16,7 @@
     <script src="js/engine.js?v=17"></script>
     <!-- Cities and Knights: Online play's own rules and drawings, fed the In-person table by tracker-ck.js -->
     <script src="js/x/ck.js?v=7"></script>
-    <script src="js/x/ck-ui.js?v=7"></script>
+    <script src="js/x/ck-ui.js?v=8"></script>
     <script src="js/tracker-board.js?v=7"></script>
     <script src="js/weights.js?v=4"></script>
     <script src="js/advisor.js?v=2"></script>
@@ -33,8 +33,8 @@
     <script type="module" src="js/account.js?v=2"></script>
     <!-- same look as Online play: its colours, panels, buttons, switches and board art -->
     <link rel="stylesheet" href="css/table.css?v=1">
-    <link rel="stylesheet" href="css/style.css?v=55">
-    <link rel="stylesheet" href="css/editions.css?v=1">
+    <link rel="stylesheet" href="css/style.css?v=56">
+    <link rel="stylesheet" href="css/editions.css?v=3">
     <style>
         html, body { margin: 0; height: 100%; }
         body { overflow: hidden; -webkit-tap-highlight-color: transparent; background: #5a3820; }
@@ -169,7 +169,7 @@
             .ip .phase { padding: 9px 11px; }
             .pad .btn b { font-size: 28px; } .pad .btn small { font-size: 12px; } .pad .btn.clr { font-size: 15px; }
         }
-        /* ---- Cities and Knights (only with its switch on: .ip.ck). Phone: colours / modes, board, tools / raiders,
+        /* ---- Cities and Knights (only with its switch on: .ip.ck). Phone: colours / modes, board, tools / barbarians,
            Improve, last roll / one box (Table, Odds, Dice) that never changes size / both dice and the event die.
            Computer: the same pieces, board on the left, table and Odds | Dice boxes both shown. */
         .ip.ck { grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: auto minmax(0, 1fr) auto auto auto; column-gap: 4px;
@@ -181,9 +181,9 @@
         .ckm .btn, .ckt .btn { min-height: 40px; padding: 0; font-size: 11.5px; border-radius: 9px; flex-direction: column; gap: 1px; line-height: 1; } .ckm .btn { flex: 0 1 46px; }
         .ckm .btn svg { width: 18px; height: 18px; } .ckm .btn[aria-pressed="true"] { border-color: var(--accent-warm); box-shadow: 0 0 0 1px var(--accent-warm) inset; background: var(--card-hover); }
         .ckt .btn.std { font-size: 10px; }
-        .ip .ck-bar { grid-area: ship; margin-top: 0; justify-content: stretch; } .ip .ck-b { min-height: 46px; } .ip .ck-ship { flex: 1 1 0; padding: 3px 6px; } .ip .ck-ship .t { gap: 4px; }
+        .ip .ck-bar { grid-area: ship; margin-top: 0; justify-content: stretch; } .ip .ck-b { min-height: 46px; } .ip .ck-ship { flex: 1 1 0; padding: 3px 6px; } .ip .ck-ship .t { gap: 3px; font-size: 11px; } .ip .ck-ship .t b { font-size: 12px; }
         .ck-ship .who { display: inline-flex; align-items: center; gap: 2px; } .ck-ship .who .pc { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
-        .ip .ck-tr { width: 76px; border-width: 2px; align-items: stretch; text-align: center; }
+        .ip .ck-tr { width: 70px; border-width: 2px; align-items: stretch; text-align: center; }
         .ck-undo { flex: none; width: 88px; flex-direction: row; align-items: center; justify-content: center; gap: 3px; padding: 3px 2px; } .ck-undo:disabled { opacity: .4; } .ck-undo > svg { width: 16px; height: 20px; flex: none; }
         .d1 { width: 20px; height: 20px; border-radius: 4px; display: grid; place-items: center; font: 800 13px/1 system-ui, sans-serif; flex: none; } .d1.y { background: #eebc3d; color: #2a1d05; } .d1.r { background: #c8262f; color: #fff; }
         .d1.e { background: #232838; } .d1 .ck-i { width: 15px; height: 15px; }
@@ -207,11 +207,11 @@
         .ck-pad .e.on { background: #39405a; border-color: currentColor; box-shadow: 0 0 0 1px currentColor inset; }
         .ck-sheetrow { display: flex; align-items: center; gap: 8px; min-height: 46px; border-top: 1px solid var(--line); font-size: 14px; } .ck-sheetrow .grow { flex: 1; } .ck-sheetrow .btn { min-width: 44px; min-height: 40px; padding: 0; font-size: 18px; } .ck-sheetrow b { min-width: 1.4em; text-align: center; }
         .ck-who { display: flex; gap: 10px; margin-bottom: 10px; } .ck-who .ip-col { width: 40px; height: 40px; font-size: 15px; }
-        .ip-sheet .ck-col .btn { min-height: 44px; } .ip-sheet .ck-col .btn.ghost { min-height: 40px; } .ip-sheet .ck-col .br { min-height: 3.9em; } .ip-sheet ul { margin: 0 0 10px; padding-left: 18px; list-style: disc; } .ip-sheet li { margin: 4px 0; line-height: 1.35; font-size: 14px; }
+        .ip-sheet .ck-col .btn { min-height: 44px; } .ip-sheet .ck-col .btn.ghost { min-height: 40px; } .ip-sheet ul { margin: 0 0 10px; padding-left: 18px; list-style: disc; } .ip-sheet li { margin: 4px 0; line-height: 1.35; font-size: 14px; }
         .ck-switch { min-height: 40px; font-size: 14px; padding: 0 12px; gap: 9px; color: var(--text); background: rgba(16,18,27,.92); border: 1px solid var(--line); border-radius: 10px; } .ck [data-act="close"], .ck [data-close] { min-height: 40px; }
         @media (max-width: 1023px) { .ck-b2 { display: none; } }
         @media (max-width: 385px) { .ip .ck-tr { width: 64px; } }
-        @media (max-width: 370px) { .ck-pr { grid-template-columns: 62px 20px 36px 20px minmax(0, 1fr); gap: 4px; } .ck-strip .btn { padding: 0 3px; } .ck-undo { width: 84px; } .ip .ck-b .t { font-size: 11px; } }
+        @media (max-width: 370px) { .ck-pr { grid-template-columns: 62px 20px 36px 20px minmax(0, 1fr); gap: 4px; } .ck-strip .btn { padding: 0 3px; } .ck-undo { width: 84px; } .ip .ck-b .t { font-size: 11px; } .ip .ck-ship .t { font-size: 10px; gap: 3px; } }
         @media (min-width: 1024px) {
             .ip.ck { grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; column-gap: 10px;
                      grid-template-areas: "board bar" "board modes" "board ship" "board side" "board side2" "board pad"; }
@@ -302,8 +302,8 @@ const CkHelp = ({ onClose }) => (
     <Sheet title="Cities &amp; Knights here" onClose={onClose} act="ck-help">
         <b>What it does</b>
         <ul>
-            <li><b>Every roll, 3 taps in any order:</b> yellow die, red die, event die (green gate = Science, yellow = Trade, blue = Politics). It then shows who collects what, who draws a card, and moves the raiders. ◀ next to Improve takes the roll back.</li>
-            <li><b>Raiders:</b> when they land, the point, the lost city and the sleeping knights are done for you. With more than one city, tap the one that falls.</li>
+            <li><b>Every roll, 3 taps in any order:</b> yellow die, red die, event die (green gate = Science, yellow = Trade, blue = Politics). It then shows who collects what, who draws a card, and moves the barbarians. ◀ next to Improve takes the roll back.</li>
+            <li><b>Barbarians:</b> when they land, the point, the lost city and the sleeping knights are done for you. With more than one city, tap the one that falls.</li>
             <li><b>Knight:</b> tap an empty corner to place one, then its buttons: strength, awake, move. Moving onto a weaker knight pushes it away.</li>
             <li><b>Wall:</b> tap a city. <b>Town:</b> tap for a town, again for a city, again to remove. Your second starting building becomes a city by itself.</li>
             <li><b>Improve:</b> levels, metropolis, defender points, point cards and the market stall of the picked colour. To put a metropolis on another city, tap it there.</li>
@@ -329,16 +329,15 @@ const CkPlayer = ({ S, me, setMe, act, onClose }) => {
     return (
         <Sheet title={<span data-total={P.all}>{nameOf(colors, me)}: {P.all} of {TC.WIN} points</span>} onClose={onClose} act="ck-player">
             <div className="ck-who">{colors.map(({ c, name }) => <button key={c} className="ip-col" aria-pressed={c === me} onClick={() => setMe(c)} style={{ backgroundColor: COLOR_HEX[c] }} aria-label={nameOf(colors, c)} data-who={c}>{name ? name[0].toUpperCase() : ''}</button>)}</div>
+            <div className="ck-key"><span className="ck-rd">1–2</span>on the red die, with this colour rolled: a card</div>
             <div className="ck-imp">{CD.TRACK.map((t, k) => {
                 const l = L[k], m = ck.metro[k], up = l < 5 ? TC.up(S, me, k) : { why: '' };
-                const brings = l > 4 ? 'Top level' : up.ck && up.ck.metro[k] !== m ? <b style={{ color: '#ffe9a8' }}>Metropolis: 2 points, safe from raiders</b> : l === 2 ? t.third : `Card on red 1 to ${Math.min(5, l + 1) + 1}`;
+                const rows = CD.impRoof(k) + CD.impRows(k, { l, own: !!m && m.c === me, holder: m && m.c !== me ? nameOf(colors, m.c).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`) : '', last: !!m && TC.lvlOf(ck, m.c)[k] > 4 });
                 return (
                     <div key={k} className="ck-col" style={{ '--k': t.col }} data-track={k} data-level={l}>
-                        <div className="n"><Html className="contents" h={CD.ic(CD.ICON[k])}/>{t.name}</div>
-                        <div className="ck-lv">{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= l ? 'on' : ''}/>)}</div>
-                        <div className="nx">{l ? t.levels[l - 1] : 'None yet'}</div>
-                        <button className="btn primary" disabled={!!up.why || l > 4} onClick={() => act(up)} data-act="up">{l > 4 ? 'Top' : `+ ${t.levels[l]}`}</button>
-                        <div className="br">{up.why || brings}{m && <><br/>{m.c === me ? 'Metropolis yours' : `Metropolis: ${nameOf(colors, m.c)}`}</>}</div>
+                        <Html as="div" h={rows}/>
+                        <button className="btn primary" disabled={!!up.why || l > 4} onClick={() => act(up)} data-act="up">{l > 4 ? 'Complete' : `+ ${t.levels[l]}`}</button>
+                        {up.why ? <div className="ck-hv">{up.why}</div> : null}
                         <button className="btn ghost" disabled={!l} onClick={() => act(TC.down(S, me, k))} aria-label={`${t.name}: one level down`} data-act="down">−</button>
                     </div>
                 );
@@ -393,7 +392,7 @@ const PastGames = ({ onClose }) => {
             <Sheet title={when(g.at)} onClose={onClose} act="game">
                 <button className="btn sm ghost" onClick={() => setOpen(null)} data-act="list">‹ Past games</button>
                 {g.ck ? (<>
-                <p className="small muted mt-2">Cities &amp; Knights. The raiders landed {g.ck.landed === 1 ? 'once' : `${g.ck.landed} times`}.</p>
+                <p className="small muted mt-2">Cities &amp; Knights. The barbarians landed {g.ck.landed === 1 ? 'once' : `${g.ck.landed} times`}.</p>
                 <table data-detail="ck">
                     <thead><tr><th>Player</th><th>Points</th><th>Tracks</th><th>Towns</th><th/></tr></thead>
                     <tbody>{g.players.map(p => (
@@ -866,7 +865,7 @@ setCkNote(''); setSettlements(next); setCk(TC.tidy({...S, settlements: next}).ck
 const ckTile = id => { // the robber: tap its tile, then the new one
 if (ckFalls.length) return;
 if (ckAim && ckAim.robber) { if (id === TC.robberAt(S)) setCkAim(null); else if (ckAct(TC.moveRobber(S, id))) setCkAim(null); return; }
-if (id === TC.robberAt(S) && !ckAim) { if (ckLand) setCkSeen(ckRoll1.i); if (ck.attacks) { setCkSel(null); setCkAim({robber: true}); } else setCkNote('The robber sleeps until the raiders have landed once'); }
+if (id === TC.robberAt(S) && !ckAim) { if (ckLand) setCkSeen(ckRoll1.i); if (ck.attacks) { setCkSel(null); setCkAim({robber: true}); } else setCkNote('The robber is locked up until the barbarians have landed once'); }
 };
 
 // Port mode: one tap on a coast edge puts a harbour of the picked kind there, on both its corners at once
@@ -1025,7 +1024,7 @@ const ckBoard = () => {
 const B = {U, pt: k => [vertices[k].x, vertices[k].y], colorOf: c => playerColors[c]}, on = k => !!vertices[k]; let h = '';
 const ring = (k, col, r) => `<circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${r * U}" fill="none" stroke="#15110d" stroke-width="5"/><circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${r * U}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
 const rb = hexes.find(x => x.id === TC.robberAt(S)), up = ckAim && ckAim.robber;
-if (rb) h += `<g class="robber" data-robber="${rb.id}"${ck.attacks ? '' : ' opacity=".4"'} transform="translate(${rb.x - 0.52 * U},${rb.y + 0.05 * U})">${up ? `<circle cy="${0.08 * U}" r="${0.44 * U}" fill="none" stroke="#ffe08a" stroke-width="2.5" stroke-dasharray="6 4"/>` : ''}<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/></g>`;
+if (rb) h += `<g class="robber" data-robber="${rb.id}"${ck.attacks ? '' : ' opacity="0"'} transform="translate(${rb.x - 0.52 * U},${rb.y + 0.05 * U})">${up ? `<circle cy="${0.08 * U}" r="${0.44 * U}" fill="none" stroke="#ffe08a" stroke-width="2.5" stroke-dasharray="6 4"/>` : ''}<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/></g>`;
 ck.metro.forEach((m, k) => { if (m && m.v && on(m.v)) h += CD.metroSVG(B, m.v, k); });
 ck.walls.filter(on).forEach(k => { h += CD.wallSVG(B, k); });
 if (placementMode === 'knight' && !ckAim) TC.recruitSpots(S, selectedPlayer).forEach(k => { h += `<circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${0.3 * U}" fill="none" stroke="${playerColors[selectedPlayer]}" stroke-width="3" stroke-dasharray="4 3" data-spot=""/>`; });
@@ -1344,8 +1343,8 @@ return (<>
 <div className="ckt"><button onClick={unlockBoard} className="btn" data-act="edit">Edit</button><button onClick={() => setSheet('ck-help')} className="btn" aria-label="What this page does" data-act="ck-help">?</button><button onClick={() => setSheet('finish')} className="btn" data-act="finish">Finish</button>
 {placementMode === 'port' && <button onClick={standardPorts} className="btn std" data-act="std-ports">Standard</button>}</div>
 {board}
-<div className="ck-bar"><button className={`ck-b ck-ship${o.lose ? ' bad' : ''}`} onClick={() => setSheet('ck-ship')} data-act="ck-ship" data-ship={ck.ship} aria-label={`Raiders: ${left} ${left === 1 ? 'step' : 'steps'} away, strength ${o.barb} against ${o.def}. ${who.map(c => nameOf(colors, c)).join(', ')} ${end}`}><Html className="contents" h={CD.waySVG(ck.ship)}/>
-<span className="t"><span>Raiders <b className="r">{o.barb}</b></span><span>Knights <b>{o.def}</b></span><span className="who" data-end={who.join()}>{who.map(c => <Dot key={c} c={c}/>)}{end}</span></span></button>
+<div className="ck-bar"><button className={`ck-b ck-ship${o.lose ? ' bad' : ''}`} onClick={() => setSheet('ck-ship')} data-act="ck-ship" data-ship={ck.ship} aria-label={`Barbarians: ${left} ${left === 1 ? 'step' : 'steps'} away, strength ${o.barb} against ${o.def}. ${who.map(c => nameOf(colors, c)).join(', ')} ${end}`}><Html className="contents" h={CD.waySVG(ck.ship, ck.attacks > 0)}/>
+<span className="t"><span>Barbarians <b className="r">{o.barb}</b></span><span>Knights <b>{o.def}</b></span><span className="who" data-end={who.join()}>{who.map(c => <Dot key={c} c={c}/>)}{end}</span></span></button>
 <button className="ck-b ck-tr" onClick={() => setSheet('ck-player')} style={{borderColor: playerColors[selectedPlayer]}} data-act="ck-improve"><Bars lvl={TC.lvlOf(ck, selectedPlayer)} metro={ck.metro} c={selectedPlayer}/><span>Improve</span></button>
 <button className="ck-b ck-undo" onClick={ckBack} disabled={!totalRolls} aria-label={R ? `Take back the ${t}` : 'Take back the last roll'} title="Take back the last roll" data-act="undo-roll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
 {R ? <><i className="d1 y">{R.d[0]}</i><i className="d1 r">{R.d[1]}</i><i className="d1 e" style={{color: evOf(R.f).col}}><EvIcon f={R.f}/></i></> : <b>{lastRoll || '–'}</b>}</button></div>
@@ -1357,7 +1356,7 @@ return (<>
 {sheet === 'ck-ship' && (<><div className="sheet-back" onClick={() => setSheet(null)}/><Html as="div" className="sheet" role="dialog" aria-modal="true" data-sheet="ck-ship" onClick={e => { if (e.target.closest('[data-close]')) setSheet(null); }} h={shipSheet()}/></>)}
 </>);
 };
-// Online play's own raiders sheet, with this table's names
+// Online play's own barbarians sheet, with this table's names
 const shipSheet = () => {
 const {g} = TC.engine(S), L = [...ck.rolls].reverse().find(r => r.land); let out = '';
 g.players.forEach((p, i) => { p.name = nameOf(colors, colors[i].c); });

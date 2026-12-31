@@ -97,7 +97,8 @@ for (const [nm, opts, n, full] of runs) {
     check(!m.others.some(o => ov(o, m.el)), `${tag}: overlaps nothing else in the bar`);
     check(!m.brand && !m.ver, `${tag}: logo, title and version step aside during the game`);
     const span = m.stats.l - m.back.r;
-    check(m.el.w >= span - 16 && m.el.w >= 175, `${tag}: as wide as it can go (${Math.round(m.el.w)} of ${Math.round(span)} px)`);
+    // all the room Stats and Quit leave, and two fifths of the screen at least (how wide the two buttons are depends on the letters)
+    check(m.el.w >= span - 16 && m.el.w >= 0.4 * opts.viewport.width, `${tag}: as wide as it can go (${Math.round(m.el.w)} of ${Math.round(span)} px)`);
     check(m.el.h >= m.top.h - 12, `${tag}: uses the bar's height (${Math.round(m.el.h)} of ${Math.round(m.top.h)} px)`);
   }
   check(m.scroll <= 0 && m.side <= 0, `${tag}: no page scroll (${m.scroll}) or sideways overflow (${m.side})`);

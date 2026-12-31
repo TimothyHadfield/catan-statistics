@@ -199,12 +199,14 @@ function themeKey() {
   if (['play', 'online'].includes(app.tab)) { if (net) return xKeysOfNet(net).join('+') || 'base'; if (app.bench) return 'base'; if (app.st) return app.st.x ? app.st.x.on.join('+') : 'base'; }
   return xPicked().join('+') || 'base';
 }
-// the rules of one game; an expansion's come first, the base game's under them
+// the rules of one game. An expansion: what is new for somebody who knows Catan, in pictures (js/explain.js), and under
+// "Full rules" its whole text, then the base game's
 function rulesSheet(key) {
   const keys = key.split('+').filter(Boolean);
   needX(keys).then(ok => {
     if (!ok) { xSorry(keys); return; }
-    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}`);
+    const news = keys.length && window.CatanExplain ? window.CatanExplain.html(E, keys, k => xOptsOf(k, null, keys)) : '', [a, z] = news ? [`${news}<details class="ex-full"><summary>Full rules</summary>`, '</details>'] : ['', ''];
+    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${a}${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}${z}`);
   });
 }
 function bindXPicker(on) {
@@ -256,7 +258,7 @@ function xTools(k, c) {
   const game = (app.net ? 'net' + app.net.code : (app.st && app.st.gid) || '') + ':' + c.seat;
   if (c.seat >= 0 && xMem.game !== game) { xMem.game = game; xMem.m = {}; }
   return {
-    U, pt, hexPts, colorOf, resIcon, costHTML, esc, FX, act, render, toast,
+    U, pt, hexPts, colorOf, resIcon, costHTML, esc, FX, act, render, toast, get frame() { return GI; },
     hexAt: h => [G.HEXES[h].x * U, G.HEXES[h].y * U], edgeAt: e => G.E[e].v.map(pt),
     name: p => (p === c.seat ? 'You' : (c.g.players[p] || {}).name || ''),
     sheet: xSheet, closeSheet: then => closeSheet(false, typeof then === 'function' ? then : undefined),
@@ -621,7 +623,7 @@ function piecesHTML(g, c) {
   // robber
   const rh = G.HEXES[g.robber]; // -1: beside the board (expansions)
   const rx = rh && rh.x * U - (0.52 + (TK() - 1) * 0.4) * U, ry = rh && rh.y * U + 0.05 * U;
-  if (rh) h += `<g class="robber"${g.x && !E.robberOn(g) ? ' opacity=".4"' : ''} transform="translate(${rx},${ry})"><ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/></g>`;
+  if (rh && (!g.x || E.robberOn(g))) h += `<g class="robber" transform="translate(${rx},${ry})"><ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/></g>`;
   // buildings
   g.vOwner.forEach((o, v) => {
     if (o < 0) return;
@@ -2448,7 +2450,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=25&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=26&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
