@@ -137,19 +137,19 @@ function xTry(keys) { // load what is picked, once, and draw again
   needX(keys).then(ok => { if (ok) { app.xTried = null; render(); } else xSorry(keys); });
 }
 // ---- the options of the next game
-function xOptsOf(k, n) {
+function xOptsOf(k, n, on = xPicked()) { // on: the game it is asked for (a card's rules on the first screen may not be the picked one's)
   if (n == null) n = seatsN();
   const own = (S.x && S.x.opt && S.x.opt[k]) || {}, L = (E.X.uis[k] || {}).options || [], out = {};
   L.forEach(o => { out[o.id] = own[o.id] !== undefined ? own[o.id] : o.def !== undefined ? o.def : o.values ? undefined : false; });
   L.forEach(o => {
-    if (o.show && !o.show(n, out)) { if (o.def === undefined) delete out[o.id]; else out[o.id] = o.def; return; }
+    if (o.show && !o.show(n, out, on)) { if (o.def === undefined) delete out[o.id]; else out[o.id] = o.def; return; }
     if (!o.values) return;
-    const V = xValues(o, n, out).filter(v => v[2] !== false);
+    const V = xValues(o, n, out, on).filter(v => v[2] !== false);
     if (V.length && !V.some(v => v[0] === out[o.id])) out[o.id] = V[0][0]; // the choice doesn't fit any more
   });
   return out;
 }
-const xValues = (o, n, opts) => (typeof o.values === 'function' ? o.values(n, opts) : o.values);
+const xValues = (o, n, opts, on = xPicked()) => (typeof o.values === 'function' ? o.values(n, opts, on) : o.values); // the third value: what is switched on, for an option that depends on another expansion
 function xCounts(strict) { // how many players the picked expansions allow
   const on = xPicked(), base = [3, 4, 5, 6]; if (!on.length || !xLoaded(on)) return base;
   const a = on.reduce((L, k) => { const f = E.X.mods[k].players, ok = f ? f(xOptsOf(k, S.n)) : base; return L.filter(n => ok.includes(n)); }, [2, 3, 4, 5, 6]);
@@ -157,7 +157,7 @@ function xCounts(strict) { // how many players the picked expansions allow
 }
 function seatsN() { const a = xCounts(); return a.includes(S.n) ? S.n : a.reduce((b, n) => (Math.abs(n - S.n) < Math.abs(b - S.n) ? n : b)); }
 const seatOf = i => { let v = S.seats[i] || 'medium'; if (v === 'ahead' && !farHere()) v = 'expert'; return v === 'expert' && xPicked().length ? 'hard' : v; }; // Expert knows only the base game
-const xOwn = (k, f) => { const v = (E.X.uis[k] || {})[f]; return typeof v === 'function' ? v(xOptsOf(k)) : v; };
+const xOwn = (k, f, on = xPicked()) => { const v = (E.X.uis[k] || {})[f]; return typeof v === 'function' ? v(xOptsOf(k, null, on), on) : v; };
 const xOff = id => { const on = xPicked(); return on.length > 0 && xLoaded(on) && on.some(k => (xOwn(k, 'off') || []).includes(id)); };
 const xVp = () => { const on = xPicked(), v = on.length && xLoaded(on) ? on.map(k => xOwn(k, 'vp')).filter(x => x != null) : []; return v.length ? Math.max(...v) : null; };
 function xRules(R) { // the rules of the next game, with the picked expansions once their files are here
@@ -183,7 +183,7 @@ function xPicker() {
   const row = (name, sub, ctl) => `<div class="set-row"><span class="grow">${name}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span>${ctl}</div>`;
   const opts = on.filter(k => xLoaded([k])).map(k => {
     const now = xOptsOf(k, n);
-    return (E.X.uis[k].options || []).map(o => (o.show && !o.show(n, now) ? '' : row(esc(o.label), o.sub, !o.values ? sw(`data-xopt="${k}:${o.id}"`, now[o.id])
+    return (E.X.uis[k].options || []).map(o => (o.show && !o.show(n, now, on) ? '' : row(esc(o.label), o.sub, !o.values ? sw(`data-xopt="${k}:${o.id}"`, now[o.id])
       : `<select class="inp" style="min-width:5em" data-xopt="${k}:${o.id}" aria-label="${esc(o.label)}">${xValues(o, n, now).map(([v, l, ok], i) => `<option value="${i}" ${v === now[o.id] ? 'selected' : ''} ${ok === false ? 'disabled' : ''}>${esc(l)}</option>`).join('')}</select>`))).join('');
   }).join('');
   return `<div id="xBox">${on.map(k => `<div class="small muted x-sub">${esc(XL[k].sub)} ${why('x:' + k)}</div>`).join('')}${opts}</div>`;
@@ -205,7 +205,7 @@ function rulesSheet(key) {
   const keys = key.split('+').filter(Boolean);
   needX(keys).then(ok => {
     if (!ok) { xSorry(keys); return; }
-    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules') || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}`);
+    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}`);
   });
 }
 function bindXPicker(on) {

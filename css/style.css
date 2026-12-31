@@ -653,6 +653,8 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 .last.fit { display: flex; align-items: center; height: 44px; margin: -6px 0; white-space: normal; line-height: 1.1; }
 .last.fit.fit-w { height: 30px; margin: 4px 0 0; }
 .last.fit > span { min-width: 0; overflow-wrap: anywhere; }
+/* Cities and Knights on a phone: with a city wall there is a fourth number on the seat card; it stays inside */
+@media (max-width: 899px) { body .seats .ck-seat:has(> :nth-child(4)) { gap: 4px; } body .seats.many .ck-seat:has(> :nth-child(4)) { gap: 2px; font-size: 10px; } body .seats.many .ck-seat:has(> :nth-child(4)) .ck-bars { width: 16px; } body .seats.many .ck-seat:has(> :nth-child(4)) .ck-i { width: 8px; height: 8px; } body .seats.many .ck-seat:has(> :nth-child(4)) span { gap: 0; } }
 @media (max-width: 899px) { .phase:has(.undo-btn) .levers-line .levers { flex: 0 1 auto; flex-wrap: wrap; row-gap: 2px; } .phase:has(.undo-btn) .levers-line #cancelMode { display: none; } } /* Undo cancels */
 .levers { display: inline-flex; align-items: center; gap: 10px; flex: none; }
 .levers-line { display: flex; align-items: center; gap: 10px; overflow: visible; min-height: 22px; }

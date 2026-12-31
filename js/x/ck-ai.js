@@ -9,6 +9,8 @@
   const T = node ? require('./ck.js') : E.X.mods.ck.tools;
   const { evalX, handValue, hardRobber } = AI._x, VP = 20, pips = E.pips;
   const X = st => st.x.ck, sum = E.sum;
+  // together with Islands (SEA(st) is there): sea() = its rules' helpers, isles() = its computer's
+  const SEA = st => st.x.sea, sea = () => E.X.mods.sea.tools, isles = () => E.X.ais.sea, { GOLD, HIDDEN } = E.TILE;
   const RISKY = [0, 1, 2, 3, 4, 5, 6, 7].map(n => 1 - Math.pow(5 / 6, n - 1)); // a 7 before my next turn, by players
 
   // ------------------------------------------------------------ what this seat may know, as a state moves can be tried on
@@ -16,12 +18,16 @@
     const g = E.xShow(E.view(Object.assign({}, st, { hist: undefined, histVp: undefined, stats: undefined, log: [] })), E.xMine(st, p)), P = g.players[p], D = X(g);
     P.res = st.players[p].res.slice(); g.players.forEach(Q => { Q.dev = []; Q.fresh = []; });
     g.stats = g.hist = g.histVp = null; g.seed = 1; g.deck = [];
-    g.me = D.me; g.decksLeft = D.decks; delete D.me; D.hand[p] = g.me.hand.slice(); D.decks = [[], [], []]; D.notes = g.players.map(() => []); D.esc = null;
+    g.me = D.me; g.decksLeft = D.decks; delete D.me; D.hand[p] = g.me.hand.slice(); D.decks = [[], [], []]; D.notes = g.players.map(() => []); D.esc = null; if (SEA(g)) SEA(g).hid = null; // nothing is turned over in these copies
     return g;
   }
   const lists = L => L.map(a => (Array.isArray(a) ? a.slice() : a));
   const cloneCk = D => ({ ...D, last: D.last && { ...D.last, lost: D.last.lost.slice() }, lvl: lists(D.lvl), metro: D.metro.slice(), walls: D.walls.slice(), side: D.side.slice(), kn: D.kn.map(k => ({ ...k })), def: D.def.slice(), pts: lists(D.pts), decks: lists(D.decks), hand: lists(D.hand), fleet: D.fleet.slice(), harbor: D.harbor.slice(), notes: lists(D.notes) });
   function clone(g) {
+    const c = clone1(g), D = SEA(g); if (D) c.x.sea = { ...D, ship: D.ship.slice(), built: D.built.slice(), home: lists(D.home), got: lists(D.got) };
+    return c;
+  }
+  function clone1(g) {
     return { ...g,
       players: g.players.map(Q => ({ ...Q, res: Array.isArray(Q.res) ? Q.res.slice() : Q.res })), vOwner: g.vOwner.slice(), vLevel: g.vLevel.slice(), eOwner: g.eOwner.slice(), hexNum: g.hexNum.slice(), bank: g.bank.slice(),
       longest: { ...g.longest }, roadLen: g.roadLen.slice(), log: [], offered: (g.offered || []).slice(), build: null, x: { ...g.x, ask: [], at: [], ck: cloneCk(X(g)) },
@@ -79,7 +85,8 @@
     const D = X(g), L = D.lvl[p], P = g.players[p], geo = E.geo(g), mineV = E.publicVP(g, p), goal = g.rules.vp, left = Math.max(1, goal - mineV);
     if (mineV >= goal) return 1e5 + mineV;
     A = Object.assign({}, A, { canCity: E.citiesLeft(g, p) > 0 && g.vOwner.some((o, v) => o === p && g.vLevel[v] === 1), canTown: E.settlesLeft(g, p) > 0 && E.legalSettles(g, p).length > 0 });
-    const res = P.res; P.res = 0; let s = evalX(g, p, A.w, {}); P.res = res; // the table, without the hand
+    const res = P.res, parts = {}; P.res = 0; let s = evalX(g, p, A.w, SEA(g) ? { parts } : {}); P.res = res; // the table, without the hand
+    if (SEA(g)) s += seaVal(g, p, A, left) - (parts.grow || 0); // evalX takes every edge for a road
     s += handVal(g, p, res, A);
     for (const r of E.pointRows(g, p)) s += VP * r[1];
     if (D.merch.p === p) s -= 9; // somebody will take it back
@@ -99,6 +106,22 @@
     const tot = sum(res), lim = E.handLimit(g, p); if (tot > lim) s -= RISKY[g.n] * Math.floor(tot / 2) * 1.0;
     for (const q of T.others(g, p)) { const v = E.publicVP(g, q); s -= 3 * v + (v >= goal - 2 ? 6 * (v - goal + 3) : 0); }
     return s;
+  }
+  // Islands: gold tiles, and the two best corners p can get to by road or by ship (a town there, its island's points, hidden tiles)
+  const FAR = [[0.55, 0.38, 0.25, 0.15, 0.08, 0.04], [0.55, 0.42, 0.31, 0.22, 0.15, 0.1, 0.06]];
+  function seaVal(g, p, A, left) {
+    const I = isles(), geo = E.geo(g), PV = 0.35 + 0.1 * left, D = SEA(g); let s = 0, b1 = 0, b2 = 0;
+    const dots = v => { let x = 0; for (const h of geo.V[v].hexes) { const r = g.hexRes[h]; if (r >= 0) x += pips(g.hexNum[h]) * A.w[r]; else if (r === GOLD) x += 1.25 * pips(g.hexNum[h]); } return x; };
+    for (let v = 0; v < g.vOwner.length; v++) if (g.vOwner[v] === p) for (const h of geo.V[v].hexes) if (g.hexRes[h] === GOLD) s += PV * 1.25 * pips(g.hexNum[h]) * g.vLevel[v] * (h === g.robber ? 0.3 : 1);
+    const towns = E.settlesLeft(g, p) > 0, left2 = [E.roadsLeft(g, p), E.left(g, p, 'sea.ship')], W = [I.walk(g, p, false), I.walk(g, p, true)], near = I.rivals(g, p);
+    for (let v = 0; v < geo.V.length; v++) {
+      let f = 0, k = 9; W.forEach((w, i) => { const d = w.d[v]; if (d >= 0 && d < FAR[i].length && d <= left2[i] && FAR[i][d] > f) { f = FAR[i][d]; k = d; } }); if (!f) continue;
+      const hid = geo.V[v].hexes.filter(h => g.hexRes[h] === HIDDEN).length; let x = hid ? 6 + 9 * hid : 0;
+      if (towns && I.canTown(g, p, v)) x = Math.max(x, VP * (1 + I.bonus(g, p, v)) + PV * dots(v) + 0.5 * x);
+      if (!x) continue; x *= f * (near[v] <= k ? 0.6 : 1); if (x > b1) { b2 = b1; b1 = x; } else if (x > b2) b2 = x;
+    }
+    if (D.pirate >= 0 && D.ship.some((o, e) => o === p && geo.E[e].hexes.includes(D.pirate))) s -= 1.5;
+    return s + 0.7 * (b1 + 0.45 * b2);
   }
   const ctx = (g, p, lvl, rng) => ({ w: AI.weights(g, 'hard'), comms: COMMS(g), risk: risk(g), lvl, blind: lvl === 'easy' && rng() < 0.5, rng, noise: lvl === 'easy' ? 9 : lvl === 'medium' ? 5 : 0 });
 
@@ -130,6 +153,7 @@
     if (E.citiesLeft(g, p) > 0) T.corners(g, p, 1).forEach(v => { if (E.cityOk(g, p, v)) add({ t: 'city', v }, cost('city')); });
     if (E.settlesLeft(g, p) > 0) E.legalSettles(g, p).forEach(v => add({ t: 'settle', v }, cost('settle')));
     if (E.roadsLeft(g, p) > 0) E.legalRoads(g, p).forEach(e => add({ t: 'road', e }, cost('road')));
+    if (SEA(g) && E.left(g, p, 'sea.ship') > 0) sea().shipEdges(g, p).forEach(e => add({ t: 'sea.ship', e }, cost('sea.ship')));
     out.push(...improvements(g, p, 0, A, (k, v, c) => ({ m: { t: 'ck.improve', k, v }, cost: c, hold: 0 })));
     if (E.left(g, p, 'ck.knight1') > 0) T.recruitSpots(g, p).forEach(v => add({ t: 'ck.recruit', v }, cost('ck.recruit')));
     T.knightsOf(g, p).forEach(k => { if (!k.on) add({ t: 'ck.activate', v: k.v }, cost('ck.activate')); if (!T.promoteWhy(g, p, k)) add({ t: 'ck.promote', v: k.v }, cost('ck.promote')); });
@@ -145,7 +169,7 @@
   }
   const plus = (g, p, r, c, A) => { const res = g.players[p].res.slice(), a = handVal(g, p, res, A); res[r] += c; return handVal(g, p, res, A) - a; };
   function hurt(g, p, h) { // what a robber on h costs the others
-    let s = 0; if (g.hexRes[h] >= 0) for (const v of E.geo(g).hexVerts[h]) { const o = g.vOwner[v]; if (o >= 0 && o !== p) s += pips(g.hexNum[h]) * g.vLevel[v] * (0.12 + 0.02 * E.publicVP(g, o)); }
+    let s = 0; if (g.hexRes[h] >= 0 || (SEA(g) && g.hexRes[h] === GOLD)) for (const v of E.geo(g).hexVerts[h]) { const o = g.vOwner[v]; if (o >= 0 && o !== p) s += pips(g.hexNum[h]) * g.vLevel[v] * (0.12 + 0.02 * E.publicVP(g, o)); }
     return s;
   }
   function cards(g, p, A, base) { // { m, cost } to try, or { m, gain } already judged
@@ -162,7 +186,8 @@
         const own = T.tilesBeside(g, p); let L = T.CARDS.invention.list(g, p).filter(a => own.includes(a.h) !== own.includes(a.h2)).map(a => { const mine = own.includes(a.h) ? a.h : a.h2, far = mine === a.h ? a.h2 : a.h; return { a, d: pips(g.hexNum[far]) - pips(g.hexNum[mine]) }; });
         L = L.filter(x => x.d > 0).sort((x, y) => y.d - x.d).slice(0, 12); L.forEach(x => out.push({ m: Object.assign({ t: 'ck.play', card: id }, x.a), cost: none, hold: hold(2) })); break;
       }
-      case 'roads': if (T.CARDS.roads.list(g, p).length) { let c = clone(g), v = base; for (let i = 0; i < 2 && E.roadsLeft(c, p) > 0; i++) { const e = bestRoad(c, p, A); if (e.e < 0) break; c.eOwner[e.e] = p; E.updateLongest(c); v = value(c, p, A); } say(id, {}, v - base, 2); } break;
+      case 'roads': if (SEA(g)) { let c = g, v = base; for (let i = 0; i < 2; i++) { const b = bestLay(c, p, A); if (!b) break; c = b.s; v = b.v; } if (c !== g) say(id, {}, v - base, 2); break; }
+        if (T.CARDS.roads.list(g, p).length) { let c = clone(g), v = base; for (let i = 0; i < 2 && E.roadsLeft(c, p) > 0; i++) { const e = bestRoad(c, p, A); if (e.e < 0) break; c.eOwner[e.e] = p; E.updateLongest(c); v = value(c, p, A); } say(id, {}, v - base, 2); } break;
       case 'harbor': if (T.CARDS.harbor.list(g, p).length) say(id, {}, foes.reduce((a, q) => a + (T.corners(g, q, 2).length ? Math.min(1, cnt(q) / 5) : 0), 0) * 1.4, 1.6); break;
       case 'guild': T.CARDS.guild.list(g, p).forEach(a => say(id, a, 1.7 * Math.min(2, cnt(a.to)) + 0.2 * E.publicVP(g, a.to), 1)); break;
       case 'monoRes': case 'monoCom': {
@@ -178,15 +203,29 @@
         say(id, { to: q }, 1.5 * K.s + state((c, C) => { C.kn = C.kn.filter(k => k.v !== K.v); const L = T.postSpots(c, p, K.s); if (L.length) C.kn.push({ p, v: L[0].v, s: L[0].s, on: K.on, rest: 0, up: 0 }); }), 1.5);
       }); break;
       case 'intrigue': T.CARDS.intrigue.list(g, p).forEach(a => { const k = T.knightAt(g, a.v), out1 = T.reach(g, k.p, k.v).to; say(id, a, (out1.length ? 0.5 : 2 * k.s) + state((c, C) => { const j = T.knightAt(c, a.v); if (out1.length) j.v = out1[0]; else C.kn = C.kn.filter(x => x !== j); }), 1); }); break;
-      case 'diplomacy': T.CARDS.diplomacy.list(g, p).forEach(a => { if (g.eOwner[a.e] !== p) say(id, a, 0.8 + state(c => { c.eOwner[a.e] = -1; }), 1.5); }); break;
+      case 'diplomacy': T.CARDS.diplomacy.list(g, p).forEach(a => { if (a.s !== undefined) { if (SEA(g).ship[a.s] !== p) say(id, a, 0.8 + state(c => { sea().takeShip(c, a.s); }), 1.5); } else if (g.eOwner[a.e] !== p) say(id, a, 0.8 + state(c => { c.eOwner[a.e] = -1; }), 1.5); }); break;
     }
     return out;
   }
   function bestRoad(g, p, A) { let best = { e: -1, v: -1e9 }; for (const e of E.legalRoads(g, p)) { const c = clone(g); c.eOwner[e] = p; E.updateLongest(c); const v = value(c, p, A); if (v > best.v) best = { e, v }; } return best; }
+  function bestLay(g, p, A, only) { // with Islands: the best free road { e } or ship { s }; null if there is no place
+    let b = null; const go = (m, f) => { const s = clone(g); f(s); E.updateLongest(s); const v = value(s, p, A); if (!b || v > b.v) b = { m, v, s }; };
+    if (only !== 'ship' && E.roadsLeft(g, p) > 0) E.legalRoads(g, p).forEach(e => go({ e }, s => { s.eOwner[e] = p; }));
+    if (only !== 'road' && E.left(g, p, 'sea.ship') > 0) sea().shipEdges(g, p).forEach(e => go({ s: e }, s => { SEA(s).ship[e] = p; SEA(s).built.push(e); }));
+    return b;
+  }
+  function seaActions(g, p, A, base, K) { // a ship to a better place; a knight sends the pirate away
+    const out = [], D = SEA(g), S = sea(), geo = E.geo(g); if (A.lvl === 'easy') return out;
+    for (const from of S.movable(g, p)) for (const to of S.shipEdges(g, p, from)) { const m = { t: 'sea.move', from, to }, s = after(g, p, m); if (s) out.push({ m, gain: value(s, p, A) - base - 0.6 }); }
+    const by = X(g).attacks && D.pirate >= 0 ? K.filter(k => geo.V[k.v].hexes.includes(D.pirate)).sort((a, b) => a.s - b.s)[0] : null; if (!by) return out;
+    let b = null; for (const a of S.pirateMoves(g, p)) { const s = a.from < 0 ? 0 : (0.8 + 0.1 * Math.min(5, T.hand(g, a.from))) * (1 + 0.05 * E.publicVP(g, a.from)); if (a.h >= 0 && D.ship.some((o, e) => o === p && geo.E[e].hexes.includes(a.h))) continue; if (!b || s > b.s) b = { a, s }; }
+    if (b) { const m = { t: 'ck.chase', v: by.v, h: b.a.h, from: b.a.from, pirate: 1 }, s = after(g, p, m); if (s) out.push({ m, gain: value(s, p, A) - base + b.s }); }
+    return out;
+  }
 
   // ------------------------------------------------------------ knights: { m, gain }
   function actions(g, p, A, base) {
-    const out = [], K = T.knightsOf(g, p).filter(T.ready), D = X(g); if (!K.length) return out;
+    const out = [], K = T.knightsOf(g, p).filter(T.ready), D = X(g); if (SEA(g)) out.push(...seaActions(g, p, A, base, K)); if (!K.length) return out;
     const by = K.filter(k => E.geo(g).V[k.v].hexes.includes(g.robber));
     if (D.attacks && by.length) {
       const c = clone(g); c.phase = 'main'; c.turn = p; const to = hardRobber(c, p), k = by.sort((a, b) => a.s - b.s)[0];
@@ -232,7 +271,7 @@
     if (!inBuild) L.push(...cards(g, p, A, base), ...actions(g, p, A, base));
     L = judge(g, p, A, base, L, inBuild);
     if (A.lvl === 'hard' && !(L[0] && L[0].gain > 1e4)) { // what the best few leave room for
-      for (const x of L.slice(0, 4)) if (x.s && x.gain > 0) { const b2 = value(x.s, p, A); let more = 0; for (const y of builds(x.s, p, A)) if (y.m.t !== 'road' && E.canPay(x.s.players[p].res, y.cost)) { const s = after(x.s, p, y.m); if (s) more = Math.max(more, value(s, p, A) - b2); } x.gain += 0.8 * Math.min(more, 1000); }
+      for (const x of L.slice(0, 4)) if (x.s && x.gain > 0) { const b2 = value(x.s, p, A); let more = 0; for (const y of builds(x.s, p, A)) if (y.m.t !== 'road' && y.m.t !== 'sea.ship' && E.canPay(x.s.players[p].res, y.cost)) { const s = after(x.s, p, y.m); if (s) more = Math.max(more, value(s, p, A) - b2); } x.gain += 0.8 * Math.min(more, 1000); }
       L.sort((a, b) => b.gain - a.gain);
     }
     const x = L[0];
@@ -272,8 +311,8 @@
     return { t: 'answer', yes: d > (his > E.publicVP(g, p) + 2 ? 1.5 : 0.4) };
   }
   function secondTown(g, p, A) { // it becomes a city: good numbers, new resources, and tiles that pay commodities
-    const have = shares(g, p), geo = E.geo(g);
-    return best(E.setupSpots(g), v => { const kinds = new Set(); let s = 0; for (const h of geo.V[v].hexes) { const r = g.hexRes[h]; if (r < 0) continue; const x = pips(g.hexNum[h]); s += x * (A.w[r] + (r === 0 || r === 2 || r === 4 ? 0.25 : 0)); if (!kinds.has(r)) { kinds.add(r); s += have[r] > 0 ? 0.6 : 2.2 + 0.25 * x; } } return s; });
+    const have = shares(g, p), geo = E.geo(g), wet = v => geo.V[v].edges.some(e => E.seaEdge(g, e)), dry = SEA(g) && !g.vOwner.some((o, v) => o === p && wet(v)); // (with Islands one of the two should be able to sail)
+    return best(E.setupSpots(g), v => { const kinds = new Set(); let s = dry && wet(v) ? 4 : 0; for (const h of geo.V[v].hexes) { const r = g.hexRes[h]; if (r === GOLD && SEA(g)) s += 1.6 * pips(g.hexNum[h]); if (r < 0) continue; const x = pips(g.hexNum[h]); s += x * (A.w[r] + (r === 0 || r === 2 || r === 4 ? 0.25 : 0)); if (!kinds.has(r)) { kinds.add(r); s += have[r] > 0 ? 0.6 : 2.2 + 0.25 * x; } } return s; });
   }
   function dice(g, p, A) { // Alchemy: the roll that pays me most
     const geo = E.geo(g), pay = Array(13).fill(0), tot = sum(g.players[p].res);
@@ -291,7 +330,7 @@
   const PIP = [0, 0, 1, 2, 3, 4, 5, 0, 5, 4, 3, 2, 1], KIND2 = [7, -1, 5, -1, 6], TK = [7, 5, 6], IDS = Object.keys(WORTH), CARDAT = {}; IDS.forEach((id, i) => { CARDAT[id] = i; });
   const SHIPS = []; for (let n = 0; n <= 7; n++) { const row = []; for (let k = 0; k <= 7; k++) { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c; c = c * (n - i) / (i + 1); } row.push(s / Math.pow(2, n)); } SHIPS.push(row); } // chance of k ships in n rolls
   const Z = { town: new Int8Array(8), city: new Int8Array(8), road: new Int8Array(8), prod: new Float64Array(64), blk: new Float64Array(8), cover: new Int32Array(8), metro: new Int8Array(8), act: new Int8Array(8), ina: new Int8Array(8), ns: new Int8Array(8), n2: new Int8Array(8), n3: new Int8Array(8), vp: new Int16Array(8), port: new Uint8Array(8), wall: new Int8Array(8),
-    kn: new Int8Array(120), dist: new Int8Array(120), opp: new Int8Array(120), spot: new Float64Array(120), g1: new Float64Array(8), g2: new Float64Array(8) };
+    kn: new Int8Array(200), dist: new Int8Array(200), opp: new Int8Array(200), spot: new Float64Array(200), way: new Int8Array(260), g1: new Float64Array(8), g2: new Float64Array(8) };
   const PB = { wood: 1, brick: 2, sheep: 4, wheat: 8, ore: 16, any: 32 };
   function scan(g) {
     const n = g.players.length, D = X(g), B = E.tables(E.geo(g)), W = B.W;
@@ -313,11 +352,12 @@
     for (const v of D.walls) if (g.vOwner[v] >= 0) Z.wall[g.vOwner[v]]++;
     for (const k of D.kn) { Z.kn[k.v] = k.p; if (k.on) Z.act[k.p] += k.s; else Z.ina[k.p] += k.s; Z.ns[k.p]++; if (k.s === 2) Z.n2[k.p]++; else if (k.s === 3) Z.n3[k.p]++; }
     for (let q = 0; q < n; q++) Z.vp[q] = Z.town[q] + 2 * Z.city[q] + 2 * Z.metro[q] + (g.longest.p === q ? 2 : 0) + D.def[q] + (D.merch.p === q ? 1 : 0) + D.pts[q].length;
+    const I = SEA(g); if (I) { for (let q = 0; q < n; q++) Z.vp[q] += I.each * I.got[q].length; for (let e = 0; e < B.nE; e++) Z.way[e] = I.ship[e] >= 0 ? I.ship[e] : g.eOwner[e]; } // islands' points; ships lead to corners like roads
   }
   // road distance from p's network (0-3, 9 = further); others' pieces stop it. all = everybody but p at once, knights not counted
   const Q0 = new Int16Array(240);
   function walkOut(g, p, d, all) {
-    const B = E.tables(E.geo(g)), { W, edges, ends, nV, nE } = B, O = g.vOwner, R = g.eOwner; let k = 0; d.fill(9);
+    const B = E.tables(E.geo(g)), { W, edges, ends, nV, nE } = B, O = g.vOwner, R = SEA(g) ? Z.way : g.eOwner; let k = 0; d.fill(9);
     const own = o => (all ? o >= 0 && o !== p : o === p), open = v => (O[v] < 0 ? all || Z.kn[v] < 0 || Z.kn[v] === p : own(O[v]));
     for (let v = 0; v < nV; v++) if (own(O[v])) { d[v] = 0; Q0[k++] = v; }
     for (let e = 0; e < nE; e++) if (own(R[e])) for (let i = 2 * e; i < 2 * e + 2; i++) { const v = ends[i]; if (d[v] === 9 && open(v)) { d[v] = 0; Q0[k++] = v; } }
@@ -441,7 +481,7 @@
       case 'tax': list().map(a => ({ a, w: hurt(g, p, a.h) + 0.5 * E.victims(g, p, a.h).length - (E.geo(g).hexVerts[a.h].some(v => g.vOwner[v] === p) ? 2 : 0) })).sort((x, y) => y.w - x.w).slice(0, 5).forEach(({ a }) => as(id, a, made(g, p, id, (c, C, res) => { c.robber = a.h; E.victims(g, p, a.h).forEach((q, i) => { c.players[q].res = num(q) - 1; const L = likely(g, q, 1), k = ALLC.filter(r => L[r] > 0).sort((x, y) => L[y] - L[x]); res[k.length ? k[i % k.length] : 2]++; }); }))); break;
       case 'treason': foes.forEach(q => { const K = T.knightsOf(g, q).sort((a, b) => a.s - b.s || a.on - b.on)[0]; if (!K) return; const s = made(g, p, id, (c, C) => { C.kn = C.kn.filter(k => k.v !== K.v); }), x = postH(s, p, K.s, K.on); as(id, { to: q }, x.s || s); }); break;
       case 'intrigue': list().forEach(a => { const k = T.knightAt(g, a.v), to = T.reach(g, k.p, k.v).to; as(id, a, made(g, p, id, (c, C) => { if (to.length) T.knightAt(c, a.v).v = to[0]; else C.kn = C.kn.filter(j => j.v !== a.v); })); }); break;
-      case 'diplomacy': list().forEach(a => { const mine = g.eOwner[a.e] === p, s = made(g, p, id, c => { c.eOwner[a.e] = -1; }); as(id, a, mine ? (roadsH(s, p, 1) || { s }).s : s); }); break;
+      case 'diplomacy': list().forEach(a => { if (a.s !== undefined) { if (SEA(g).ship[a.s] !== p) as(id, a, made(g, p, id, c => { sea().takeShip(c, a.s); })); return; } const mine = g.eOwner[a.e] === p, s = made(g, p, id, c => { c.eOwner[a.e] = -1; }); as(id, a, mine ? (roadsH(s, p, 1) || { s }).s : s); }); break;
     } }
     return out;
   }
@@ -455,7 +495,7 @@
   }
 
   // ------------------------------------------------------------ the turn: move after move on copies, the best few go on
-  const keyOf = s => { const D = X(s); let k = s.robber + '|' + D.merch.h + '|' + D.fleet; for (const P of s.players) k += '|' + (Array.isArray(P.res) ? P.res.join() : P.res); k += '|'; for (let e = 0; e < s.eOwner.length; e++) if (s.eOwner[e] >= 0) k += e + ','; for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] >= 0) k += v + ':' + s.vLevel[v]; return k + D.lvl.join() + '|' + D.walls + '|' + D.kn.map(q => q.v + '.' + q.s + q.on + q.up).sort() + '|' + D.hand.map(h => (Array.isArray(h) ? h.slice().sort().join() : h)).join(';'); };
+  const keyOf = s => { const D = X(s); let k = s.robber + '|' + D.merch.h + '|' + D.fleet; for (const P of s.players) k += '|' + (Array.isArray(P.res) ? P.res.join() : P.res); k += '|'; for (let e = 0; e < s.eOwner.length; e++) if (s.eOwner[e] >= 0) k += e + ','; if (SEA(s)) SEA(s).ship.forEach((o, e) => { if (o >= 0) k += e + 's'; }); for (let v = 0; v < s.vOwner.length; v++) if (s.vOwner[v] >= 0) k += v + ':' + s.vLevel[v]; return k + D.lvl.join() + '|' + D.walls + '|' + D.kn.map(q => q.v + '.' + q.s + q.on + q.up).sort() + '|' + D.hand.map(h => (Array.isArray(h) ? h.slice().sort().join() : h)).join(';'); };
   function optionsH(g, p, A, inBuild, deep) {
     const P = g.players[p], L = builds(g, p, A), out = []; if (!inBuild) L.push(...cardsH(g, p, A), ...knightsH(g, p));
     for (const x of L) {
@@ -555,7 +595,7 @@
       case 'ck.spy': return { t, i: top(g.me.peek.cards, newCard) };
       case 'ck.desert': return { t, v: top(T.knightsOf(g, p), k => judge1((c, C) => { C.kn = C.kn.filter(j => j.v !== k.v); })).v };
       case 'ck.post': return Object.assign({ t }, postH(g, p, d.s, d.on).m);
-      case 'ck.roads': return { t, e: (roadsH(g, p, 1) || { e: -1 }).e };
+      case 'ck.roads': return SEA(g) ? null : { t, e: (roadsH(g, p, 1) || { e: -1 }).e };
     }
     return null;
   }
@@ -564,7 +604,7 @@
     const lvl = st.players[p].level || 'medium', phase = st.phase; rng = rng || Math.random;
     if (lvl === 'hard' && NET && (phase !== 'roll' || X(st).hand[p].includes('alchemy'))) { if (phase === 'trade' && st.offer.stage !== 'ask') return next(); const g = look(st, p), m = hard(next, g, p, ctx(g, p, lvl, rng)); if (m) return m.t === 'end' && phase === 'main' && st.x.on.length > 1 ? next() : m; }
     if (phase === 'robber' || (phase === 'trade' && st.offer.stage !== 'ask')) return next();
-    if (phase === 'setup') { if (lvl === 'easy' || st.sub !== 'settle' || !st.vOwner.includes(p) || st.x.on[0] !== 'ck') return next(); }
+    if (phase === 'setup') { if (lvl === 'easy' || (lvl === 'hard' && SEA(st)) || st.sub !== 'settle' || !st.vOwner.includes(p) || (st.x.on[0] !== 'ck' && !SEA(st))) return next(); }
     if (phase === 'roll' && (X(st).force || !X(st).hand[p].includes('alchemy'))) return next();
     const g = look(st, p), A = ctx(g, p, lvl, rng), d = E.phaseData(st), P = g.players[p], D = X(g);
     const spot = L => best(L, m => { if (m.v === -1) return value(g, p, A); const c = clone(g), kn = d.kn || { s: m.s, on: d.on, rest: 0, up: 0 }; X(c).kn.push(Object.assign({ p, v: m.to === undefined ? m.v : m.to }, kn)); E.updateLongest(c); return value(c, p, A); });
@@ -573,7 +613,8 @@
       case 'roll': return dice(g, p, A) || next();
       case 'discard': return { t: 'discard', cards: pickOut(g, p, P.res, st.discard[p], A) };
       case 'trade': return answer(g, p, A);
-      case 'main': case 'build': { const m = turn(g, p, A); return m.t === 'end' && st.x.on.length > 1 ? next() : m; }
+      case 'main': case 'build': { const m = turn(g, p, A); return m.t === 'end' && st.x.on.length > 1 && !SEA(st) ? next() : m; }
+      case 'sea.gold': return { t: phase, r: best([0, 1, 2, 3, 4].filter(r => g.bank[r] > 0), r => plus(g, p, r, 1, A)) };
       case 'ck.pillage': return { t: phase, v: best(T.plainCities(g, p), v => -cityPips(g, v) - (D.walls.includes(v) ? 1.5 : 0)) };
       case 'ck.reward': return { t: phase, k: best([0, 1, 2].filter(k => g.decksLeft[k] > 0), k => [2.5, 3, 2.2 + (T.knightsOf(g, p).length < 2 ? 1 : 0)][k]) };
       case 'ck.toss': return { t: phase, i: best(D.hand[p], id => -WORTH[id]) };
@@ -584,7 +625,7 @@
       case 'ck.spy': return { t: phase, i: best(g.me.peek.cards, id => WORTH[id]) };
       case 'ck.desert': return { t: phase, v: best(T.knightsOf(g, p), k => -2 * k.s - k.on).v };
       case 'ck.post': { const m = spot(T.postSpots(g, p, d.s).concat([{ v: -1, s: 0 }])); return { t: phase, v: m.v, s: m.s }; }
-      case 'ck.roads': return { t: phase, e: bestRoad(g, p, A).e };
+      case 'ck.roads': return SEA(g) ? Object.assign({ t: phase }, (bestLay(g, p, A, d.only) || { m: { e: -1 } }).m) : { t: phase, e: bestRoad(g, p, A).e };
     }
     return next();
   }
