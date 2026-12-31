@@ -1,0 +1,92 @@
+{
+  "name": "page checks of the mix branch, letters as wide as on Windows",
+  "on": {
+    "push": {
+      "branches": [
+        "mix-test/pages-*"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "pages": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 100,
+      "strategy": {
+        "fail-fast": false,
+        "matrix": {
+          "part": [
+            "cases",
+            "games",
+            "units"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "fetch-depth": 0
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "run": "mkdir -p ~/.claude/tools shots && npm i --prefix ~/.claude/tools playwright && (cd ~/.claude/tools && npx playwright install --with-deps chromium webkit)"
+        },
+        {
+          "name": "Selawik, the free font with Segoe UI's widths",
+          "run": "mkdir -p ~/.fonts ~/.config/fontconfig && curl -sSfL -o /tmp/s.zip https://github.com/microsoft/Selawik/releases/download/1.01/Selawik_Release.zip && unzip -qo /tmp/s.zip -d /tmp/s && find /tmp/s -iname '*.ttf' -exec cp {} ~/.fonts/ \\; && echo '<?xml version=\"1.0\"?><!DOCTYPE fontconfig SYSTEM \"fonts.dtd\"><fontconfig><match target=\"pattern\"><edit name=\"family\" mode=\"prepend\" binding=\"strong\"><string>Selawik</string></edit></match></fontconfig>' > ~/.config/fontconfig/fonts.conf && fc-cache -f && fc-match system-ui | tee font.txt && grep -qi selaw font.txt"
+        },
+        {
+          "run": "git worktree add ../old c4522a8f8cab0d34db4617bc948e1c64f64f39bd && (nohup python3 -m http.server 8099 --bind 127.0.0.1 > /dev/null 2>&1 &) && (nohup python3 -m http.server 8098 --bind 127.0.0.1 --directory ../old > /dev/null 2>&1 &) && sleep 2 && curl -sf http://127.0.0.1:8098/ > /dev/null && curl -sf http://127.0.0.1:8099/ > /dev/null"
+        },
+        {
+          "if": "matrix.part == 'cases'",
+          "name": "extra on the old code (has to fail)",
+          "run": "mkdir -p old-shots; set -o pipefail; if node tests/x-mix-ui.mjs http://127.0.0.1:8098/ old-shots laptop extra none | tee old.txt; then echo 'it passed on the old code'; exit 1; fi"
+        },
+        {
+          "if": "always() && matrix.part == 'cases'",
+          "name": "every case",
+          "run": "set -o pipefail; node tests/x-mix-ui.mjs http://127.0.0.1:8099/ shots all all none | tee cases.txt"
+        },
+        {
+          "if": "always() && matrix.part == 'cases'",
+          "name": "names",
+          "run": "set -o pipefail; node tests/ui.names.mjs http://127.0.0.1:8099/ shots | tee names.txt"
+        },
+        {
+          "if": "always() && matrix.part == 'cases'",
+          "name": "master",
+          "run": "set -o pipefail; node tests/ui.master.mjs http://127.0.0.1:8099/ shots | tee master.txt"
+        },
+        {
+          "if": "always() && matrix.part == 'games'",
+          "name": "whole games, laptop size",
+          "run": "set -o pipefail; node tests/x-mix-ui.mjs http://127.0.0.1:8099/ shots laptop none all | tee games.txt"
+        },
+        {
+          "if": "always() && matrix.part == 'units'",
+          "name": "every unit test file",
+          "run": "set -o pipefail; node --test --test-concurrency=2 --test-reporter=spec tests/*.test.js tests/*.test.mjs | tee units.txt"
+        },
+        {
+          "if": "always()",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "${{ matrix.part }}",
+            "path": "*.txt\nshots\nold-shots",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}
