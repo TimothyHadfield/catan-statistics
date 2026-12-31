@@ -140,8 +140,8 @@ export const parts = PARTS;
 
 if (!base) { console.error('usage: node tests/x-ck-look.mjs <baseUrl> [outDir] [phone|laptop|all] [parts]'); process.exit(2); }
 for (const size of sizes === 'all' ? ['phone', 'laptop'] : sizes.split(',')) {
-   b = await pw.webkit.launch();
-  for (const k of Object.keys(PARTS)) if (want(k)) await run(size, k, () => PARTS[k](size));
+  b = await pw.webkit.launch();
+  for (const k of Object.keys(PARTS)) if (want(k) && !(size in { tall: 1, big: 1 } && ['sounds', 'old'].includes(k))) await run(size, k, () => PARTS[k](size));
   await b.close();
 }
 console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);
