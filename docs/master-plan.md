@@ -4,7 +4,7 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 
 ## Current state (keep this block true)
 - **12-31 03:55: all runs are queued, A5 and A5b first. No strength result read.** Bars below were written before the first game.
-- **Name (job 1):** done on branch `master-look`, waiting for the lead's review and merge. Tim, 12-31: "Let's name this new model Master for now. Grandmaster is saved for our final version that is as perfect as we can get it." Only what a person sees: the chip, the seat choice, the setup line, the My stats row. Stored values stay (`level:'expert', ahead:1`, `catan.ahead`, tag `expert@v5.1-ahead/s30m`), so old games open.
+- **Name (job 1):** done on branch `master-look`, 467 unit tests and both page tests pass, waiting for the lead's merge. Tim, 12-31: "Let's name this new model Master for now. Grandmaster is saved for our final version that is as perfect as we can get it." Only what a person sees: the chip, the seat choice, the setup line, the My stats row. Stored values stay (`level:'expert', ahead:1`, `catan.ahead`, tag `expert@v5.1-ahead/s30m`), so old games open.
 - **Run tooling:** branch `master-run` (worktree catan-mrun, from `d27d85b`). It fetches GS on GitHub, so it is never merged into main. Reader: `tools/own/master.js`, tests: `tests/master.test.js`.
 - Runs: table "Runs" below. Queue: `keep-busy/queue.json`, started every 10 minutes by itself.
 
@@ -49,7 +49,11 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
   - The choosy rule (drop an answer that is clearly behind) is worth little by itself: +0.25 for 87%.
   - Picked worlds can't be judged from these maps (they hold results, not the worlds). Left out.
 - **Rules, fixed 03:35 before reading `aside-run/master-screen1` (sets `mixed.json`, `light.json`):** A4's candidate = the setting with at most 105% of today's questions and the highest average of the two gains (win output, real wins); if a simpler one (no choosy rule) is within 0.3, the simpler one. The light form (A7) = the same with at most the questions of 8 worlds, and its lower bound against 8 worlds above 0.
-- **Result: candidate not chosen yet.**
+- **Read 12-31 03:58 (run 52950791723). By now about 85 different settings were tried on these maps: exploratory, the winner of many is flattered.**
+  - **A4's candidate = `lookD`** (set "D ..., c 0.003"): openings and building 32 worlds, 2 turns; everything else 16 worlds, 1 turn; everywhere up to 10 moves, share at least 1%, no look above 95%, c 0.003, halving. +5.4 (3.2 to 7.5) over today by the win output, +4.0 (0.4 to 7.8) by real wins, for 99% of the questions. Second within the limit: A, c 0.003 (+4.1, +3.5, 85%). The choosy rule needs 134% and more: out.
+  - **Light form (A7) = `lookL`** (set "openings 32, building 16, rest 8 at 1 turn, c 0.003"): over 8 worlds everywhere +4.6 (3.1 to 6.1), real wins +4.5 (2.2 to 6.8), 97% of its questions. **A3's bar is met on stored looks**, nothing played yet.
+  - Exact numbers: `tools/own/sets/mixed.json` and `light.json` on `master-run`; both are plain `plans` for own-deep.js, no new code.
+- **Order, fixed now:** A4 is played after A2 is read, both sides with the network A2 leaves under Master. Seeds 5120 to 5122, both sides new.
 
 ## A6, A7, C1, C2: not started
 - A6: 3 players, Open table, friendly robber and house rules v5.1 covers, one at a time, 2,000 a side, once, paired gain above 0, round under 15 s. Seeds 5123 to 5129.
@@ -62,9 +66,9 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 | Run (branch) | What | Jobs | Run id | State |
 |---|---|---|---|---|
 | aside-run/master-tests1 | unit tests of `9533dc5` in 2 parts, page tests `ui.master.mjs` and `ui.look.mjs` with screenshots | 3 | 52949693611 | 467 unit tests pass; pages pass but one phone check, whose test gave the phone a laptop's timing note |
-| aside-run/master-tests2 | page tests of `0664086` (only that test changed) | 1 | | playing |
-| aside-run/master-screen1 | offline screens mixed and light | 2 | | playing |
-| deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | | playing |
+| aside-run/master-tests2 | page tests of `0664086` (only that test changed) | 1 | 52950728737 | all pass, both widths |
+| aside-run/master-screen1 | offline screens mixed and light | 2 | 52950791723 | read, see A4 |
+| deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | 52950850918 | playing |
 | deep-run/master-tricks | A5: spammer, hater | 4 | | queued |
 | deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | | queued |
 | deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | | queued |
