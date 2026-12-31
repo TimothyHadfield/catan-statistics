@@ -576,8 +576,8 @@ v5.1's rules with a newly trained network of the same size (net A, run 529165201
 | **vs 3 Good Settler, same boards** | 8,000 each | **30.2% against 27.0%: +3.2 (2.0-4.5)** |
 | **vs 3 Hard, same boards** | 40,000 each | **68.8% against 66.1%: +2.7 (2.2-3.3)** |
 | Trick bots vs 3 v5.2: offer spammer, hater, hoarder | 4,000 each | 3.0%, 2.8%, 0.7% |
-| One v5.2 vs 2 v5.1 (3 players) | 16,002 | RUNNING (seed 5100), fair 33.3% |
-| Open table: one v5.2 vs 3 v5.1 | 16,000 | RUNNING (seed 5104), fair 25% |
+| One v5.2 vs 2 v5.1 (3 players) | 16,002 | **35.4% (34.7-36.2)**, fair 33.3% (run 52985328495) |
+| Open table: one v5.2 vs 3 v5.1 | 16,000 | **27.1% (26.4-27.8)**, fair 25% (run 52988390158) |
 
 Speed: a move takes 20.0 ms against 18.8 ms for v5.1 (median, laptop). Real iPhone and strength against people NOT measured.
 
