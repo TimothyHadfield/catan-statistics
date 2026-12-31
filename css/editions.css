@@ -35,10 +35,11 @@ body:not([data-x="base"])[data-x] #startBtn { background: var(--tint); border-co
 .ng-al .tog span, .ng-al .chip { min-height: 32px; padding: 4px 8px; border-radius: 8px; line-height: 1.2; }
 .ng-al .chip[aria-pressed="true"] { border-color: var(--tint); }
 /* the shuffle button and what belongs to it */
-.ng-bd { display: flex; align-items: stretch; gap: 6px; margin-top: 8px; }
+.ng-bd { display: flex; align-items: stretch; gap: 6px; margin-top: 8px; min-height: 52px; } /* room for two lines, so nothing moves when the words change */
 .ng-bd .seg { flex: 1; min-width: 0; } .ng-bd .seg button { padding: 4px 6px; line-height: 1.25; }
 .ng-bd .seg button:disabled { cursor: default; font-weight: 500; }
 .ng-bd .tog span { height: 100%; }
+@media (max-width: 350px) { .ng-bd .seg button { padding: 4px 2px; font-size: 12px; } }
 
 /* ---------- the first screen: which game ---------- */
 .home { height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }

@@ -13,6 +13,7 @@ const b = await pw.webkit.launch({ headless: true });
 async function open(size, settings, hash, more = {}) {
   const ctx = await b.newContext(SIZE[size]), errs = [];
   await ctx.addInitScript(([s, m]) => { if (sessionStorage.s) return; sessionStorage.s = 1; localStorage.setItem('catan.settings', JSON.stringify(Object.assign({ speed: 'test' }, s))); Object.entries(m).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))); }, [settings, more]);
+  if (process.env.WIDE) await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>body, button, select, input { font-family: "Open Sans", Verdana, sans-serif !important; }</style>'))); // the iPhone's letters are wider than Windows'
   const p = await ctx.newPage(); p.setDefaultTimeout(20000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(base.replace(/\/?$/, '/') + hash); await p.waitForTimeout(500); return { ctx, p, errs, size };
 }
