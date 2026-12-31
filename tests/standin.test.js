@@ -82,3 +82,21 @@ test("this game: the level stays in the table's state, and that computer is the 
   assert.ok(!/"lv":"/.test(JSON.stringify(Object.assign({}, st, { lv: 0 }))), 'the move is stored without it');
   st = W.apply(st, W.toAct(st)[0], Object.assign(W.bot(ctx(W.toAct(st)[0]), W.toAct(st)[0], rng), { lv: 'rubbish' }), rng); assert.deepEqual(st.lv, tell, 'not a level: ignored');
 });
+
+// 2026-12-30: a save fails, that message stays up for a while, and meanwhile Ben leaves, Dan is gone and comes back
+test('several leave while another message is up: each is said once it goes, except who came back', async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms)), keep = {}; for (const k of ['document', 'getComputedStyle', 'innerHeight']) keep[k] = globalThis[k];
+  const box = { textContent: 'The save failed', hidden: false, style: {}, classList: { contains: () => false }, getClientRects() { return this.hidden ? [] : [1]; }, getBoundingClientRect: () => ({ left: 0, right: 9, top: 0, bottom: 9, height: 9 }) };
+  Object.assign(globalThis, { document: { querySelectorAll: () => [] }, getComputedStyle: () => ({ opacity: 1 }), innerHeight: 800 });
+  const said = [], o = { el: () => box, sheet: () => null, toast: t => { said.push(t); box.textContent = t; box.hidden = false; } };
+  const H = n => ({ kind: 'human', name: n }), C = n => ({ kind: 'computer', name: n + ' (computer)' }), snap = (...seats) => ({ status: 'playing', code: '42', mySeat: 0, pub: {}, seats });
+  let was = snap(H('Ann'), H('Ben'), H('Cat'), H('Dan')); const next = (...seats) => { const s = snap(...seats); SI.say(SI.left(was, s), o); was = s; };
+  try {
+    next(H('Ann'), C('Ben'), H('Cat'), H('Dan')); await wait(100); next(H('Ann'), C('Ben'), H('Cat'), C('Dan')); await wait(100); next(H('Ann'), C('Ben'), C('Cat'), C('Dan')); await wait(100);
+    next(H('Ann'), C('Ben'), C('Cat'), H('Dan')); await wait(1000); assert.deepEqual(said, [], 'the other message is still up');
+    box.hidden = true; await wait(300); assert.deepEqual(said, ['Ben left. A Medium computer is playing now. Cat left. A Medium computer is playing now.']);
+    await wait(1600); box.hidden = true; await wait(200); next(H('Ann'), C('Ben'), H('Cat'), H('Dan')); next(H('Ann'), C('Ben'), H('Cat'), C('Dan')); await wait(1100); assert.deepEqual(said.slice(1), ['Dan left. A Medium computer is playing now.'], 'nothing is said again');
+    await wait(1600); box.hidden = true; await wait(200);
+    next(H('Ann'), C('Ben'), C('Cat'), C('Dan')); next(H('Ann'), C('Ben'), H('Cat'), C('Dan')); await wait(1100); assert.equal(said.length, 2, 'back before it was said: nothing');
+  } finally { Object.assign(globalThis, keep); }
+});

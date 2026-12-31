@@ -503,7 +503,7 @@
   });
 
   // for the computer player, the page and the tests
-  const api = { SCEN, BOARDS, TRACK, LABEL, START, START_GOLD, LATE_GOLD, START_SEAT, FIELD, SHOAL, VILLAGE, GUILD, tab, mapOf, tileAt, coastal, shutAt, fits, range, leader, friends, unknown, shipsAt, portsOf, dockAt, prey, pirateTiles, tolled, docked, places };
+  const api = { SCEN, LAND, MORE, NUMS, LAIR_NUM, BOARDS, TRACK, LABEL, START, START_GOLD, LATE_GOLD, START_SEAT, FIELD, SHOAL, VILLAGE, GUILD, tab, mapOf, tileAt, coastal, shutAt, fits, range, leader, friends, unknown, shipsAt, portsOf, dockAt, prey, pirateTiles, tolled, docked, places };
   E.X.mods.ep.api = api;
   if (node) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

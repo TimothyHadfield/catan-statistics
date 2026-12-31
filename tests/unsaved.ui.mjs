@@ -18,10 +18,10 @@ const G = /SKGame/.test(readFileSync(path.join(root, 'js/app.js'), 'utf8')) ? { 
 // createOnline = the kit's own local room, with isHost and problem put on every snapshot by the test
 const WRAP = `
 export function createOnline(o) {
-  let r = null, last = null; const fs = [];
+  let r = null, last = null; const fs = [], es = [];
   const send = (s) => { last = s; const t = globalThis.__t || {}; fs.forEach((f) => f({ ...s, code: '42', isHost: !t.guest, problem: t.problem || null })); };
-  globalThis.__resend = () => send(last);
-  return { on: (k, f) => { if (k === 'change') fs.push(f); }, resume: async () => false, view: () => last, act: (a) => r.act(a), leave: async () => ({ ok: true }), watchOpen: () => () => {},
+  globalThis.__resend = () => send(last); globalThis.__err = (m) => es.forEach((f) => f(m));
+  return { on: (k, f) => { if (k === 'change') fs.push(f); if (k === 'error') es.push(f); }, resume: async () => false, view: () => last, act: (a) => r.act(a), leave: async () => ({ ok: true }), watchOpen: () => () => {},
     createRoom: async (q) => { r = createLocal({ game: o.game, seats: q.seats.map((k, i) => (i ? 'computer' : 'human')), names: ['Ann'], options: q.options, botDelayMs: 600000 }); r.on('change', send); r.start(); return { ok: true, code: '42' }; } };
 }`;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
@@ -48,7 +48,12 @@ for (const [tag, vp] of [['phone', { width: 393, height: 659 }], ['laptop', { wi
   s = await say({ problem: QUOTA }); ok(`${tag}: a failed save is said`, s === QUOTA, s);
   if (shots) await p.screenshot({ path: `${shots}/unsaved-${G.name}-${tag}.png` });
   ok(`${tag}: taps go through it`, await p.evaluate(() => { const t = document.querySelector('#toast, .toast'); return !!t && getComputedStyle(t).pointerEvents === 'none'; }));
+  // online.js b68202f2 also sends the same words as an "error" once per outage
+  const again = await p.evaluate(async (q) => { let n = 0; const o = new MutationObserver((l) => { n += l.length; }); o.observe(document.querySelector('#toast, .toast'), { childList: true, characterData: true, subtree: true, attributes: true }); __err(q); await new Promise((r) => setTimeout(r, 300)); o.disconnect(); return n; }, QUOTA);
+  ok(`${tag}: the "error" with the same words doesn't say it a second time`, again === 0, again);
   await p.waitForTimeout(5000); s = await said(); ok(`${tag}: still said while it still fails`, s === QUOTA, s);
+  await p.evaluate(() => __err('Another message')); await p.waitForTimeout(400); s = await said(); ok(`${tag}: any other "error" is still said`, s === 'Another message', s);
+  s = await say({ problem: QUOTA }); ok(`${tag}: and the failed save comes back after it`, s === QUOTA, s);
   s = await say({ problem: null }, 700); ok(`${tag}: gone once a save gets through`, !s, s);
   ok(`${tag}: no page errors`, !errs.length, errs);
   await c.close();

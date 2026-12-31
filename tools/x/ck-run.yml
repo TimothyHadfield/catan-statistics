@@ -36,6 +36,9 @@ jobs:
       - run: node tools/x/ck-run.cjs data ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         with: { name: 'data-${{ matrix.part }}', path: out/, retention-days: 7, compression-level: 4 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'note-${{ matrix.part }}', path: 'out/*.json', retention-days: 30 }
   train:
     needs: [plan, data]
     if: always() && needs.plan.outputs.train != '[]' && needs.data.result != 'failure'
@@ -81,7 +84,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { pattern: '{arena-*,net-*}', path: res, merge-multiple: true }
+        with: { pattern: '{arena-*,net-*,note-*}', path: res, merge-multiple: true }
       - run: node tools/x/ck-run.cjs report
       - uses: actions/upload-artifact@v4
         with: { name: report, path: res/, retention-days: 30 }
