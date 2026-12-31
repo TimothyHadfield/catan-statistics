@@ -17,10 +17,11 @@ function game(n, x, turns) {
   let st = E.newGame(NAMES.slice(0, n).map(name => ({ name, kind: 'cpu', level: 'easy' })), x ? { x, vp: 13 } : {}, 60 + n), q = 9;
   const r = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
   for (let i = 0; i < 20000 && st.phase !== 'over' && !(st.turns >= turns && st.turn === 0 && st.phase === 'main'); i++) { const p = E.actors(st)[0]; st = E.apply(st, p, CG.game.bot({ state: st }, p, r)); }
+  if (st.phase === 'over') throw new Error('the test game ended too early');
   st.players[0].kind = 'human'; st.gid = 'test'; st.v = 1; return st;
 }
 const old = game(4, null, 40); delete old.hist; delete old.histVp; old.stats.forEach(s => { delete s.spent; });
-const GAMES = [['base-6p', game(6, null, 60)], ['base-2p', game(2, null, 30)], ['ck-4p', game(4, { ck: {} }, 60)], ['sea-4p', game(4, { sea: {} }, 40)], ...[3, 4, 6].map(k => [`mix-${k}p`, game(k, { sea: {}, ck: {} }, 50)]), ['ep-4p', game(4, { ep: {} }, 40)], ['tb-2p', game(2, { tb: { two: true } }, 40)], ['old-save-4p', old]].filter(g => !only || g[0].includes(only));
+const GAMES = [['base-6p', game(6, null, 60)], ['base-2p', game(2, null, 30)], ['ck-4p', game(4, { ck: {} }, 60)], ['sea-4p', game(4, { sea: {} }, 40)], ...[3, 4, 6].map(k => [`mix-${k}p`, game(k, { sea: {}, ck: {} }, 50)]), ['ep-4p', game(4, { ep: {} }, 20)], ['tb-2p', game(2, { tb: { two: true } }, 20)], ['old-save-4p', old]].filter(g => !only || g[0].includes(only));
 let bad = 0, n = 0;
 const check = (ok, msg) => { n++; if (!ok) { bad++; console.log('FAIL ' + msg); } };
 const b = await pw.webkit.launch({ headless: true });
