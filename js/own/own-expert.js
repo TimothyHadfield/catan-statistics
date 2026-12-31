@@ -1,15 +1,16 @@
-// Catan Expert v5.1: our own trained network (js/own/own-encode.js, own-net.js, own-player.js) as the site's Expert.
+// Catan Expert v5.2: our own trained network (js/own/own-encode.js, own-net.js, own-player.js) as the site's Expert.
 // It plays only the games it was trained on (covers); every other game, and any move it can't give, is Expert v4.2's
 // (js/expert.js). The page uses covers, tag and observe; js/expert-worker.js uses player + the weights
-// (js/nets/expert-net-w-v5.0.js, made by tools/own-weights.js, loaded the first time it has to play).
-// Versions: v5.0 made no offers once somebody else had 8 points; v5.1 (2026-12-30) is the same network and does. v5.0 stays playable
-// for a benchmark series that was started against it (tests/own-versions-fixture.json: its moves, from the code it shipped with).
+// (js/nets/expert-net-w-<name>.js, made by tools/own-weights.js, loaded the first time it has to play).
+// Versions: v5.0 made no offers once somebody else had 8 points; v5.1 (2026-12-30) is the same network and does. v5.2 (2026-12-31) = v5.1
+// with a network that also learned what the look-ahead chooses (docs/own-deep-plan.md, net A). The older ones stay playable for a
+// benchmark series that was started against them (tests/own-versions-fixture.json: their moves, from the code they shipped with).
 (function (root) {
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
   const N = node ? require('./own-encode.js') : root.CatanOwnEncode;
-  const VERSION = 'v5.1', WEIGHTS = 'v5.0', KEEP = 14; // WEIGHTS = the name of the weights file
-  const LIMITS = { 'v5.0': [2, 8], 'v5.1': [2, 99] }, VERSIONS = Object.keys(LIMITS); // offers a turn; none when somebody else has so many points
+  const VERSION = 'v5.2', KEEP = 14, NETS = { 'v5.0': 'v5.0', 'v5.1': 'v5.0', 'v5.2': 'v5.2' }; // NETS = the name of each version's weights file
+  const LIMITS = { 'v5.0': [2, 8], 'v5.1': [2, 99], 'v5.2': [2, 99] }, VERSIONS = Object.keys(LIMITS); // offers a turn; none when somebody else has so many points
 
   const PLAYERS = [3, 4]; // trained at 4; at 3 it was measured against v4.2 (docs/ai-strength.md)
   /**
@@ -48,7 +49,8 @@
     return buf;
   }
   /**
-   * choose(view, seat, notes, ver) -> { a, notes }; ver = an older version, else today's. Needs own-net.js and own-player.js.
+   * W = the weights of that version (NETS). choose(view, seat, notes, ver) -> { a, notes }; ver = an older version, else today's.
+   * Needs own-net.js and own-player.js.
    * At an Open table the layer every computer has (js/ai.js trading) stands between: the network never learned asks, so it isn't
    * shown one. It is asked "would you take this exact offer?" for a few prices; the first yes is its answer, no yes = a pass.
    * Its own asks are made for it by the same layer.
@@ -64,6 +66,6 @@
     }, /** The network asked n times about one view, for speed.html. */ ask(view, seat, n) { const m = N.freshNotes(view.n); for (let i = 0; i < n; i++) brain.ask(view, seat, { draft: m.draft }, m); } };
   }
 
-  const api = { AHEAD: 'expert@' + VERSION + '-ahead/s30m', VERSION, VERSIONS, WEIGHTS, LIMITS, covers, has: ver => VERSIONS.includes(ver), tag: ver => 'expert@' + (ver || VERSION) + '/s30m', observe, keep, keyOf, buffer, player };
+  const api = { VERSION, VERSIONS, NETS, LIMITS, weights: ver => NETS[ver || VERSION], covers, has: ver => VERSIONS.includes(ver), tag: ver => 'expert@' + (ver || VERSION) + '/s30m', observe, keep, keyOf, buffer, player };
   if (node) module.exports = api; else root.CatanOwnExpert = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -40,10 +40,10 @@ for (const [n, opts, eng] of [['laptop', { viewport: { width: 1280, height: 800 
   await p.goto(base + '#play'); await p.waitForTimeout(800);
   if (n === 'phone') {
     await p.waitForTimeout(6000); const o = await p.evaluate(() => document.querySelector('select[data-seat="1"] option:checked').textContent);
-    check(!(await has(p)) && o === 'Computer · Expert v5.1', `phone: no such choice, the seat shows ${o}`);
+    check(!(await has(p)) && o === 'Computer · Expert v5.2', `phone: no such choice, the seat shows ${o}`);
     await shot(p, 'look-phone-newgame.png'); check(!(await overflow(p)), 'phone: no sideways overflow');
     await p.click('#startBtn'); await p.waitForTimeout(4000);
-    check(await chips(p) === 'E v5.1,E v5.1,E v5.1' && await p.evaluate(() => !window.__far.length && !__catan.app.st.players.some(P => P.ahead)), `phone: the game has plain ${await chips(p)}, its worker never started`);
+    check(await chips(p) === 'E v5.2,E v5.2,E v5.2' && await p.evaluate(() => !window.__far.length && !__catan.app.st.players.some(P => P.ahead)), `phone: the game has plain ${await chips(p)}, its worker never started`);
   } else {
     check(!(await has(p)), 'laptop: not offered before the timing');
     const t = Date.now(); let ok = false; while (!(ok = await has(p)) && Date.now() - t < 30000) await p.waitForTimeout(100);
@@ -54,7 +54,7 @@ for (const [n, opts, eng] of [['laptop', { viewport: { width: 1280, height: 800 
     const cut = await p.evaluate(() => { const s = document.querySelector('select[data-seat="1"]'), c = getComputedStyle(s), x = document.createElement('canvas').getContext('2d'); x.font = c.font; return s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - x.measureText(s.selectedOptions[0].textContent).width; });
     check(cut >= 0, `laptop: the choice fits its box (${cut.toFixed(0)} px left)`);
     const rule = t => p.evaluate(async t => { const C = window.__catan; C.goTab('settings'); await new Promise(f => setTimeout(f, 150)); const s = document.querySelector('#tradeSel'); s.value = t; s.dispatchEvent(new Event('change', { bubbles: true })); C.goTab('play'); await new Promise(f => setTimeout(f, 250)); return document.querySelector('select[data-seat="1"] option:checked').textContent; }, t);
-    const open = await rule('open'); check(!(await has(p)) && open === 'Computer · Expert v5.1', `laptop: Open table: not offered, the seat shows ${open}`);
+    const open = await rule('open'); check(!(await has(p)) && open === 'Computer · Expert v5.2', `laptop: Open table: not offered, the seat shows ${open}`);
     const std = await rule('standard'); check(await has(p) && std === 'Computer · Master', `laptop: Standard again: ${std}`);
     await p.click('#startBtn'); await p.waitForTimeout(300);
     check(await chips(p) === 'Master,Master,Master', `laptop: the table shows ${await chips(p)}`);
