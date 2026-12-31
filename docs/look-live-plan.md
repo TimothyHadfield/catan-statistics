@@ -140,7 +140,8 @@ together (12 to 15 for 2,000 games at 32, measured on `own-deep`); above 40 the 
 - **Player:** exactly the 16-world player (best 4 answers, at least 2% share, no look when the network is over 90% sure, 2 of my turns on, at most 12 looks a move), only 8 worlds instead of 16.
 - **Games:** 2,000 a side. Against 3 v5.1, **seed 5095** (plain = 25% by symmetry, so no plain games). Against 3 v4.2, **seed 5096**, with plain v5.1 played anew on the same boards and seats. New seeds, so **the boards differ from
   the 16-world test**: 8 against 16 is a comparison of two separate tests, and its interval is wider than either.
-- **Cost expected:** about 10 job-hours in 6 jobs (2 + 3 look-ahead, 1 plain), each about 2 h or less. Runs `deep-run/light-v51` and `deep-run/light-v42`, from branch `look-light`.
+- **Cost expected:** about 10 job-hours in 8 jobs (4 + 3 look-ahead, 1 plain), each about 2 h or less. From branch `look-light` (d27d85b): `deep-run/light-v51` = 52943875656, started 12-31 03:00; `deep-run/light-v42` waits in
+  keep-busy/queue.json for 4 free places. Checked first: writing the looks down changes no move (2 games, 108 looks, same rows and counts as the old tool).
 - **Written down for each look:** kind of decision, turn, answers tried, the network's share for its own answer and for the chosen one, whether the answer changed, the gain the look saw, and the **fair gain**: answer chosen by the first
   half of the worlds, gain measured on the other half. The gain it saw is always flattered by luck (the best of several noisy numbers); only the fair gain says which decisions are worth a look. With 8 worlds that is 4 against 4, so it
   understates what a full look finds. Gains are in the network's own estimate after the played-out turns, not in games won.
