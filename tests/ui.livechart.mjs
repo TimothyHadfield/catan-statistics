@@ -4,9 +4,11 @@
 // 1280x800; placement only: 3 players on the phone, 3/4/6 players at 1280x800, 1440x900, 1366x700, 1920x1080.
 //   - laptop (Tim 2026-12-18: "just the empty space above the opponents boards that is a nice square-like space"):
 //     the chart fills the room above the first opponent box, inside that column, square-ish (width/height 0.6-1.6),
-//     overlapping nothing (top bar, opponents and their tags, zoom buttons, board, panel, hand, Dice/Quit bar);
+//     overlapping nothing (top bar, opponents and their tags, zoom buttons, board, panel, hand, the text under them);
 //     the top bar keeps its logo/title/version; the opponents, board, panel and hand are where they are with it Off
-//   - phone (opponents in a row, no room above them): in the top bar (back arrow .. profile icon), logo steps aside
+//   - phone (opponents in a row, no room above them): in the top bar (back arrow .. Stats button), logo steps aside
+//   - Tim 2026-12-31: Stats is in the top bar at the left by the chart, Quit game at its right end, no Dice button; the
+//     dice chart, the dots table and Card counting are in the Stats sheet on the phone (on the laptop they're at the side)
 //   - one line + one latest value per player; logo/title/version come back when it's Off or off the table
 //   - it moves while the game is played; tapping it opens Stats on that measure; Settings has the picker;
 //     the Stats drop-down changes the live chart and the setting too (but never turns Off into on)
@@ -59,7 +61,7 @@ for (const [nm, opts, n, full] of runs) {
     const el = document.querySelector('#liveChart'), r = e => { if (!e) return null; const R = e.getBoundingClientRect(); return { l: R.left, t: R.top, r: R.right, b: R.bottom, w: R.width, h: R.height }; };
     const vis = e => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
     const all = s => [...document.querySelectorAll(s)].filter(vis).map(r);
-    return { el: el && !el.hidden ? r(el) : null, top: r(document.querySelector('header.top')), back: r(document.querySelector('#backBtn')), me: r(document.querySelector('#meBtn')),
+    return { el: el && !el.hidden ? r(el) : null, top: r(document.querySelector('header.top')), back: r(document.querySelector('#backBtn')), me: r(document.querySelector('#meBtn')), stats: r(document.querySelector('header #statsBtn')), quit: r(document.querySelector('header #quitBtn')), dice: !!document.querySelector('#diceBtn'),
       seats: r(document.querySelector('#seats')), board: r(document.querySelector('#boardWrap')), frame: r(document.querySelector('#board .frame')), brand: vis(document.querySelector('.brand')), ver: vis(document.querySelector('.ver')),
       inTop: !!el && !!el.closest('header.top'), others: [...document.querySelectorAll('header.top > *')].filter(e => e !== el && vis(e)).map(r),
       opps: all('#seats .opp'), tags: all('#seats .opp .aw'), zoom: all('.zoom-bar .zoom'), panel: r(document.querySelector('#panel')), mine: vis(document.querySelector('#mine')) ? r(document.querySelector('#mine')) : null, netbar: all('.netbar'),
@@ -72,13 +74,14 @@ for (const [nm, opts, n, full] of runs) {
   check(!!m.el, `${tag}: live chart shown at the table`);
   if (!m.el) { await ctx.close(); continue; }
   m.pts = ex.pts;
+  check(!m.dice && m.stats && m.quit && m.stats.h >= 40 && m.quit.h >= 40 && m.quit.r <= m.me.l + 0.5 && m.quit.r > m.me.l - 16 && m.stats.r < m.quit.l && (lap ? m.stats.l < 200 : m.stats.l - m.el.r < 12), `${tag}: Stats at the upper left by the chart (${R(m.stats)}), Quit at the upper right (${R(m.quit)}), no Dice button`);
   check(ex.lines === ex.n && ex.vals === ex.n && ex.label === 'Points', `${tag}: ${ex.lines} lines and ${ex.vals} values for ${ex.n} players, measure "${ex.label}" (default Points)`);
   if (lap) {
     const o1 = m.opps[0], free = o1.t - m.seats.t; // the room above the first opponent box
     check(!m.inTop && m.el.t >= m.top.b - 0.5, `${tag}: not in the top bar, under it (chart ${R(m.el)}, bar bottom ${Math.round(m.top.b)})`);
     check(m.el.b <= o1.t - 9 && m.tags.every(t => !ov(t, m.el)), `${tag}: above the first opponent box and its tags (chart bottom ${Math.round(m.el.b)}, box top ${Math.round(o1.t)})`);
     check(m.el.l >= m.seats.l - 0.5 && m.el.r <= m.seats.r + 0.5, `${tag}: inside the opponents' column (${Math.round(m.el.l)}..${Math.round(m.el.r)} in ${Math.round(m.seats.l)}..${Math.round(m.seats.r)})`);
-    const hits = [['top bar', [m.top]], ['opponent', m.opps], ['zoom', m.zoom], ['board', [m.board, m.frame]], ['panel', [m.panel]], ['hand', [m.mine]], ['Dice/Quit bar', m.netbar]].filter(([, a]) => a.some(x => ov(x, m.el))).map(x => x[0]);
+    const hits = [['top bar', [m.top]], ['opponent', m.opps], ['zoom', m.zoom], ['board', [m.board, m.frame]], ['panel', [m.panel]], ['hand', [m.mine]], ['text under the boxes', m.netbar]].filter(([, a]) => a.some(x => ov(x, m.el))).map(x => x[0]);
     check(!hits.length, `${tag}: overlaps nothing ${hits.join(', ')}`);
     const asp = m.el.w / m.el.h;
     check(asp >= 0.6 && asp <= 1.6, `${tag}: square-ish ${Math.round(m.el.w)}x${Math.round(m.el.h)} (w/h ${asp.toFixed(2)}; room above the boxes ${Math.round(free)} px tall)`);
@@ -87,11 +90,11 @@ for (const [nm, opts, n, full] of runs) {
   } else {
     check(m.inTop && m.el.t >= m.top.t - 0.5 && m.el.b <= m.top.b + 0.5, `${tag}: inside the top bar ${JSON.stringify(m.el)} bar ${JSON.stringify(m.top)}`);
     check(m.el.b <= m.seats.t + 0.5 && m.el.b <= m.board.t + 0.5, `${tag}: above the opponents' boxes and the board`);
-    check(m.el.l >= m.back.r - 0.5 && m.el.r <= m.me.l + 0.5, `${tag}: between the back arrow and the profile icon`);
+    check(m.el.l >= m.back.r - 0.5 && m.el.r <= m.stats.l + 0.5, `${tag}: between the back arrow and the Stats button`);
     check(!m.others.some(o => ov(o, m.el)), `${tag}: overlaps nothing else in the bar`);
     check(!m.brand && !m.ver, `${tag}: logo, title and version step aside during the game`);
-    const span = m.me.l - m.back.r;
-    check(m.el.w >= span - 40, `${tag}: as wide as it can go (${Math.round(m.el.w)} of ${Math.round(span)} px)`);
+    const span = m.stats.l - m.back.r;
+    check(m.el.w >= span - 16 && m.el.w >= 175, `${tag}: as wide as it can go (${Math.round(m.el.w)} of ${Math.round(span)} px)`);
     check(m.el.h >= m.top.h - 12, `${tag}: uses the bar's height (${Math.round(m.el.h)} of ${Math.round(m.top.h)} px)`);
   }
   check(m.scroll <= 0 && m.side <= 0, `${tag}: no page scroll (${m.scroll}) or sideways overflow (${m.side})`);
@@ -165,8 +168,9 @@ for (const [nm, opts, n, full] of runs) {
   // 5. tap it: Stats on Points
   if (await p.evaluate(() => window.__catan.current().g.phase !== 'over')) {
     await p.click('#liveChart'); await p.waitForTimeout(400);
-    const sh = await p.evaluate(() => { const s = document.querySelector('#sheet'); return { open: !s.hidden, h: (s.querySelector('.h') || {}).textContent, pick: (s.querySelector('.st-pick') || {}).value }; });
+    const sh = await p.evaluate(() => { const s = document.querySelector('#sheet'); return { open: !s.hidden, h: (s.querySelector('.h') || {}).textContent, pick: (s.querySelector('.st-pick') || {}).value, dice: !!s.querySelector('#diceLive .chart'), dots: !!s.querySelector('#diceLive .dots'), count: !!s.querySelector('#diceLive [data-lever="count"]') }; });
     check(sh.open && sh.h === 'Stats this game' && sh.pick === 'vp', `${tag}: tap opens Stats on Points ${JSON.stringify(sh)}`);
+    check(sh.count && sh.dice === !lap && sh.dots === !lap, `${tag}: Stats has Card counting${lap ? '; the dice chart and the table stay at the side' : ', the dice chart and the dots table'}`);
     if (out && n === 4) await p.screenshot({ path: path.join(out, `tap-${tag}.png`) });
     // Tim 2026-12-17: "if you go into the graph and change the category of what it's graphing it should change on
     // the mini board aswell": pick Cards in hand in the sheet, close it; the mini chart and the setting follow

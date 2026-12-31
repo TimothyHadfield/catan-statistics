@@ -1463,8 +1463,7 @@ function panelHTML(c) {
     // the table log stays one tap away after the end (Tim 2026-12-09: "see how everything went ... if any mistakes were made")
     // a finished benchmark (game 10) puts "Benchmark complete" first (Tim 2026-12-16: "It was unclear when I was done")
     const br = app.bench && BN ? benchResultHTML() : '', top = br && br.includes('bench-done');
-    return `<div class="phase">${top ? br : ''}${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn ${app.bench ? '' : 'primary '}sm" id="againBtn">New game</button>`)}${top ? '' : br}${status}${rows}
-      <button class="btn sm block" id="diceBtn" style="margin-top:8px">Dice this game</button></div>`;
+    return `<div class="phase">${top ? br : ''}${head(w === seat ? 'You win!' : esc(g.players[w].name) + ' wins', `<button class="btn sm" id="statsBtn">Stats</button><button class="btn ${app.bench ? '' : 'primary '}sm" id="againBtn">New game</button>`)}${top ? '' : br}${status}${rows}</div>`;
   }
   return panelPlayHTML(c, mineTurn, head, status);
 }
@@ -2037,7 +2036,7 @@ function renderReview() {
     $('#panel').innerHTML = reviewPanelHTML(rv);
     const on = (sel, f) => { const el = $(sel); if (el) el.addEventListener('click', f); };
     on('#rvPrev', () => rvGo(app.rv.i - 1)); on('#rvNext', () => rvGo(app.rv.i + 1));
-    on('#rvStats', () => statsSheet(rvCurrent()));
+    on('#rvStats', () => statsSheet(rvCurrent(), false));
     const sl = $('#rvSlider'); if (sl) sl.addEventListener('input', () => rvGo(+sl.value));
   }
   paintStep();
@@ -2176,19 +2175,27 @@ function chartHTML(g) {
   const lbls = N.map(n => `<div class="bar"><b>${n}</b><span>${g.rolls[n]}</span></div>`).join('');
   return `<div class="chart"><div class="plot">${bars}${ART.diceCurve(max)}</div><div class="lbls">${lbls}</div></div><div class="small muted"><i class="key a"></i> rolled % <i class="key t"></i> expected (n/36, as in In-person play) · ${g.rolls.reduce((a, b) => a + b, 0)} rolls</div>`;
 }
-// phone: the dice box, with everyone's cards under it; kept current by render() while open
-const diceLiveHTML = c => `${allowed('chart') ? chartHTML(c.g) + '<div class="sep"></div>' : ''}${allowed('table') ? dotsHTML(c) + '<div class="sep"></div>' : ''}${handsHTML(c)}${allowed('table') ? '' : lever('count', 'Card counting')}`;
-function diceSheet(c) {
-  openSheet(`<div class="sheet-h"><span class="h">Dice this game</span><button class="btn sm ghost" data-close>Close</button></div><div id="diceLive">${diceLiveHTML(c)}</div>`, sh => sh.querySelectorAll('[data-lever]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.lever, sw.checked)))); // after a change render() draws and binds it again
+// The dice part of the Stats sheet (its own Dice button is gone: Tim 2026-12-31, "Remove the dice button entirely,
+// because if dice can be shown, they will be on the right side"): the dice chart, the dots table, everyone's cards and
+// the Card counting switch; kept current by render() while open. On the laptop the chart and the table are already on
+// the right during a game, so there only the cards and the switch.
+function diceLiveHTML(c) {
+  const side = wideTable() && c.g.phase !== 'over', T = !side && allowed('table');
+  return `${!side && allowed('chart') ? '<div class="cap">Dice this game</div>' + chartHTML(c.g) + '<div class="sep"></div>' : ''}${T ? dotsHTML(c) + '<div class="sep"></div>' : ''}${handsHTML(c)}${T ? '' : lever('count', 'Card counting')}`;
 }
 // game stats: time chart + counts per player (js/stats.js), from the public view; drawn once when opened
 // The live chart and this sheet's drop-down show the same measure (Tim 2026-12-17: "if you go into the graph and
 // change the category of what it's graphing it should change on the mini board aswell"): Stats opens on the live
 // chart's measure, and a pick here becomes the "Live chart" setting, unless that is Off (it stays Off).
-function statsSheet(c) {
+function statsSheet(c, dice = true) {
   const ST = window.CatanStats; if (!ST) return;
   if (liveKey()) ST.setPick(liveKey());
   openSheet(`<div class="sheet-h"><span class="h">Stats this game</span><button class="btn sm ghost" data-close>Close</button></div>${ST.sheetHTML(c.g, c.seat, colorOf, resIcon)}`, sh => {
+    const first = dice && sh.querySelector('.stats > :first-child');
+    if (first) { // under the time chart, over the counts table
+      first.insertAdjacentHTML('afterend', `<div id="diceLive">${diceLiveHTML(c)}</div>`);
+      sh.querySelectorAll('[data-lever]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.lever, sw.checked))); // after a change render() draws and binds it again
+    }
     ST.mount(sh, c.g, c.seat, colorOf);
     const sel = sh.querySelector('.st-pick');
     if (sel) sel.addEventListener('change', () => { if (!liveKey() || S.liveChart === sel.value) return; S.liveChart = sel.value; saveSettings(); liveChart(current()); });
@@ -2218,7 +2225,7 @@ function liveChart(c) {
     el.innerHTML = ST.miniHTML(c.g, c.seat, colorOf, k);
     el.setAttribute('aria-label', `${ST.label(k)} chart: open Stats`);
   }
-  const n = c.g.players.filter(P => P.kind !== 'none').length; el.dataset.n = n; el.style.setProperty('--lc-rows', n === 4 ? 2 : Math.min(n, 3)); // top bar: 2 or 3 values on top of each other
+  const n = c.g.players.filter(P => P.kind !== 'none').length; el.dataset.n = n; el.style.setProperty('--lc-rows', n > 4 ? 3 : n); // phone top bar: one under the other, 5-6 players in two columns
   livePlace();
 }
 // Where the live chart goes (Tim 2026-12-18: "just the empty space above the opponents boards that is a nice
@@ -2426,7 +2433,7 @@ addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== 
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab; document.body.dataset.x = themeKey();
-  liveHide(); // shown again below, at a game's table only
+  liveHide(); $('#statsSlot').innerHTML = $('#quitSlot').innerHTML = ''; // shown again below, at a game's table only
   const page = ['home', 'menu', 'bench', 'series', 'stats'].includes(app.tab);
   $('#playView').hidden = !['play', 'online', 'review'].includes(app.tab);
   $('#trackerView').hidden = app.tab !== 'tracker';
@@ -2434,7 +2441,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=22&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=23&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
@@ -2476,8 +2483,12 @@ function renderMain() {
   fitHand();
   $('#panel').innerHTML = app.coverFor >= 0 ? `<div class="phase cover"><div class="h">Pass to ${esc(c.g.players[app.coverFor].name)}</div><button class="btn primary block" id="readyBtn" style="margin-top:10px">I'm ${esc(c.g.players[app.coverFor].name)}</button></div>` : ending ? finaleHTML(c) : panelHTML(c);
   if (app.coverFor < 0) $('#panel').insertAdjacentHTML('beforeend', sideHTML(c));
-  if (c.online && !ending) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">Room ${esc(app.net.code)}</span><button class="btn sm ghost" id="leaveBtn">Leave</button></div>`);
-  else if (!over) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><button class="btn sm ghost" id="diceBtn">Dice</button><button class="btn sm ghost" id="statsBtn">Stats</button><span class="grow">${app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : c.g.x ? esc(xNames(c.g.x.on)) : ''}</span><button class="btn sm ghost" id="quitBtn">Quit game</button></div>`);
+  // Stats at the upper left by the live chart, Quit (Leave online) at the upper right (Tim 2026-12-31); the end panel
+  // has its own Stats and New game. The room code, benchmark count or expansion stays under the panel, as text.
+  const bar = c.online && !ending ? 'Room ' + esc(app.net.code) : over ? '' : app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : c.g.x ? esc(xNames(c.g.x.on)) : '';
+  if (bar) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><span class="grow">${bar}</span></div>`);
+  if (!over) $('#statsSlot').innerHTML = '<button class="btn sm ghost" id="statsBtn">Stats</button>';
+  $('#quitSlot').innerHTML = c.online && !ending ? '<button class="btn sm ghost" id="leaveBtn">Leave</button>' : over ? '' : '<button class="btn sm ghost" id="quitBtn">Quit<span class="q-game">&nbsp;game</span></button>';
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));
   bindPanel();
   fxStep(c); // after the panel and seats are drawn: the dice sit over the new panel, cards fly to the new seats
@@ -2589,7 +2600,6 @@ function bindPanel() {
     sh.querySelector('#quitLater').addEventListener('click', () => closeSheet(false, newSetup));
     sh.querySelector('#quitYes').addEventListener('click', () => { closeSheet(); quitGame(); });
   }); });
-  on('#diceBtn', () => { const c = current(); if (c) diceSheet(c); });
   on('.side-chart', b => ART.chartPop(b, 'Dice this game'));
   on('#statsBtn', () => { const c = current(); if (c) statsSheet(c); });
   on('[data-feed]', () => { const c = current(); if (c) feedSheet(c); });
