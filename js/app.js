@@ -3,7 +3,7 @@
 // ONLINE is on (Tim 2026-10-27: "enable it to all games for now and we can disable it later").
 // One online game costs ~500 Firestore writes with online.js v2 (_online/test/cost.mjs). false hides it.
 const ONLINE = true;
-if (ONLINE) import('./net.js?v=7');
+if (ONLINE) import('./net.js?v=8');
 const E =window.CatanEngine, AI = window.CatanAI, CG = window.CatanGame, W = window.TrackerWeights;
 const RES = E.RES.slice(), COST = E.COST; // RES, RES_NAME, RES_COL, RES_ICON: the kinds of cards in hand (setKinds() adds an expansion's)
 const zero = () => RES.map(() => 0);
@@ -2085,7 +2085,7 @@ function hookNet() {
   const N = window.CatanNet; if (!N || app.netHooked) return;
   app.netHooked = true;
   N.on('change', onNet);
-  N.on('error', m => toast(typeof m === 'string' ? m : (m && m.message) || 'Online error'));
+  N.on('error', m => { const t = typeof m === 'string' ? m : (m && m.message) || 'Online error'; if (t !== unsaved) toast(t); }); // sayUnsaved() is already saying a failed save
   const resume = () => N.resume().then(ok => { if (PF) { let key = null; try { key = localStorage.getItem('online.catan'); } catch (e) {} PF.settle(!!key, 'online'); } if (ok) goTab('play', 'replace'); });
   const nx = store.get('catan.netx', null); // a room with expansions: this browser may be the one running the game
   if (Array.isArray(nx) && nx.length) needX(nx).then(resume); else resume();

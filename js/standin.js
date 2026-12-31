@@ -59,24 +59,29 @@
   }
 
   /** What to say between two snapshots: "Ben left. A Hard computer is playing now.", '' for nothing new, or null when
-   *  somebody has their seat back (a message still waiting behind a sheet is out of date then). */
+   *  somebody has their seat back (what still waits to be said about them is out of date then). */
+  let home = []; // names of the players who got their seat back in the snapshot just looked at
   function left(was, snap) {
+    home = [];
     if (!was || !snap || was.status !== 'playing' || snap.status !== 'playing' || was.code !== snap.code) return '';
     const known = (snap.pub && snap.pub.lv) || {};
-    const back = snap.seats.some((s, i) => s.kind === 'human' && was.seats[i] && was.seats[i].kind === 'computer');
+    home = snap.seats.filter((s, i) => s.kind === 'human' && was.seats[i] && was.seats[i].kind === 'computer').map(s => s.name);
     return snap.seats.map((s, i) => {
       const q = was.seats[i]; if (i === snap.mySeat || s.kind !== 'computer' || !q || q.kind !== 'human') return '';
       const nm = NAME[plays(known[i])];
       return `${q.name} left. ${/^[AEIOU]/.test(nm) ? 'An' : 'A'} ${nm} computer is playing now.`;
-    }).filter(Boolean).join(' ') || (back ? null : '');
+    }).filter(Boolean).join(' ') || (home.length ? null : '');
   }
 
   /** Shows text in the game's own small message. With a sheet open it sits above the sheet, and where there is no
    *  room it waits for the sheet to close. o = { toast(text), el() the message, sheet() the open sheet or null }. */
   let timer = null, since = 0; // since: when it came on screen, 0 = still waiting
-  function say(text, o) {
-    if (!text) { if (text === null && !since) clearInterval(timer); return; }
-    clearInterval(timer); since = 0;
+  let words = []; // one sentence for each player; while they wait, a new one joins them and a returned player's goes
+  function say(news, o) {
+    if (!since) words = words.filter(q => !home.some(n => q.startsWith(n + ' left. ')));
+    home = [];
+    if (!news) { if (news === null && !since && !words.length) clearInterval(timer); return; }
+    clearInterval(timer); words = (since ? [] : words).concat(news.match(/.+? is playing now\.(?= |$)/g) || news).map(q => q.trim()); since = 0;
     const asked = Date.now(); let seen = false, need = 90; // need: the height it takes, a guess until it has been measured
     // the kits' own My stats and Rules fill the screen, so with those open it always waits
     const box = () => { const s = [...document.querySelectorAll('.pf-ov, .coach-rules-back'), o.sheet()].find(e => e && e.getClientRects().length); return s ? s.getBoundingClientRect() : null; };
@@ -90,6 +95,7 @@
       return fits;
     };
     const tick = () => {
+      const text = words.join(' ');
       const t = o.el(), up = t && t.getClientRects().length && getComputedStyle(t).opacity > 0.05 ? t.textContent : '';
       if (!since) {
         if (Date.now() - asked < 800) return; // a host whose save is refused gets the player back at once: then nothing is said yet
@@ -101,7 +107,7 @@
       const over = !t || t.hidden || t.textContent !== text, age = Date.now() - since;
       if (!over && age < 5000 && place(t)) return;
       if (t) set(t, '', '', '', '');
-      if (seen && (age >= 1500 || (over && !up))) { clearInterval(timer); return; } // it has been read (a computer thinking hard on this page can hold up the screen until its time is over)
+      if (seen && (age >= 1500 || (over && !up))) { clearInterval(timer); since = 0; words = []; return; } // it has been read (a computer thinking hard on this page can hold up the screen until its time is over)
       if (!over) { if (t.classList.contains('show')) t.classList.remove('show'); else t.hidden = true; }
       since = 0; // a sheet or another message came over it: again after that
     };
