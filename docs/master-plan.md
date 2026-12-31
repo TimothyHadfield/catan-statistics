@@ -3,7 +3,7 @@
 For the next Claude. Owner: builder `look`. Governing file: `Board and Card Games/docs/48h-plan.md` (the lead edits it). How the look-ahead came to be: `docs/look-live-plan.md`; how it works: `docs/own-deep-plan.md`.
 
 ## Current state (keep this block true)
-- **12-31 03:55: all runs are queued, A5 and A5b first. No strength result read.** Bars below were written before the first game.
+- **12-31 07:05: A5 passed (all three trick bots). A5b and A2 are playing or queued, nothing of them read.** Bars below were written before the first game.
 - **Name (job 1):** done on branch `master-look`, 467 unit tests and both page tests pass, waiting for the lead's merge. Tim, 12-31: "Let's name this new model Master for now. Grandmaster is saved for our final version that is as perfect as we can get it." Only what a person sees: the chip, the seat choice, the setup line, the My stats row. Stored values stay (`level:'expert', ahead:1`, `catan.ahead`, tag `expert@v5.1-ahead/s30m`), so old games open.
 - **Run tooling:** branch `master-run` (worktree catan-mrun, from `d27d85b`). It fetches GS on GitHub, so it is never merged into main. Reader: `tools/own/master.js`, tests: `tests/master.test.js`.
 - Runs: table "Runs" below. Queue: `keep-busy/queue.json`, started every 10 minutes by itself.
@@ -31,7 +31,8 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 ## A5: trick bots against three Masters
 - One of `tests/bots/trade-spammer.js` (seed 5113), `robber-hater.js` (5114, it goes for the seat after its own), `seven-hoarder.js` (5115) against three look16. 500 games each, on Hard's moves otherwise.
 - **Bar: upper 95% bound under 10%, each bot.** Both intervals (Wilson, by board) are worked out and the wider one counts. Above it: find the hole and fix it before anything else ships.
-- **Hoarder, read 12-31 06:20 (run 52953538472): PASS.** 2 wins of 500, 0.4% (0 to 1.45), 4.8 points on average. Spammer and hater still playing.
+- **Hoarder, read 12-31 06:20 (run 52953538472): PASS.** 2 wins of 500, 0.4% (0 to 1.45), 4.8 points on average.
+- **Spammer and hater, read 12-31 07:05 (run 52953504846): PASS both.** Spammer 13 of 500, 2.6% (1.3 to 4.4), 5.4 points; hater 8 of 500, 1.6% (0.5 to 3.1), 5.6 points. **A5 is done and passed.** It shows that the trick on top of Hard's moves opens no hole; a strong player using it was not tested, and the hater only goes for the seat after its own.
 
 ## A5b: the table a person faces
 - One GS (seed 5116) and one v5.1 (seed 5117) against three look16, 2,000 each. The same GS on the same boards against three v5.1 (5116, 2,000). One v5.1 against three v5.1 needs no games: it is 25% by symmetry (in 2,000 games it would come out between 23 and 27).
@@ -87,12 +88,12 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 | aside-run/master-tests2 | page tests of `0664086` (only that test changed) | 1 | 52950728737 | all pass, both widths |
 | aside-run/master-screen1 | offline screens mixed and light | 2 | 52950791723 | read, see A4 |
 | deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | 52950850918 | read: 144 of 144 games the same in every recorded number, so today's old side counts |
-| deep-run/master-tricks | A5: spammer, hater | 4 | | queued |
-| deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | | queued |
-| deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | | queued |
-| deep-run/master-face-v51a, -v51b | A5b: v5.1 against three look16 | 4 + 4 | | queued |
+| deep-run/master-tricks | A5: spammer, hater | 4 | 52953504846 | read |
+| deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | 52953538472 | hoarder read; GS part complete, read it with A5b |
+| deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | 52960777360, - | gs1 playing, gs2 queued |
+| deep-run/master-face-v51a, -v51b | A5b: v5.1 against three look16 | 4 + 4 | 52965424355, - | v51a playing, v51b queued |
 | deep-run/master-today-v51a, -v51b | A2, today's side, seed 5110 | 4 + 4 | | queued |
-| deep-run/master-today-gs, -v42 | A2, today's side, seeds 5111 and 5112 | 3 + 3 | | queued |
+| deep-run/master-today-gs, -v42 | A2, today's side, seeds 5111 and 5112 | 3 + 3 | 52970934371, 52972460639 | playing |
 | deep-run/master-new-v51a, -v51b | A2, the candidate (net A), seed 5110 | 4 + 4 | | queued |
 | deep-run/master-new-gs, -v42 | A2, the candidate, seeds 5111 and 5112 | 3 + 3 | | queued |
 | deep-run/master-new-old1, -old2 | A2, the candidate, seeds 5091 + 5092, and 5093 | 4 + 3 | | queued |
