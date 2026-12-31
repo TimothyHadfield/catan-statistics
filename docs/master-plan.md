@@ -68,7 +68,7 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 | aside-run/master-tests1 | unit tests of `9533dc5` in 2 parts, page tests `ui.master.mjs` and `ui.look.mjs` with screenshots | 3 | 52949693611 | 467 unit tests pass; pages pass but one phone check, whose test gave the phone a laptop's timing note |
 | aside-run/master-tests2 | page tests of `0664086` (only that test changed) | 1 | 52950728737 | all pass, both widths |
 | aside-run/master-screen1 | offline screens mixed and light | 2 | 52950791723 | read, see A4 |
-| deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | 52950850918 | playing |
+| deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | 52950850918 | read: 144 of 144 games the same in every recorded number, so today's old side counts |
 | deep-run/master-tricks | A5: spammer, hater | 4 | | queued |
 | deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | | queued |
 | deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | | queued |
@@ -81,6 +81,8 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 
 ## Not verified, and things to know
 - The list of games in My stats says Master from the build tag (`shownFoe` in gamelog.js; the page rewords the kit's list, saved records untouched). It can't tell: a game left early (no tag saved), and which seat was Master at a mixed table with two or more Expert seats. A table of Expert seats of which only some were Master counts as Master. The kit's "Level" filter and its Levels tab still put Master under Expert.
+- **Download results only with `gh run download ID -p 'part-*'`.** A plain download of a deep-run also brings `gs-flat`, GS's weights, which may never be on the laptop. It happened once (12-31 04:05, run 52950850918, scratch folder); deleted at once, never used or committed. The artifact itself lives one day.
+- 8 worlds against three v5.1, played: 37.4% (35.3 to 39.5), 2,000 games, run 52943875656 (builder `look-live`); 16 worlds had 37.2% on other boards. For A7; A4's candidate stays as fixed.
 - **Nothing heavy on the laptop** (it ran out of commit memory at 03:27): unit tests and screens go to GitHub, `aside-run/**` with `.github/aside-run.json` on `master-run`. A local job over 200 MB or a minute needs 4 GB free; browser tests one at a time with the lock `wt/_slots/slot1.lock`.
 - Master's network, offer limits and tag are named in `js/own/look-client.js` (`MASTER`). `AHEAD` in own-expert.js is no longer used by the page.
 - Nothing is measured against people.
