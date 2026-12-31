@@ -43,7 +43,8 @@ try {
     }, 90);
   });
   let shot = 0; const t0 = Date.now(); let d;
-  while (Date.now() - t0 < 100000) { await p.waitForTimeout(300); if (out && !shot && await p.$('#notice')) { shot = 1; await p.screenshot({ path: path.join(out, 'online-notice.png') }); } d = await p.evaluate(() => Object.assign({ phase: __catan.current().g.phase, table: __catan.current().g.turns, kept: __catan.app.st && 1 }, __d)); if (d.phase === 'over' || (d.shown > 7 && d.auto > 1 && d.turns > 25)) break; }
+  // 100 s, and up to 300 s on a slow machine (GitHub's reached 13 turns and 2 notices in 100 s) until there was enough to judge
+  while (Date.now() - t0 < 100000 || (Date.now() - t0 < 300000 && d && (d.shown < 3 || d.turns < 9 || !d.auto))) { await p.waitForTimeout(300); if (out && !shot && await p.$('#notice')) { shot = 1; await p.screenshot({ path: path.join(out, 'online-notice.png') }); } d = await p.evaluate(() => Object.assign({ phase: __catan.current().g.phase, table: __catan.current().g.turns, kept: __catan.app.st && 1 }, __d)); if (d.phase === 'over' || (d.shown > 7 && d.auto > 1 && d.turns > 25)) break; }
   console.log(JSON.stringify(d));
   check(d.shown > 2, 'notices come up on my screen', d); check(d.on > 0, 'the table plays on while one is open', d); check(d.answered > 0, 'and I can still answer and play', d);
   check(d.turns > 8 && !d.endStuck, 'my turns come and go, none gets stuck', d); check(d.auto > 0, 'Auto improve pays before End turn, online too', d); check(!errs.length, `no page errors ${errs.join(' | ')}`);
