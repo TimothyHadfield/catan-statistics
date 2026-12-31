@@ -566,7 +566,7 @@ v5.0's network without one hand-made limit: v5.0 made no more offers once somebo
 | One v5.1 vs 2 v5.0 (3 players, page's worker) | 16,002 | 34.3% (33.5-35.0), fair 33.3% |
 | Trick bots vs 3 v5.1: offer spammer, hater, hoarder | 4,000 each | 3.0%, 3.6%, 0.8% |
 
-Its yardstick (`bench-run/expert-v5.1`) and "By skill level" numbers (`skill-run/expert-v5.1`) follow. Real iPhone and strength against people NOT measured.
+On the site since 12-30: its yardstick (run 52869785206, 300 games a deal) and "By skill level" numbers (run 52874004206: 65.1% +-2.1 vs 3 Hard, 2,000 games; v5.0 64.9%). Real iPhone and strength against people NOT measured.
 
 ## 5. Next step toward perfect
 1. **Opponent-aware trading and card tracking**: track every opponent's likely hand from the public log
