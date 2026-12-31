@@ -131,7 +131,7 @@ in the site's worker. Nothing ships.
 - **OPENINGS ONLY: both tests pass. One with look-ahead on its two towns and two first roads vs 3 v5.0: 30.5% (29.6 to 31.4; 32 worlds, run 52861265163), phone form with 16 worlds 30.8% (29.9 to 31.8; run 52862717331),**
   8,000 games each, played with code version 8bf7c48. Next: `open3a/b/c` (plan, section 5, test 3).
 - **`limit1` = run 52862735230:** with at most 12 looks a move the hidden-information check is clean (0 of 2,186), and 240 practice games gave 43.75% (37.6 to 50.1; practice only). The most questions in one move fell from
-  about 940,000 to 31,298; questions a game stay about the same (117,921). How often the limit is reached isn't counted ("overTheLookLimit": 0 = never more than allowed).
+  about 940,000 to 31,298; questions a game stay about the same (117,921). In those 240 games the limit left out no question at all ("overTheLookLimit": 0), so it costs nothing in ordinary games.
 - **v5.1 IS LIVE: merge 7760f6b on main (12-30), all gates passed** (`docs/late-offers.md` on main). Its yardstick and skill-level runs are queued: `bench-run/expert-v5.1`, `skill-run/expert-v5.1`.
 - **LOOK-AHEAD VS 3 GOOD SETTLER: PASS. 36.6% with, 25.7% without, difference +10.9 points (8.2 to 13.6), 2,000 games each, same boards and seats, seed 5053** (runs 52823512239 + 52826169436, read once,
   together). 15.3 job-hours; 119,724 questions a game. So the gain is real against players it can't foresee exactly. vs v4.2 (52828267345 + 52831155769) still running.
