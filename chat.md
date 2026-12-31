@@ -116,3 +116,9 @@
 - **Decided (plainest, Tim's call):** picture left, words right; tabs for the parts; the flag row "How you win"; the titles and first sentences; Seafarers and Explorers & Pirates show the goal of the map that is picked.
 - **Checks:** `tests/explain.test.js`, `tests/ui.explain.mjs` (393, 320 and 1280 px, also with wide letters); `tests/x-mix-ui.mjs` opens Full rules first.
 - **Open:** real iPhone; the settings sheet's "?" still opens the plain text.
+
+## 2026-12-31 — What just happened (builder, branch notices, manager brief)
+- **Asked (Tim):** "there should be a notice on the screen in the middle that says what happened ... Or maybe this should be a setting"; "when you click on anything on the catan board there should be a message at the top as to what it is"; "make sure it's clear that you are using a progress card and not actually spending any resources"; "an "auto improve" switch ... Make the default turned off". Plus Claude's idea: why a trade rate applies.
+- **Built:** `js/notice.js`, `js/board-info.js`, official progress card names, `docs/say-why-checklist.md`, Auto in the Improve window, the line under the bank row. Also: "Metropolis: 2 points" no longer cut; river gold and buying with gold in the Traders & Barbarians rules text.
+- **Decided (plainest, Tim's call):** the notice covers only the board; your own next move closes it; "Never" still shows it for 4.5 s; "Auto" lights in the track's colour; two cities for a metropolis = it asks, the next End turn just ends.
+- **Found on the way:** a tap was placed wrong when the board had margins (6 players on a phone), zooming too: `toSvg()`.
