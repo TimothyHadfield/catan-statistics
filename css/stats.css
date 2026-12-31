@@ -71,6 +71,9 @@
 .stats .st-tab tr.sub td { border-top: 0; height: 34px; }
 .stats .st-tab tr.sub td:first-child { padding-left: 20px; }
 .stats .st-tab .ri { display: inline-block; width: 15px; height: 15px; vertical-align: -3px; margin-right: 3px; }
+@media (max-width: 899px) { /* the iPhone's letters are wider than the laptop's */
+  .st-full .st-tab th:first-child { width: 43%; } .stats .st-tab tr.sub td:first-child { padding-left: 16px; }
+}
 @media (max-width: 899px) { /* Cities & Knights: eight kinds don't fit beside the name */
   .st-full .hands li:has(> span:nth-of-type(10)) { flex-wrap: wrap; row-gap: 3px; }
   .st-full .hands li:has(> span:nth-of-type(10)) > .hn { flex: 1 0 80%; }
