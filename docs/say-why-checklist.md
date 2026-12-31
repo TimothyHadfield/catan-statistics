@@ -56,4 +56,12 @@ Other: science level 3 "(Waterworks: empty roll)" (T); barbarian reward "You hel
 | 3:1 bank for everybody | rate line "3:1 (for everybody)" |
 
 ## Seafarers
-Its texts live in `js/x/sea-ui.js`, owned by another piece of work on 12-31. Still open there: a free ship should say "(free: Road Building)"; "Road crew and Road closed work on ships too." should be "Road Building and Diplomacy work on ships too."; own notices for a pirate raid, a fortress fight and stolen cloth.
+| What | Where the reason is |
+|---|---|
+| Free ship | "Place 2 free roads. Road Building card, no resources"; "built a ship (free: Road Building)", "(free: Diplomacy)" (T) |
+| Moving a ship | "move it for free" at the ship |
+| Pirate takes cloth | a notice for the one who lost it, with why he moved (T) |
+| Pirate islands: the pirates at your towns | a notice with both strengths and the cards lost or won, yours only (T); the others' are in the log line |
+| Pirate islands: your fight at the fortress | a notice with the die, your warships and the ships lost (T) |
+| A fortress taken back | a notice for everybody: it is needed to win (T) |
+| Pirate islands: a 7 | "took a card from you ... They rolled a 7" (T) |

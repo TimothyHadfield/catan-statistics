@@ -11,10 +11,11 @@ const [base, out, only, wide] = process.argv.slice(2);
 const rng = a => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const NAMES = ['Alexandra', 'Me', 'Bartholomew', 'Chris', 'Dee', 'Edward'], copy = o => JSON.parse(JSON.stringify(o));
 const has = (st, from, f) => st.log.some(e => e.n > from && f(e));
+const robCloth = (st, p) => (st.x && st.x.sea && st.x.sea.cloth && p !== 1 ? E.legal(st, p).find(m => m.cloth && m.from === 1) : null); // computers hardly do it
 function find(x, n, want) { // the state before a move of somebody else that does `want` to seat 1, and the move
   const play = (seed, f) => { // E.apply changes the game in place: a copy per move is slow, so a hit is played again up to there
     const r = rng(seed); let st = E.newGame(NAMES.slice(0, n).map(name => ({ name, kind: 'cpu', level: 'medium' })), x ? { vp: x.ck ? 13 : 10, x } : {}, seed);
-    for (let i = 0; i < 1600 && st.phase !== 'over'; i++) { const p = E.actors(st)[0], mv = CG.game.bot({ state: st }, p, r), from = st.logN, got = f(st, i, p, mv); if (got) return got; st = E.apply(st, p, mv); if (p !== 1 && st.phase !== 'over' && want(st, from)) return { i }; }
+    for (let i = 0; i < 1600 && st.phase !== 'over'; i++) { const p = E.actors(st)[0], mv = robCloth(st, p) || CG.game.bot({ state: st }, p, r), from = st.logN, got = f(st, i, p, mv); if (got) return got; st = E.apply(st, p, mv); if (p !== 1 && st.phase !== 'over' && want(st, from)) return { i }; }
   };
   for (let seed = 1; seed < 80; seed++) {
     const hit = play(seed, () => null); if (!hit) continue;
@@ -35,6 +36,9 @@ const SCENES = [
   ['driven', { ck: {} }, 3, (st, n) => has(st, n, e => e.k === 'ck.displace' && e.q === 1), /drove yours away/],
   ['card', { ck: {} }, 4, (st, n) => st.phase === 'ck.pay' && has(st, n, e => e.k === 'ck.play') && E.actors(st).includes(1), /played/],
   ['landed', { tb: { scenario: 'attack' } }, 4, (st, n) => has(st, n, e => e.k === 'tb.attack' && e.hit.length > 1), /Barbarians landed/],
+  ['raid', { sea: { scenario: 'pirates' } }, 4, (st, n) => has(st, n, e => e.k === 'sea.raid' && e.p === 1 && e.c < 0), /pirates attacked you.*You lost/],
+  ['cloth', { sea: { scenario: 'cloth' } }, 3, (st, n) => has(st, n, e => e.k === 'sea.robcloth' && e.from === 1), /robbed you with the pirate You lost 1 cloth/],
+  ['fort', { sea: { scenario: 'pirates' } }, 3, (st, n) => has(st, n, e => e.k === 'sea.fort'), /fortress back/],
   ['ships', { sea: {}, ck: {} }, 4, (st, n) => has(st, n, e => e.k === 'ck.attack'), /barbarians attacked/],
 ];
 let bad = 0; const check = (ok, msg, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); if (!ok) bad++; };

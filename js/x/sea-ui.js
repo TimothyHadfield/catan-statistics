@@ -253,10 +253,16 @@
   // ------------------------------------------------------------ log lines, sounds
   const tileName = e => (e.res >= 0 ? NAME[e.res] : e.res === E.TILE.GOLD ? 'gold' : e.res === E.TILE.SEA ? 'open sea' : 'a desert');
   const work = e => K().WONDERS[e.w].name;
+  // a ship that cost no cards names the card, as a free road does (js/app.js, freeBy)
+  function freeBy(g, e) {
+    const q = g.log.filter(x => x.n < e.n && x.p === e.p && ['play', 'ck.play', 'roll', 'end'].includes(x.k)).pop(), ck = E.X.uis && E.X.uis.ck;
+    const name = !q || !q.card ? '' : q.k === 'play' ? (q.card === 'R' ? 'Road Building' : '') : ((ck && ck.cards[q.card]) || {}).name;
+    return name ? ` (free: ${name})` : ' (free)';
+  }
   function line(g, e, me, who) {
     const whom = p => (p === me ? 'you' : (g.players[p] || {}).name), your = e.p === me ? 'your' : 'the';
     switch (e.k) {
-      case 'sea.ship': return e.setup ? '' : `${who} built a ship`;
+      case 'sea.ship': return e.setup ? '' : `${who} built a ship${e.free ? freeBy(g, e) : ''}`;
       case 'sea.move': return `${who} moved a ship`;
       case 'sea.found': return `${who} found ${tileName(e)}${e.num ? ` (${e.num})` : ''}${e.got ? ': +1 card' : ''}`;
       case 'sea.gold': return `${who} took ${NAME[e.r]} for gold`;
@@ -271,7 +277,7 @@
       case 'sea.claim': return `${who} claimed the ${work(e)}`;
       case 'sea.wonder': return `${who} built level ${e.l} of the ${work(e)}`;
       case 'sea.fleet': return '';
-      case 'sea.raid': return e.c > 0 ? `${who} beat the pirates (${e.w} against ${e.s})` : e.c < 0 ? `${who} lost ${pl(-e.c, 'card')} to the pirates (${e.w} against ${e.s})` : `${who} held off the pirates`;
+      case 'sea.raid': return e.c > 0 ? `${who} beat the pirates (${e.w} against ${e.s})` : e.c < 0 ? `${who} lost ${pl(-e.c, 'card')} to the pirates (${e.w} against ${e.s})` : e.w < e.s ? `${who} lost to the pirates, but had no cards (${e.w} against ${e.s})` : `${who} held off the pirates (${e.w} against ${e.s})`;
       case 'sea.attack': return e.lost ? `${who} attacked ${your} fortress, rolled ${e.d} and lost ${pl(e.lost, 'ship')}` : e.w > e.d ? `${who} attacked ${your} fortress, rolled ${e.d} and won${e.left ? `: ${e.left} to go` : ''}` : `${who} attacked ${your} fortress, rolled ${e.d}: nothing`;
       case 'sea.fort': return `${who} took ${your} fortress back`;
       case 'sea.war': return `${who} got a warship`;
@@ -279,6 +285,22 @@
         if (X(g).fleet) return e.from >= 0 ? `${who} took ${e.r >= 0 ? '1 ' + NAME[e.r] : 'a card'} from ${whom(e.from)}` : `${who} took nothing`;
         return `${who} ${e.h < 0 ? 'sent the pirate away' : 'moved the pirate'}${e.from >= 0 ? ` and robbed ${whom(e.from)}${e.r >= 0 ? ` (1 ${NAME[e.r] || E.kinds(g)[e.r]})` : ''}` : ''}`;
       default: return undefined;
+    }
+  }
+  // ---- the notice in the middle (js/notice.js): cloth or cards taken from this seat, the pirates at its towns, its own fight at the
+  // fortress (a die decides), and every fortress taken back (it is needed to win). Fights of the others are in the log line
+  const RED = '#ff9d8a', GREEN = '#6ee7a8';
+  function notice(c, T, e, newer, o) {
+    const g = c.g, me = c.seat, mine = e.p === me, N = (g.players[e.p] || {}).name, NT = root.CatanNotice, how = () => (NT ? NT.robbedHow(g, e, o) : ''); if (me < 0) return null;
+    switch (e.k) {
+      case 'sea.robcloth': return e.from === me && !mine ? { t: `${N} robbed you with the pirate`, d: ['You lost 1 cloth.', how()].filter(Boolean) } : null;
+      case 'robber': return X(g).fleet && e.pirate && e.from === me && !mine ? { t: `${N} took a card from you`, d: [`You lost ${e.r >= 0 ? `1 ${o.res[e.r]}` : 'a card'}.`, how()].filter(Boolean) } : null; // that map has no pirate to move
+      case 'sea.raid': return !mine ? null : { t: 'The pirates attacked you', nums: [['Pirates', e.s, RED], ['Your warships', e.w, GREEN]], good: e.c >= 0,
+        d: e.w > e.s ? ['You won.', 'Pick a card.'] : e.w === e.s ? ['Nobody won, nothing is lost.'] : ['The pirates won.', e.c < 0 ? `You lost ${pl(-e.c, 'card')}.` : 'You had no cards to lose.'] };
+      case 'sea.attack': return !mine ? null : { t: 'You attacked your fortress', nums: [['Fortress', e.d, RED], ['Your warships', e.w, GREEN]], good: e.w > e.d,
+        d: e.w > e.d ? ['You won.'].concat(e.left ? `${pl(e.left, 'win')} to go.` : []) : [e.w === e.d ? 'Nobody won.' : 'The fortress won.', e.lost ? `You lost ${pl(e.lost, 'ship')}.` : 'You had no ship to lose.'] };
+      case 'sea.fort': return { t: mine ? 'Your fortress is yours again' : `${N} took their fortress back`, d: [mine ? 'It is a town of yours now.' : 'It is a town of theirs now.', `${mine ? 'You win' : 'They win'} with ${goal('pirates', g.x.on)} points.`], good: true };
+      default: return null;
     }
   }
   const still = () => !root.FX || !root.FX.settings.animations || root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -321,7 +343,7 @@
   const WITH_CK = `<p><b>With Cities &amp; Knights:</b></p><ul><li>Barbarians count the cities on all islands, and every awake knight helps.</li>
     <li>A knight may stand on the coast at your ship and walk along your ships, also out to sea. A knight of somebody else on your line cuts it.</li>
     <li>The pirate sleeps until the barbarians have landed once, like the robber. A knight beside him can chase him away.</li>
-    <li>Road crew and Road closed work on ships too.</li></ul>`;
+    <li>Road Building and Diplomacy work on ships too.</li></ul>`;
   const rulesOf = (o, on) => { const id = o && MAPS[o.scenario] ? o.scenario : 'shores', S = K().SC[id], ck = x0(on).ck; return `<p><b>${T0(id)}</b>, first to ${goal(id, on)} points.</p>${MAPS[id].how}
     <p><b>Ships</b> cost 1 wood and 1 sheep. They are roads on water: each one joins your town or another ship of yours. A road and a ship join only at your own town. You have 15. At the start a town on the coast may get a ship in place of its road.</p>
     <p><b>Moving:</b> once a turn you may move one ship for free, if one end of it is loose and it wasn't built this turn.</p>
@@ -344,7 +366,7 @@
       return h;
     },
     taps: tapsOf, buttons: buttonsOf, panel: panelOf, extra: extraOf, robbing: robbingOf, waiting: waitingOf, seat: (c, T, p) => tag(wonOf(c.g, p), 'bottom:-11px'), mine: mineOf, noTown,
-    describe: line, fx: fxOf,
+    describe: line, fx: fxOf, notice,
     pace: { 'sea.ship': 1000, 'sea.move': 1000, 'sea.found': 1500, 'sea.gold': 900, 'sea.island': 1500, 'sea.token': 1300, 'sea.card': 1300, 'sea.harbour': 1300, 'sea.port': 900, 'sea.link': 1300, 'sea.cloth': 350, 'sea.robcloth': 1300,
       'sea.claim': 1500, 'sea.wonder': 1500, 'sea.fleet': 900, 'sea.raid': 900, 'sea.attack': 1700, 'sea.fort': 1700, 'sea.war': 900 },
     cards: { 'sea.war': { name: 'Warship' } },
