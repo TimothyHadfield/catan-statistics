@@ -36,8 +36,12 @@ Built, on this branch only: the clock, the leading worker, the fall back to v5.1
 - **On the page:** `farFit()` in js/app.js times the device once (mouse, 4 cores or more, 4 seats, a game v5.1 plays), 0.8 s after the new-game box shows; 1 question a ms or more = one more choice, **"Computer · Look-ahead"** (working name, Tim's to
   choose), kept in `catan.ahead`. The seat is `level: 'expert'` with `ahead: 1`; its chip says `E ahead` (`E v5.1` when v5.1 played that move). Online rooms, 3/5/6 players, house rules v5.1 doesn't play, expansions, phones: never.
 - **Tests:** `tests/look-clock.test.js` (faults `nolimit`, `nofallback` caught), `tests/own-look.test.js`, `tests/ui.look.mjs <url>` (laptop + phone, reload, dead worker).
-- **Running / next:** `look-run/peek1` on GitHub (hidden information, seed 5090, 20 games; artifact `peek`); three whole games on the quiet laptop, `quiet.ps1 -runs "site/0:7001/all,site/0:7002/all,site/0:7003/all"`; then the strength
-  runs with the bars below. **app.js is v89: check main's number again before a merge.**
+- **Timing: done** (table above). **app.js is v89: check main's number again before a merge.**
+- **On GitHub:** `look-run/peek1` = 52901697632 (hidden information, seed 5090, 20 games; artifact `peek`; the strength games count only if it is clean). Strength, 16 worlds, bars below: `deep-run/live-v51` = 52903682285,
+  `deep-run/live-gs` = 52903694523, `deep-run/live-v42` and `deep-run/live-hard` start by themselves from keep-busy's queue.
+- **Read each once, when all its jobs are done:** `gh run download RUN -R TimothyHadfield/catan-statistics -p "part-*" -D DIR`, then in a worktree of `own-deep`: `node tools/own/deep-part.js --merge DIR`. Each must show 2,000 games a side; the
+  last line is the paired difference (`live-v51` has only the win rate: even is 25%).
+- **Then:** the lead reviews; Tim chooses the name; merge to main and page check on the live site.
 
 ## OLDER HANDOVER, 12-30 evening (its steps are done or listed above)
 **Where it stood then:** the player with workers and the fast net are built and tested; no valid timing existed yet, and the clock, the hidden-information check, the picker and the arena weren't started.
