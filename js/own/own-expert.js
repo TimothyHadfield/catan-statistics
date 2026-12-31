@@ -1,12 +1,15 @@
-// Catan Expert v5.0: our own trained network (js/own/own-encode.js, own-net.js, own-player.js) as the site's Expert.
+// Catan Expert v5.1: our own trained network (js/own/own-encode.js, own-net.js, own-player.js) as the site's Expert.
 // It plays only the games it was trained on (covers); every other game, and any move it can't give, is Expert v4.2's
 // (js/expert.js). The page uses covers, tag and observe; js/expert-worker.js uses player + the weights
-// (js/nets/expert-net-w-v5.0.js, made by tools/own-weights.js, loaded the first time v5.0 has to play).
+// (js/nets/expert-net-w-v5.0.js, made by tools/own-weights.js, loaded the first time it has to play).
+// Versions: v5.0 made no offers once somebody else had 8 points; v5.1 (2026-12-30) is the same network and does. v5.0 stays playable
+// for a benchmark series that was started against it (tests/own-versions-fixture.json: its moves, from the code it shipped with).
 (function (root) {
   'use strict';
   const node = typeof module !== 'undefined' && module.exports;
   const N = node ? require('./own-encode.js') : root.CatanOwnEncode;
-  const VERSION = 'v5.0', TAG = 'expert@v5.0/s30m', KEEP = 14;
+  const VERSION = 'v5.1', WEIGHTS = 'v5.0', KEEP = 14; // WEIGHTS = the name of the weights file
+  const LIMITS = { 'v5.0': [2, 8], 'v5.1': [2, 99] }, VERSIONS = Object.keys(LIMITS); // offers a turn; none when somebody else has so many points
 
   const PLAYERS = [3, 4]; // trained at 4; at 3 it was measured against v4.2 (docs/ai-strength.md)
   /** Trained on: base game, 10 points, Standard trading, and nothing its input can't show (the friendly robber). */
@@ -40,16 +43,17 @@
     for (let i = 0; i < n; i++) F[i] = half(bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8));
     return buf;
   }
-  /** choose(view, seat, notes) -> { a, notes }; needs own-net.js and own-player.js. */
+  /** choose(view, seat, notes, ver) -> { a, notes }; ver = an older version, else today's. Needs own-net.js and own-player.js. */
   function player(W, opts) {
     const Net = node ? require('./own-net.js') : root.CatanOwnNet, P = node ? require('./own-player.js') : root.CatanOwnPlayer;
-    const net = Net.load(buffer(W), Object.assign({ simd: true }, opts)), ai = P.make(P.brain(net));
-    return { net, choose(view, seat, notes) {
-      const m = notes || N.freshNotes(view.n), a = ai.choose(view, seat, null, { memory: new Map([['own:' + seat, m]]) });
+    const net = Net.load(buffer(W), Object.assign({ simd: true }, opts)), brain = P.brain(net), ais = {}; for (const v of VERSIONS) ais[v] = P.make(brain, LIMITS[v]);
+    return { net, choose(view, seat, notes, ver) {
+      if (!ais[ver || VERSION]) throw new Error('no version ' + ver);
+      const m = notes || N.freshNotes(view.n), a = ais[ver || VERSION].choose(view, seat, null, { memory: new Map([['own:' + seat, m]]) });
       return { a, notes: m };
-    } };
+    }, /** The network asked n times about one view, for speed.html. */ ask(view, seat, n) { const m = N.freshNotes(view.n); for (let i = 0; i < n; i++) brain.ask(view, seat, { draft: m.draft }, m); } };
   }
 
-  const api = { VERSION, covers, tag: () => TAG, observe, keep, keyOf, buffer, player };
+  const api = { VERSION, VERSIONS, WEIGHTS, LIMITS, covers, has: ver => VERSIONS.includes(ver), tag: ver => 'expert@' + (ver || VERSION) + '/s30m', observe, keep, keyOf, buffer, player };
   if (node) module.exports = api; else root.CatanOwnExpert = api;
 })(typeof window !== 'undefined' ? window : globalThis);

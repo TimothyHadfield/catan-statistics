@@ -18,7 +18,8 @@
   const notesOf = (ctx, me, n) => { const m = ctx.memory || (ctx.memory = new Map()), k = 'own:' + me; if (!m.has(k)) m.set(k, N.freshNotes(n)); return m.get(k); };
   const cut = (st, me) => (Array.isArray(st.deck) ? AD.seatView({ ...st, hist: undefined, histVp: undefined }, me) : st);
 
-  function make(mind) {
+  // limits = [offers a turn, no offers when somebody else has so many points] in place of the usual [2, 8]
+  function make(mind, limits) {
     function ask(vw, me, mem, sit, ctx) {
       const A = N.idsOf(vw), legal = N.moves(vw, me, sit), r = mind.ask(vw, me, sit, mem, ctx); let ok = legal;
       if (vw.phase === 'roll') ok = legal.filter(a => a === A.roll || a === A.knight);
@@ -40,7 +41,7 @@
     const heard = (n, from, me, resp) => resp.map((r, q) => ((q - from + n) % n < (me - from + n) % n ? r : null));
 
     function choose(st, me, rng, ctx) {
-      ctx = ctx || {}; const n = st.n, mem = notesOf(ctx, me, n); N.follow(st, me, mem);
+      ctx = ctx || {}; const n = st.n, mem = notesOf(ctx, me, n); N.follow(st, me, mem); if (limits) mem.limits = limits;
       const vw = cut(st, me), A = N.idsOf(vw), q = sit => ask(vw, me, mem, sit, ctx);
       if (mem.turn !== vw.turns) { mem.turn = vw.turns; mem.draft = { give: N.none(), want: N.none(), n: 0 }; mem.made = 0; }
       const D = mem.draft;

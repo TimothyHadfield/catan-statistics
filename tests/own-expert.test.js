@@ -1,11 +1,11 @@
-// Catan Expert v5.0 on the site (js/own/, js/expert-worker.js, js/expert-client.js): which games it plays, that the page gets
+// Catan Expert v5.1 on the site (js/own/, js/expert-worker.js, js/expert-client.js): which games it plays, that the page gets
 // its moves, that v4.2 takes over (and is counted) when it can't, its notes after "back" and a reload, and what it may know.
 'use strict';
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), path = require('path');
 const E = require('../js/engine.js'), AI = require('../js/ai.js'), AD = require('../js/adapter.js'), XP = require('../js/expert.js'), BN = require('../js/bench.js'), RV = require('../js/review.js');
-const N = require('../js/own/own-encode.js'), Net = require('../js/own/own-net.js'), Own = require('../js/own/own-expert.js'), Client = require('../js/expert-client.js'), Site = require('./site-expert.js');
-const { mulberry } = require('./arena.js'), { toHalf } = require('../tools/own-weights.js');
+const N = require('../js/own/own-encode.js'), Net = require('../js/own/own-net.js'), Own = require('../js/own/own-expert.js'), Client = require('../js/expert-client.js'), OV = require('../tools/own-versions.js'), Site = require('./site-expert.js');
+const ARENA = require('./arena.js'), PAIR = require('./arena-pair.js'), { mulberry } = ARENA, { toHalf } = require('../tools/own-weights.js');
 const W = require('../js/nets/expert-net-w-v5.0.js');
 const J = o => JSON.parse(JSON.stringify(o));
 const game = (n, rules, seed) => E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: 'expert' })), rules || {}, seed || 5);
@@ -17,7 +17,7 @@ function page(files) {
 }
 const quiet = async f => { const w = console.warn; console.warn = () => {}; try { return await f(); } finally { console.warn = w; } };
 
-test('v5.0 plays the base game to 10 points with Standard trading; v4.2 all the rest', () => {
+test('v5.1 plays the base game to 10 points with Standard trading; v4.2 all the rest', () => {
   assert.strictEqual(Own.covers(game(4)), true);
   for (const r of [{ balanced: true }, { spread: true }, { board: 'beginner' }]) assert.strictEqual(Own.covers(game(4, r)), true, JSON.stringify(r));
   for (const r of [{ vp: 9 }, { vp: 11 }, { friendly: true }, { trade: 'none' }, { trade: 'ask' }, { trade: 'open' }]) assert.strictEqual(Own.covers(game(4, r)), false, JSON.stringify(r));
@@ -25,7 +25,7 @@ test('v5.0 plays the base game to 10 points with Standard trading; v4.2 all the 
   assert.strictEqual(Own.covers(Object.assign(game(4), { x: { on: ['sea'] } })), false, 'expansion');
   assert.strictEqual(Own.covers(AD.seatView(game(4), 0)), true, 'the same from a seat');
   const { X } = page(); // what a benchmark names is what plays
-  assert.deepStrictEqual([X.owns(game(4)), X.owns(game(4), 'v4.2'), X.owns(game(4), 'v3.7'), X.owns(game(4), 'v5.0'), X.owns(game(4, { friendly: true }))], [true, false, false, true, false]);
+  assert.deepStrictEqual([X.owns(game(4)), X.owns(game(4), 'v4.2'), X.owns(game(4), 'v3.7'), X.owns(game(4), 'v5.0'), X.owns(game(4), 'v5.1'), X.owns(game(4), 'v5.9'), X.owns(game(4, { friendly: true }))], [true, false, false, true, true, false, false]);
 });
 
 test('the weights file is whole and reads back as the numbers it was rounded to', () => {
@@ -36,13 +36,13 @@ test('the weights file is whole and reads back as the numbers it was rounded to'
   assert.throws(() => Own.buffer(Object.assign({}, W, { f16: W.f16.slice(0, 1000) })), /cut short/);
 });
 
-test('through the page: a whole game of v5.0, its own moves, none of them v4.2\'s or Hard\'s', async () => {
+test('through the page: a whole game of v5.1, its own moves, none of them v4.2\'s or Hard\'s', async () => {
   const { X, sent, loaded } = page(), memory = new Map(), mem2 = new Map(), plain = Own.player(W); let st = game(4, {}, 77), k = 0;
   const direct = [0, 1, 2, 3].map(() => N.freshNotes(4)), offers = [0, 0, 0, 0];
   X.warm(); await new Promise(r => setTimeout(r, 50));
   for (; st.phase !== 'over' && k < 2000; k++) {
     const p = E.actors(st)[0], r = await X.move(st, p, memory);
-    assert.strictEqual(r.by + r.ver, 'expertv5.0', r.error);
+    assert.strictEqual(r.by + r.ver, 'expertv5.1', r.error);
     assert.deepStrictEqual(r.a, Site.choose(st, p, () => 0.5, { memory: mem2 }), 'the arena\'s way in, move ' + k);
     assert.deepStrictEqual(r.a, J(plain.choose(st, p, direct[p]).a), 'straight from the network, move ' + k);
     if (r.a.t === 'offer') offers[p]++;
@@ -51,6 +51,42 @@ test('through the page: a whole game of v5.0, its own moves, none of them v4.2\'
   assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.moves, k); assert.strictEqual(X.own.fell, 0); assert.ok(offers.some(x => x));
   assert.deepStrictEqual(loaded().filter(f => /^nets\/|own-net/.test(f)), ['own/own-net.js', 'nets/expert-net-w-v5.0.js'], 'its files, once');
   assert.ok(sent.filter(m => m.view).every(m => typeof m.view.deck === 'number' && m.view.players.every((P, i) => i === m.seat || typeof P.res === 'number')), 'only the seat\'s view leaves the page');
+});
+
+test('v5.0 still plays every move it shipped with, also through the page when a benchmark names it', async () => {
+  const FX = JSON.parse(fs.readFileSync(OV.FILE, 'utf8')), ai = Own.player(W); assert.deepStrictEqual(Object.keys(FX), ['v5.0']);
+  FX['v5.0'].forEach((m, g) => assert.deepStrictEqual(OV.play(ai, 'v5.0', g), m, 'game ' + g));
+  const { X } = page(), memory = new Map(); let st = OV.newGame(3);
+  for (const [p, a] of FX['v5.0'][3]) { const r = await X.move(st, p, memory, { ver: 'v5.0' }); assert.strictEqual(r.by + r.ver, 'expertv5.0', r.error); assert.deepStrictEqual(r.a, a); st = E.apply(st, p, a); for (let q = 0; q < 4; q++) Own.observe(st, q, { memory, key: 'game' }); }
+  assert.strictEqual(st.phase, 'over'); assert.strictEqual(X.own.fell, 0); assert.throws(() => ai.choose(AD.seatView(game(4), 0), 0, null, 'v9.9'), /no version/);
+});
+
+test('the arena names v5.0 through the site\'s worker, at the same table as v5.1; two runs compared board by board', () => {
+  const T = ['tests/site-expert.js:expert', 'tests/site-expert.js:expert:v5.0'].map(s => ARENA.spec(s)), FX = JSON.parse(fs.readFileSync(OV.FILE, 'utf8'))['v5.0'], ai = Own.player(W);
+  assert.deepStrictEqual(T.map(t => t.tag), ['expert@v5.1/s30m/site', 'expert@v5.0/s30m/site']); assert.throws(() => ARENA.spec('tests/site-expert.js:expert:v9'), /no version/); let other = 0;
+  for (const g of [0, 1, 2, 3]) { // v5.1 asked first about every position, with notes of its own
+    let st = OV.newGame(g); const mem = [new Map(), new Map()], see = () => { for (let q = 0; q < 4; q++) T.forEach((t, i) => t.ai.observe(st, q, { memory: mem[i] })); };
+    for (const [p, a] of FX[g]) { const near = st.players.some((_, q) => q !== p && E.publicVP(st, q) >= 8); if (near || g === 3) { const b = T[0].ai.choose(st, p, () => 0.5, { memory: mem[0] }); if (JSON.stringify(b) !== JSON.stringify(a)) other++; assert.deepStrictEqual(T[1].ai.choose(st, p, () => 0.5, { memory: mem[1] }), a); } st = E.apply(st, p, a); see(); }
+  }
+  assert.ok(other > 3, 'v5.1 did something else ' + other + ' times');
+  const run = (who, x) => Object.assign({ seed: 1, players: 4, games: 8, rules: {}, table: ['a', 'h', 'h', 'h'], raw: { who, wins: Object.values(who).join('').split('0').length - 1 } }, x);
+  const r = PAIR.pair(run({ 4: '0011', 0: '0001' }), run({ 0: '0123', 4: '0123' })); assert.deepStrictEqual([r.a, r.b, r.difference, r.boards], [62.5, 25, 37.5, 2]); assert.ok(Math.abs(r.high - 62) < 1e-9 && Math.abs(r.low - 13) < 1e-9);
+  assert.throws(() => PAIR.pair(run({ 0: '01230123' }), run({ 0: '01230123' }, { seed: 2 })), /seed/); assert.throws(() => PAIR.pair(run({ 0: '0123' }), run({ 0: '01230123' })), /missing/);
+});
+
+test('v5.1 differs from v5.0 only while somebody else has 8 points or more, and then it still offers', () => {
+  const ai = Own.player(W), n = { same: 0, late: 0, other: 0, offers: 0, old: 0 };
+  for (let g = 0; g < 4; g++) OV.play(ai, 'v5.0', g, (st, p, a, notes) => {
+    const near = st.players.some((_, q) => q !== p && E.publicVP(st, q) >= 8), b = J(ai.choose(AD.seatView(st, p), p, notes, 'v5.1').a), same = JSON.stringify(a) === JSON.stringify(b);
+    if (!near) { n.same++; assert.ok(same, 'game ' + g + ' turn ' + st.turns); return; }
+    n.late++; if (!same) n.other++; if (b.t === 'offer') { n.offers++; E.apply(J(st), p, b); } if (a.t === 'offer') n.old++;
+  });
+  assert.ok(n.same > 800 && n.late > 40 && n.offers > 3 && n.other >= n.offers, JSON.stringify(n)); assert.strictEqual(n.old, 0, 'v5.0 made none');
+});
+
+test('speed.html\'s question: the network asked so many times about one view', () => {
+  const w = Site.startWorker(), r = w.ask({ id: 4, clock: 5, view: XP.seatView(game(4), 0), seat: 0 }); assert.strictEqual(r.id, 4); assert.ok(r.ms > 0 && !r.error);
+  const url = f => /js\/expert-worker\.js\?[^']+/.exec(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'))[0]; assert.strictEqual(url('speed.html'), url('js/app.js'), 'the same files as the game');
 });
 
 test('games it does not cover, and a benchmark against v4.2, never touch it', async () => {
@@ -103,13 +139,14 @@ test('seat-fair: what it is sent stays the same when the hidden cards are swappe
   assert.ok(changed > 500 && steals > 20);
 });
 
-test('the benchmark: v5.0 and v4.2 on the same deals, each its own series, and a replay rebuilds', async () => {
+test('the benchmark: v5.1, v5.0 and v4.2 on the same deals, each its own series, and a replay rebuilds', async () => {
   const a = BN.setup(3, 'expert-v5.0'), b = BN.setup(3, 'expert-v4.2'); assert.deepStrictEqual(a, b);
   assert.deepStrictEqual([BN.label('expert-v5.0'), BN.key('expert-v5.0'), BN.expertKnobs('expert-v5.0'), BN.expertKnobs('expert-v4.2')], ['Expert v5.0', 'catan.bench.expert-v5.0', { ver: 'v5.0' }, { ver: 'v4.2' }]);
   assert.strictEqual(BN.playable('expert-v4.2', 'v5.0'), true); assert.strictEqual(BN.playable('expert-v5.0', 'v5.0'), true);
+  assert.deepStrictEqual(BN.setup(3, 'expert-v5.1'), a); assert.deepStrictEqual([BN.expertKnobs('expert-v5.1'), Own.tag('v5.0'), Own.tag()], [{ ver: 'v5.1' }, 'expert@v5.0/s30m', 'expert@v5.1/s30m']);
   const { X } = page(), memory = new Map(), actions = []; let st = BN.newGame(E, 3, 'expert-v5.0');
   for (let i = 0; i < 80 && st.phase !== 'over'; i++) { const p = E.actors(st)[0], m = p ? (await X.move(st, p, memory, BN.expertKnobs('expert-v5.0'))).a : AI.choose(st, p, Math.random); st = E.apply(st, p, m); actions.push([p, m]); }
   assert.ok(X.own.moves > 30 && !X.own.fell); assert.deepStrictEqual(BN.replay(E, { deal: 3, level: 'expert-v5.0', actions: J(actions) }), st);
-  assert.ok(RV.vsLevels([{ i: 'x', e: 1, r: 'w', l: 'expert', n: 4, m: 'computer', x: { build: Own.tag() } }], 'all').rows.some(r => r.name === 'Expert v5.0'), 'My stats: its own row');
+  for (const v of Own.VERSIONS) assert.ok(RV.vsLevels([{ i: 'x', e: 1, r: 'w', l: 'expert', n: 4, m: 'computer', x: { build: Own.tag(v) } }], 'all').rows.some(r => r.name === 'Expert ' + v), 'My stats: its own row, ' + v);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'js', 'nets', 'expert-net-w-v4.2.js')));
 });
