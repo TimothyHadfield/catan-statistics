@@ -3,9 +3,9 @@
 (Older lines below say "Islands" for Seafarers and "Cities and Knights" for Cities & Knights: the first names, until 12-30.)
 
 ## WHERE THIS STANDS (2026-12-31)
-- Branch `mix` with main f9704b1 merged in; the pair is called "Seafarers + Cities & Knights" everywhere. Versions: list.js 12, app.js 92, editions.css 2, sea 8, ck 7 (also in tracker.html).
-- Passed after the merge: page cases (first screen, settings, ten table cases) on phone and laptop; `x-names`, `x-mix-alone` (each alone and the base game as before, move for move), `x-sea`.
-- Running: whole games on the five maps on both sizes (laptop); every unit test file on GitHub, run `mix-test/1` through `../keep-busy/queue.json` (the laptop is short of memory: no heavy unit tests there). Then the lead merges.
+- Branch `mix` with main 9011df3 (the name Master) merged in, no conflicts; the pair is called "Seafarers + Cities & Knights" everywhere. Versions: list.js 12, app.js 93, editions.css 2, sea 8, ck 7 (also in tracker.html).
+- Passed on 9169349 (before that last merge): page cases (first screen, settings, ten table cases) on phone and laptop; all 487 unit tests on GitHub (run 52948977611).
+- On the merged commit: all unit tests again on GitHub (`mix-test/2`), and the page case `seats` (seats that remember Master and Expert play as Hard with the pair; the base game has them back). Results are in the report to the lead, who merges.
 - `x-mix.test.js` failed once: six players had 0.20 new islands a seat and the bar was "over 0.2", on five games. Not the merge and not chance in timing (the same five games give the same again); 80 games of six players on GitHub (run 52510816511) had 0.30 to 0.40. The bar is now over all 20 games together: over 0.25.
 - Seen, not changed (Cities & Knights alone has it on the live site too): with 6 players on a phone the wall count sticks out of the seat cards.
 - Commands, from the worktree with a server for it on port 8481, one at a time: `node tests/x-mix-ui.mjs http://127.0.0.1:8481/ <outDir> all all none` (cases); `... all none all` (whole games, about 10 minutes a map on a busy laptop); `node --test tests/x-mix.test.js`.
