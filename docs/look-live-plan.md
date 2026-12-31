@@ -145,6 +145,8 @@ together (12 to 15 for 2,000 games at 32, measured on `own-deep`); above 40 the 
 - **Written down for each look:** kind of decision, turn, answers tried, the network's share for its own answer and for the chosen one, whether the answer changed, the gain the look saw, and the **fair gain**: answer chosen by the first
   half of the worlds, gain measured on the other half. The gain it saw is always flattered by luck (the best of several noisy numbers); only the fair gain says which decisions are worth a look. With 8 worlds that is 4 against 4, so it
   understates what a full look finds. Gains are in the network's own estimate after the played-out turns, not in games won.
+- **RESULT against 3 v5.1** (read once, 12-31 04:03, all 2,000 games, 3.5 job-hours): **37.4% (35.3 to 39.5), +12.4 (10.3 to 14.5) over 25%**. With 16 worlds, other boards: 37.2%, +12.2 (10.1 to 14.3).
+- `deep-run/light-v42` = 52946056264, started 12-31 03:13.
 - **Read:** `gh run download RUN -R TimothyHadfield/catan-statistics -p "part-*" -D DIR`; in the `look-light` worktree `node tools/own/deep-part.js --merge DIR` and `node tools/own/look-kinds.js DIR`.
 
 ## PROGRESS
