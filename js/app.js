@@ -2179,28 +2179,24 @@ function chartHTML(g) {
 }
 // The dice part of the Stats sheet (its own Dice button is gone: Tim 2026-12-31, "Remove the dice button entirely,
 // because if dice can be shown, they will be on the right side"): the dice chart, the dots table, everyone's cards and
-// the Card counting switch; kept current by render() while open. On the laptop the chart and the table are already on
-// the right during a game, so there only the cards and the switch.
+// the Card counting switch; kept current by render() while open. Since the groups (2026-12-31) the dice chart is the Dice
+// group's graph (js/stats.js), the cards are under Overview and the dots table under Income (css/stats.css shows them).
 function diceLiveHTML(c) {
-  const side = wideTable() && c.g.phase !== 'over', T = !side && allowed('table');
-  return `${!side && allowed('chart') ? '<div class="cap">Dice this game</div>' + chartHTML(c.g) + '<div class="sep"></div>' : ''}${T ? dotsHTML(c) + '<div class="sep"></div>' : ''}${handsHTML(c)}${T ? '' : lever('count', 'Card counting')}`;
+  return `<div class="dl-cards"><div class="cap">Everyone's cards</div>${handsHTML(c)}${lever('count', 'Card counting')}</div>${allowed('table') ? `<div class="dl-dots"><div class="cap">Dots per resource</div>${dotsHTML(c)}</div>` : ''}`;
 }
-// game stats: time chart + counts per player (js/stats.js), from the public view; drawn once when opened
-// The live chart and this sheet's drop-down show the same measure (Tim 2026-12-17: "if you go into the graph and
-// change the category of what it's graphing it should change on the mini board aswell"): Stats opens on the live
-// chart's measure, and a pick here becomes the "Live chart" setting, unless that is Off (it stays Off).
+// game stats: groups, one graph, one table (js/stats.js), from the public view
+// The live chart and this sheet show the same measure (Tim 2026-12-17: "if you go into the graph and change the
+// category of what it's graphing it should change on the mini board aswell"): Stats opens on the live chart's measure,
+// and a row tapped here becomes the "Live chart" setting, unless that is Off (it stays Off).
 function statsSheet(c, dice = true) {
   const ST = window.CatanStats; if (!ST) return;
   if (liveKey()) ST.setPick(liveKey());
-  openSheet(`<div class="sheet-h"><span class="h">Stats this game</span><button class="btn sm ghost" data-close>Close</button></div>${ST.sheetHTML(c.g, c.seat, colorOf, resIcon)}`, sh => {
-    const first = dice && sh.querySelector('.stats > :first-child');
-    if (first) { // under the time chart, over the counts table
-      first.insertAdjacentHTML('afterend', `<div id="diceLive">${diceLiveHTML(c)}</div>`);
-      sh.querySelectorAll('[data-lever]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.lever, sw.checked))); // after a change render() draws and binds it again
-    }
-    ST.mount(sh, c.g, c.seat, colorOf);
-    const sel = sh.querySelector('.st-pick');
-    if (sel) sel.addEventListener('change', () => { if (!liveKey() || S.liveChart === sel.value) return; S.liveChart = sel.value; saveSettings(); liveChart(current()); });
+  const x = c.g.x, city = x ? xList(c.g, 'cityName') : [];
+  const o = { res: r => RES_NAME[r], resIcon, off: x ? xList(c.g, 'seatOff') : [], city: city.length ? city : null, chart: allowed('chart') ? chartHTML : null, extra: dice ? `<div id="diceLive">${diceLiveHTML(c)}</div>` : '',
+    onPick: k => { if (!liveKey() || S.liveChart === k) return; S.liveChart = k; saveSettings(); liveChart(current()); } };
+  openSheet(`<div class="sheet-h"><span class="h">Stats this game</span><button class="btn sm ghost" data-close>Close</button></div>${ST.sheetHTML(c.g, c.seat, colorOf, resIcon, o)}`, sh => {
+    sh.querySelectorAll('[data-lever]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.lever, sw.checked))); // after a change render() draws and binds it again
+    ST.mount(sh, c.g, c.seat, colorOf, o);
   });
 }
 // Live chart (Tim 2026-12-17: "show one of the graphs in the top left cornor in small and have it constantly be
@@ -2326,7 +2322,7 @@ function dotsHTML(c, cards) {
     const vs = cols.map(r => val(i, r));
     return `<div class="dr"><span class="dn" title="${esc(g.players[i].name)}"><i class="pc" style="background:${colorOf(i)}"></i><small>${towns[i]}</small></span>${vs.map(x => cell(x)).join('')}${cell(vs.reduce((a, b) => a + b, 0), ' all')}${cards ? `<span class="dc cards" aria-label="cards in hand">${held(i)}</span>` : ''}</div>`;
   }).join('');
-  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}${more.length ? ' k8' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}${cards ? '' : lever('count', 'Card counting')}</div>${head}${table}${rows}${bank}</div>`;
+  return `<div class="dots${cards ? ' wc' : ''}${w ? ' wt' : ''}${more.length ? ' k8' : ''}"><div class="dw">${lever('spotOdds', 'Odds')}${wLevers()}</div>${head}${table}${rows}${bank}</div>`;
 }
 // laptop side boxes can be folded to a one-line bar (Tim 2026-12-03: "allow the table or the dice chart to be
 // minimized on the side menu"); remembered on this device
@@ -2484,7 +2480,7 @@ function renderMain() {
     bindPanel(); return;
   }
   drawStatic(c.g);
-  const dl = $('#diceLive'); if (dl && !$('#sheet').hidden) dl.innerHTML = diceLiveHTML(c);
+  const dl = $('#diceLive'); if (dl && !$('#sheet').hidden) { dl.innerHTML = diceLiveHTML(c); window.CatanStats.refresh(c.g, c.seat); }
   const cl = $('#ccLive'); if (cl && !$('#sheet').hidden) { const h = ccSheetHTML(c, +cl.dataset.p); if (h) cl.innerHTML = h; }
   drawLive(c);
   $('#seats').hidden = false; $('#seats').innerHTML = seatsHTML(c); $('#seats').classList.toggle('many', c.g.n >= 5);
