@@ -108,3 +108,11 @@
 - **Test was wrong, fixed:** the live chart takes all the room Stats and Quit leave; the check wanted a fixed 175 px, now two fifths of the screen.
 - **Versions:** style.css 56, stats.css 4, editions.css 3.
 - **Verified:** the three tests pass on the laptop with its own letters and with wide ones; screenshots looked at.
+
+## 2026-12-31 — "What's new if you know Catan" for every expansion (builder, branch explain)
+- **Asked (Tim):** "a better explanation that's either visual or better organized would be good that is designed to explain it to someone who already knows the base game rules".
+- **Built:** `js/explain.js`, `css/explain.css`; `rulesSheet` in `js/app.js` puts it above the old text, which now folds open under "Full rules". app.js v100.
+- **Checked against the engine, not only the text:** costs, points to win, dice, piece counts. No contradiction found. The Traders & Barbarians full text leaves out that river gold isn't paid for cities, and that 2 gold also buy a card in Barbarian attack and Traders.
+- **Decided (plainest, Tim's call):** picture left, words right; tabs for the parts; the flag row "How you win"; the titles and first sentences; Seafarers and Explorers & Pirates show the goal of the map that is picked.
+- **Checks:** `tests/explain.test.js`, `tests/ui.explain.mjs` (393, 320 and 1280 px, also with wide letters); `tests/x-mix-ui.mjs` opens Full rules first.
+- **Open:** real iPhone; the settings sheet's "?" still opens the plain text.
