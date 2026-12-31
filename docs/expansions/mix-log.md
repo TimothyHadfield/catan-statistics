@@ -1,7 +1,10 @@
 # Islands + Cities and Knights together: log
 
-## WHERE THIS STANDS (2026-12-29)
-- Branch `mix`. Rules, page and tests are written; the computers are being measured (see Computers).
+## WHERE THIS STANDS (2026-12-30)
+- Branch `mix`, main merged in (first screen with a card per game; the pair is the sixth card). Rules, page, computers and tests are written. Versions: list.js 9, app.js 73, editions.css 2, sea 7, ck 6.
+- Done after the merge: `x-mix-ui` cases `home` and `settings` pass on phone and laptop; all ten table cases pass on the phone. A card's ? shows the rules of that card, not of the picked game (`xOwn`, `xOptsOf`, `xValues` take the list of expansions). On a laptop the base game's card reaches down beside the pair.
+- Left: the ten table cases on the laptop (first one passed, the rest was running), whole games on the five maps on both sizes, unit tests after the merge, a look at the table screenshots. Then main can take it.
+- Next commands, from the worktree with a server for it on port 8481, one at a time: `node tests/x-mix-ui.mjs http://127.0.0.1:8481/ <outDir> laptop six,recruit,sail,chase,pirate,free,closed,gold,questions none`; `node tests/x-mix-ui.mjs http://127.0.0.1:8481/ <outDir> phone none all` (then `laptop`); `node --test tests/x-mix.test.js` (then `x-mix-alone`, `x-sea`, `x-ck`).
 - Rules live in `js/x/sea.js` and `js/x/ck.js`; everything that only holds for the pair is behind a check that the other one is on (`st.x.ck`, `SEA(st)`, `R.x.ck`), so each alone plays as before.
 - Who asks first: `ck` before `sea`; `next()` in `js/x/ck-ai.js` is the computer of Islands.
 
