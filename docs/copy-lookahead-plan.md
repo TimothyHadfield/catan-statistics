@@ -191,6 +191,9 @@ At most one more round without the auditor. Outside evidence is thin: a small Ca
 **So test openings now, and leave the robber alone** (three times the cost, a sixth of the value).
 - **Test 1** (seed 5070, 8,000 games): one v5.0 with `t32p` on the four opening questions only, vs 3 v5.0. **Lower bound above 26% = go on. Upper bound under 26% = drop it.** Between: same again once, seed 5071, read together; lower bound above 25.5% = go on, otherwise drop.
 - **Test 2** (seed 5072, 8,000 games): the phone form, 16 worlds, no halving (*M:* 1,050 to 1,720 questions a look, 1,350 on average).
+- **RESULTS, 12-31 UTC, each read once, code version 8bf7c48 (v5.0's limits on both sides): test 1 PASS, 30.5% (29.6 to 31.4 by board), run 52861265163; test 2, the phone form, 30.8% (29.9 to 31.8), run
+  52862717331.** The two are the same within error, so the phone form (3,653 questions a game, on average 1,250 a look) goes on. 4.2 job-hours. So openings are cut to about 15% of the labels (`openings: 0.3`).
+- **Test 3 as it runs** (`open3a` GS, `open3b` v4.2, `open3c` Hard): the phone form in v5.1 (limits [2, 99], all four seats imagined with them) minus v5.1. Seeds, games and bars as written on the next line, before any game. About 18 job-hours.
 - **Test 3**, the better affordable one minus v5.0, same boards: 8,000 each vs 3 GS (5073), vs 3 v4.2 (5074), 16,000 each vs 3 Hard (5075). Lower bound above 0 against GS and v4.2, above -1 against Hard.
   All three tests: about 35 job-hours, but tests 1 and 2 (4 job-hours) already tell if it's worth going on.
 - **Time on the phone, phone form:**
