@@ -1,0 +1,51 @@
+{
+  "name": "b4-tests",
+  "on": {
+    "push": {
+      "branches": [
+        "own-tests/**"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "tests": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 60,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "uses": "actions/setup-python@v5",
+          "with": {
+            "python-version": "3.12"
+          }
+        },
+        {
+          "run": "python3 -m pip install -q numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple"
+        },
+        {
+          "name": "clean",
+          "run": "python3 tests/own-train.py && node --test tests/own-mirror.test.js tests/own-deep.test.js"
+        },
+        {
+          "name": "every planted fault is caught",
+          "if": "always()",
+          "run": "bad=0; for f in values mirror mask file; do if FAULT=$f python3 tests/own-train.py > f.txt 2>&1; then echo \"MISSED $f\"; bad=1; else echo \"caught $f: $(tail -1 f.txt)\"; fi; done; exit $bad"
+        }
+      ]
+    }
+  }
+}
