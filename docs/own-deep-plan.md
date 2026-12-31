@@ -37,7 +37,10 @@ as `audit-judge.js` counts them (score of the net's pick minus score of the old 
 
 **For all of it:** bars are fixed; every result is read once, when complete, and never run again for a better number. A job that only ran out of time may be run again on the same games, unread. Jobs of about 2 hours with saved partial results.
 
-**STATE:** nothing started yet.
+**STATE (10:05 UTC, 12-31):** code 2a55f24, configs in `tools/own/round2/`, all queued in this order: `copy-run/ship-replay` = 52935413555, `r2-train` = 52935429766 (R1-R4, then the judge), `ship-gs` = 52935447359, `ship-v42b`, `ship-hard`, `ship-v42a`.
+Read (each once, only when complete; `$s` = an empty folder, the old runs' `part-*` beside it): `gh run download RUN -R TimothyHadfield/catan-statistics -p "part-*" -D $s/RUN`, then
+`node tools/own/ship.js --same $s/OLD $s/REPLAY`; `node tools/own/ship.js --minus A old --against gs --games 8000 $s/SHIP-GS $s/OLD` (v42: 16000, hard: 40000; it refuses an incomplete set); R1-R4: `node tools/own/judge.js --read judge-judge.json`.
+The merge jobs' summaries show win rates too: not to be read before all of an opponent's games are in.
 
 ## HANDOVER 12-30 evening (a new builder can go on from this block alone; times UTC, written about 00:50 on 12-31)
 **Where:** worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-own-deep`, branch `own-deep`, all pushed. Site work: worktree `.../wt/catan-late-offers`, branch `late-offers` (= main d17f86d then). Repo `TimothyHadfield/catan-statistics`.
