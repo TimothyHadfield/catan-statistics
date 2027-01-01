@@ -1,9 +1,22 @@
 # Seafarers + Cities & Knights together: a Hard with a net of its own (branch `pair-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 11:50 local): main bar PASSED (B = net p2), release bars running (`ck-run/pair-r1` to `pair-r5`, one after the other)
+## WHERE THIS STANDS (2027-01-01, 14:45 local): main bar PASSED (B = net p2, embedded); the release games are half sent; not released
 
-- Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-pair`, branch `pair-ai`, from main 0165fca. Method as in `tb-ai-log.md`. Main is never pushed from here; the lead reviews and publishes.
-- Next: `ck-run/pair-g0` (games, two trainings, the picking arena), then the main bar as a run of its own. **A miss of the main bar ends this: written down, reported, no second try.**
+- Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-pair`, branch `pair-ai`, merged with main 8dcbefe. Main is never pushed from here; the lead reviews and publishes. The builder that wrote this has stopped, and so has its sender (`pair-gate.cjs`): **don't start that again, r3 to r5 go through keep-busy.**
+- **Read and passed:** picking, main bar, speed, nothing hidden read, unchanged games, units 678 of 678, page tests. **Not read yet: every release bar played on GitHub**, also those of r1, which is finished.
+
+| Run | Bars | State at 14:45 |
+|---|---|---|
+| `ck-run/pair-r1`, 53183027664 | n4 (seed 851), n5 (855) | finished, success, NOT read |
+| `ck-run/pair-r2`, 53193882512 | n6 (856), spam (861) | playing since 13:17 |
+| `ck-run/pair-r3` | hater (862), hoard (863) | not sent, in `pair-queue.json`, after r2 |
+| `ck-run/pair-r4` | pirate (864), gold (865) | not sent, in `pair-queue.json` |
+| `ck-run/pair-r5` | n3 (853) | not sent, in `pair-queue.json` |
+
+- **`docs/expansions/pair-queue.json`**: r3 to r5 as entries for `keep-busy/queue.json` (the lead puts them in). Base = pushed branch `ep-base/pair-r`, 2c470db2 (6715cf1 + ck-run.yml + net p2); keep that branch until all three have started. Checked without starting anything: the same files as the sender would push, only `ck-run.json` is indented instead of on one line, with equal settings. r4 and r5 have no "after", because the run before them has no id yet: as they are, they start as soon as there is room, so up to 9 of these jobs could run at once. Add `"after": [id of r3]` to r4, and r4's id to r5, to keep them at 4.
+- **To read a bar** (each once, when its run is finished; prints the share, the interval, the maps and the refused moves), in the worktree: `node tools/x/ck-run.cjs get pair-r1`, then `pair-r2`, `pair-r3`, `pair-r4`, `pair-r5`. The results stay on GitHub for 30 days.
+  - Pass: n4 lower bound above 25% and no map proven under 25%; n3 above 33.3%, n5 above 20%, n6 above 16.7% (lower bounds), no map proven under that share; spam, hater, hoard, pirate, gold: lower bound not above 25%; refused 0 everywhere.
+- **Steps left:** 1. read the five runs and fill in the table of bars below. 2. The auditor sees all bars and the slow turns (under "Runs": turns over 5 s on a slowed processor are 1.5% and 1.3% with the new Hard, 0.2% and 0.3% with today's). 3. If all passed: merge the newest main, with ck's `v` and list.js's `?v=` above main's (now 12 and 24; also `js/x/ck.js` and `ck-ui.js` in tracker.html), then `node tools/x/pair-replay.cjs . <p2.json>` must give 20b1bef43efa8ec5 as long as no rule or computer changed, and the units (`tests/*.test.*`). 4. Ship. A miss of any bar = not released.
 
 ## Why, and what is tried
 Today's Hard for the pair plays the turn with the net of Cities & Knights (trained without water) and leaves ships, start towns and gold to Seafarers' net (trained without commodities) and hand-written rules (`mix-log.md`). Neither ever saw a game of the pair.
