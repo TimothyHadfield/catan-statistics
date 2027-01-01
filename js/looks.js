@@ -67,7 +67,7 @@
     pirate: U => spr('sea-bits', 'pirate', 0, .3 * U, U, .8),
     knight: (x, y, col, U, on) => spr('ck-' + colour(col), on ? 'knight' : 'knightoff', x, y + .18 * U, U, .82),
     wall: (x, y, U) => spr('ck-bits', 'wall', x, y + .36 * U, U, .82),
-    metro: (k, x, y, U) => spr('ck-bits', 'metro' + k, x + .02 * U, y + .3 * U, U, .74),
+    metro: (k, x, y, U) => spr('ck-bits', 'metro' + [2, 0, 1][k], x + .02 * U, y + .3 * U, U, .74), // k = the game's track: science, trade, politics; painted gold (trade), blue (politics), green (science)
     barb: () => spr('ck-bits', 'barb', 12, 21.6, 20, 1), // in a 24 x 24 picture
   };
   const recolour = s => s.replace(/#[0-9a-f]{6}/g, h => CLEAR[h] || h);

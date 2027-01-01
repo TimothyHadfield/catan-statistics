@@ -40,6 +40,7 @@ await p.evaluate(() => { window.flash = 0; new MutationObserver(L => L.forEach(m
 await p.waitForTimeout(800); for (let i = 0; i < 25 && !(await p.evaluate(() => window.flash)); i++) { await p.evaluate(() => { const B = [...document.querySelectorAll('button')].filter(x => x.offsetParent && !x.disabled), q = B.find(x => /^\s*(Roll|End)/.test(x.textContent)); if (q) q.click(); }); await p.waitForTimeout(500); if (await count(p, '#live .hl-hex')) await p.evaluate(() => document.querySelector('#live .hl-hex').dispatchEvent(new MouseEvent('click', { bubbles: true }))); }
 ok(await p.evaluate(() => window.flash) === 'numhit', 'a rolled number flashes');
 if (shots) await p.screenshot({ path: path.join(shots, 'looks-real.png') });
+ok(await p.evaluate(() => { const r = document.querySelector('#live .robber'), a = [...document.querySelectorAll('#live .rl image[href*="/p-"]')]; return r && a.length > 4 && a.every(x => x.compareDocumentPosition(r) & 4); }), 'the robber stands in front of towns and cities, never hidden by one');
 await p.reload(); await p.waitForTimeout(2500); ok(await count(p, '#static .hex .rl') === 19, 'still Realistic after a reload');
 // the In-person page beside it follows
 await go(p, 'tracker'); await p.waitForTimeout(4000); const fr = p.frames().find(f => /tracker\.html/.test(f.url())); ok(fr && await fr.evaluate(() => document.documentElement.dataset.look) === 'real', 'In-person opens in it');

@@ -59,6 +59,11 @@ test('Realistic: every piece, tile and number has its picture, every picture exi
   ['seaG', 'waves', 'tileShade', 'pt0', 'pt5'].forEach(id => assert.strictEqual(p.w.CatanArt.DEFS.split(`id="${id}"`).length, 2, id));
   const A = p.w.CatanArt, all = () => JSON.stringify([A.RES_COL, A.RES_ICON, A.DEFS, A.XDEFS]); p.L.set('classic'); assert.strictEqual(all(), JSON.stringify(JSON.parse(before).slice(0, 4)));
 });
+test('Realistic: a metropolis has the roof of its own track (science green, trade gold, politics blue)', () => {
+  const p = page('real'); p.load(); p.L.art('metro', 0, 0, 0, 40); p.load(); const sheet = p.w.REAL_ATLAS['ck-bits'], x = { gold: sheet.metro0[0], blue: sheet.metro1[0], green: sheet.metro2[0] }; // as painted in art/real/ck-bits.webp
+  const names = [...read('js/x/ck-ui.js').match(/const TRACK = \[[^]*?\n {2}\];/)[0].matchAll(/name: '(\w+)'/g)].map(m => m[1]); assert.deepStrictEqual(names, ['Science', 'Trade', 'Politics']);
+  ['green', 'gold', 'blue'].forEach((c, k) => assert.ok(p.L.art('metro', k, 0, 0, 40).includes(`viewBox="${x[c]} `), `${names[k]} is ${c}`));
+});
 test('both pages load it right after the board art, and Settings has the choice', () => {
   for (const f of ['index.html', 'tracker.html']) assert.match(read(f), /board-art\.js\?v=\d+"><\/script>\s*(<!--.*?-->\s*)?<script src="js\/looks\.js\?v=\d+"/, f);
   assert.match(read('js/app.js'), /seg\('look', /);

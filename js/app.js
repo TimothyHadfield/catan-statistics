@@ -659,7 +659,9 @@ function piecesHTML(g, c) {
   // robber
   const rh = G.HEXES[g.robber]; // -1: beside the board (expansions)
   const rx = rh && rh.x * U - (0.52 + (TK() - 1) * 0.4) * U, ry = rh && rh.y * U + 0.05 * U;
-  if (rh && (!g.x || E.robberOn(g))) h += `<g class="robber" transform="translate(${rx},${ry})">${LOOK.art('robber', U) || `<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/>`}</g>`;
+  let rob = '';
+  if (rh && (!g.x || E.robberOn(g))) rob = `<g class="robber" transform="translate(${rx},${ry})">${LOOK.art('robber', U) || `<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/>`}</g>`;
+  if (!LOOK.real()) { h += rob; rob = ''; } // Realistic's tall buildings would hide him: there he stands in front of them
   // buildings
   const vs = g.vOwner.map((_, v) => v); if (LOOK.real()) vs.sort((a, b) => pt(a)[1] - pt(b)[1]);
   vs.forEach(v => {
@@ -667,6 +669,7 @@ function piecesHTML(g, c) {
     const [x, y] = pt(v), pic = g.vLevel[v] < 3 && LOOK.art(g.vLevel[v] === 2 ? 'city' : 'town', x, y, colorOf(o), U); if (pic) { h += pic; return; }
     h += g.vLevel[v] > 2 ? xBuilding(g, g.vLevel[v], x, y, colorOf(o)) : g.vLevel[v] === 2 ? city(x, y, colorOf(o)) : house(x, y, 0.27, 'bld', colorOf(o));
   });
+  h += rob;
   return lc ? h + xLayer(lc, 'over') : h;
 }
 function drawLive(c) {
