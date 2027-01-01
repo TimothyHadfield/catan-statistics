@@ -2,8 +2,9 @@
 
 ## WHERE THIS STANDS (2027-01-01, afternoon; second builder)
 - **Done:** steps 1 and 2 of "Next steps" below. All 4 tests pass (*measured*, 194 s together: 10, 70, 100, 13 s; the planted peek caught); the first test was only slow before because Hard with its net led the walks. 24 games without `--look`, seed 913, are the same here and at main 8dcbefe: wins, turns, and every count of `--stats` equal (*measured*).
-- **Open:** step 3, the cost of each form, then 4 to 6.
-- **No counted game has been played. No GitHub run was started** (0 job-hours used). Seeds 900 and 901 are untouched.
+- Steps 3 and 4 done (forms and cost below).
+- **Open:** step 5. `ck-run/tb-look-rank1` (A with 1 job, B with 2) is started right after this commit; then `tb-look-rank2` (C, 4 jobs) alone when that one is finished. Read with `node tools/x/ck-run.cjs wait tb-look-rank1 <folder>`. Settings as in "Next steps" 5, B with 2 jobs.
+- Job-hours used: none before rank1. Seed 901 is untouched.
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
 
@@ -50,7 +51,18 @@ Hard itself: 49 to 365 ms a turn with 4 players. A rehearsal with `mover=old, wo
 | B | `mover=light,worlds=16,top=4,rounds=1` | everyone plays close to Hard: better made-up games, fewer of them | about 180 |
 | C | `mover=light+old,worlds=24,top=4,rounds=2` | further ahead, as the base game's Master does | about 200 |
 
-k = 8 (Hard's own judgement counts like 8 worlds) and gap = 0.08 in all three. These seconds are guesses for the laptop; GitHub's machines may be slower. A round of 320 games each comes to roughly 1 + 4 + 4.5 job-hours with 4 slices a job if all four run at full speed, maybe 1.5 times that. **Measure first** (next steps, 3): it must stay under 15 job-hours.
+k = 8 (Hard's own judgement counts like 8 worlds) and gap = 0.08 in all three. **These three are final (2027-01-01 16:05, before the first counted game).**
+
+Measured on the laptop, one core, 2 games a cell, seed 914, other agents working (processor at 2 to 100%, so up to about 2 times too slow); 0 refused moves, 0 broken moves in the made-up games. Seconds an own turn / seconds a turn look / the longest single move:
+| | none | attack | traders | Wall seconds a game: none, attack, traders |
+|---|---|---|---|---|
+| A | 2.8 / 0.8 / 1.7 | 6.7 / 1.6 / 4.1 | 3.9 / 1.0 / 4.1 or less | 45, 84, 45 |
+| B | 3.0 / 0.9 / not noted | 10.0 / 2.2 / 4.8 | 29 / 6.3 / 23 | 43, 89, 331 |
+| C | 7.1 / 2.3 / 8.2 | 28 / 6.7 / 22 | 28 / 7.5 / not noted | 100, 302, about 300 |
+
+Expected job-hours for 320 games each, *reasoned* (4 games at once a job, 1.5 times slower than here): A 2, B 5, C 6, together 13 (limit 15 before the confirming run). Jobs: A 1, B 2 (one run), then C 4; longest job about 2.5 hours.
+
+Merging slices: two slices of 4 games add up right; the looks of each kind were added wrongly (`add` keeps the last `n`), now called `looks`.
 
 ### Next steps, exactly
 1. Check free commit memory (at least 4 GB). `Set-Location` to the worktree, then `node --test --test-name-pattern="made-up table" tests/x-tb-look.test.js` in the background. If it is only slow, take fewer positions or boards; then run the whole file. All 4 tests must pass, and the peek must be caught.

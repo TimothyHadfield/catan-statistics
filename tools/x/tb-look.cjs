@@ -101,7 +101,7 @@ function make(options) {
     let C = kind === 'turn' ? turnMoves(g, p, m0) : kind === 'robber' ? robberMoves(g, p, m0) : townMoves(g, p, m0); if (!C) { stats.skipped++; return m0; }
     const key0 = m0.t === 'offer' ? 'offer' : JSON.stringify(kind === 'robber' ? { t: 'robber', h: m0.h, from: m0.from } : m0), i0 = C.findIndex(c => c.key === key0); if (i0 < 0) { stats.skipped++; return m0; }
     const own = C.splice(i0, 1)[0], best = Math.max(own.q, ...C.map(c => c.q)); own.q = best; C = [own].concat(C.filter(c => c.q > best - o.gap).sort((a, b) => b.q - a.q).slice(0, o.top - 1)); // Hard's pick is at least as good as the others in its own eyes
-    const done = m => { const ms = Number(process.hrtime.bigint() - t0) / 1e6; stats.ms += ms; const k = stats.kinds[kind] || (stats.kinds[kind] = { n: 0, ms: 0, changed: 0 }); k.n++; k.ms += ms; if (m) { stats.changed++; k.changed++; } };
+    const done = m => { const ms = Number(process.hrtime.bigint() - t0) / 1e6; stats.ms += ms; const k = stats.kinds[kind] || (stats.kinds[kind] = { looks: 0, ms: 0, changed: 0 }); k.looks++; k.ms += ms; if (m) { stats.changed++; k.changed++; } };
     if (C.length < 2) return m0;
     stats.looks++; const wr = mulberry(Math.floor(rng() * 4294967296)), W = [], seeds = [], n = o.worlds, q = C.map(() => []), rounds = kind === 'setup' ? Math.max(2, o.rounds) : o.rounds; let alive = C.map((_, i) => i);
     const mean = i => (total(q[i]) + o.k * C[i].q) / (q[i].length + o.k);
