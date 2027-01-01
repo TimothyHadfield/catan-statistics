@@ -65,6 +65,8 @@
 .stats .st-tab tr[aria-current] td:first-child { box-shadow: inset 3px 0 0 var(--accent); padding-left: 8px; }
 .stats .st-tab td { padding: 3px 2px; border-top: 1px solid var(--line); text-align: center; font-variant-numeric: tabular-nums; }
 .stats .st-tab td:first-child { text-align: left; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats .st-tab td:has(> .st-star) { position: relative; padding-right: 26px; }
+.st-star { position: absolute; right: 0; top: 0; bottom: 0; width: 28px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; } .st-star[aria-pressed="true"] { color: #f5d76e; } /* starred = the small live chart cycles through it */
 .stats .st-tab td.zero { color: var(--muted); opacity: .6; }
 .stats .st-tab tr.b td { font-weight: 700; }
 .stats .st-tab tr[data-k] td:first-child { padding-left: 8px; }
