@@ -1,6 +1,6 @@
 { "parts": [
-  { "id": "t1", "do": "tests", "ref": "ec1a16006e5d6bdbb5c127324a903c53ca1fddd9", "shard": "1/2" },
-  { "id": "t2", "do": "tests", "ref": "ec1a16006e5d6bdbb5c127324a903c53ca1fddd9", "shard": "2/2" },
-  { "id": "p1", "do": "pages", "ref": "ec1a16006e5d6bdbb5c127324a903c53ca1fddd9", "args": "tests/ui.bench-master.mjs tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench.mjs" },
-  { "id": "p2", "do": "pages", "ref": "ec1a16006e5d6bdbb5c127324a903c53ca1fddd9", "args": "tests/ui.maps.mjs tests/ui.menu.mjs tests/ui.bench-versions.mjs tools/look/bench-page.mjs" }
+  { "id": "before", "do": "pages", "ref": "bef630602fe2e61d63b64fcd5b5dd6ae40c4a452", "args": "tests/x-ep-ui.mjs" },
+  { "id": "after", "do": "pages", "ref": "ffe253651be3bbfe10c1a7fb38474a852a5a1710", "args": "tests/x-ep-ui.mjs" },
+  { "id": "mix", "do": "pages", "ref": "ffe253651be3bbfe10c1a7fb38474a852a5a1710", "args": "tests/x-mix-ui.mjs" },
+  { "id": "unit", "do": "tests", "ref": "ffe253651be3bbfe10c1a7fb38474a852a5a1710", "shard": "1/1" }
 ] }
