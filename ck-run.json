@@ -1,0 +1,29 @@
+{
+  "x": "ep",
+  "arena": [
+    {
+      "name": "n2-g1c",
+      "args": "--seed 632 --n 2 --stats --b js/x/ep-ai.js --bp net=nets/g1c.json",
+      "games": 3000,
+      "jobs": 1
+    },
+    {
+      "name": "n3-g1c",
+      "args": "--seed 633 --n 3 --stats --b js/x/ep-ai.js --bp net=nets/g1c.json",
+      "games": 3000,
+      "jobs": 1
+    },
+    {
+      "name": "n5-g1c",
+      "args": "--seed 635 --n 5 --stats --b js/x/ep-ai.js --bp net=nets/g1c.json",
+      "games": 3000,
+      "jobs": 1
+    },
+    {
+      "name": "n6-g1c",
+      "args": "--seed 636 --n 6 --stats --b js/x/ep-ai.js --bp net=nets/g1c.json",
+      "games": 3000,
+      "jobs": 1
+    }
+  ]
+}
