@@ -112,7 +112,7 @@
     buttons(c, T, L) { if (F.brokenOf(c.g, c.seat).length) L.splice(0, 1, { id: 'tb.repair', label: 'Repair', cost: E.costOf(c.g, c.seat, 'tb.repair'), ok: !!one(c, 'tb.repair') }); },
     panel: {
       quake: () => ({ title: 'Earthquake: tap a road of yours', text: 'Event card: everybody damages one road.' }),
-      give: (c, T) => ({ title: `Give ${T.name(nextSeat(c))} a card`, text: 'Good neighbours: everybody gives one.', html: cardBtns(T, all(c, 'tb.give'), m => c.g.players[c.seat].res[m.r]) }),
+      give: (c, T) => ({ title: `Good neighbours: give ${T.name(nextSeat(c))} a card`, html: cardBtns(T, all(c, 'tb.give'), m => c.g.players[c.seat].res[m.r]) }),
     },
     wait: { quake: (c, who) => `Earthquake: waiting for ${who}`, give: (c, who) => `Good neighbours: waiting for ${who}` },
     log: {
@@ -138,7 +138,7 @@
         const back = to.length > 1 ? '<button class="btn" data-xdo="tbTo:-1" aria-label="Another player">‹</button>' : '';
         return { title: `Give ${T.name(t)} a card`, html: cardBtns(T, L.filter(m => m.to === t), m => c.g.players[c.seat].res[m.r]).replace('<div class="tb-cards">', '<div class="tb-cards">' + back) };
       },
-      roads: (c, T) => { const n = data(c).left; return { title: `${plural(n, 'free road')}: ${all(c, 'tb.roads').some(m => m.fix !== undefined) ? 'build or repair' : 'tap an edge'}`, text: 'Road building card, no resources.', html: `<div class="tb-b"><button class="btn" ${mv(T, { t: 'tb.roads', stop: 1 })}>Done</button></div>` }; },
+      roads: (c, T) => { const n = data(c).left; return { title: `${plural(n, 'free road')} (card): ${all(c, 'tb.roads').some(m => m.fix !== undefined) ? 'build or repair' : 'tap an edge'}`, html: `<div class="tb-b"><button class="btn" ${mv(T, { t: 'tb.roads', stop: 1 })}>Done</button></div>` }; },
     },
     wait: { pick: (c, who) => `${who} takes a card`, steal: (c, who) => `${who} takes a card from somebody`, help: (c, who) => `${who} gives a card`, roads: (c, who) => `${who} builds free roads` },
     log: {

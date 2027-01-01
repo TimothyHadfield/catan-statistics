@@ -46,7 +46,8 @@ Other: science level 3 "(Waterworks: empty roll)" (T); barbarian reward "You hel
 | Two players: neutral building, tokens | "Now a free road for a neutral colour"; "Your swap: give back 2 cards"; "(paid with tokens)" |
 | Barbarian on a road | "(barbarian on the road)" (T) |
 | Attack: knight, prisoner, treason cards | "From the card, no resources"; "got a knight (free: card)" |
-| Traders' road building card | "Road building card, no resources" |
+| Traders' road building card | "2 free roads (card): tap an edge" |
+| Good neighbours, my own card to give | "Good neighbours: give Blue a card". In the title: a second line pushes the buttons under the hand on a phone |
 
 ## Explorers & Pirates
 | What | Where the reason is |
