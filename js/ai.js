@@ -684,7 +684,56 @@
     return { t: 'road', e: best };
   }
 
+  // ------------------------------------------------------------ house rule "Trading" (st.rules.trade, js/engine.js)
+  // One layer round every computer's own play (own(state) = its move as in Standard trading; say(offer) = would it say yes):
+  //   No trades: it is told its offers are used up, so it never thinks about one.
+  //   An answer to an ask: the cheapest of a few small prices that its own judge says yes to, else a pass. The kinds the
+  //     asker's towns make come first (it can probably pay those). Only what everybody can see of the asker is used.
+  //   The pick: of the answers it can pay and its own judge says yes to, the cheapest one.
+  //   Asking: when it would end its turn, for the one or two cards its nearest build lacks; or in place of a second offer
+  //     for the same card. Only if it would itself pay one card of some kind for each card it asks for. Asks count towards the offers it allows itself a turn (Medium 1, Hard and Expert 2; Easy never asks).
+  const ASKS = { easy: 0, medium: 1, hard: 2, expert: 2 };
+  function trading(st, p, rng, lvl, own) {
+    if (st.rules.trade === 'none') return own(st.phase === 'main' ? Object.assign({}, st, { offers: 99 }) : st);
+    const o = st.offer, P = st.players[p], K = st.bank.length, only = (r, c) => { const a = Array(K).fill(0); a[r] = c; return a; };
+    const say = (from, give, get) => own(Object.assign({}, st, { phase: 'trade', offer: { from, give, get, resp: st.players.map((_, i) => (i === p ? null : false)), stage: 'ask' } })).yes === true;
+    if (st.phase === 'trade' && o.ask) {
+      if (o.stage === 'ask') {
+        const pass = { t: 'answer', yes: false }, k = sum(o.get), has = handOf(st.players[o.from]);
+        if (!canPay(P.res, o.get) || has < 1) return pass;
+        const kinds = [0, 1, 2, 3, 4].filter(r => !o.get[r]);
+        if (lvl === 'easy') { if (rng() < 0.5) return pass; kinds.sort((a, b) => P.res[a] - P.res[b] || a - b); return { t: 'answer', want: only(kinds[0], Math.min(k, has)) }; }
+        const makes = prodOf(st, o.from), order = kinds.map(r => ({ r, s: (makes[r] + 1) / (P.res[r] + 1) })).sort((a, b) => b.s - a.s || a.r - b.r).map(x => x.r);
+        for (const c of [k, k + 1]) if (c <= has) for (const r of order.slice(0, c === k ? 5 : 2)) if (say(o.from, only(r, c), o.get)) return { t: 'answer', want: only(r, c) };
+        return pass;
+      }
+      const L = o.resp.map((r, i) => i).filter(i => o.resp[i] === true && canPay(P.res, o.want[i])).sort((a, b) => sum(o.want[a]) - sum(o.want[b]) || E.publicVP(st, a) - E.publicVP(st, b));
+      for (const i of L) if (say(i, o.get, o.want[i])) return { t: 'deal', with: i };
+      return { t: 'cancel' };
+    }
+    const m = own(st);
+    if (st.phase !== 'main' || !m || st.offers >= ASKS[lvl]) return m;
+    const none = Array(K).fill(0), fresh = get => E.can(st, p, 'ask') === true && !(st.offered || []).includes(E.offerKey(none, get)) && st.players.some((Q, i) => i !== p && Q.kind !== 'none' && handOf(Q) >= sum(get))
+      && [0, 1, 2, 3, 4].some(r => !get[r] && P.res[r] >= sum(get) && say(weakest, get, only(r, sum(get))));
+    const weakest = st.players.map((_, i) => i).filter(i => i !== p && st.players[i].kind !== 'none').sort((a, b) => E.publicVP(st, a) - E.publicVP(st, b))[0];
+    if (m.t === 'offer' && !m.gx && !m.wx && st.offers > 0) { const get = none.map((_, r) => m.get[r] || 0); return fresh(get) ? { t: 'ask', get } : m; }
+    if (m.t !== 'end') return m;
+    const near = [['city', E.citiesLeft(st, p) > 0 && st.vOwner.some((q, v) => q === p && st.vLevel[v] === 1)], ['settle', E.settlesLeft(st, p) > 0 && E.legalSettles(st, p).length > 0], ['dev', cnt(st.deck) > 0]];
+    let best = null;
+    for (const [what, ok] of near) {
+      if (!ok) continue;
+      const cost = E.costOf(st, p, what), miss = none.map((_, r) => Math.max(0, (cost[r] || 0) - P.res[r])), k = sum(miss), spare = P.res.reduce((a, c, r) => a + Math.max(0, c - (cost[r] || 0)), 0);
+      if (k >= 1 && k <= 2 && spare >= k && (!best || k < best.k) && fresh(miss)) best = { k, get: miss };
+    }
+    return best ? { t: 'ask', get: best.get } : m;
+  }
+
   function choose(st, p, rng) {
+    if (!st.rules.trade) return chooseOwn(st, p, rng);
+    rng = rng || Math.random;
+    return trading(st, p, rng, st.players[p].level || 'medium', s => chooseOwn(s, p, rng));
+  }
+  function chooseOwn(st, p, rng) {
     rng = rng || Math.random;
     const lvl = st.players[p].level || 'medium';
     if (lvl === 'hard' && Array.isArray(st.players[p].res)) {
@@ -721,7 +770,7 @@
   }
 
   // _x: Hard's parts, also used by the Expert computer (js/expert.js), which builds on Hard's evaluation
-  const api = { choose, weights, prodOf, spotValue, answer, _x: { evalX, X, S, parts: (st, p, w) => { const o = { endTurn: true, parts: {} }; evalX(st, p, w, o); return o.parts; },
+  const api = { choose, chooseOwn, trading, weights, prodOf, spotValue, answer, _x: { evalX, X, S, parts: (st, p, w) => { const o = { endTurn: true, parts: {} }; evalX(st, p, w, o); return o.parts; },
     cloneLite, distFrom, look, boardOf, handValue, tradesFor, hardCandidates, scorePlan, devEV, hardOffer, hardAnswer, hardDiscard, hardRoads, hardSetup, hardRobber, plans, prodX, spotProd } };
   if (node) module.exports = api; else root.CatanAI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

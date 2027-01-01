@@ -18,11 +18,12 @@
   const notesOf = (ctx, me, n) => { const m = ctx.memory || (ctx.memory = new Map()), k = 'own:' + me; if (!m.has(k)) m.set(k, N.freshNotes(n)); return m.get(k); };
   const cut = (st, me) => (Array.isArray(st.deck) ? AD.seatView({ ...st, hist: undefined, histVp: undefined }, me) : st);
 
-  // opts (docs/own-deep-plan.md): quick = a question with one possible answer isn't put to the net (same moves, no trace of it);
-  // whole = the state given is a made-up world and is read as it is, without the copy of the seat view (the input is the same);
-  // limits = [offers a turn, no offers when somebody has so many points] in place of the usual ones
+  // opts = limits, or { quick, whole, limits } (the look-ahead, own-deep.js):
+  // limits = [offers a turn, no offers when somebody else has so many points] in place of the usual [2, 8];
+  // quick = a question with one possible answer isn't put to the net (same moves, no trace of it);
+  // whole = the state given is a made-up world and is read as it is, without the copy of the seat view (the input is the same)
   function make(mind, opts) {
-    const { quick, whole, limits } = opts || {};
+    const { quick, whole, limits } = Array.isArray(opts) ? { limits: opts } : opts || {};
     function ask(vw, me, mem, sit, ctx) {
       const A = N.idsOf(vw), legal = N.moves(vw, me, sit); let r = quick ? null : mind.ask(vw, me, sit, mem, ctx), ok = legal;
       if (vw.phase === 'roll') ok = legal.filter(a => a === A.roll || a === A.knight);
