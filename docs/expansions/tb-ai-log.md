@@ -60,7 +60,11 @@ Release bars for the picked net, never for choosing it. A net that misses one is
 | 2, 3, 5, 6 players against old: lower bound above the even share | 752, 753, 754, 755, 3,000 each | |
 | trick bots one against three of it: no lower bound above 25% | spam 761, hater 762, hoard 763, gold 764, 3,000 each | |
 | 2, 3, 5, 6 players against g0b: not proven worse (upper bound not under the even share) | 772, 773, 775, 776, 3,000 each | |
-| WebKit 393 px, slowed Chromium, tests | as for g0b | |
+| WebKit 393 px, slowed Chromium (p95 as for g0b), tests | laptop | |
+| **longest single move at most 5 s on the slowed Chromium**, 4 and 6 players (auditor's bar, written 01-01 before any speed run of g1c); the longest whole turn is reported, no bar | laptop | |
+| it is g1c that is tested: all 87,425 packed numbers equal `g1c.json`; some Hard games move for move the same by the arena's code (4913620 + the json) and the merged code | laptop | |
+
+**Auditor's verdict on g1c, 01-01: go, with conditions** (740, 741 and 756 added up again from the raw files, they match). The release merge comes first, with g1c inside `js/x/tb-ai.js`; only then `slow.mjs`, `webkit.mjs` and `x-tb-ai.test.js`, which test whatever net is in that file. Blocking: every row above, 0 refused moves, the full unit tests. Expected (reasoned): p95 about 600 ms, longest move 4.7 s, longest turn 19 s. **A miss on speed alone: the bar is not loosened; stop and report.** g1a would then need a confirming run of its own on a new seed and all bars.
 
 If no net passes the first row, training stops here and g0b is the last one.
 
@@ -68,6 +72,14 @@ Auditor's review, 01-01 (g0b stays live, the picking of round 1 is sound, one ga
 - **A round 2 (about 10 job-hours) only if round 1's pick passes seed 756 too**, its bars written here first.
 - **Nothing ships before the auditor has looked at the seed 756 result**: report to the lead then.
 - The full unit tests run again on the next release merge (they were not rerun after 5ea7fdf).
+
+## Round 2 (rules written 01-01 before its first game; the auditor's)
+Once, and only as filler: it never delays the g1c release or other queued runs.
+- g1c plays the new games. At most two nets, one of them the small 128,32 carried on from g1a.
+- The pick is made on a new seed and confirmed with 4,000 games against three g1c on another new seed.
+- Release bars only if the confirming run's lower bound is above 25% **and** the share is at least 28%. Otherwise training of this expansion stops for good.
+- No round 3 unless round 2 reaches 30%.
+- Settings and seeds are written here before its first game. Not started.
 
 ### Kept games
 Round 0's games (data-0 to data-3 of run 53120614094, deleted 01-08) are copied by `ck-run/tb-keep` (run 53138319793, 450 MB, kept until 2027-03-02). New games of this branch stay 30 days.
