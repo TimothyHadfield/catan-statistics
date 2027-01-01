@@ -38,7 +38,7 @@ for (const [n, opts, resume] of [['phone', { ...pw.devices['iPhone 15'], viewpor
   await ctx.addInitScript(() => {
     const W0 = window.Worker; window.__xq = [];
     window.Worker = function (url, o) {
-      const w = new W0(url, o), sent = new Map();
+      const w = new W0(url, o), sent = new Map(); if (!/expert-worker/.test(url)) return w; // on a laptop the page also times itself for Master, in a worker of its own
       const post = w.postMessage.bind(w);
       w.postMessage = m => { sent.set(m.id, { t: performance.now(), knobs: m.knobs }); post(m); };
       w.addEventListener('message', ev => { const d = ev.data || {}, s = sent.get(d.id); if (s) window.__xq.push({ ms: performance.now() - s.t, knobs: s.knobs, error: d.error || null, by: d.a ? 'expert' : 'none' }); });
@@ -52,7 +52,8 @@ for (const [n, opts, resume] of [['phone', { ...pw.devices['iPhone 15'], viewpor
   const XV = await p.evaluate(() => CatanExpert.VERSION);
   const seg = await p.evaluate(() => [...document.querySelectorAll('[data-blv]')].map(x => x.dataset.blv));
   check(seg.includes(LV) && seg.includes('expert-' + XV) && seg.indexOf(LV) < seg.indexOf('expert-' + XV), `${n}: levels ${seg.join(' ')}`);
-  check(!reqs.some(u => /nets\/expert-net-w/.test(u)), `${n}: no old weights loaded before its game`);
+  const masters = await p.evaluate(() => CatanLookClient.MASTER.weights); // the only ones allowed here: a laptop loads them to time itself for Master, a phone never
+  check(!reqs.some(u => /nets\/expert-net-w/.test(u) && (n === 'phone' || !u.includes(`expert-net-w-${masters}.js`))), `${n}: no old weights loaded before its game`);
   await p.click(`[data-blv="${LV}"]`); await p.waitForTimeout(200);
   const bx = await p.evaluate(() => ({ box: document.querySelector('.bench-row').innerText.replace(/\s+/g, ' '), btn: document.querySelector('#benchBtn').textContent, rows: [...document.querySelectorAll('.ser-row')].map(r => r.innerText.replace(/\s+/g, ' ').trim()) }));
   check(/Benchmark Expert v3\.2/.test(bx.box) && bx.btn === (resume ? 'Resume' : 'Play') && bx.rows.some(r => /^Series 1 5\/10/.test(r)) && !bx.rows.some(r => /incomplete/.test(r)), `${n}: v3.2 picked: ${bx.box} | ${bx.btn} | ${bx.rows.join(' | ')}`);
