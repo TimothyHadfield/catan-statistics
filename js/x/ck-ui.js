@@ -151,6 +151,7 @@
   const lvlText = (g, p) => TRACK.map((t, k) => t.name + ' ' + X(g).lvl[p][k]).join(', ');
 
   // ------------------------------------------------------------ on the board
+  const look = (...a) => (root.CatanLooks ? root.CatanLooks.art(...a) : ''); // the picture when the Realistic theme is on (js/looks.js), else ''
   function knightSVG(T, k, sel) {
     const [x, y] = T.pt(k.v), U = T.U, col = T.colorOf(k.p), on = !!k.on;
     // a small figure, 20 units to a tile radius: helmet, tunic in the player's colour, a taller crest for more strength.
@@ -161,11 +162,13 @@
     const sword = '<path d="M7,2.6V-9.4" stroke-width="3.2" stroke-linecap="round"/><path d="M7,2.6V-9.4M5.4,-.4H8.6" stroke="#f1f4f9" stroke-width="1.5" stroke-linecap="round"/>';
     const text = (tx, ty) => `<text x="${tx}" y="${ty}" text-anchor="middle" style="font:800 10px system-ui,sans-serif;fill:${on ? '#fff' : '#d3d8e3'};stroke:${INK};stroke-width:2px;paint-order:stroke;stroke-linejoin:round">${k.s}</text>`;
     const fig = on ? `<ellipse cx="0" cy="8.6" rx="7.6" ry="2" fill="rgba(0,0,0,.4)" stroke="none"/>${sword}${man}${text(0, 6.7)}` : `<ellipse cx="0" cy="5.4" rx="10.5" ry="1.8" fill="rgba(0,0,0,.4)" stroke="none"/><g transform="translate(1.4,.4)rotate(-90)">${man}</g>${text(4, 4.3)}`;
-    return `<g class="ck-kn ${on ? 'up' : 'flat'}" data-xdo="ckKnight:${k.v}" aria-label="Knight ${k.s}${on ? ' awake' : ' asleep'}">${sel ? `<circle cx="${x}" cy="${y}" r="${U * .6}" class="ck-sel"/>` : ''}<g transform="translate(${x},${y})scale(${U * .038})" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round">${fig}${on && k.rest ? `<circle cx="-7" cy="-7.5" r="3.4" fill="#c9ced6" stroke-width="1"/><path d="M-7,-9.6v2.3h1.7" fill="none" stroke-width="1.1"/>` : ''}</g><circle cx="${x}" cy="${y}" r="${U * .5}" fill="transparent"/></g>`;
+    const pic = look('knight', x, y, col, U, on);
+    return `<g class="ck-kn ${on ? 'up' : 'flat'}" data-xdo="ckKnight:${k.v}" aria-label="Knight ${k.s}${on ? ' awake' : ' asleep'}">${sel ? `<circle cx="${x}" cy="${y}" r="${U * .6}" class="ck-sel"/>` : ''}${pic}<g transform="translate(${x},${y})scale(${U * .038})" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round">${pic ? text(on ? 0 : 4, on ? 3.4 : 4.3) : fig}${on && k.rest ? `<circle cx="-7" cy="-7.5" r="3.4" fill="#c9ced6" stroke-width="1"/><path d="M-7,-9.6v2.3h1.7" fill="none" stroke-width="1.1"/>` : ''}</g><circle cx="${x}" cy="${y}" r="${U * .5}" fill="transparent"/></g>`;
   }
   // ------------------------------------------------------------ the barbarians' way to the island (also in the bar, waySVG)
   // the ship, 24 x 24: its sail says how many steps are left; the sail turns red for the last two
-  const shipArt = left => `<path d="M12 13v4" stroke="${INK}" stroke-width="2"/><path d="M4.6 1.6Q12 3.6 19.4 1.6Q18.2 7.4 19.4 13.6Q12 12 4.6 13.6Q5.8 7.4 4.6 1.6Z" fill="${left < 3 ? '#ff8d78' : '#f6ead0'}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M.9 12.6Q1.6 18.6 5.4 21.2Q12 23.6 18.6 21.2Q22.4 18.6 23.1 12.6Q20.8 16.4 17.4 16.8H6.6Q3.2 16.4 .9 12.6Z" fill="#7d3423" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.6 19.2h12.8" stroke="#e2b27a" stroke-width="1.2" stroke-dasharray="2 2"/><text x="12" y="11.6" text-anchor="middle" style="font:800 11px system-ui,sans-serif;fill:${INK}">${left}</text>`;
+  const shipNum = (left, y, col, edge) => `<text x="12" y="${y}" text-anchor="middle" style="font:800 11px system-ui,sans-serif;fill:${col}${edge}">${left}</text>`;
+  const shipArt = left => (look('barb') ? look('barb') + shipNum(left, 13, left < 3 ? '#ffb3a3' : '#fff', `;stroke:${INK};stroke-width:2.4px;paint-order:stroke;stroke-linejoin:round`) : `<path d="M12 13v4" stroke="${INK}" stroke-width="2"/><path d="M4.6 1.6Q12 3.6 19.4 1.6Q18.2 7.4 19.4 13.6Q12 12 4.6 13.6Q5.8 7.4 4.6 1.6Z" fill="${left < 3 ? '#ff8d78' : '#f6ead0'}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M.9 12.6Q1.6 18.6 5.4 21.2Q12 23.6 18.6 21.2Q22.4 18.6 23.1 12.6Q20.8 16.4 17.4 16.8H6.6Q3.2 16.4 .9 12.6Z" fill="#7d3423" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.6 19.2h12.8" stroke="#e2b27a" stroke-width="1.2" stroke-dasharray="2 2"/>${shipNum(left, 11.6, INK, '')}`);
   // the robber's cell, 24 x 24: he sits behind bars until the first attack, then it stands open and empty
   const cellArt = locked => `<path d="M2 23V8Q2 1.5 12 1.5T22 8V23Z" fill="${locked ? '#aeb6c6' : '#2a3044'}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>${locked ? `<path d="M7.6 23Q6.8 13.6 9.6 11.2A3.6 3.6 0 1 1 14.4 11.2Q17.2 13.6 16.4 23Z" fill="#26222b"/><path d="M7.4 2.8V23M16.6 2.8V23M2 17h20" stroke="${INK}" stroke-width="2.8"/><path d="M7.4 2.8V23M16.6 2.8V23M2 17h20" stroke="#eef2f8" stroke-width="1.3"/>` : `<path d="M2 23V8Q2 5 4 3.6L8 6V21Z" fill="none" stroke="#dfe4ec" stroke-width="1.3"/><path d="M5 5V22" stroke="#dfe4ec" stroke-width="1.1"/>`}`;
   const locked = g => X(g).attacks === 0;
@@ -191,11 +194,13 @@
     return `<g class="ck-track" data-xdo="ckShip" data-left="${left}" aria-label="Barbarians: ${plural(left, 'step')} away${locked(g) ? '. The robber is locked up until they land' : ''}"><polygon class="ck-tf" points="${tri}"/><polygon points="${tri}" fill="url(#seaG)"/><polygon points="${tri}" fill="url(#waves)"/>${dots}${pic(cellArt(locked(g)), [x0 + .47 * s, y0 + .5 * s], .8 * s)}${pic(shipArt(left), at(D.ship), .74 * s)}</g>`;
   }
   function wallSVG(T, v) {
+    const pic = look('wall', ...T.pt(v), T.U); if (pic) return pic;
     const [x, y] = T.pt(v), U = T.U, a = x - U * .56, b = y + U * .2, w = U * 1, n = 5, s = w / (2 * n - 1);
     let d = `M${a},${b + U * .28}V${b}`; for (let i = 0; i < n; i++) d += `h${s}` + (i < n - 1 ? `v${U * .1}h${s}v${-U * .1}` : ''); d += `V${b + U * .28}Z`;
     return `<path d="${d}" fill="#b7a78e" stroke="${INK}" stroke-width="1" stroke-linejoin="round" class="ck-wall"/>`;
   }
   function metroSVG(T, v, k) { // a tall gate tower in the track's colour
+    const pic = look('metro', k, ...T.pt(v), T.U); if (pic) return `<g class="ck-metro">${pic}</g>`;
     const [x, y] = T.pt(v), U = T.U, w = U * .2, t = y - U * .78, b = y + U * .28;
     return `<g class="ck-metro"><path d="M${x - w},${b}V${t + U * .14}h${-U * .06}V${t}h${w * .55}v${U * .08}h${w * .5}V${t}h${w * .5}v${U * .08}h${w * .5}V${t}h${w * .55}v${U * .14}h${-U * .06}V${b}Z" fill="${TRACK[k].col}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/><path d="M${x - w * .5},${b}v${-U * .2}a${w * .5},${w * .5} 0 0 1 ${w},0v${U * .2}z" fill="${INK}"/><circle cx="${x}" cy="${y - U * .32}" r="${U * .08}" fill="#fff3c4" stroke="${INK}"/></g>`;
   }

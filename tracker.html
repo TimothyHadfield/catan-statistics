@@ -15,8 +15,8 @@
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script src="js/engine.js?v=18"></script>
     <!-- Cities and Knights: Online play's own rules and drawings, fed the In-person table by tracker-ck.js -->
-    <script src="js/x/ck.js?v=10"></script>
-    <script src="js/x/ck-ui.js?v=10"></script>
+    <script src="js/x/ck.js?v=11"></script>
+    <script src="js/x/ck-ui.js?v=11"></script>
     <script src="js/tracker-board.js?v=7"></script>
     <script src="js/weights.js?v=4"></script>
     <script src="js/advisor.js?v=2"></script>
@@ -25,7 +25,9 @@
     <script src="js/tracker-advice.js?v=2"></script>
     <script src="js/tracker-ck.js?v=1"></script>
     <script src="js/undo.js?v=1"></script>
-    <script src="js/board-art.js?v=9"></script>
+    <script src="js/board-art.js?v=10"></script>
+    <!-- the theme picked in Online play's Settings, kept on this device -->
+    <script src="js/looks.js?v=1"></script>
     <script src="js/history.js?v=2"></script>
     <script src="js/winodds-model.js?v=1"></script>
     <script src="js/winodds.js?v=1"></script>
@@ -33,8 +35,9 @@
     <script type="module" src="js/account.js?v=2"></script>
     <!-- same look as Online play: its colours, panels, buttons, switches and board art -->
     <link rel="stylesheet" href="css/table.css?v=1">
-    <link rel="stylesheet" href="css/style.css?v=57">
+    <link rel="stylesheet" href="css/style.css?v=60">
     <link rel="stylesheet" href="css/editions.css?v=4">
+    <link rel="stylesheet" href="css/looks.css?v=1">
     <style>
         html, body { margin: 0; height: 100%; }
         body { overflow: hidden; -webkit-tap-highlight-color: transparent; background: #5a3820; }
@@ -528,6 +531,7 @@ const readOdds = () => { try { return JSON.parse(localStorage.getItem('catan.set
 const [spotOdds, setSpotOdds] = useState(readOdds);
 const toggleOdds = () => { const on = !spotOdds; setSpotOdds(on); writeSetting('spotOdds', on); };
 useEffect(() => { const f = () => { setOddsAll(readOddsAll()); setAdvisor(readAdvisor()); setSpotOdds(readOdds()); }; window.addEventListener('storage', f); window.addEventListener('focus', f); return () => { window.removeEventListener('storage', f); window.removeEventListener('focus', f); }; }, []);
+const [, lookChanged] = useState(0); useEffect(() => { const L = window.CatanLooks, f = () => lookChanged(n => n + 1), off = L.on(f); if (L.real()) f(); /* a picture may have come in before this */ return off; }, []); // another theme: draw again
 const [selectedHex, setSelectedHex] = useState(null);
 const [settlements, setSettlements] = useState(saved ? saved.settlements : []);
 const [roads, setRoads] = useState(saved ? saved.roads : []);
@@ -975,6 +979,7 @@ out[p.vertex] = {type: p.type, tx, ty, piers, at: p.vertex, mate: mate ? mate.ve
 return out;
 }, [ports, vertices, neighbours, isLocked, view.cx, view.cy]);
 
+const LOOK = window.CatanLooks, real = LOOK.real(); // Realistic: pictures instead of the drawings (js/looks.js)
 const hexPts = [0, 1, 2, 3, 4, 5].map(i => { const a = (Math.PI / 3) * i - Math.PI / 2; return `${(HEX_SIZE * 0.985 * Math.cos(a)).toFixed(1)},${(HEX_SIZE * 0.985 * Math.sin(a)).toFixed(1)}`; }).join(' ');
 const Hexagon = ({hex, onClick, isPotential, isAutoPlaceHighlight, faded}) => {
 if (isPotential) return (
@@ -988,11 +993,13 @@ const filled = !!hex.resource;
 const n = hex.resource && hex.resource !== 'desert' && hex.number ? Number(hex.number) : 0;
 const pp = n ? 6 - Math.abs(7 - n) : 0;
 const ring = isAutoPlaceHighlight ? '#6ee7a8' : selectedHex === hex.id ? '#ffe08a' : '';
+const pic = filled && LOOK.art('tile', hex.resource === 'desert' ? 5 : RIDX[hex.resource], 0, 0, U, false, hexes.slice(0, hexes.indexOf(hex)).filter(q => q.resource === hex.resource).length);
 return (
 <g transform={`translate(${hex.x},${hex.y})`} onClick={onClick} style={{cursor: showPointer ? 'pointer' : 'default'}} opacity={faded ? 0.45 : 1} className={n ? `tok${n === 6 || n === 8 ? ' red' : ''}` : ''}>
-<polygon points={hexPts} fill={tileFill(hex.resource)} fillOpacity={filled ? 1 : 0.16} stroke={filled ? 'none' : '#e9dcb4'} strokeOpacity="0.6" strokeWidth="1.5" data-tile=""/>
-{filled && <polygon points={hexPts} fill="url(#tileShade)" className="hedge"/>}
-{n ? (<>
+{pic && <g dangerouslySetInnerHTML={{__html: pic}}/>}
+<polygon points={hexPts} fill={pic ? 'transparent' : tileFill(hex.resource)} fillOpacity={filled ? 1 : 0.16} stroke={filled ? 'none' : '#e9dcb4'} strokeOpacity="0.6" strokeWidth="1.5" data-tile=""/>
+{filled && !pic && <polygon points={hexPts} fill="url(#tileShade)" className="hedge"/>}
+{n && real ? <g dangerouslySetInnerHTML={{__html: LOOK.art('token', n, 0, 0, U, 1)}}/> : n ? (<>
 <circle r={0.4 * U} className="tokc"/>
 <text y={0.1 * U} className="tokn">{n}</text>
 <g className="pips">{Array.from({length: pp}, (_, k) => <circle key={k} cx={(k - (pp - 1) / 2) * 0.1 * U} cy={0.25 * U} r={0.034 * U}/>)}</g>
@@ -1044,7 +1051,7 @@ const ckBoard = () => {
 const B = {U, pt: k => [vertices[k].x, vertices[k].y], colorOf: c => playerColors[c]}, on = k => !!vertices[k]; let h = '';
 const ring = (k, col, r) => `<circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${r * U}" fill="none" stroke="#15110d" stroke-width="5"/><circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${r * U}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
 const rb = hexes.find(x => x.id === TC.robberAt(S)), up = ckAim && ckAim.robber;
-if (rb) h += `<g class="robber" data-robber="${rb.id}"${ck.attacks ? '' : ' opacity="0"'} transform="translate(${rb.x - 0.52 * U},${rb.y + 0.05 * U})">${up ? `<circle cy="${0.08 * U}" r="${0.44 * U}" fill="none" stroke="#ffe08a" stroke-width="2.5" stroke-dasharray="6 4"/>` : ''}<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/></g>`;
+if (rb) h += `<g class="robber" data-robber="${rb.id}"${ck.attacks ? '' : ' opacity="0"'} transform="translate(${rb.x - 0.52 * U},${rb.y + 0.05 * U})">${up ? `<circle cy="${0.08 * U}" r="${0.44 * U}" fill="none" stroke="#ffe08a" stroke-width="2.5" stroke-dasharray="6 4"/>` : ''}${LOOK.art('robber', U) || `<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/>`}</g>`;
 ck.metro.forEach((m, k) => { if (m && m.v && on(m.v)) h += CD.metroSVG(B, m.v, k); });
 ck.walls.filter(on).forEach(k => { h += CD.wallSVG(B, k); });
 if (placementMode === 'knight' && !ckAim) TC.recruitSpots(S, selectedPlayer).forEach(k => { h += `<circle cx="${vertices[k].x}" cy="${vertices[k].y}" r="${0.3 * U}" fill="none" stroke="${playerColors[selectedPlayer]}" stroke-width="3" stroke-dasharray="4 3" data-spot=""/>`; });
@@ -1070,8 +1077,9 @@ const board = (
 {sea && <polygon className="frame" points={sea.pts}/>}
 {sea && <polygon points={sea.pts} fill="url(#seaG)"/>}
 {sea && <polygon points={sea.pts} fill="url(#waves)"/>}
+{real && hexes.length > 0 && <g dangerouslySetInnerHTML={{__html: (sea ? LOOK.art('shore', hexes.filter(x => x.resource).map(x => hexPts.split(' ').map(q => q.split(',').map((n, i) => (+n + (i ? x.y : x.x)).toFixed(1)).join(',')).join(' '))) + LOOK.art('tray', sea.pts) : '') + Object.values(harbours).map(hb => [hb.at, hb.mate].filter(Boolean).map(k => LOOK.art('pier', vertices[k].x, vertices[k].y, hb.tx, hb.ty, U)).join('')).join('')}}/>}
 {stage === 'manual' && !autoPlaceMode && potentialHexes.map((pos, i) => <Hexagon key={`p-${i}`} hex={pos} isPotential onClick={() => addHexAtPosition(pos.x, pos.y)}/>)}
-{hexes.map(hex => {
+{(real ? [...hexes].sort((a, b) => a.y - b.y) : hexes).map(hex => {
 const currentStep = autoPlaceSequence[autoPlaceStep];
 const isHighlight = autoPlaceMode && (
     (currentStep.type === 'resource' && hex.resource === currentStep.value) ||
@@ -1097,6 +1105,7 @@ return (
 <g key={i} style={{cursor: live ? 'pointer' : 'default', pointerEvents: live ? 'auto' : 'none'}} onClick={() => (portLive ? handlePortEdge(ek) : handleEdgeClick(e))} data-edge={ek} data-coast={sea ? '' : undefined}>
 {spot && <line x1={v1.x} y1={v1.y} x2={v2.x} y2={v2.y} stroke="#f3e7c9" strokeOpacity="0.8" strokeWidth="2.5" strokeDasharray="5 5" strokeLinecap="round" data-port-spot=""/>}
 {road ? (() => {
+const pic = LOOK.art('road', v1.x, v1.y, v2.x, v2.y, road.player, U, false); if (pic) return <g dangerouslySetInnerHTML={{__html: pic}}/>;
 const t = 0.17, x1 = v1.x + (v2.x - v1.x) * t, y1 = v1.y + (v2.y - v1.y) * t, x2 = v2.x - (v2.x - v1.x) * t, y2 = v2.y - (v2.y - v1.y) * t;
 return (<><line x1={x1} y1={y1} x2={x2} y2={y2} className="road-u"/><line x1={x1} y1={y1} x2={x2} y2={y2} className="road" strokeWidth="6" style={{stroke: playerColors[road.player]}}/></>);
 })() : roadLive ? <line x1={v1.x} y1={v1.y} x2={v2.x} y2={v2.y} stroke={playerColors[selectedPlayer]} strokeOpacity="0.55" strokeWidth="2.5" strokeDasharray="5 5" strokeLinecap="round"/> : null}
@@ -1109,20 +1118,22 @@ return (<><line x1={x1} y1={y1} x2={x2} y2={y2} className="road-u"/><line x1={x1
 const r = RIDX[hb.type] ?? -1;
 return (
 <g key={k} className="port" data-port={hb.type} data-at={k} data-mate={hb.mate || undefined} onClick={() => handlePortToken(hb)} style={placementMode === 'port' ? {cursor: 'pointer'} : undefined}>
+{real ? <g dangerouslySetInnerHTML={{__html: LOOK.art('port', r, hb.tx, hb.ty, U)}}/> : <>
 <path d={hb.piers} className="pier" style={{pointerEvents: 'none'}}/>
 <circle cx={hb.tx} cy={hb.ty} r={0.38 * U} className="ptok" style={r >= 0 ? {stroke: ART.RES_COL[r]} : undefined}/>
 {r >= 0 && <svg x={hb.tx - 0.15 * U} y={hb.ty - 0.35 * U} width={0.3 * U} height={0.3 * U} viewBox="0 0 20 20" aria-hidden="true" dangerouslySetInnerHTML={{__html: ART.RES_ICON[r]}}/>}
-<text x={hb.tx} y={hb.ty + (r >= 0 ? 0.19 : 0.13) * U} className="ptxt">{r >= 0 ? '2:1' : '3:1'}</text>
+<text x={hb.tx} y={hb.ty + (r >= 0 ? 0.19 : 0.13) * U} className="ptxt">{r >= 0 ? '2:1' : '3:1'}</text></>}
 </g>
 );
 })}</g>}
-{isLocked && Object.entries(vertices).map(([k, v]) => {
+{isLocked && (real ? Object.entries(vertices).sort((a, b) => a[1].y - b[1].y) : Object.entries(vertices)).map(([k, v]) => {
 const sett = settlements.find(s => s.vertex === k);
 const live = ckOn ? ckFalls.length > 0 || (ckAim ? !ckAim.robber : !['road', 'port'].includes(placementMode)) : placementMode === 'settlement';
 return (
 <g key={k} data-vertex={k} style={{cursor: live ? 'pointer' : 'default', pointerEvents: live ? 'auto' : 'none'}} onClick={() => { if (live) handleVertexClick(k); }}>
 {sett ? (
 // town and city: Online play's shapes (js/board-art.js)
+LOOK.art(sett.city ? 'city' : 'town', v.x, v.y, sett.player, U) ? <g {...{[sett.city ? 'data-city' : 'data-town']: sett.player}} dangerouslySetInnerHTML={{__html: LOOK.art(sett.city ? 'city' : 'town', v.x, v.y, sett.player, U)}}/> :
 sett.city ? <path className="bld" style={{fill: playerColors[sett.player]}} d={ART.cityD(v.x, v.y, 0.36 * U)} data-city={sett.player}/>
 : <path className="bld" style={{fill: playerColors[sett.player]}} d={ART.houseD(v.x, v.y, 0.27 * U)} data-town={sett.player}/>
 ) : !spotOdds ? null : blocked.has(k) ? (

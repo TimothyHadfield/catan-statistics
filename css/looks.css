@@ -1,0 +1,31 @@
+/* Settings > Theme > Realistic (js/looks.js sets data-look on <html>; no other theme is touched by this file).
+   The board's own pictures come from js/looks.js; here are the table, the cards in hand, the dice and the lettering. */
+:root[data-look="real"] body .tbl-surface { --tbl-base: #2a1a10; --tbl-light: rgba(255, 214, 160, .08); --tbl-vig: rgba(0, 0, 0, .55); --tbl-tex: url("../art/real/table.webp"); --tbl-tex-size: 360px 360px; }
+[data-look="real"] .rl { pointer-events: none; }
+[data-look="real"] :is(#board, .mn-board) .tokc { fill: none; stroke: none; filter: none; }
+[data-look="real"] :is(#board, .mn-board) .tokn { font-size: 18px; stroke: #fbf3df; stroke-width: 1.6px; paint-order: stroke; }
+[data-look="real"] :is(#board, .mn-board).big .tokn { font-size: 21.5px; }
+[data-look="real"] :is(#board, .mn-board) .ptok { stroke: #5b3d20; stroke-width: 2; }
+[data-look="real"] :is(#board, .mn-board) .ptxt.s { font-size: 12px; }
+[data-look="real"] #board .ck-tf { fill: #4a2f1a; stroke: #6b4526; }
+/* cards: the tile's own ground behind what it gives */
+[data-look="real"] :is(.rc, .res-fly):is([data-r="0"], [data-r="1"], [data-r="2"], [data-r="3"], [data-r="4"]) { border-color: #efe3c4; background: radial-gradient(circle at 50% 40%, rgba(255, 250, 235, .62), rgba(255, 250, 235, .18) 62%, rgba(0, 0, 0, .25)), var(--pic) center / auto 190%, var(--rc); }
+[data-look="real"] [data-r="0"] { --pic: url("../art/real/wood0.webp"); }
+[data-look="real"] [data-r="1"] { --pic: url("../art/real/brick0.webp"); }
+[data-look="real"] [data-r="2"] { --pic: url("../art/real/sheep0.webp"); }
+[data-look="real"] [data-r="3"] { --pic: url("../art/real/wheat0.webp"); }
+[data-look="real"] [data-r="4"] { --pic: url("../art/real/ore0.webp"); }
+[data-look="real"] .rc:is([data-r="0"], [data-r="1"], [data-r="2"], [data-r="3"], [data-r="4"]) .ri { width: 84%; height: 76%; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .45)); }
+[data-look="real"] .res-fly[data-r] .ri { width: 24px; height: 28px; }
+/* dice: six pictures in one file (178 x 214 each, three units of 180 across and 216 down) */
+[data-look="real"] .tbl-die[data-v] { padding: 0; border-radius: 0; box-shadow: none; filter: drop-shadow(1px 3px 2px rgba(0, 0, 0, .4)); background: url("../art/real/dice.webp") var(--dx) var(--dy) / 505.6% 200.9%; width: auto; aspect-ratio: 178 / 214; }
+[data-look="real"] .tbl-die[data-v] > i { display: none; }
+[data-look="real"] .tbl-die[data-v="1"] { --dx: 0%; --dy: 0%; }
+[data-look="real"] .tbl-die[data-v="2"] { --dx: 24.931%; --dy: 0%; }
+[data-look="real"] .tbl-die[data-v="3"] { --dx: 49.861%; --dy: 0%; }
+[data-look="real"] .tbl-die[data-v="4"] { --dx: 74.792%; --dy: 0%; }
+[data-look="real"] .tbl-die[data-v="5"] { --dx: 99.723%; --dy: 0%; }
+[data-look="real"] .tbl-die[data-v="6"] { --dx: 0%; --dy: 100%; }
+/* Cities & Knights: the same dice painted red and yellow */
+[data-look="real"] .tbl-die:is(.red, .yellow)[data-v] { background-color: var(--die); background-blend-mode: multiply; -webkit-mask: url("../art/real/dice.webp") var(--dx) var(--dy) / 505.6% 200.9%; mask: url("../art/real/dice.webp") var(--dx) var(--dy) / 505.6% 200.9%; }
+[data-look="real"] .tbl-die.red[data-v] { --die: #ff4438; }
