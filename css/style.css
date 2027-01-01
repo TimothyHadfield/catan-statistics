@@ -648,7 +648,7 @@ button.rc { font: inherit; padding: 0; cursor: pointer; }
 @media (min-width: 900px) and (min-height: 501px) and (max-height: 700px) {
   body.at-table .mine .rc, body.at-table .mine .myvp, body.at-table .mine .mycards { height: 64px; }
   body.at-table .mine .tools .want-btn, body.at-table .mine .tools .et-btn, body.at-table .mine .tools .want-col, body.at-table .mine .tools .et-col { height: 28px; }
-  body.at-table .mine { padding-bottom: 6px; }
+  body.at-table .mine { padding-bottom: 6px; } body.at-table .mine .devc { min-height: 28px; padding-top: 2px; padding-bottom: 2px; } /* as tall as the buttons beside them, so the hand stays put */
 }
 .dots .dn { display: flex; align-items: center; gap: 5px; font-size: 13px; }
 .dots .dn .pc { width: 14px; height: 14px; border: 1px solid #444; }

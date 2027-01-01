@@ -2371,12 +2371,12 @@ function diceSum(g) {
 // Laptop: the message box keeps the height of your turn's buttons, so the table and the dice under it never move. A shorter message
 // leaves room in it, a taller one (a trade offer) lies over the top of the table while it's there (Tim 2027-01-01: "the table below it
 // gets shifted down and kind of slides off")
-const SLOT = {}; // by expansion: the tallest your turn's buttons have been
+const SLOT = store.get('catan.slot', {}); // by expansion: the tallest your turn's buttons have been (kept, so a new game starts right)
 function keepPanel(c) {
   const b = document.querySelector('#panel > .phase'); if (!b) return; b.style.minHeight = b.style.marginBottom = ''; b.classList.remove('over-side');
   if (!wideTable() || c.g.phase === 'over' || b.classList.contains('side-only')) return;
-  const k = c.g.x ? c.g.x.on.join('+') : '', h = b.offsetHeight; if (c.toAct.includes(c.seat) && c.g.phase === 'main' && app.coverFor < 0) SLOT[k] = Math.max(SLOT[k] || 0, h);
-  const s = SLOT[k] || (k ? 150 : 104); b.style.minHeight = s + 'px'; if (h > s) { b.style.marginBottom = s - h + 'px'; b.classList.add('over-side'); }
+  const k = c.g.x ? c.g.x.on.join('+') : '', h = b.getBoundingClientRect().height; if (c.toAct.includes(c.seat) && c.g.phase === 'main' && app.coverFor < 0 && h > (SLOT[k] || 0)) { SLOT[k] = h; store.set('catan.slot', SLOT); }
+  const s = SLOT[k] || (k ? 159 : 106); b.style.minHeight = s + 'px'; if (h > s) { b.style.marginBottom = s - h + 'px'; b.classList.add('over-side'); }
 }
 // The laptop's dice box gets the height the table leaves. Too low to read the graph: a short box with the numbers above instead
 // (Tim 2027-01-01: "when the table get's condensed enough you can't really see the graph at all"); high enough: both. A click opens it big

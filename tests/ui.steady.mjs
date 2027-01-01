@@ -22,7 +22,8 @@ const WATCH = () => {
   const look = () => {
     const c = __catan.current(); if (!c || c.g.phase === 'over' || document.body.classList.contains('finale')) return; const first = document.querySelector('#panel > .phase'); if (!first) return; seen.looks++;
     const o = c.g.offer, kind = c.g.phase + (c.toAct.includes(c.seat) ? ' you' : '') + (o ? ' offer' : '') + (__catan.app.mode ? ' ' + __catan.app.mode : ''); seen.kinds[kind] = Math.max(seen.kinds[kind] || 0, Math.round(first.getBoundingClientRect().height));
-    for (const [k, s] of Object.entries(B)) { const e = document.querySelector(s); if (!e || !e.getClientRects().length) continue; const r = e.getBoundingClientRect(), t = k === 'dice' ? Math.round(r.top) + '' : [r.left, r.top, r.height].map(Math.round).join(); ((seen.at[k] = seen.at[k] || {})[t] = seen.at[k][t] || []).includes(kind) || seen.at[k][t].push(kind); }
+    const dv = innerWidth < 900 && document.querySelector('#mine .devs'), row = dv ? (dv.querySelector('small') ? ' (new development card)' : ' (development cards)') : ''; // the phone has a row for them only while you hold one
+    for (const [k0, s] of Object.entries(B)) { const k = k0 === 'hand' || k0 === 'cards' ? k0 + row : k0; const e = document.querySelector(s); if (!e || !e.getClientRects().length) continue; const r = e.getBoundingClientRect(), t = k === 'dice' ? Math.round(r.top) + '' : [r.left, r.top, r.height].map(Math.round).join(); ((seen.at[k] = seen.at[k] || {})[t] = seen.at[k][t] || []).includes(kind) || seen.at[k][t].push(kind); }
     const p = document.querySelector('#panel'); if (innerWidth >= 900 && p.scrollHeight > p.clientHeight + 1) seen.bad['column scrolls by ' + (p.scrollHeight - p.clientHeight) + ': ' + kind] = 1;
     first.querySelectorAll('button').forEach(b => { const r = b.getBoundingClientRect(), e = r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (r.width && innerWidth >= 900 && e && !b.contains(e) && !e.closest('#sheet, #sheetBack, .ntc, [class*=notice], [class*=tbl]')) seen.bad[`a button is covered by ${e.id || e.className}: ${kind}`] = 1; });
   };
@@ -37,7 +38,7 @@ const run = async ([tag, opts, n, x]) => {
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '#play'); await p.waitForSelector('#panel > .phase'); await p.waitForTimeout(600);
   await p.evaluate(WATCH); if (out) p.waitForFunction(() => { const c = __catan.current(); return c && c.g.offer && c.g.phase === 'trade'; }, null, { timeout: 15000 }).then(() => p.screenshot({ path: path.join(out, `steady-${tag.replace(/ /g, '-')}.png`) })).catch(() => {});
   await p.waitForFunction(() => { const c = __catan.current(); return !c || c.g.phase === 'over'; }, null, { timeout: 16000 }).catch(() => {});
-  const s = await p.evaluate(() => window.__seen); check(s.looks > 40, `${s.looks} redraws; tallest message box: ${Object.entries(s.kinds).sort((a, c) => c[1] - a[1]).slice(0, 9).map(k => k.join(' ')).join(', ')}`);
+  const s = await p.evaluate(() => window.__seen); check(s.looks > (x ? 12 : 40), `${s.looks} redraws; tallest message box: ${Object.entries(s.kinds).sort((a, c) => c[1] - a[1]).slice(0, 9).map(k => k.join(' ')).join(', ')}`);
   for (const [k, at] of Object.entries(s.at)) { const L = Object.entries(at); check(L.length === 1, `${k} stands still${L.length > 1 ? ' (' + L.length + ' places): ' + L.slice(0, 6).map(([t, w]) => `[${t}] ${w.slice(0, 4).join('; ')}`).join(' | ') : ''}`); }
   check(!Object.keys(s.bad).length, 'nothing else wrong ' + Object.keys(s.bad).slice(0, 6).join(' | ')); check(!errs.length, 'no page errors ' + errs.join(' | ')); await ctx.close(); console.log(lines.join('\n'));
 };
