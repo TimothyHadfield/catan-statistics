@@ -1,0 +1,20 @@
+{
+ "what": "round 1: the second half of the games, training on all games of rounds 0 and 1, arenas (docs/expansions/tb-ai-log.md, Round 1). In reuse: round 0's run, then ck-run/tb-g1d's. --max only guards the memory; it must stay above the number of positions, or round 0's or the first half's are cut off",
+ "x": "tb",
+ "par": 4,
+ "data": { "jobs": 4, "games": 20000, "args": "--mix 0.15 --keep 0.35 --eps 0.05 --gift 0.05 --seed 702 --ap net=nets/g0b.json" },
+ "reuse": [53120614094, 53131470428],
+ "train": [
+  { "name": "g1a", "args": "--h 128,32 --epochs 6 --lr 0.0007 --td 0.7 --max 8000000 --from nets/g0b.json" },
+  { "name": "g1b", "args": "--h 192,48 --epochs 8 --lr 0.0015 --td 0.3 --max 8000000" },
+  { "name": "g1c", "args": "--h 256,64 --epochs 8 --lr 0.0015 --td 0.7 --max 8000000" }
+ ],
+ "arena": [
+  { "name": "g1a-parent", "args": "--seed 740 --stats --ap net=nets/g1a.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 2880, "jobs": 1 },
+  { "name": "g1b-parent", "args": "--seed 740 --stats --ap net=nets/g1b.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 2880, "jobs": 1 },
+  { "name": "g1c-parent", "args": "--seed 740 --stats --ap net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 2880, "jobs": 1 },
+  { "name": "g1a", "args": "--seed 741 --stats --ap net=nets/g1a.json", "games": 1440, "jobs": 1 },
+  { "name": "g1b", "args": "--seed 741 --stats --ap net=nets/g1b.json", "games": 1440, "jobs": 1 },
+  { "name": "g1c", "args": "--seed 741 --stats --ap net=nets/g1c.json", "games": 1440, "jobs": 1 }
+ ]
+}

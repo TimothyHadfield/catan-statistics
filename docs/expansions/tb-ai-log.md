@@ -1,6 +1,6 @@
 # Traders & Barbarians Hard: net + whole-turn search (branch `tb-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 04:45 local): round 0 is in, g0b is at its release bars, round 1's games are being played
+## WHERE THIS STANDS (2027-01-01, 04:25 local): round 0 is in, g0b is at its release bars, round 1's games are being played
 
 - **Round 0 done (run 53120614094): g0b 64.3% (62.5-66.0), g0a 62.6% (60.8-64.3) against three old Hards**, 0 refused, 0 timeouts. Picked by that arena: **g0b**. It is embedded in `js/x/tb-ai.js` on this branch only; main has it only once every bar below has passed.
 - g0b's release bars: `ck-run/tb-gate` (settings `tools/x/tb-gate.json`), read once, when it is complete: `node tools/x/ck-run.cjs wait tb-gate`. Then the laptop bars and the tests.
@@ -31,7 +31,7 @@ One new Hard against old Hards (`tests/tb-ai-old.js`), all six boards in turn (n
 
 The four bars from 721 on are for the net that is picked, never for choosing it. Learning games: seed 700 (round 0), 701 and 702 (round 1). Rehearsals: 790 to 799, never counted.
 
-## Round 1 (bars and seeds fixed 2027-01-01 04:45 local, before its first game)
+## Round 1 (bars and seeds fixed 2027-01-01 04:22 local, commit da5f612, before its first game)
 g0b against itself, 40,000 games (seeds 701 and 702), learned together with round 0's 120,000. `tools/x/tb-g1d.json`, `tools/x/tb-g1.json`. Three nets, all on all games:
 - **g1a**: from g0b, 128,32, td 0.7 (g0b's own recipe, carried on).
 - **g1b**: wider 192,48, from nothing, td 0.3 (the recipe that won Explorers' round 1).
