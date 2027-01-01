@@ -5,7 +5,8 @@
 // 2026-12-16 (Robber, Total), 2026-12-17 and 12-31 (the small live chart).
 // Reads only the public view (g.stats, g.hist from js/engine.js); g.histVp (hidden point cards) exists only at game over,
 // so mid-game "Points" are the points everyone can see. Neutral seats (kind 'none') are left out everywhere.
-// What is not recorded yet and what it would take: docs/statistics-plan.md.
+// g.rec (js/engine.js, docs/statistics-plan.md) = more numbers for every turn: a game that has it draws those rows as lines,
+// an older one keeps its bars.
 (function (root) {
   'use strict';
   const E = root.CatanEngine;
@@ -33,7 +34,7 @@
     if (k === 'robber') return val(g, i, p, 'blk') + val(g, i, p, 'stolen') + val(g, i, p, 'disc');
     if (k === 'total') return val(g, i, p, 'got') - val(g, i, p, 'robber');
     const H = E.HIST, at = H.indexOf(k);
-    if (at < 0) return derived(g, k)[i][p];
+    if (at < 0) return inRec(g, k) ? recVal(g, i, p, k) : derived(g, k)[i][p];
     let v = g.hist[i][2 + p * H.length + at];
     if (k === 'vp' && g.histVp && g.histVp[i]) v += g.histVp[i][p] || 0;
     return v;
@@ -64,6 +65,32 @@
     return out;
   }
 
+  // ---- the record (g.rec): rec.d has one entry per finished turn with only what changed, unpacked here once per game
+  const FROM = { trades: ['bank', 'port', 'deal'], gain: ['gave', 'took'], luck: ['exp', 'dice'], eff: ['spent', 'got0'], dots: ['dot0'] }; // worked out from these columns
+  const inRec = (g, k) => !!g.rec && (FROM[k] || [k]).every(c => g.rec.k.includes(c));
+  const opened = new WeakMap(); // rec.d -> its rows in full
+  function recRows(R) {
+    let L = opened.get(R.d); if (!L || L.length > R.d.length) opened.set(R.d, L = []);
+    for (let i = L.length; i < R.d.length; i++) { const row = i ? L[i - 1].slice() : [], e = R.d[i]; for (let j = 0; j < e.length; j += 2) row[e[j]] = e[j + 1]; L.push(row); }
+    return L;
+  }
+  // the same numbers at this moment
+  function recNow(g) {
+    const R = g.rec, D = E.dots(g), out = [];
+    g.players.forEach((_, p) => R.k.forEach(k => { const m = /^(got|dot)(\d+)$/.exec(k); out.push((m ? (m[1] === 'got' ? g.stats[p].got : D[p])[+m[2]] : k in R.c[p] ? R.c[p][k] : g.stats[p][k]) || 0); }));
+    return out;
+  }
+  function recVal(g, i, p, k) {
+    const R = g.rec, L = recRows(R), row = i < L.length ? L[i] : g.recNow || recNow(g), n = R.k.length;
+    const at = c => row[p * n + R.k.indexOf(c)] || 0, all = w => R.k.reduce((a, c, j) => a + (c.startsWith(w) && c.length > 3 && c[3] <= '9' ? row[p * n + j] || 0 : 0), 0);
+    if (k === 'trades') return at('bank') + at('port') + at('deal');
+    if (k === 'gain') return at('took') - at('gave');
+    if (k === 'dots') return all('dot');
+    if (k === 'luck') return at('exp') > 3 * 36 ? at('dice') / at('exp') * 3600 : null; // too few cards expected yet: no number
+    if (k === 'eff') { const got = all('got'); return got ? at('spent') / got * 100 : null; }
+    return at(k);
+  }
+
   // The moment on the table as a row of numbers, built like the engine's snap() from the public view
   function nums(g) {
     const S = g.stats, H = E.HIST, cnt = (p, l) => g.vLevel.reduce((a, lv, v) => a + (g.vOwner[v] === p && lv === l ? 1 : 0), 0);
@@ -81,13 +108,16 @@
   function liveRows(g) {
     const H = g.hist || []; if (!H.length || g.phase === 'over') return H;
     const r = nowRow(g), last = H[H.length - 1];
-    if (!r || !r.slice(2).some((v, j) => v !== last[2 + j])) return H;
+    const kept = () => { const a = recRows(g.rec)[H.length - 1], b = a && recNow(g); return !!b && b.some((v, j) => v !== (a[j] || 0)); }; // only the record moved on: a roll that paid nobody, a card for a card
+    if (!r || !(r.slice(2).some((v, j) => v !== last[2 + j]) || (g.rec && kept()))) return H;
     const L = H.concat([r]); L.now = true; return L;
   }
   // the game with those rows; before the first one (setup) the moment itself is the only row and there is no graph yet
   function shown(g) {
-    const H = liveRows(g); if (H.length) return Object.assign({}, g, { hist: H });
-    return g.stats ? Object.assign({}, g, { hist: [nums(g)], histVp: g.phase === 'over' ? [g.players.map(P => P.vpCards || 0)] : undefined, noGraph: true }) : null;
+    const R = g.stats && g.rec && g.rec.d.length === (g.hist || []).length ? g.rec : undefined, now = R && recNow(g), more = { rec: R, recNow: now };
+    const H = liveRows(g);
+    if (H.length) return Object.assign({}, g, more, { hist: H });
+    return g.stats ? Object.assign({}, g, more, { hist: [nums(g)], histVp: g.phase === 'over' ? [g.players.map(P => P.vpCards || 0)] : undefined, noGraph: true }) : null;
   }
   // the number of the turn in row i (0 = after setup)
   function turnNo(g, done, i) {
@@ -104,9 +134,11 @@
     const count = (a, f) => i => a.filter(x => f(x) === i).length;
     const last = g.hist.length - 1, some = k => any(p => val(g, last, p, k)), devs = dev || some('buy') || some('kn'); // what a game doesn't have is left out, unless it was counted after all
     const kinds = E.kinds(g).map((id, r) => [r, (o.res && o.res(r)) || id[0].toUpperCase() + id.slice(1)]);
-    const per = (key, what) => kinds.map(([r, n]) => [key + r, `${o.resIcon ? o.resIcon(r) + ' ' : ''}${esc(n)}`, `${esc(n)} ${what}`, i => S[i][key][r] || 0, 'sub']);
-    const trades = i => S[i].bank + S[i].port + S[i].deal, lk = !g.x && g.lk, luck = i => (lk && lk.exp[i] > 3 ? lk.got[i] / lk.exp[i] * 100 : null);
-    const eff = i => { const e = E.efficiency(g, i); return e == null ? null : e * 100; };
+    const per = (key, what, word) => kinds.map(([r, n]) => [key + r, `${o.resIcon ? o.resIcon(r) + ' ' : ''}${esc(n)}${word || ''}`, `${esc(n)} ${what}`, i => S[i][key][r] || 0, 'sub']);
+    const R = g.rec, end = k => i => val(g, last, i, k); // end(k) = the record's number now
+    const trades = i => S[i].bank + S[i].port + S[i].deal, lk = !g.x && g.lk, luck = R ? end('luck') : i => (lk && lk.exp[i] > 3 ? lk.got[i] / lk.exp[i] * 100 : null);
+    const eff = R ? end('eff') : i => { const e = E.efficiency(g, i); return e == null ? null : e * 100; };
+    const noGold = X.sea || X.ep, only = X.ck ? ' Swaps by a special card are not counted.' : X.tb || X.ep ? ' Trades for gold are not counted.' : '';
     const ck = X.ck, ships = X.sea ? count(X.sea.ship, x => x) : X.ep ? count(X.ep.ships, x => x.p) : null, gold = (X.tb && X.tb.gold) || (X.ep && X.ep.gold), cloth = X.sea && X.sea.cloth;
     const G = [
       ['overview', 'Overview', [
@@ -114,14 +146,16 @@
         ['total', 'Total', 'Collected minus Robber: the cards left after what was blocked, stolen or discarded.', null, 'b'],
         ['hand', 'Cards in hand', 'Cards held.'],
         (!off.includes('road') || some('len')) && ['len', 'Road length', X.sea ? 'The longest line of roads and ships without a gap.' : 'The longest road without a gap.'],
-        S && any(i => eff(i) != null) && ['eff', 'Card efficiency', 'Cards spent on roads, towns, cities and dev cards ÷ cards collected.', eff],
-        any(i => luck(i) != null) && ['luck', 'Dice luck', 'Cards the dice gave ÷ the average for the same towns. 100% is average, more is lucky.', luck],
+        S && any(i => eff(i) != null) && ['eff', 'Card efficiency', g.x ? 'Cards spent on anything built, bought or used ÷ cards collected.' : 'Cards spent on roads, towns, cities and dev cards ÷ cards collected.', eff],
+        any(i => luck(i) != null) && ['luck', 'Dice luck', 'Cards the dice gave ÷ the average for the same towns. 100% is average, more is lucky.' + (ck ? ' Rolls set by a card are left out.' : ''), luck],
         gold && ['gold', 'Gold', 'Gold coins held.', i => gold[i]],
         cloth && ['cloth', 'Cloth', 'Cloth from the villages. 2 cloth = 1 point.', i => cloth.have[i]],
       ]],
       ['income', 'Income', [
         ['got', 'Collected', 'Cards from the dice and from the starting towns.', null, 'b'],
         ...(S ? per('got', 'collected, starting towns included.') : []),
+        R && ['dots', 'Probability', noGold ? 'The dots next to this player\'s towns: cards 36 average rolls give. Without robber and gold tiles.' : 'The dots next to this player\'s towns, added up: the cards 36 average rolls would give. The robber is ignored.', null, 'b'],
+        ...(R ? per('dot', 'cards that 36 average rolls would give. The robber is ignored.', ' dots') : []),
         ['stole', 'Stole', 'Cards taken from others with the robber.', i => S[i].stole],
         (dev || ck) && ['monoGot', 'Took by monopoly', 'Cards taken from others with Monopoly.', i => S[i].monoGot],
       ]],
@@ -131,6 +165,10 @@
         ['port', 'Harbour trades', 'Trades with the bank at a better rate, 3:1 or 2:1.', i => S[i].port],
         ['deal', 'Player trades', 'Trades with another player. Each one counts for both of them.', i => S[i].deal],
         ['offer', 'Offers made', 'Times this player offered or asked the others for a trade.', i => S[i].offer],
+        R && ['acc', 'Offers accepted', 'Offers and asks of this player that ended in a trade.', null, 'sub'],
+        R && ['gave', 'Cards given', 'Cards paid in trades with the bank, harbours and players.' + only],
+        R && ['took', 'Cards received', 'Cards got in trades with the bank, harbours and players.' + only],
+        R && ['gain', 'Trade gain', 'Cards received − cards given. Below 0: trading cost more cards than it brought.'],
       ]],
       ['losses', 'Losses', [
         ['robber', 'Robber', 'Blocked + stolen + discarded: all cards lost that way.', null, 'b'],
@@ -141,6 +179,7 @@
         (dev || ck) && ['monoLost', 'Lost to monopoly', 'Cards others took with Monopoly.', i => S[i].monoLost, 'sub'],
         ['disc', 'Discarded on 7s', 'Cards given back for holding too many when a 7 was rolled.'],
         ['discN', 'Times discarded', 'How often this player had to give back cards on a 7.', i => S[i].discN || 0, 'sub'],
+        R && (E.robberOn(g) || some('hurt')) && ['hurt', 'Damage your robber did', 'Cards the others lost to the robber where this player put it: blocked + stolen.'],
       ]],
       ['building', 'Building', [
         ['road', 'Roads', 'Roads on the board, starting roads included.'],
@@ -148,7 +187,7 @@
         ['city', o.city ? o.city[1][0].toUpperCase() + o.city[1].slice(1) : 'Cities', `${o.city ? esc(o.city[1][0].toUpperCase() + o.city[1].slice(1)) : 'Cities'} on the board.`],
         ships && ['ships', 'Ships', 'Ships on the board.', ships],
         ck && ['ckKn', 'Knights', 'Knights standing on the board, asleep ones too.', count(ck.kn, k => k.p)],
-        ck && ['ckOn', 'Knight strength', 'Strength of the awake knights, added up: what counts against the raiders.', i => sum(ck.kn.filter(k => k.p === i && k.on).map(k => k.s))],
+        ck && ['ckOn', 'Knight strength', 'Strength of the awake knights, added up: what counts against the barbarians.', i => sum(ck.kn.filter(k => k.p === i && k.on).map(k => k.s))],
         ck && ['ckLvl', 'City improvements', 'Levels bought on the three improvement tracks, added up.', i => sum(ck.lvl[i])],
         ck && ['ckWall', 'City walls', 'Walls under cities.', count(ck.walls, v => g.vOwner[v])],
         ...(!devs ? [] : [
@@ -175,7 +214,7 @@
       ]],
     ];
     const lost = g.noGraph && g.turns > 0; // no turn was kept: what adds up over the turns isn't known, so it isn't shown
-    return G.map(([id, name, rows]) => ({ id, name, rows: rows.filter(r => r && !(lost && ADDS.includes(r[0])) &&(S || (!r[3] && r[0] !== 'rolls'))).map(([k, l, tip, f, cls]) => ({ k, l, tip, f, cls })) }));
+    return G.map(([id, name, rows]) => ({ id, name, rows: rows.filter(r => r && !(lost && ADDS.includes(r[0])) &&(S || (!r[3] && r[0] !== 'rolls'))).map(([k, l, tip, f, cls]) => ({ k, l, tip, f: inRec(g, k) ? null : f, cls })) })); // kept turn by turn: a line
   }
   const homeOf = { overview: ['vp', 'total', 'hand', 'len'], income: ['got'], losses: ['robber', 'blk', 'stolen', 'disc'], building: ['road', 'town', 'city', 'buy', 'kn'], creative: ['rate', 'best', 'dry', 'share', 'pp10', 'lead', 'big', 'front'] };
   /** All groups with every player's number now: [{ id, name, rows: [{ k, l, tip, v: [value of player 0, 1, ...] }] }] (null = not known). */
@@ -207,9 +246,12 @@
     const head = `<tr><th>Tap a row to draw it</th>${order.map(i => `<th title="${esc(g.players[i].name)}">${dot(c, i)}<span>${esc(g.players[i].name)}</span></th>`).join('')}</tr>`;
     return c.G.map(q => `<table class="st-tab" data-of="${q.id}"${q.id === grp ? '' : ' hidden'}>${head}${q.rows.map(r => {
       const cells = r.k === 'rolls' ? `<td colspan="${order.length}">${sum(g.rolls)}</td>` : order.map(i => { const v = r.f ? r.f(i) : val(V, last, i, r.k); return `<td class="${v || (v === 0 && PCT.includes(r.k)) ? '' : 'zero'}">${fmt(r.k, v)}</td>`; }).join('');
-      return `<tr class="${r.cls || ''}" data-k="${r.k}" tabindex="0"><td>${r.l}</td>${cells}</tr>`;
+      return `<tr class="${r.cls || ''}" data-k="${r.k}" tabindex="0"><td>${r.l}${c.o.onStar && isM(r.k) ? starHTML(c, r.k) : ''}</td>${cells}</tr>`;
     }).join('')}</table>`).join('');
   }
+
+  // starred rows are the ones the small live chart cycles through (js/app.js liveStar)
+  const starHTML = (c, k) => { const on = (c.o.favs || []).includes(k); return `<button type="button" class="st-star" data-star="${k}" aria-pressed="${on}" aria-label="Favorite ${esc(label(k))}">${on ? '★' : '☆'}</button>`; };
 
   // fills the sheet and wires it: groups, rows (tap, or Enter), the graph's hover / tap
   function mount(sh, g, seat, colorOf, o) {
@@ -217,16 +259,18 @@
     cur = Object.assign(context(g, seat, colorOf, Object.assign({}, o)), { el, at: -1 });
     const c = cur;
     el.addEventListener('click', e => {
+      const s = e.target.closest('[data-star]');
+      if (s) { c.o.favs = c.o.onStar(s.dataset.star); el.querySelectorAll('[data-star]').forEach(q => { const on = c.o.favs.includes(q.dataset.star); q.textContent = on ? '★' : '☆'; q.setAttribute('aria-pressed', on); }); return; }
       const b = e.target.closest('.st-groups [data-grp]'), r = e.target.closest('.st-tab tr[data-k]');
       if (b) { grp = b.dataset.grp; c.at = -1; draw(c); el.querySelector('.st-side').scrollTop = 0; } else if (r) choose(c, r.dataset.k);
     });
-    el.addEventListener('keydown', e => { const r = e.target.closest('.st-tab tr[data-k]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(c, r.dataset.k); } });
+    el.addEventListener('keydown', e => { if (e.target.closest('[data-star]')) return; const r = e.target.closest('.st-tab tr[data-k]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(c, r.dataset.k); } });
     draw(c);
   }
   function choose(c, k) { picks[grp] = k; c.at = -1; draw(c); if (isM(k) && c.o.onPick) c.o.onPick(k); }
   /** The game went on while the sheet is open: same place, new numbers. */
   function refresh(g, seat) {
-    const c = cur, key = JSON.stringify([g.phase, g.stats, nowRow(g), (g.hist || []).length, g.rolls, g.x, seat]); if (!c || !c.el.isConnected || c.el.closest('[hidden]') || c.key === key) return;
+    const c = cur, key = JSON.stringify([g.phase, g.stats, nowRow(g), g.stats && g.rec && recNow(g), (g.hist || []).length, g.rolls, g.x, seat]); if (!c || !c.el.isConnected || c.el.closest('[hidden]') || c.key === key) return;
     c.key = key;
     const focus = document.activeElement && c.el.contains(document.activeElement) && document.activeElement.dataset.k;
     Object.assign(c, context(g, seat, c.colorOf, c.o)); if (!c.V) return;
@@ -295,13 +339,14 @@
     for (let i = 0; i < N; i += xs) grid += `<text x="${x(i)}" y="${Hh - 7}" class="st-ax" text-anchor="middle">${no(i) === 0 ? 'Start' : no(i)}</text>`;
     // the viewer's line last so it sits on top
     const order = who.filter(p => p !== seat).concat(who.includes(seat) ? [seat] : []);
-    const pl = order.map(p => `<polyline class="st-line" fill="none" stroke="${colorOf(p)}" points="${H.map((_, i) => x(i).toFixed(1) + ',' + y(val(g, i, p, k)).toFixed(1)).join(' ')}"/>`).join('');
+    // (a percentage has no value in the first turns: the line starts with the first one)
+    const pl = order.map(p => `<polyline class="st-line" fill="none" stroke="${colorOf(p)}" points="${H.map((_, i) => [i, val(g, i, p, k)]).filter(q => q[1] != null).map(([i, v]) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}"/>`).join('');
     box.innerHTML = `<svg class="st-svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(plain(r.l))} by turn">${grid}${pl}<g class="st-hov"></g><rect class="st-hit" x="${L - 8}" y="0" width="${pw + 16}" height="${Hh}" fill="transparent"/></svg><div class="st-tip" hidden></div>`;
     const svg = box.querySelector('svg'), hov = svg.querySelector('.st-hov'), tip = box.querySelector('.st-tip');
     const show = i => {
       c.at = i; const tp = H[i][0], roll = H[i][1], open = H.now && i === N - 1;
-      hov.innerHTML = `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T + ph}" class="st-cross"/>` + order.map(p => `<circle cx="${x(i)}" cy="${y(val(g, i, p, k))}" r="4.5" fill="${colorOf(p)}" class="st-dot"/>`).join('');
-      const rows = who.map(p => ({ p, v: val(g, i, p, k), d: i ? +(val(g, i, p, k) - val(g, i - 1, p, k)).toFixed(TENTH.includes(k) ? 1 : 0) : 0 })).sort((a, b) => b.v - a.v);
+      hov.innerHTML = `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T + ph}" class="st-cross"/>` + order.filter(p => val(g, i, p, k) != null).map(p => `<circle cx="${x(i)}" cy="${y(val(g, i, p, k))}" r="4.5" fill="${colorOf(p)}" class="st-dot"/>`).join('');
+      const rows = who.map(p => ({ p, v: val(g, i, p, k), d: i && val(g, i - 1, p, k) != null ? +(val(g, i, p, k) - val(g, i - 1, p, k)).toFixed(TENTH.includes(k) ? 1 : 0) : 0 })).sort((a, b) => b.v - a.v);
       const did = didText(g, i, c.o.city || ['city', 'cities']);
       const head = no(i) === 0 ? 'After setup' : `Turn ${no(i)}${open ? ', now' : ''}${tp >= 0 ? ` · ${esc(g.players[tp].name)}${roll ? ' rolled ' + roll : ''}` : ''}`;
       tip.innerHTML = `<div class="st-th">${head}</div>${did ? `<div class="st-did">${esc(did)}</div>` : ''}${rows.map(q => `<div class="st-tr">${dot(c, q.p)}<span>${esc(g.players[q.p].name)}</span><b>${fmt(k, q.v)}</b><em>${q.d ? (q.d > 0 ? '+' : '') + q.d : ''}</em></div>`).join('')}`;

@@ -28,7 +28,7 @@ for (let g = 0; st.phase !== 'over' && g < 300000; g++) {
 if (st.phase === 'over') throw new Error('late game not built');
 st.players[0].kind = 'human';
 const want = st.players.map((_, i) => Math.round(E.efficiency(st, i) * 100) + '%').sort();
-const old = JSON.parse(JSON.stringify(st)); old.stats.forEach(s => { delete s.spent; });
+const old = JSON.parse(JSON.stringify(st)); delete old.rec; old.stats.forEach(s => { delete s.spent; });
 
 let bad = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) bad++; };

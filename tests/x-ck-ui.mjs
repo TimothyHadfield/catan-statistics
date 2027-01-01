@@ -154,7 +154,7 @@ async function step(p, s, name) {
   if (s.chase) { await board(p, 'h'); await calm(p); const rob = p.locator('#sheet [data-xdo^="ckRob"]'); if (await rob.count()) { await p.waitForTimeout(300); if (out) await shot(p, `${p.size}-rob.png`); await press(p, rob.first()); } return undefined; }
   if (s.land) { // roll until the ship comes; nobody else moves meanwhile
     for (let i = 0; i < 40; i++) { const done = await p.evaluate(() => { const X = window.__catan; if (X.app.st.x.ck.attacks > 0 && X.app.st.log.some(e => e.k === 'ck.attack')) return true; if (X.app.st.phase !== 'roll') { const s = JSON.parse(window.__start); s.seed = (s.seed + 977 * (window.__try = (window.__try || 0) + 1)) >>> 0; s.dseed = (s.dseed + 977 * window.__try) >>> 0; X.app.st = s; X.render(); } return false; }); if (done) break; await press(p, p.locator('#rollBtn')); await p.waitForTimeout(60); }
-    if (!(await p.locator('#ckNews').count())) throw new Error('no news of the attack'); if (out) await shot(p, `${p.size}-attack.png`);
+    try { await p.waitForSelector('#notice', { timeout: 2500 }); } catch (e) { throw new Error('no news of the attack'); } if (out) await shot(p, `${p.size}-attack.png`);
   }
 }
 async function openPage(b, n, opts, extra) {
@@ -227,7 +227,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   if (!scene1 || scene1 === 'games') for (let i = 0; i < 2; i++) { // whole games, from the New game button, 4 and then 6 players
     const o = await openPage(b, n, opts, { n: i ? 6 : 4 }); const q = o.p; await q.goto(url); await q.waitForSelector('#startBtn'); await q.waitForFunction(() => window.CatanEngine.X.uis.ck);
     await q.waitForTimeout(200); check(/barbarian ship/.test(await q.innerText('#panel')), `${n}: the new game names the expansion`); if (!i) await shot(q, `${n}-new.png`);
-    if (!i) { await q.click('[data-why="game"]'); await q.waitForTimeout(300); const t = await q.innerText('#sheet'); check(/Event die/.test(t) && /Turncoat/.test(t) && !/undefined|\[object/.test(t), `${n}: How to play explains it`); await shot(q, `${n}-rules.png`); await q.click('#sheet [data-close]'); await q.waitForTimeout(300); }
+    if (!i) { await q.click('[data-why="game"]'); await q.waitForTimeout(300); const t = await q.innerText('#sheet'); check(/Event die/.test(t) && /Treason/.test(t) && !/undefined|\[object/.test(t), `${n}: How to play explains it`); await shot(q, `${n}-rules.png`); await q.click('#sheet [data-close]'); await q.waitForTimeout(300); }
     await q.click('#startBtn'); await q.waitForFunction(() => window.__catan.app.st);
     let r = await game(q, s => s[1] >= 12 && s[2] === 'main' && s[3]); check(r === 'stopped', `${n}: game ${i + 1}, first part: ${r}`); await shot(q, `${n}-game${i + 1}.png`); check(!(await overflow(q)), `${n}: no sideways overflow in play`);
     await add(q); const at = await q.evaluate(() => JSON.parse(localStorage.getItem('catan.game')).logN); await q.reload(); await q.waitForFunction(() => window.__catan && window.__catan.app.st && window.__catan.E.__hook);

@@ -2,7 +2,7 @@
 
 ## WHERE THIS STANDS (2026-12-31, 22:40 local): g2a passed every strength and speed bar, release branch `ep-ship`
 
-- **All runs read 12-31 22:10, 0 refused moves, 0 timeouts.** Release = branch `ep-ship` (main 7a33c44 + this branch, `ep` v 7, `list.js?v=14`): unit tests and Explorers page tests on GitHub, auditor, then main. This was the one further round the 48-hour plan allows; Explorers training stops here.
+- **All runs read 12-31 22:10, 0 refused moves, 0 timeouts.** Release = branch `ep-ship` (main 7a33c44 + this branch, `ep` v 8, `list.js?v=15`; 7 and 14 are taken by `catan-next`): unit tests and Explorers page tests on GitHub, auditor, then main. Auditor 12-31: GO (all 14 results recomputed from the raw files, net identical). Explorers training pauses here as a choice of priority: the gain over the parent fell from 18 points to 5, and Traders & Barbarians needs the computers more. It can go on later, round 0's games are kept.
 
 - **Round 2 done (run 52867916739, `ck-run/ep-g2`, 13,500 games, 0 broken, 0 refused): all three nets beat g1c.** g2a 29.4% (27.1-31.8) against three g1c, g2b 28.2% (25.9-30.6), g2c 27.9% (25.7-30.3); 25% = equal. Picked: **g2a**, the best against the parent. A small step (round 1 was +18 points over its parent), so the training is nearly used up.
 - **g2a's gates: the table "g2a's gates" below, seeds written before the first game.** Because g2a was the best of three, it must also beat g1c once more on a new seed.
@@ -24,7 +24,7 @@ One g2a against old Hards (`tests/ep-ai-old.js`), as for g1c, and against g1c (`
 | 2, 3, 5 and 6 players against g1c: not proven worse (upper bound not under the even share) | 632, 633, 635, 636, 3,000 each | **passed**, all four better: 58.1% (56.3-59.9), 39.9% (38.2-41.7), 23.7% (22.2-25.2), 19.5% (18.1-20.9) (run 53077484244) |
 | WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | **passed**: p95 53 ms with 4 (4,294 moves, longest 134) and 53 ms with 6 (5,274, longest 256); refused 0, page errors 0 |
 | headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | **passed**: p95 582 ms with 4 (4,129 moves, longest 1,173) and 411 ms with 6 (5,282, longest 1,049); a seat's whole turn p95 3.7 s and 2.3 s, longest 6.4 s |
-| Easy and Medium the same move for move; refused moves 0; base game and the other expansions unchanged; nothing hidden read | tests | |
+| Easy and Medium the same move for move; refused moves 0; base game and the other expansions unchanged; nothing hidden read | tests | tests on `ui-run/ep2-1`; "nothing hidden read" is by code reading only (same code as g1c, Hard gets a filtered view), no test changes the secrets and compares the moves yet |
 
 ### Kept games
 Round 0's games (artifact `data-0`, 246,261,121 bytes) were copied on 12-31 to run **52943849771** (`ep-keep/g0`), same name and same size, kept until **2027-03-01**. A new training round puts that id in `reuse` in place of 52503290796, whose own copy goes on 01-05.

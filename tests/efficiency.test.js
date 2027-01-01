@@ -96,11 +96,11 @@ test('whole games: cards in = cards out, so nothing spent is missed', () => {
 });
 
 test('a game saved before the counter loads, plays on and shows no number', () => {
-  let st = table(); st.stats.forEach(s => { delete s.spent; });
+  let st = table(); delete st.rec; st.stats.forEach(s => { delete s.spent; });
   st = produce(st, 0, [1, 1, 0, 0, 0]); st = E.apply(clone(st), 0, road(st));
   assert.strictEqual(st.stats[0].spent, undefined); assert.strictEqual(eff(st), null);
   // no stats at all (older still): counted from the middle would be wrong
-  st = table(); delete st.stats; st.players[0].res = [1, 1, 0, 0, 0]; st = E.apply(clone(st), 0, road(st));
+  st = table(); delete st.rec; delete st.stats;st.players[0].res = [1, 1, 0, 0, 0]; st = E.apply(clone(st), 0, road(st));
   assert.strictEqual(st.stats[0].spent, undefined); assert.strictEqual(eff(st), null);
   // the stats sheet: a row with the number, or no row
   global.window = { CatanEngine: E }; require('../js/stats.js'); const html = g => global.window.CatanStats.sheetHTML(g, 0, () => '#888', r => 'R' + r);

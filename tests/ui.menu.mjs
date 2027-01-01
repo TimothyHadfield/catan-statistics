@@ -26,7 +26,7 @@ const log = S.series[0].games.map((g, k) => ({ i: 'b' + g.deal, s: day + k * 400
     { i: 'e3', e: day + 50200, r: 'l', m: 'computer', n: 4, o: ['hard', 'easy', 'medium'], sc: 7 }, { i: 'e4', e: day + 50300, r: 'w', c: 1, m: 'computer', l: 'expert', n: 4, sc: 10 }]);
 // Expert per version (Tim 2026-12-16): a finished Expert v3.2 series, an older version's series left at 3/10
 // (that Expert is no longer on the site: "incomplete"), and their game-log records with the build tags
-const XV = require('../js/expert.js').VERSION, XID = 'expert-' + XV, OLD = 'expert-v3.1';
+const XV = require('../js/expert.js').VERSION, NV = require('../js/own/own-expert.js').VERSION, XID = 'expert-' + XV, OLD = 'expert-v3.1';
 const xg = (d, won) => ({ deal: d, build: `expert@${XV}/b32/s0/neutral`, won, place: won ? 1 : 3, vp: won ? 10 : 6, t: 1, x: { got: 45, town: 3, luck: 1 } });
 ls['catan.bench.' + XID] = JSON.stringify({ v: 1, level: XID, series: [{ n: 1, games: Array.from({ length: 10 }, (_, k) => xg(k + 1, k === 4)) }] });
 ls['catan.bench.' + OLD] = JSON.stringify({ v: 1, level: OLD, series: [{ n: 1, games: [1, 2, 3].map(d => Object.assign(xg(d, d === 2), { build: 'expert@v3.1/b8/s0/neutral' })) }] });
@@ -51,7 +51,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   check(cards.startsWith(',sea,ck,tb,ep') && await p.evaluate(() => { const v = document.querySelector('#pageView'); return v.scrollHeight <= v.clientHeight + 1 && document.querySelector('#backBtn').disabled; }) && !(await overflow(p)), `${n}: first screen: a card per game, no scrolling, back is off: ${cards}`);
   await p.click('[data-why="ed:sea"]'); await p.waitForTimeout(400); check((await p.innerText('#sheet')).length > 400, `${n}: ? on a card opens that game's rules`); await p.click('#sheet [data-close]'); await p.waitForTimeout(400);
   const looks = [];
-  for (const k of ['sea', 'ck', 'tb', 'ep', '']) { await p.click(`[data-xgame="${k}"]`); await p.waitForTimeout(700); looks.push(await p.evaluate(() => document.body.dataset.x + getComputedStyle(document.body).backgroundColor + getComputedStyle(document.body).backgroundImage.length + location.hash)); if (k) { await p.click('#backBtn'); await p.waitForTimeout(200); } }
+  for (const k of ['sea', 'ck', 'tb', 'ep', '']) { await p.click(`[data-xgame="${k}"]`); if (k === 'sea') await p.click('.mp'); await p.waitForTimeout(700); looks.push(await p.evaluate(() => document.body.dataset.x + getComputedStyle(document.body).backgroundColor + getComputedStyle(document.body).backgroundImage.length + location.hash)); for (let i = k === 'sea' ? 2 : k ? 1 : 0; i--;) { await p.click('#backBtn'); await p.waitForTimeout(200); } }
   check(new Set(looks).size === 5 && looks.every(l => l.endsWith('#menu')), `${n}: each game has its own menu and look: ${looks.join(' ')}`);
   // 1. menu
   const tiles = await p.$$eval('[data-menu]', bs => bs.map(x => x.dataset.menu).join());
@@ -119,7 +119,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   // 5b. pick a level: Expert (this site's version) with its own series, the older version's kept apart
   await p.click('[data-menu="stats"]'); await p.waitForTimeout(150); await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
   const seg = await p.$$eval('#benchSeg button', bs => bs.map(x => x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : '')).join());
-  check(seg === `Easy,Medium,Hard*,Expert ${XV}`, `${n}: level picker ${seg}`);
+  check(seg === `Easy,Medium,Hard*,Expert ${XV},Expert ${NV}`, `${n}: level picker ${seg}`);
   check(await visible(p, '#benchSeg') && await visible(p, '#benchBtn'), `${n}: picker and Start on screen without scrolling`);
   await p.click(`[data-blv="${XID}"]`); await p.waitForTimeout(200);
   const xb = await p.evaluate(() => ({ box: document.querySelector('.bench-row').innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('.ser-row')].map(r => r.innerText.replace(/\s+/g, ' ').trim()), sub: document.querySelector('.pg-bench .phase .small.muted').innerText }));

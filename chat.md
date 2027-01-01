@@ -102,6 +102,14 @@
 - **Verified:** `tests/stats-groups.test.js` (24, all failed on the old code): a game worked out by hand, base and every expansion with the players each allows, both big expansions together, old saves. `tests/ui.stats.mjs` taps every row of every group in ten games at 393x852 and 1440x900. Ran on GitHub (Linux letters are wider, which found two cut-off names).
 - **Open:** real iPhone, a real online room, a phone on its side; Tim's picks above.
 
+## 2026-12-31 — New-game screens (builder, branch new-game, manager brief)
+- **Asked (Tim):** "some maps the randomizing doesn't even do anything. I think the randomize button should specify what it's randomizing ... for maps where it doesn't do anything at all, say that it's not avaialbe for that map"; "put the mixed board switch by the randomize button"; "Let's make a secondary seafares menu that shows the different map types on them with a few small details for each one"; "just buttons that either lighten or are crossed off".
+- **Measured:** as printed, a shuffle changed nothing on New shores, Four islands and Across the desert with 3-4 players and on Hidden islands with any number; only the ports on Lost tribe, Cloth trade, Great works, Pirate islands (and on Four islands and Across the desert with 5-6). So the boards were right and the button was wrong.
+- **Built:** the button says what changes, Mixed board beside it (on for who never chose), the map menu, one kind of on/off button. How: START HERE in progress.md.
+- **Decided (plainest, Tim's call):** the short notes on the cards; tapping a card leads to the game's menu (Play / Change), not straight into a game; a map for 3-4 players sets 5-6 players to 4; Mixed board has no meaning on Random islands and Pirate islands, so it is hidden there; the six odds settings stand together as buttons with their ?; the New game box calls your own ones "Shown to you", beside "Allowed"; not used for Explorers & Pirates and Traders & Barbarians.
+- **Verified** (headless WebKit, 393x659, 320x568, 1440x900): every map with 3-6 players, printed and mixed, tapped on the page and compared with the drawn board; each card against the game it starts; games saved by the first Islands release (133e7ed) open unchanged. `tests/ui.maps.mjs` failed 75 checks on main. Menu pictures: 0.3-0.4 s on screen the first time, about 0.05 s after (laptop, one measurement at 1 s while it was very busy).
+- **Open:** real iPhone; at the table, in the dots table, the Stats sheet and In-person the switches are still switches.
+
 ## 2026-12-31 — six page checks that failed only with wide letters (builder, branch page-tests)
 - **Asked (manager):** for each failure in `ui.names` (2), `ui.livechart` (3) and `ui.skill` (1): is the page wrong or the test? Compared 442b842 with 924d2eb in both letter widths; none fails with the laptop's own letters.
 - **Page was wrong, fixed:** at 320 px the profile icon left the screen before the first roll (new with the Stats and Quit buttons); at 320 px with a game going the longest name stuck out of its card and one touched the "?" (already so in 442b842); "Ore + wheat + sheep dots" was cut on the skill charts, and so was their "100%" (already so in 442b842; the name also at 360 px with the laptop's letters).
@@ -116,3 +124,26 @@
 - **Decided (plainest, Tim's call):** picture left, words right; tabs for the parts; the flag row "How you win"; the titles and first sentences; Seafarers and Explorers & Pirates show the goal of the map that is picked.
 - **Checks:** `tests/explain.test.js`, `tests/ui.explain.mjs` (393, 320 and 1280 px, also with wide letters); `tests/x-mix-ui.mjs` opens Full rules first.
 - **Open:** real iPhone; the settings sheet's "?" still opens the plain text.
+
+## 2026-12-31 — In-person like Online (builder, branch in-person, manager brief)
+- **Asked (Tim, through the brief):** Back and Undo two buttons; one kind of option button (lit or crossed off, no switches); the same drawings and the same rules files as Online.
+- **Built (tracker.html only):** Undo button, Back closes a box or the Edit screen and then leaves; `Tog` for Odds, Weighted, Mine, Advisor, Cities & Knights, Merchant; Online's barbarian track on the laptop. `js/x/ck.js` was asked for as v7 while Online asks for v8. A game left on the Edit screen and opened again still has its Back button.
+- **Also fixed, already so before:** with wide letters or at 320 px the barbarians button, the event dice and the sixth colour were cut off or off the screen; on the laptop the last button of that row left the screen with 6 colours.
+- **Decided (plainest, Tim's call):** Edit / ? / Finish at the board's upper left on the laptop in Cities & Knights (the track has the upper right); narrow phones show a ship and a shield instead of "Barbarians" and "Knights"; Undo also takes back a tapped option or colour, as before.
+- **Open:** real iPhone; the merchant on his tile (the save would have to keep the tile).
+
+## 2026-12-31 — What just happened (builder, branch notices, manager brief)
+- **Asked (Tim):** "there should be a notice on the screen in the middle that says what happened ... Or maybe this should be a setting"; "when you click on anything on the catan board there should be a message at the top as to what it is"; "make sure it's clear that you are using a progress card and not actually spending any resources"; "an "auto improve" switch ... Make the default turned off". Plus Claude's idea: why a trade rate applies.
+- **Built:** `js/notice.js`, `js/board-info.js`, official progress card names, `docs/say-why-checklist.md`, Auto in the Improve window, the line under the bank row. Also: "Metropolis: 2 points" no longer cut; river gold and buying with gold in the Traders & Barbarians rules text.
+- **Decided (plainest, Tim's call):** the notice covers only the board; your own next move closes it; "Never" still shows it for 4.5 s; "Auto" lights in the track's colour; two cities for a metropolis = it asks, the next End turn just ends.
+- **Found on the way:** a tap was placed wrong when the board had margins (6 players on a phone), zooming too: `toSvg()`.
+
+## 2026-12-31 — the game writes down more numbers (builder, branch record)
+- **Asked (Tim):** "a graph on total probability or probability of specific resources, trades with bank/users/total, efficiency, and many more. also creative derived data should be added". The owner of the computers changed the plan during the work: one new field, made only with a new game, and never given to a computer.
+- **Built:** `st.rec` in `js/engine.js`; expansions call `E.spend` where cards are a price and answer `ways` / `fair` / `dots` where their dice differ; `seatView` in `js/adapter.js` drops it. New rows: Probability and dots per resource, Offers accepted, Cards given, Cards received, Trade gain, Damage your robber did. Dice luck and Card efficiency now in every edition and online.
+- **Found on the way:** the average behind Dice luck was rounded at every roll, up to 3% off where some totals can't come up; it keeps two decimals now. The Probability explanation on maps with gold was cut off on a phone; shorter now.
+- **Decided (plainest, Tim's call):** the names of the rows; new rows are not in the small live chart; gold tiles, swaps by a special card and trades for gold are not counted, and the "?" text says so.
+- **Verified:** 226 seeded games in all editions, 2 to 6 players, same moves and random states as ae73e86 (207,884 moves), and 8 with v4.2, v5.2 and Master (2,788 moves); every counting line broken once, a test noticed each; full suite on GitHub; `tests/ui.stats.mjs`; screenshots looked at (6 long names, an old game with bars, Cities & Knights).
+- **Speed (GitHub, old and new in turn on the same computer, order swapped every pair, same moves):** Master's questions per ms -0.03% ±0.11 over 45 pairs on one computer; on a second one the middle of 33 pairs is +0.24% (mean +3.0% ±3.1, four slow runs of the old code). 25 whole games of Hard take 3.6% longer, about 2 ms a game: the recording in the real game.
+- **Four recorded-game tests** compare whole end states, so they leave out `rec` like they leave out `spent`: `bench`, `expert-same` (through `tools/speed-check.js`), `x-base`, `x-mix-alone`.
+- **Open:** a real online room, a real iPhone, Master in a real browser with the new files.
