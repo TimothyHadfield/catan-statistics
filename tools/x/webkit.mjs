@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'; import path from 'node:path'; impor
 const require = createRequire(import.meta.url), pw = require(path.join(os.homedir(), '.claude/tools/node_modules/playwright'));
 const [base, key = 'ep', n = '4', only] = process.argv.slice(2), { speed } = require('./kits.cjs'), list = speed(key, +n).filter(g => !only || only.split(',').includes(g.id));
 const b = await pw.webkit.launch(), page = await (await b.newContext({ ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } })).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.goto(base.replace(/\/?$/, '/') + '?x=all#home'); await page.click(`[data-xgame="${key}"]`); await page.waitForFunction(k => window.CatanEngine.X.ais[k] && window.CatanEngine.X.uis[k], key);
+await page.goto(base.replace(/\/?$/, '/') + '?x=all#home'); await page.click(key === 'pair' ? '[data-xgame*="sea"][data-xgame*="ck"]' : `[data-xgame="${key}"]`); await page.waitForFunction(L => L.every(k => window.CatanEngine.X.ais[k] && window.CatanEngine.X.uis[k]), key === 'pair' ? ['sea', 'ck'] : [key]);
 const all = [], q = (L, x) => L.slice().sort((a, c) => a - c)[Math.min(L.length - 1, Math.floor(L.length * x))].toFixed(0);
 for (const { id, rules } of list) {
   const R = await page.evaluate(async ({ rules, n }) => {

@@ -49,7 +49,7 @@ Release bars, only if the main bar is passed; a miss of any = not released:
 Seeds: 841 to 865 were in no config, log or `ck-run` branch before (searched 01-01). Rehearsals: 890 to 899, never counted.
 
 ## Runs
-- `ck-run/pair-g0`, 53148687063 (commit 4078f0c): 12,000 games, 1,260,946 positions, 0 broken, 0 refused; nets p1, p2; the picking arena. About 8.9 job-hours. Nets and games are kept there until 01-31.
+- `ck-run/pair-g0`, 53148687063 (commit 4078f0c): 12,000 games, 1,260,946 positions, 0 broken, 0 refused; nets p1, p2; the picking arena. About 8.5 job-hours. Nets and games are kept there until 01-31.
 
 ## Rehearsals (small, never counted as strength)
 - Laptop, seed 899, 20 games each, no training yet: today's against itself 5 of 20, the padded net with the new search 10 of 20, 0 refused, 19 ms a move, longest 0.4 s. The code runs; 20 games say nothing about strength.

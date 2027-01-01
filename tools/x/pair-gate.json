@@ -1,0 +1,16 @@
+{
+ "what": "Release bars of Seafarers + Cities & Knights together, fixed in docs/expansions/pair-ai-log.md before the first deciding game; only run if the main bar is passed",
+ "x": "pair",
+ "par": 4,
+ "arena": [
+  { "name": "n4", "args": "--seed 851 --stats --ap net=nets/p2.json", "games": 4000, "jobs": 2 },
+  { "name": "n3", "args": "--n 3 --seed 853 --ap net=nets/p2.json", "games": 3000, "jobs": 1 },
+  { "name": "n5", "args": "--n 5 --seed 855 --ap net=nets/p2.json", "games": 3000, "jobs": 2 },
+  { "name": "n6", "args": "--n 6 --seed 856 --ap net=nets/p2.json", "games": 3000, "jobs": 2 },
+  { "name": "spam", "args": "--seed 861 --a tools/x/ck-trick.cjs --ap habit=spam,net=nets/p2.json --b tools/x/pair-ai.cjs --bp net=nets/p2.json", "games": 3000, "jobs": 2 },
+  { "name": "hater", "args": "--seed 862 --a tools/x/ck-trick.cjs --ap habit=hater,net=nets/p2.json --b tools/x/pair-ai.cjs --bp net=nets/p2.json", "games": 3000, "jobs": 2 },
+  { "name": "hoard", "args": "--seed 863 --a tools/x/ck-trick.cjs --ap habit=hoard,net=nets/p2.json --b tools/x/pair-ai.cjs --bp net=nets/p2.json", "games": 3000, "jobs": 2 },
+  { "name": "pirate", "args": "--seed 864 --a tools/x/ck-trick.cjs --ap habit=pirate,net=nets/p2.json --b tools/x/pair-ai.cjs --bp net=nets/p2.json", "games": 3000, "jobs": 2 },
+  { "name": "gold", "args": "--seed 865 --a tools/x/ck-trick.cjs --ap habit=gold,net=nets/p2.json --b tools/x/pair-ai.cjs --bp net=nets/p2.json", "games": 3000, "jobs": 2 }
+ ]
+}

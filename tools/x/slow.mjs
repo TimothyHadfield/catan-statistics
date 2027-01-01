@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'; import path from 'node:path'; impor
 const require = createRequire(import.meta.url), pw = require(path.join(os.homedir(), '.claude/tools/node_modules/playwright')), ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const [key = 'ep', n = '4', rate = '6', most = '0'] = process.argv.slice(2), { kits, speed } = require('./kits.cjs');
 const b = await pw.chromium.launch(), page = await b.newPage(); await page.goto('about:blank');
-for (const f of ['js/engine.js', 'js/ai.js', 'js/adapter.js', `js/x/${key}.js`, kits[key].ai]) await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, f), 'utf8') });
+for (const f of ['js/engine.js', 'js/ai.js', 'js/adapter.js', ...(key === 'pair' ? ['sea', 'ck', 'sea-ai', 'ck-ai'].map(f => `js/x/${f}.js`) : [`js/x/${key}.js`, kits[key].ai])]) await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, f), 'utf8') });
 const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +rate });
 const all = [], turns = [], q = (L, x) => (L.length ? L.sort((a, c) => a - c)[Math.min(L.length - 1, Math.floor(L.length * x))].toFixed(0) : '-');
 for (const { id, rules } of speed(key, +n)) {

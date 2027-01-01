@@ -171,5 +171,5 @@ const pair = {
   },
 };
 // one game of each scenario for the speed tests (slow.mjs, webkit.mjs); tb: each with its own draw of the small variants, the same every time
-const speed = (key, n) => (require(path.join(ROOT, `js/x/${key}.js`)), key === 'ep' ? scensFor(n) : key === 'sea' ? mapsFor(n) : key === 'tb' ? TB : ['']).map((id, i) => ({ id, rules: key === 'tb' ? tb.rules(id, n, mulberry(4711 + i)) : { x: { [key]: id ? { scenario: id } : {} } } }));
+const speed = (key, n) => (key === 'pair' ? PAIR.map((id, i) => ({ id, rules: pair.rules(id, i % 2 > 0) })) : (require(path.join(ROOT, `js/x/${key}.js`)), key === 'ep' ? scensFor(n) : key === 'sea' ? mapsFor(n) : key === 'tb' ? TB : ['']).map((id, i) => ({ id, rules: key === 'tb' ? tb.rules(id, n, mulberry(4711 + i)) : { x: { [key]: id ? { scenario: id } : {} } } })));
 module.exports = { kits: { ck, sea, ep, tb, pair }, speed, MAPS, mapsFor, SCEN, scensFor, TB, PAIR };

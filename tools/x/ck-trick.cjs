@@ -64,14 +64,14 @@ function choose(next, st, p, rng) {
     if (mine && KIT.key === 'tb') { const L = E.legal(st, p), m = L.find(x => x.t === 'tb.fishSteal' && x.from === t) || L.find(x => x.t === 'play' && (x.card === 'K' || x.card === 'tb.knight')); if (m) return m; } // every fish and every knight goes to the next seat
     if (mine && (KIT.key === 'ck' || KIT.key === 'sea')) {
       const L = E.legal(st, p), on = st.robber >= 0 && E.geo(st).hexVerts[st.robber].some(v => st.vOwner[v] === t);
-      const m = D ? !on && knight() : (!on && spite(st, p, t, L.filter(x => x.t === 'ck.chase'))) || L.find(x => x.t === 'ck.displace' && st.x.ck.kn.some(k => k.v === x.to && k.p === t)); if (m) return m;
+      const m = D && !st.x.ck ? !on && knight() : (!on && spite(st, p, t, L.filter(x => x.t === 'ck.chase' && !x.pirate))) || L.find(x => x.t === 'ck.displace' && st.x.ck.kn.some(k => k.v === x.to && k.p === t)); if (m) return m;
     }
   } else if (habit === 'pirate') {
     if (st.phase === 'robber' && st.turn === p) {
       let best = null, bs = 0; for (const m of E.legal(st, p)) if (m.t === 'sea.pirate' && m.h >= 0) { const c = held(st, t, m.h), s = c + (c && m.from === t ? 10 : 0) - 0.5 * held(st, p, m.h); if (c && s > bs) { bs = s; best = m; } }
       if (best) return best;
     }
-    if (mine && !held(st, t, D.pirate)) { const m = knight(); if (m) return m; }
+    if (mine && !held(st, t, D.pirate)) { const m = st.x.ck ? E.legal(st, p).filter(x => x.t === 'ck.chase' && x.pirate && held(st, t, x.h)).sort((a, b) => held(st, t, b.h) + (b.from === t ? 10 : 0) - held(st, t, a.h) - (a.from === t ? 10 : 0))[0] : knight(); if (m) return m; } // (with Cities & Knights: a knight beside the pirate)
   }
   const m = base.choose(next, st, p, rng);
   if (habit === 'hoard' && m && (st.phase === 'main' || st.phase === 'build') && PAID.has(m.t) && E.sum(st.players[p].res) < 8) return { t: st.phase === 'main' && st.x.ep && st.x.ep.ships.some(s => s.p === p) ? 'ep.sail' : 'end' };
@@ -79,4 +79,4 @@ function choose(next, st, p, rng) {
 }
 function setBase(file) { const f = require.resolve(path.join(ROOT, file)); delete require.cache[f]; base = require(f); delete require.cache[f]; }
 setBase(KIT.ai);
-module.exports = { choose, tune(o) { if (o.base) setBase(o.base); if (o.net && base.tune) base.tune({ net: o.net }); if (o.habit) { if (!['spam', 'hater', 'hoard'].concat(KIT.key === 'sea' ? 'pirate' : KIT.key === 'ep' || KIT.key === 'tb' ? 'gold' : []).includes(o.habit)) throw new Error('no such habit'); habit = o.habit; } } };
+module.exports = { choose, tune(o) { if (o.base) setBase(o.base); if (o.net && base.tune) base.tune({ net: o.net }); if (o.habit) { if (!['spam', 'hater', 'hoard'].concat(KIT === require('./kits.cjs').kits.pair ? ['pirate', 'gold'] : KIT.key === 'sea' ? 'pirate' : KIT.key === 'ep' || KIT.key === 'tb' ? 'gold' : []).includes(o.habit)) throw new Error('no such habit'); habit = o.habit; } } };
