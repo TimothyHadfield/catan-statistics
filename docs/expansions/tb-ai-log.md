@@ -26,8 +26,8 @@ One new Hard against old Hards (`tests/tb-ai-old.js`), all six boards in turn (n
 | 4 players: lower bound above 35%, no scenario proven under an even share | 721, 4,000 | |
 | 2 players (share 50%), 3 (33.3%), 5 (20%), 6 (16.7%): lower bound above the share | 722, 723, 725, 726, 3,000 each | |
 | trick bots one against three new: no lower bound above 25% | spam 731, hater 732, hoard 733, gold 734, 3,000 each | |
-| WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | |
-| headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | |
+| WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | **passed** (01-01): p95 62 ms with 4 (4,122 moves, longest 721) and 62 ms with 6 (4,436, longest 379); refused 0, page errors 0 |
+| headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | **passed** (01-01): p95 401 ms with 4 (4,026 moves, longest 3,145) and 285 ms with 6 (4,436, longest 1,908); a seat's whole turn p95 1.7 s and 0.9 s, longest 12.7 s (attack, 4 players) |
 | Easy and Medium the same move for move; refused moves 0; the base game and the other expansions unchanged; nothing hidden read | tests | |
 
 The four bars from 721 on are for the net that is picked, never for choosing it. Learning games: seed 700 (round 0), 701 and 702 (round 1). Rehearsals: 790 to 799, never counted.
