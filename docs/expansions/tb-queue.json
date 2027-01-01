@@ -1,0 +1,17 @@
+{
+  "run": "ck-run/tb-g2p",
+  "base": "c5a6fb71004608ae2aa4f231af7e890730ac1d5a",
+  "file": "ck-run.json",
+  "config": {
+    "what": "round 2's pick: each net against three g1c (nets/g2a.json, g2b.json and g1c.json come from the run in nets)",
+    "x": "tb",
+    "nets": [53188162325],
+    "par": 2,
+    "arena": [
+      { "name": "g2a-parent", "args": "--seed 742 --stats --ap net=nets/g2a.json --b js/x/tb-ai.js --bp net=nets/g1c.json", "games": 2880, "jobs": 1 },
+      { "name": "g2b-parent", "args": "--seed 742 --stats --ap net=nets/g2b.json --b js/x/tb-ai.js --bp net=nets/g1c.json", "games": 2880, "jobs": 1 }
+    ]
+  },
+  "jobs": 2,
+  "after": [53188162325]
+}

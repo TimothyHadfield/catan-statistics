@@ -1,11 +1,16 @@
 # Traders & Barbarians Hard: net + whole-turn search (branch `tb-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is published (main 0165fca); round 1's pick is g1c (read 16:25 UTC), and it passed seed 756 too (34.6%)
+## WHERE THIS STANDS (2027-01-01, afternoon): g1c is SHIPPED (main 8dcbefe, live 01-01 11:45 local). Only round 2 is open, as filler
 
-- **g1c passed every bar. Release commit 8dcbefe** (main 5e82e22 + g1c, tb 9, `list.js` 23); the lead publishes it. Round 2 is filler: `ck-run/tb-g2` (games and training), then the pick `tb-g2p`.
+- **Round 2 now:** `ck-run/tb-g2` (run 53188162325) has its 20,000 games and g2a; g2b was still training. Nobody waits for it on the laptop. The pick `ck-run/tb-g2p` is **not started**: its entry for keep-busy is `docs/expansions/tb-queue.json` (the lead puts it into `keep-busy/queue.json`). It starts from `ep-base/tb-g2p` = c5a6fb7 (the engine of 4913620; its workflow fetches the nets of the run in `"nets"`, a step not yet tried on GitHub).
+- **Before the pick is believed:** `node tools/x/ck-run.cjs get tb-g2` (refused 0, broken 0), and in the logs of both training jobs "N positions" above 8.3 and under 9.0 million (at 9.0 million some were cut off).
+- **Read the pick, once, when it is complete:** `node tools/x/ck-run.cjs wait tb-g2p` (from any checkout of `tb-ai`).
+- **Rules:** the higher share is picked; if neither is above 25%, training stops. The pick then plays 4,000 games against three g1c on seed 757 (`ck-run/tb-g2q`: the same base and settings with one arena entry, the picked net). **On to release bars only with a lower bound above 25% AND a share of at least 28%; otherwise training of this expansion stops for good. No round 3 under 30%.** Release bars need new seeds, written here first.
+- The worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-g1` (4913620) can go once round 2 is closed.
 
-- **Published by the lead: 0165fca** = main 5ea7fdf + g0b, tb 7, `list.js` 20.
-- **Phone page test at 393 px is red, on main too**: "action box cut by 5 to 17 px" (the action box runs under the hand when a card row stands below it). GitHub, same test: this branch 5 scenarios (run 53141768622), main before the guides (4803e3f) 5 and main with them (5ea7fdf) 6 (run 53142586598). So not from g0b. Not checked: whether a real iPhone shows it. Another builder fixes it.
+Older, for the record:
+- g1c's release commit 8dcbefe = main 5e82e22 + g1c, tb 9, `list.js` 23. Before it g0b: 0165fca = main 5ea7fdf + g0b, tb 7, `list.js` 20.
+- **Fixed since (green on 8dcbefe): the phone page test at 393 px was red, on main too**: "action box cut by 5 to 17 px" (the action box runs under the hand when a card row stands below it). GitHub, same test: this branch 5 scenarios (run 53141768622), main before the guides (4803e3f) 5 and main with them (5ea7fdf) 6 (run 53142586598). So not from g0b. Not checked: whether a real iPhone shows it. Another builder fixes it.
 - Round 1: `tb-g1d` done (20,000 games, 1,390,466 positions, 0 refused); `tb-g1` (run 53138515141) done: 1,374,722 more positions, each net learned from all 7,239,567. `tb-g1p` and `tb-g1o` read. All runs of this round start from the tree at 4913620.
 - Older notes, still true where they don't speak of g0b's bars as open:
 

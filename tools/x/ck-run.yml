@@ -87,6 +87,14 @@ jobs:
         with: { node-version: '24' }
       - uses: actions/download-artifact@v4
         with: { pattern: 'net-*', path: nets, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}' } # { "nets": [run ids] }: the nets an earlier run trained
+        run: |
+          mkdir -p nets
+          for r in $(node -p '(require("./ck-run.json").nets || []).join(" ")'); do
+            gh run download "$r" -R "$GITHUB_REPOSITORY" -p 'net-*' -D "got/$r"
+            cp got/"$r"/*/*.json nets/
+          done
+          ls -l nets
       - run: node tools/x/ck-run.cjs arena ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         with: { name: 'arena-${{ matrix.part }}', path: out/, retention-days: 30 }
