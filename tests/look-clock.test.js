@@ -45,6 +45,10 @@ test('budgets: towns get the most, later seats keep their share, answers to my o
   c.go(main, 20000); assert.ok(c.spent(20000) === 0, 'a new round starts at 0'); assert.ok(c.pause(260, 20000 + 13900) < 90); assert.strictEqual(Clock.plan({ free: 260, left: 0, ahead: 3 }, 'build', 4, 0.5, 28, 0), null);
   c.longer(5000); assert.strictEqual(c.spent(26000), 1000, 'Normal: the longer pauses don\'t count');
 });
+test('a wait for OK while the clock stands still adds no time to the round', () => {
+  const st = table(3), c = Clock.make(); st.phase = 'main'; st.turn = 1; c.go(st, 0); c.stop(st, 3000); c.longer(20000); c.go(st, 23000); assert.strictEqual(c.spent(23000), 3000);
+  c.longer(500); assert.strictEqual(c.spent(24000), 3500, 'while it runs the wait is taken off');
+});
 
 // every budget and every look's share over many tables and times; the sum is that of the clock before it knew forms (look-clock.js ?v=1)
 function sheet(C, form) {

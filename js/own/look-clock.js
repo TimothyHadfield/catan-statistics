@@ -43,8 +43,8 @@
       stop(st, now) { if (from !== null) used += now - from; from = null; if (st.phase === 'over' || human(st, onTurn(st))) mine = true; },
       /** the pause before a move: the usual one, shorter when the round is getting long */
       pause(usual, now) { return mine ? usual : Math.min(usual, Math.max(15, (o.hard - spent(now)) / 10)); },
-      /** at Normal the pauses are longer than at Fast: what is over doesn't count */
-      longer(ms) { extra += Math.max(0, ms); },
+      /** at Normal the pauses are longer than at Fast: what is over doesn't count, nor does a wait for OK. Nothing to take off while the clock stands still */
+      longer(ms) { if (from !== null) extra += Math.max(0, ms); },
       /** free = the pause, during which thinking costs nothing; left = time after it, for this look and all still to come */
       budget(st, me, pause, now) { const a = ahead(st, me, F); return { free: pause, left: Math.max(0, (mine ? o.reply : o.limit) - spent(now) - pause - a.pause), ahead: a.looks }; },
     };
