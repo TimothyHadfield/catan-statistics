@@ -2013,7 +2013,8 @@ const goAttr = r => `data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r
 const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinished games</span><button class="btn sm ghost" data-close>Close</button></div>${ofGame(xPicked().join('+')).slice(freshMap() ? 0 : 1).map((r, i) => `<button class="btn block"${i ? ' style="margin-top:8px"' : ''} ${goAttr(r)}>${esc(r.sub)}</button>`).join('')}`, sh => {
   sh.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => closeSheet(false, () => onMenu(b))));
 });
-// the first screen: a card per game (its picture, its rules behind the ?), and the game you left
+// the first screen: a card per game (its picture, its rules behind the ?), the theme (Tim 2027-01-01: "add the theme selection
+// to the main page"; the same choice as in Settings), and the game you left
 function homeHTML() {
   const r = resumeInfo(), G = xGames(), turn = q => cap(q.sub.split(' · ').pop());
   const card = g => {
@@ -2021,7 +2022,7 @@ function homeHTML() {
     const sub = !g.length ? 'Towns, trades and the robber' : g.length > 1 ? 'Both at once' : XL[key].sub;
     return `<div class="ed${wide ? ' wide' : ''}${g.length ? '' : ' first'}${g.length > 1 ? ' pair' : ''}"><button class="ed-go" data-xgame="${key}">${window.CatanScene(key)}<span class="ed-tx"><b>${esc(xGameName(g))}</b><small>${esc(sub)}</small></span>${q ? `<span class="ed-on">${esc(turn(q))}</span>` : ''}</button><button class="q" data-why="ed:${key}" aria-label="Rules: ${esc(xGameName(g))}"><span>?</span></button></div>`;
   };
-  return `<div class="home"><div class="ed-grid">${G.map(card).join('')}</div>${r ? `<button class="mn-go ed-cont" ${goAttr(r)}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">Continue</span><span class="mn-gs">${esc(r.sub)}</span></span></button>` : ''}</div>`;
+  return `<div class="home"><div class="ed-grid">${G.map(card).join('')}</div><div class="home-look"><span>Theme</span>${setSeg('look', LOOK.LIST)}</div>${r ? `<button class="mn-go ed-cont" ${goAttr(r)}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">Continue</span><span class="mn-gs">${esc(r.sub)}</span></span></button>` : ''}</div>`;
 }
 // ---- the maps of a game (Tim 2026-12-31: "a secondary seafares menu that shows the different map types on them with a few
 // small details for each one"). For every expansion with `maps` in js/x/list.js: a card per value of the option that has a
@@ -2172,6 +2173,7 @@ function renderPage() {
   const on = (sel, f) => pg.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
   on('[data-menu]', onMenu);
   on('[data-xgame]', b => { pickGame(b.dataset.xgame); app.mapPick = false; goTab(hasMaps() ? 'maps' : 'menu'); });
+  on('[data-set] [data-v]', b => setSetting(b.closest('[data-set]').dataset.set, b.dataset.v));
   on('#benchBtn', b => { const lv = benchPick(); setBenchAside(); if (b.dataset.bench !== 'resume' || !resumeBench(lv)) startBench(lv); goTab('play'); scheduleBots(); });
   on('[data-blv]', b => { store.set('catan.bench.pick', b.dataset.blv); renderPage(); });
   const sArg = v => (v.includes(':') ? v : +v);
@@ -2596,13 +2598,14 @@ function strengthTable() {
   const rows = window.CATAN_STRENGTH || [];
   return `<table class="str"><tr><th>Table</th><th>Games</th><th>Wins</th></tr>${rows.map(r => `<tr><td>${esc(r[0])}</td><td class="num">${r[1]}</td><td class="num">${esc(r[2])}</td></tr>`).join('')}</table>`;
 }
+// a row of choices for one setting; whoever draws it wires [data-set] [data-v] to setSetting
+const setSeg = (key, opts) => `<div class="seg" data-set="${key}">${opts.map(([v, l]) => `<button aria-pressed="${S[key] === v}" data-v="${v}">${l}</button>`).join('')}</div>`;
 function settingsPanel() {
-  const seg = (key, opts) => `<div class="seg" data-set="${key}">${opts.map(([v, l]) => `<button aria-pressed="${S[key] === v}" data-v="${v}">${l}</button>`).join('')}</div>`;
   return `<div class="settings">
     <div class="phase"><div class="head"><span class="h">Game</span></div>
-      <div class="set-row set-col"><span class="grow">Theme</span>${seg('look', LOOK.LIST)}</div>
-      <div class="set-row"><span class="grow">Computer speed</span>${seg('speed', [['normal', 'Normal'], ['fast', 'Fast']])}</div>
-      <div class="set-row set-col"><span class="grow">Wait for me<span class="sub">What stays on screen until you tap OK. Big moments: attacks, and anything done to you.</span></span>${seg('wait', WAITS)}</div>
+      <div class="set-row set-col"><span class="grow">Theme</span>${setSeg('look', LOOK.LIST)}</div>
+      <div class="set-row"><span class="grow">Computer speed</span>${setSeg('speed', [['normal', 'Normal'], ['fast', 'Fast']])}</div>
+      <div class="set-row set-col"><span class="grow">Wait for me<span class="sub">What stays on screen until you tap OK. Big moments: attacks, and anything done to you.</span></span>${setSeg('wait', WAITS)}</div>
       <div class="set-row togs">${[['id="oddsSw"', 'Spot odds', S.spotOdds, 'odds'], ['id="oddsAllSw"', 'Red odds', S.oddsAll, 'oddsAll'], ['data-sw="weighted"', 'Weighted', S.weighted, 'weighted'], ['data-sw="mine"', 'Mine', S.mine, 'mine'], ['data-sw="advisor"', 'Advisor', S.advisor, 'advisor'], ['data-sw="count"', 'Card counting', S.count, 'count']].map(([at, l, v, w]) => `<span>${tog(at, l, v)}${why(w)}</span>`).join('')}</div>
       ${togRow('data-sw="autoWant"', 'Auto-preference', S.autoWant, 'Offers to you are shown only if they give a resource you don\'t have or need more of to build or buy something; the rest are declined. ☆ marks those cards. Adds to your own ★ picks.')}
       ${togRow('data-sw="easyTrade"', 'Easy trade', S.easyTrade, 'Trade from your cards: tap ⇄ (players) or 4:1 (bank), tap what you give, "for", tap what you want, then offer.')}
