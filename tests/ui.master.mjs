@@ -20,7 +20,7 @@ for (const [n, opts, eng] of [['laptop', { viewport: { width: 1280, height: 800 
   const shot = name => (out ? p.screenshot({ path: path.join(out, `master-${n}-${name}.png`) }) : null), wide = () => p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), text = () => p.evaluate(() => document.body.innerText);
   await p.goto(base + '#play'); await p.waitForTimeout(1500);
   const seats = await p.evaluate(() => [...document.querySelectorAll('select[data-seat] option:checked')].map(o => o.textContent)); await shot('seats');
-  if (n === 'laptop') check(seats.filter(s => s === 'Computer · Master').length === 2, 'laptop: the seats say ' + seats.join(', ')); else check(!seats.some(s => /Master|ahead/i.test(s)), 'phone: no such choice: ' + seats.join(', '));
+  if (n === 'laptop') check(seats.filter(s => s === 'Computer · Master').length === 2, 'laptop: the seats say ' + seats.join(', ')); else { const far = await p.evaluate(() => [...document.querySelectorAll('select[data-seat] option[value="ahead"]')].map(o => o.textContent + (o.disabled ? ' off' : ' on'))); check(!seats.some(s => /Master|ahead/i.test(s)) && far.length === 3 && far.every(t => t === 'Computer · Master (computer only) off'), 'phone: Master can\'t be picked and says why: ' + seats.join(', ') + ' / ' + far[0]); }
   check(!/look-ahead/i.test(await text()) && !(await wide()), n + ': setup screen without the old name, no sideways overflow');
   await p.goto(base + '#home'); await p.waitForTimeout(800); await shot('home'); const home = await text(); check(!/look-ahead/i.test(home) && !(await wide()), n + ': home screen: ' + (home.match(/[^\n]*(Master|Expert)[^\n]*/g) || ['(names no computer)']).join(' | '));
   // the records, in the shape the page writes them

@@ -13,7 +13,7 @@ const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!o
 const shot = (p, name) => (out ? p.screenshot({ path: path.join(out, name) }) : null);
 const overflow = p => p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 const chips = p => p.evaluate(() => [...document.querySelectorAll('.opp .lv')].map(e => e.textContent).join(','));
-const has = p => p.evaluate(() => !!document.querySelector('select[data-seat="1"] option[value="ahead"]'));
+const has = p => p.evaluate(() => !!document.querySelector('select[data-seat="1"] option[value="ahead"]:not(:disabled)'));
 // plays the person's moves at once; adds up, between two of your turns, the time in which you had nothing to do
 const play = (p, turns) => p.evaluate(n => new Promise(res => {
   const C = window.__catan, t0 = performance.now(), g0 = C.current().g.turns, waits = []; let wait = 0, last = t0, was = true, first = true;
