@@ -1,15 +1,11 @@
 {
-  "name": "smoke1",
-  "netFrom": 52555582770,
-  "net": "net-52555582770-3",
-  "players": {
-    "plain": {},
-    "o3": { "limits": [3, 8] },
-    "open8": { "plans": { "town1": { "top": 8, "min": 0.005, "sure": 1.1, "worlds": 32, "rounds": 2 }, "town2": { "top": 8, "min": 0.005, "sure": 1.1, "worlds": 32, "rounds": 2 } } }
-  },
+  "name": "open-same", "netFrom": 52555582770, "net": "net-52555582770-3",
+  "players": { "plain": { "limits": [2, 99] }, "look16": { "limits": [2, 99], "everyone": [2, 99], "looks": 12, "plans": { "all": { "top": 4, "min": 0.02, "sure": 0.9, "worlds": 16, "rounds": 2, "c": 0.01, "halve": true } } } },
   "parts": [
-    { "id": "leak-try", "kind": "leak", "seed": 5020, "games": 400, "minutes": 15, "worlds": 0.25, "scale": 1 },
-    { "id": "o3-try", "kind": "games", "a": "own@o3", "b": "own@plain", "seed": 5021, "games": 400, "minutes": 10 },
-    { "id": "open8-try", "kind": "games", "a": "own@open8", "b": "own@plain", "seed": 5022, "games": 400, "minutes": 15, "step": 4 }
+    { "id": "mixed", "kind": "same", "old": "366ee63c41e7af9a9e00dceb6d7cd139e8457952", "players": ["own@look16", "v42", "own@plain", "hard"], "seed": 5130, "games": 32, "minutes": 200 },
+    { "id": "plain", "kind": "same", "old": "366ee63c41e7af9a9e00dceb6d7cd139e8457952", "players": ["own@plain", "own@plain", "v42", "js/ai.js:medium"], "seed": 5131, "games": 80, "minutes": 200 },
+    { "id": "three", "kind": "same", "old": "366ee63c41e7af9a9e00dceb6d7cd139e8457952", "players": ["own@look16", "own@plain", "v42"], "seed": 5132, "games": 12, "minutes": 200, "table": { "players": 3 } },
+    { "id": "friendly", "kind": "same", "old": "366ee63c41e7af9a9e00dceb6d7cd139e8457952", "players": ["own@look16", "v42", "own@plain", "hard"], "seed": 5133, "games": 12, "minutes": 200, "table": { "players": 4, "rules": { "friendly": true, "spread": true } } },
+    { "id": "planted", "kind": "same", "planted": true, "old": "366ee63c41e7af9a9e00dceb6d7cd139e8457952", "players": ["own@plain", "v42", "own@plain", "hard"], "seed": 5134, "games": 8, "minutes": 60 }
   ]
 }
