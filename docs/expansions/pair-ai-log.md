@@ -41,10 +41,10 @@ Release bars, only if the main bar is passed; a miss of any = not released:
 | 3 players (share 33.3%), 5 (20%), 6 (16.7%): lower bound above the share, no map proven under it | 853, 855, 856, 3,000 each | |
 | trick bots, one against three new: no lower bound above 25% | spam 861, hater 862, hoard 863, pirate 864, gold 865, 3,000 each | |
 | refused moves | all of the above: 0 | |
-| WebKit at 393 px, 4 and 6 players, all maps: p95 of a move under 1.5 s | GitHub or laptop | |
-| headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | GitHub or laptop | |
-| nothing hidden read: the same answers when other hands, cards, decks and hidden tiles are changed | test | |
-| Easy and Medium on the pair move for move as before; plain Seafarers, plain Cities & Knights and all other games move for move as before | tests | |
+| WebKit at 393 px, 4 and 6 players, all maps: p95 of a move under 1.5 s | laptop, 01-01, `tools/x/pair-speed.mjs` | **passed**: 132 ms (longest 916) and 92 ms (longest 622), 0 refused, 0 page errors |
+| headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | the same | **passed**: 587 ms (longest 1,265) and 639 ms (longest 1,970, a start town); a seat's whole turn p95 2.5 s, longest 12.7 s; 0 refused |
+| nothing hidden read: the same answers when other hands, cards, decks and hidden tiles are changed | test | **passed** (01-01, `tests/x-pair-ai.test.js`, a net that uses every new input): 2,848 answers the same, 8,605 moves, 0 refused |
+| Easy and Medium on the pair move for move as before; plain Seafarers, plain Cities & Knights and all other games move for move as before | tests | **passed** (01-01): the pair's Easy and Medium, and plain C&K, in `x-pair-ai.test.js` (7,915 moves with the pair's Hard without its net); plain Seafarers, the other expansions and the base game: no line of their computers is changed, and all 665 unit tests pass with the net embedded (88185a7) |
 
 Seeds: 841 to 865 were in no config, log or `ck-run` branch before (searched 01-01). Rehearsals: 890 to 899, never counted.
 
