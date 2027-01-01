@@ -154,3 +154,4 @@
 - **Decided (plainest, Tim's call):** the names Theme and Classic, the row first in Settings > Game; harbours show the resource's picture as they do today; the gold tile brightened.
 - **Found on the way:** the number on a knight must stay readable, so it is still written over the picture; ships sit low so the harbour beside them can be read; the robber stands left of the number.
 - **Open:** a real iPhone, a real online room; what keeps today's drawing is listed in `progress.md`.
+- **Checked later the same day (on main 4803e3f):** Classic against main, 8 tables (4 and 6 players, Cities & Knights, Seafarers; phone and laptop): the same picture and markup. Fixed in Realistic: the robber was hidden behind cities; a metropolis had another track's colour (science is green, trade gold, politics blue). At Fast speed the flying cards are plain colours in every theme, as before.

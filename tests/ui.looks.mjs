@@ -31,6 +31,7 @@ const g0 = await game(p), html0 = await p.evaluate(() => document.querySelector(
 await go(p, 'settings'); await p.click('[data-set="look"] [data-v="real"]'); await p.waitForTimeout(1500);
 ok(await p.evaluate(() => JSON.parse(localStorage.getItem('catan.settings')).look) === 'real', 'the choice is saved on this device');
 await go(p, 'play'); ok(await game(p) === g0, 'the game is the same after the switch');
+await p.waitForFunction(() => document.querySelectorAll('#static .hex .rl').length === 19 && !document.querySelector('#live .bld, #live .road'), null, { timeout: 15000 }).catch(() => {}); // a busy computer takes longer over the pictures
 ok(await count(p, '#static .hex .rl') === 19, 'all 19 tiles are pictures'); ok(await count(p, '#static .tok .rl') === 18, 'all 18 numbers'); ok(await count(p, '#live .bld, #live .road') === 0 && await count(p, '#live .rl') > 0, 'every piece is a picture');
 ok(await count(p, '#live .adv-r') > 0, 'advice rings'); ok(await count(p, '#live .hl-c') > 0, 'odds badges');
 const pieces = () => p.evaluate(() => { const g = window.__catan.app.st; return g.vOwner.filter(o => o === 0).length + g.eOwner.filter(o => o === 0).length; });
