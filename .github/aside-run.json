@@ -1,4 +1,4 @@
 { "parts": [
-  { "id": "p1", "do": "pages", "ref": "d24713e1a75a911ff97de67485ab6b8a9ad93e73", "args": "tests/ui.bench-versions.mjs" },
-  { "id": "p2", "do": "pages", "ref": "7a33c44c40f0b8dafa2f92e40bde07248bc6a068", "args": "tests/ui.bench-versions.mjs" }
+  { "id": "t1", "do": "tests", "ref": "f9a7092cbe75da715aeb39c67900d8606fcde9dd", "shard": "1/2" },
+  { "id": "t2", "do": "tests", "ref": "f9a7092cbe75da715aeb39c67900d8606fcde9dd", "shard": "2/2" }
 ] }
