@@ -1,0 +1,8 @@
+{
+ "what": "round 1's pick g1c against three g0b once more, the seed 756 row (nets/g1c.json and g0b.json go along as extra files)",
+ "x": "tb",
+ "par": 1,
+ "arena": [
+  { "name": "g1c-again", "args": "--seed 756 --stats --ap net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 4000, "jobs": 1 }
+ ]
+}

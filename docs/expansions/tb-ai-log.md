@@ -1,10 +1,10 @@
 # Traders & Barbarians Hard: net + whole-turn search (branch `tb-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is published (main 0165fca); round 1 is training
+## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is published (main 0165fca); round 1's pick is g1c (read 16:25 UTC), its seed 756 games are next (`ck-run/tb-g1q`)
 
 - **Published by the lead: 0165fca** = main 5ea7fdf + g0b, tb 7, `list.js` 20.
 - **Phone page test at 393 px is red, on main too**: "action box cut by 5 to 17 px" (the action box runs under the hand when a card row stands below it). GitHub, same test: this branch 5 scenarios (run 53141768622), main before the guides (4803e3f) 5 and main with them (5ea7fdf) 6 (run 53142586598). So not from g0b. Not checked: whether a real iPhone shows it. Another builder fixes it.
-- Round 1: `tb-g1d` done (20,000 games, 1,390,466 positions, 0 refused); `tb-g1` (run 53138515141) has its games and trains g1a, g1b, g1c since 13:02 UTC. Next `tb-g1p`, then `tb-g1o`, both from the tree at 4913620.
+- Round 1: `tb-g1d` done (20,000 games, 1,390,466 positions, 0 refused); `tb-g1` (run 53138515141) done: 1,374,722 more positions, each net learned from all 7,239,567. `tb-g1p` and `tb-g1o` read. All runs of this round start from the tree at 4913620.
 - Older notes, still true where they don't speak of g0b's bars as open:
 
 - **Round 0 done (run 53120614094): g0b 64.3% (62.5-66.0), g0a 62.6% (60.8-64.3) against three old Hards**, 0 refused, 0 timeouts. Picked by that arena: **g0b**. It is embedded in `js/x/tb-ai.js` on this branch only; main has it only once every bar below has passed.
@@ -47,8 +47,8 @@ g0b against itself, 40,000 games (seeds 701 and 702), learned together with roun
 
 | Bar | Seed, games | Result |
 |---|---|---|
-| **The round counts only if** a net against three g0b at 4 players has its lower bound above 25%. The net with the highest share here is the one picked; no other number picks it | 740, 2,880 each | |
-| the same nets against three old Hards, a look only | 741, 1,440 each | |
+| **The round counts only if** a net against three g0b at 4 players has its lower bound above 25%. The net with the highest share here is the one picked; no other number picks it | 740, 2,880 each | **passed by all three** (run 53162319000, started 15:58 UTC, 0 refused, 0 timeouts): **g1c 33.6% (31.9-35.4), the pick**; g1b 33.5% (31.8-35.2), g1a 33.4% (31.7-35.2). 969, 964 and 963 wins: level, so the pick is the rule's, not proof that g1c is the best. g1c's boards: none 33.5, fish 37.3, rivers 33.1, caravans 29.4, attack 36.0, traders 32.5 |
+| the same nets against three old Hards, a look only | 741, 1,440 each | g1a 71.9% (69.6-74.2), g1b 71.3% (68.9-73.6), g1c 70.8% (68.4-73.1) (run 53164853241) |
 
 Release bars for the picked net, never for choosing it. A net that misses one is not shipped and g0b stays:
 | Bar | Seed, games | Result |
