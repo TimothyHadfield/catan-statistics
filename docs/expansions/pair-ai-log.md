@@ -1,6 +1,6 @@
 # Seafarers + Cities & Knights together: a Hard with a net of its own (branch `pair-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 07:02 local): bars and seeds fixed, no deciding game played yet
+## WHERE THIS STANDS (2027-01-01, 10:25 local): candidate B picked, the main bar is started (`ck-run/pair-main`)
 
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-pair`, branch `pair-ai`, from main 0165fca. Method as in `tb-ai-log.md`. Main is never pushed from here; the lead reviews and publishes.
 - Next: `ck-run/pair-g0` (games, two trainings, the picking arena), then the main bar as a run of its own. **A miss of the main bar ends this: written down, reported, no second try.**
@@ -29,7 +29,7 @@ One game with 4 players takes about 7 s on the laptop, so 1,000 are about half a
 One new Hard, the other seats today's Hard; 95% intervals (Wilson); each read once, when complete.
 | Bar | Seed, games | Result |
 |---|---|---|
-| Picking: A, B, C at 4 players | 842, 1,440 each | |
+| Picking: A, B, C at 4 players | 842, 1,440 each | run 53148687063: A 37.4% (35.0–40.0), **B 37.9% (35.4–40.5)**, C 36.1% (33.7–38.6); 0 refused. **B is picked** (the three are not proven apart; the rule was the highest share) |
 | **MAIN: the picked one, 4 players, all five maps: lower bound above 25%, and no map proven under 25%** | 843, 4,000 | |
 
 If it misses: stop. No second try, no more games, no other bar.
@@ -47,6 +47,9 @@ Release bars, only if the main bar is passed; a miss of any = not released:
 | Easy and Medium on the pair move for move as before; plain Seafarers, plain Cities & Knights and all other games move for move as before | tests | |
 
 Seeds: 841 to 865 were in no config, log or `ck-run` branch before (searched 01-01). Rehearsals: 890 to 899, never counted.
+
+## Runs
+- `ck-run/pair-g0`, 53148687063 (commit 4078f0c): 12,000 games, 1,260,946 positions, 0 broken, 0 refused; nets p1, p2; the picking arena. About 8.9 job-hours. Nets and games are kept there until 01-31.
 
 ## Rehearsals (small, never counted as strength)
 - Laptop, seed 899, 20 games each, no training yet: today's against itself 5 of 20, the padded net with the new search 10 of 20, 0 refused, 19 ms a move, longest 0.4 s. The code runs; 20 games say nothing about strength.
