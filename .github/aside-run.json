@@ -1,6 +1,3 @@
 { "parts": [
-  { "id": "before", "do": "pages", "ref": "bef630602fe2e61d63b64fcd5b5dd6ae40c4a452", "args": "tests/x-ep-ui.mjs" },
-  { "id": "after", "do": "pages", "ref": "ffe253651be3bbfe10c1a7fb38474a852a5a1710", "args": "tests/x-ep-ui.mjs" },
-  { "id": "mix", "do": "pages", "ref": "ffe253651be3bbfe10c1a7fb38474a852a5a1710", "args": "tests/x-mix-ui.mjs" },
-  { "id": "unit", "do": "tests", "ref": "ffe253651be3bbfe10c1a7fb38474a852a5a1710", "shard": "1/1" }
+  { "id": "unit", "do": "tests", "ref": "e07859611dd56bf865882295e335ec342a5f436e", "shard": "1/1" }
 ] }
