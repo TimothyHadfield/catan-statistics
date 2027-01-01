@@ -1,5 +1,5 @@
 // The tools of docs/master-plan.md: which network a player gets, who the robber-hater goes for, and the reader of the results.
-//   node --test tests/master.test.js     (FAULT=net|target|pool|cut: each must fail)
+//   node --test tests/master.test.js     (FAULT=net|target|pool|cut|worlds|stage|seal: each must fail)
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), M = require('../tools/own/master.js'), D = require('../tools/own/deep-part.js'), G = require('../tools/own/games.js'), { mulberry } = require('./arena.js'), FAULT = process.env.FAULT;
 
@@ -26,12 +26,29 @@ test('A2: 16,000 games a side; the pooled difference is the average over all gam
   const same = M.pooled(parts({ plain: 0, gs: 0, v42: 0 }, 3), 'lookA', 'look16'); assert.ok(!same.pass);
   l[3].rows.pop(); assert.throws(() => M.pooled(l, 'lookA', 'look16'), /not complete/);
 });
-test('A4: the entries, cut into jobs, play every game of its bar once a side, on either network; at most 4 jobs a run', () => {
-  const { entries } = require('../tools/own/entries.js');
-  for (const [net, a, t] of [['old', 'lookD', 'look16'], ['new', 'lookDA', 'lookA']]) {
-    const E = entries('3918707', 'a4', net), l = []; for (const e of E) { assert.ok(e.jobs <= 4); for (const p of D.split(e.config.parts)) { assert.ok(e.config.players[p.a.slice(4)].limits); assert.strictEqual(e.config.players[p.a.slice(4)].net, net === 'new' ? 'A' : undefined); l.push({ a: p.a + ':x', b: p.b, seed: p.seed, rows: Array.from({ length: p.range[1] - p.range[0] }, (_, i) => [p.range[0] + i, p.a.endsWith(a) ? (i % 4 ? 1 : 0) : i % 2, 0, 0, 0, 0, 0, 0, 0]) }); } }
-    if (FAULT === 'cut') l[0].rows.pop(); const r = M.pooled(l, a, t, M.A4); assert.deepStrictEqual(Object.values(r.each).map(e => e.games), [8000, 4000, 4000]);
-  }
+// the games of a stage's entries, as its jobs would save them; win(new player?, game, against) = 0 or 1
+function a4(stage, win) {
+  const l = []; for (const e of require('../tools/own/entries.js').entries('3918707', stage)) { assert.ok(e.jobs <= 4 && e.config.sealed); for (const p of D.split(e.config.parts)) { const x = e.config.players[p.a.slice(4)]; assert.deepStrictEqual([x.limits, x.everyone, x.looks, x.net], [[2, 99], [2, 99], 12, undefined]); l.push({ a: p.a + ':x', b: p.b.startsWith('own@') ? p.b + ':x' : p.b, seed: p.seed, rows: Array.from({ length: p.range[1] - p.range[0] }, (_, i) => [p.range[0] + i, win(p.a === 'own@lookD', p.range[0] + i, p.b), 0, 0, 0, 0, 0, 0, 0]) }); } }
+  return l;
+}
+test('A4: today at 24 worlds against lookD; the two stages together play every game of the bar once a side', () => {
+  const P = require('../tools/own/entries.js').entries('3918707', 'a4-1')[0].config.players, set = require('../tools/own/sets/clock24.json'), w = ({ note, ...x }) => x;
+  assert.deepStrictEqual(P.look24.plans, { all: { ...w(set['today, 24 worlds']), ...(FAULT === 'worlds' ? { worlds: 16 } : {}) } });
+  const { by, ...all } = set.lookD; assert.deepStrictEqual(Object.keys(P.lookD.plans).sort(), ['all', ...Object.keys(by)].sort()); assert.deepStrictEqual(P.lookD.plans.all, all); for (const k in by) assert.deepStrictEqual(P.lookD.plans[k], { ...all, ...by[k] });
+  const win = (n, g) => (n ? (g % 4 ? 1 : 0) : g % 2), one = a4('a4-1', win), two = a4('a4-2', win); if (FAULT === 'cut') two[0].rows.pop();
+  const r = M.pooled([...one, ...two], 'lookD', 'look24', M.A4); assert.deepStrictEqual(Object.values(r.each).map(e => e.games), [8000, 4000, 4000]);
+  assert.throws(() => M.pooled(one, 'lookD', 'look24', M.A4), /not complete/);
+});
+test('A4, stage 1: STOP only below 0, GO ON at 0 and above, weighted as the bar is, and nothing else is said', () => {
+  const at = (v51, gs, v42) => a4('a4-1', (n, g, b) => (g % 100 < 40 + (n ? (b === 'gs' ? gs : b === 'v42' ? v42 : v51) : 0) ? 1 : 0)), say = l => (FAULT === 'stage' ? (M.pooled(l, 'lookD', 'look24', M.A4_FIRST).pass ? 'GO ON' : 'STOP') : M.stage1(l));
+  assert.strictEqual(say(at(0, 0, 0)), 'GO ON'); assert.strictEqual(say(at(-1, 0, 1)), 'STOP'); assert.strictEqual(say(at(1, -1, -1)), 'GO ON'); assert.strictEqual(say(at(2, -3, -2)), 'STOP');
+  const tiny = at(0, 0, 0), x = tiny.find(y => y.a.startsWith('own@lookD') && y.b === 'gs').rows.find(y => y[1]); x[1] = 0; assert.strictEqual(say(tiny), 'STOP');
+  const hole = at(0, 0, 0); hole[2].rows.pop(); assert.throws(() => M.stage1(hole), /not complete/);
+});
+test('A4: a sealed run says which games it has, never how they went', () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sealed-')), root = path.join(__dirname, '..');
+  const run = sealed => { fs.mkdirSync(path.join(dir, '.github'), { recursive: true }); fs.writeFileSync(path.join(dir, '.github/deep-run.json'), JSON.stringify({ sealed, parts: [] })); fs.mkdirSync(path.join(dir, 'parts/p'), { recursive: true }); fs.writeFileSync(path.join(dir, 'parts/p/part-p.json'), JSON.stringify({ kind: 'games', id: 'p', a: 'own@lookD:x', b: 'gs', seed: 5198, rows: [0, 1, 2, 3].map(g => [g, 1, 0, 10, 50, 0, 0, 20, 20]) })); return require('child_process').execFileSync(process.execPath, [path.join(root, 'tools/own/deep-part.js'), '--merge', 'parts'], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '' } }); };
+  try { const t = run(FAULT !== 'seal'); assert.match(t, /lookD vs gs, seed 5198: 4 games, 0 to 3/); assert.doesNotMatch(t, /%|win/i); assert.match(run(false), /100%/); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 test('A2: worse for sure against one opponent = not passed, whatever the sum says', () => {
   const l = parts({ plain: 0.2, gs: 0.2, v42: 0 }, 4); for (const x of l) if (x.b === 'v42' && x.a.startsWith('own@lookA')) x.rows.forEach(r => { if (r[0] % 10 === 0) r[1] = 0; });

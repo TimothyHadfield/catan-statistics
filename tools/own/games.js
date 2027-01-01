@@ -38,7 +38,7 @@ async function main(o) {
   const t0 = Date.now(), part = []; let last = t0; if (o.json) fs.mkdirSync(path.dirname(path.resolve(o.json)), { recursive: true });
   const save = rows => { const out = { kind: 'games', id: o.id, a: o.a, b: o.b, ports: o.ports, seed: o.seed, minutes: +((Date.now() - t0) / 60000).toFixed(1), rows }; if (o.json) fs.writeFileSync(o.json, JSON.stringify(out)); return out; };
   const each = r => { part.push(...r); if (Date.now() - last > 60000) { last = Date.now(); save(part); } };
-  const rows = (await pool.run(__filename, todo, o.procs, { minutes: o.minutes, each })).filter(Boolean).flat(), out = save(rows); if (rows.length) console.log(JSON.stringify({ ...sum(rows), minutes: out.minutes })); return out;
+  const rows = (await pool.run(__filename, todo, o.procs, { minutes: o.minutes, each })).filter(Boolean).flat(), out = save(rows); if (rows.length) console.log(JSON.stringify(o.sealed ? { games: rows.length, minutes: out.minutes } : { ...sum(rows), minutes: out.minutes })); return out;
 }
 module.exports = { play, sum, paired, main };
 if (require.main === module) {
