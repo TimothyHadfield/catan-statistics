@@ -8,7 +8,7 @@
 //   catan.bench.<level>.r<deal>    its replay once over: { deal, level, build, actions, result } (engine rebuilds it)
 //   catan.bench.active             level whose game was on screen (a reload goes back to it)
 //   catan.bench.pick               level picked in the Benchmark section (js/app.js)
-// <level> = easy | medium | hard | expert-<version> (catan.bench.expert-v3.2): Hard's keys are the first ones, unchanged.
+// <level> = easy | medium | hard | expert-<version> (catan.bench.expert-v3.2) | master-<version>: Hard's keys are the first ones, unchanged.
 // A series is exactly 10 games. A new one starts only when the last is finished (no restarting to drop a bad run).
 // Quitting a game counts as a loss and uses up its deal.
 (function (root) {
@@ -23,19 +23,27 @@
   const XRE = /^expert-(v\d+(?:\.\d+)*)$/;
   /** Expert's version in a level id ('expert-v3.2' -> 'v3.2'), else null. */
   const version = id => { const m = XRE.exec(id || ''); return m ? m[1] : null; };
+  // Master (js/own/look-*.js, the look-ahead; docs/master-plan.md): master-<version>, a series for each version like Expert's. Its computers
+  // are Expert seats marked ahead: 1, and always play out WORLDS made-up tables a look: by the clock a slower computer would be a weaker Master.
+  const MRE = /^master-(v\d+(?:\.\d+)*)$/, WORLDS = 16;
+  /** Master's version in a level id ('master-v5.1' -> 'v5.1'), else null. */
+  const master = id => { const m = MRE.exec(id || ''); return m ? m[1] : null; };
+  /** Its level id and build tag, from the tag of a game against it (js/own/look-client.js MASTER.tag 'expert@v5.1-ahead/s30m'). */
+  const masterId = tag => 'master-' + /^expert@(v\d+(?:\.\d+)*)-ahead(\/|$)/.exec(tag)[1], masterTag = tag => tag + '/w' + WORLDS;
   /** The computers' level in the game ('expert-v3.2' -> 'expert'). */
-  const cpuLevel = id => (version(id) ? 'expert' : id);
+  const cpuLevel = id => (version(id) || master(id) ? 'expert' : id);
   const expertId = ver => 'expert-' + ver;
-  const valid = id => !!version(id) || (id !== 'expert' && Object.prototype.hasOwnProperty.call(LEVELS, id));
-  /** What the page shows: 'Hard', 'Expert v3.2'. */
-  const label = id => (version(id) ? 'Expert ' + version(id) : LEVELS[id] || id);
+  const valid = id => !!version(id) || !!master(id) || (id !== 'expert' && Object.prototype.hasOwnProperty.call(LEVELS, id));
+  /** What the page shows: 'Hard', 'Expert v3.2', 'Master'. */
+  const label = id => (master(id) ? 'Master' : version(id) ? 'Expert ' + version(id) : LEVELS[id] || id);
   /** The yardstick file a level's data lives in (tools/bench-baseline.js writes it). */
   const dataFile = id => (id === 'hard' ? 'js/bench-data.js' : 'js/bench-data-' + id + '.js');
   /** Expert level ids that have a series in storage, from its key names (oldest version first). */
-  function expertIds(keys) {
+  const expertIds = keys => idsOf(keys, version), masterIds = keys => idsOf(keys, master); // masterIds: the same for Master
+  function idsOf(keys, ver) {
     const out = [];
-    (keys || []).forEach(k => { const m = /^catan\.bench\.(expert-v\d+(?:\.\d+)*)$/.exec(k); if (m && !out.includes(m[1])) out.push(m[1]); });
-    const num = id => version(id).slice(1).split('.').map(Number);
+    (keys || []).forEach(k => { const id = k.startsWith('catan.bench.') ? k.slice(12) : ''; if (ver(id) && !out.includes(id)) out.push(id); });
+    const num = id => ver(id).slice(1).split('.').map(Number);
     return out.sort((a, b) => { const x = num(a), y = num(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; });
   }
   // Older Experts kept for the benchmark (Tim 2026-12-20: a series started against one version is finished against
@@ -43,10 +51,11 @@
   // worker only when that version's game is played) + the knobs that make today's code play exactly like it
   // (v3.2 had no trading brain: 'notrade'). tests/expert-versions.test.js checks each one move for move against
   // moves recorded from its own shipped code. Every new Expert ship adds the version it replaces here.
+  // v5.0 is another computer (our own network, js/own/): it needs no switches and is always on the site beside v4.2.
   const KEPT = { 'v3.2': ['v3', 'notrade'], 'v3.4': ['v3'], 'v3.5': ['v3'], 'v3.6': ['v3'], 'v3.7': ['v3'], 'v3.8': ['v3'], 'v3.9': ['v3'], 'v3.10': ['v3'], 'v3.11': ['v3'], 'v3.12': ['v3'], 'v3.13': ['v3'], 'v3.14': ['v3'], 'v3.15': ['v3'], 'v4.0': [], 'v4.1': [], 'v4.2': [] };
   const kept = ver => Object.prototype.hasOwnProperty.call(KEPT, ver || '');
   /** An Expert series can be played against the version on the site or a kept older one. */
-  const playable = (id, expertNow) => !version(id) || version(id) === expertNow || kept(version(id));
+  const playable = (id, expertNow) => !master(id) && (!version(id) || version(id) === expertNow || kept(version(id))); // Master: the page knows (only its own version, on a fast enough computer)
   /** The knobs an Expert benchmark level's computers play with ({ ver, exp }: which version, its switches), else null. */
   const expertKnobs = id => { const v = version(id); if (!v) return null; const k = { ver: v }; if (kept(v) && KEPT[v].length) k.exp = KEPT[v].slice(); return k; };
   const key = level => 'catan.bench.' + level;
@@ -81,7 +90,11 @@
     const rules = { board: 'random', vp: 10, friendly: false, balanced: false, spread: false, assists: { weighted: false, advisor: false }, first, diceSeed: d.dice };
     return { seats, rules, seed: d.seed };
   }
-  function newGame(E, deal, level) { const s = setup(deal, level); return E.newGame(s.seats, s.rules, s.seed); }
+  function newGame(E, deal, level) {
+    const s = setup(deal, level), st = E.newGame(s.seats, s.rules, s.seed);
+    if (master(level)) st.players.forEach(P => { if (P.kind === 'cpu') P.ahead = 1; });
+    return st;
+  }
   /** Rebuild a game from its deal and every move: { deal, level, actions: [[seat, action], ...] } */
   function replay(E, rec) {
     let st = newGame(E, rec.deal, rec.level);
@@ -101,6 +114,7 @@
     if (!s || nextDeal(S) !== o.deal) return null; // already written, or not this series' next deal
     const quit = !!o.quit;
     const g = { deal: o.deal, build: o.build, won: !quit && o.st.winner === 0, place: quit ? 4 : place(o.E, o.st, 0), vp: o.E.vp(o.st, 0), t: o.t || 0 };
+    if (o.fell) g.fell = o.fell; // Master's moves that its plain Expert had to play (a worker that failed)
     if (quit) g.quit = 1;
     else if (o.det) { g.x = o.det.x || {}; g.turns = o.det.rounds; }
     s.games.push(g); save(store, S);
@@ -133,6 +147,6 @@
     return out;
   }
 
-  const api = { N, LEVELS, version, cpuLevel, expertId, valid, label, dataFile, expertIds, playable, KEPT, kept, expertKnobs, key, gameKey, replayKey, load, save, open, nextDeal, startSeries, setup, newGame, replay, place, finish, summary, STATS, deal: D.deal };
+  const api = { N, LEVELS, WORLDS, version, master, masterId, masterTag, masterIds, cpuLevel, expertId, valid, label, dataFile, expertIds, playable, KEPT, kept, expertKnobs, key, gameKey, replayKey, load, save, open, nextDeal, startSeries, setup, newGame, replay, place, finish, summary, STATS, deal: D.deal };
   if (node) module.exports = api; else root.CatanBench = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2,6 +2,7 @@
 //   players: { NAME: { limits: [3, 8], plans: { town1: {...} } } }, parts: [ part, ... ] }
 //   part = { id, kind: 'leak', seed, games, jobs, minutes, worlds, scale } (with player: 'own@NAME' = the map of that player's own decisions, tools/own/c1.js) or { id, kind: 'games', a: 'own@NAME', b: 'own@plain', seed, games, jobs, minutes, step }
 //     or { id, kind: 'peek', a: 'own@NAME', seed, games } (tools/own/peek.js), or { id, kind: 'leader', a, b, seed, games, jobs, minutes } (leader.js). b = 'gs' or 'v42' too: GS's weights are fetched by the workflow
+//     or { id, kind: 'yard', ... } (yard.js, the Benchmark's yardstick)
 //   sealed: true = the log says which games were played, not how they went (a test with its own reader, master.js)
 //   a and b may also be bots ('tests/bots/trade-spammer.js:hard'). A player may name another network than `net`: players: { lookA: { net: 'A', ... } } with
 //   nets: { A: { run, artifact, sha256 } }; it is fetched by --fetch and must have exactly that sum
@@ -35,6 +36,7 @@ async function part() {
   if (p.kind === 'games') return require('./games.js').main({ ...p, id: p.of, a: name(p.a), b: name(p.b), ports: 'ours', procs: CORES, sealed: c.sealed, json: `out/part-${p.id}.json` });
   if (p.kind === 'peek') return require('./peek.js').main({ ...p, id: p.of, name: name(p.a), procs: CORES, json: `out/part-${p.id}.json` });
   if (p.kind === 'leader') return require('./leader.js').main({ ...p, id: p.of, a: name(p.a), b: name(p.b), procs: CORES, json: `out/part-${p.id}.json` });
+  if (p.kind === 'yard') return require('./yard.js').main({ ...p, id: p.of, player: name(p.player), procs: CORES, json: `out/part-${p.id}.json` });
   throw new Error('kind ' + p.kind);
 }
 function merge(dirs) { // the parts of one run, or of several runs of the same map or test
@@ -43,6 +45,7 @@ function merge(dirs) { // the parts of one run, or of several runs of the same m
   else if (leaks.length) say(L.report(L.read(leaks), fs.existsSync(CFG) ? JSON.parse(fs.readFileSync(CFG, 'utf8')).practice : null));
   const short = x => x.replace(/:.*/, '');
   for (const id of Object.keys(by)) if (by[id][0].kind === 'peek') { by[id].forEach(x => say(require('./peek.js').text(x))); delete by[id]; }
+  for (const id of Object.keys(by)) if (by[id][0].kind === 'yard') { const r = by[id].flatMap(x => x.rows); say(`**${id}: ${r.length} games of ${by[id][0].level}**, seat wins ${(100 * r.reduce((a, y) => a + y[1], 0) / Math.max(1, r.length)).toFixed(1)}%, read by tools/own/yard.js`); delete by[id]; }
   for (const id of Object.keys(by)) if (by[id][0].kind === 'leader') { say(require('./leader.js').text(by[id])); delete by[id]; }
   if (fs.existsSync(CFG) && JSON.parse(fs.readFileSync(CFG, 'utf8')).sealed) return say(require('./master.js').count(Object.values(by).flat())); // read by master.js, once, when all games are there
   for (const id of Object.keys(by).sort()) { const l = by[id], rows = l.flatMap(y => y.rows), x = l[0]; if (new Set(rows.map(y => y[0])).size !== rows.length) throw new Error('games twice'); const r = G.sum(rows); say(`**${id}: one ${short(x.a)} against three ${short(x.b)}, seed ${x.seed}: ${r.winRate}% (${r.low} to ${r.high}; by board ${(r.winRate - r.marginByBoard).toFixed(2)} to ${(r.winRate + r.marginByBoard).toFixed(2)}), ${r.games} games**\n\n\`${JSON.stringify(r)}\`\n`); }
