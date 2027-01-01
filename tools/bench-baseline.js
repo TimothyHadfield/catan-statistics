@@ -15,52 +15,56 @@
 const fs = require('fs'), path = require('path');
 const { fork } = require('child_process');
 const E = require('../js/engine.js'), AI = require('../js/ai.js'), L = require('../js/gamelog.js'), B = require('../js/bench.js');
-const Own = require('../js/own/own-expert.js'), root = path.join(__dirname, '..');
+const root = path.join(__dirname, '..'), ownNow = id => { const O = B.version(id) && require('../js/own/own-expert.js'); return O && O.VERSION === B.version(id) ? O : null; };
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // the build tag the page writes (js/app.js benchBuild): <level>@<ai.js ?v= in index.html>; Expert: its own tag
 function build(id) {
-  if (B.version(id) === Own.VERSION) return Own.tag();
+  if (ownNow(id)) return ownNow(id).tag();
   if (B.version(id)) return require('../js/expert.js').tag({});
   return id + '@' + ((fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/ai\.js\?v=(\d+)/) || [])[1] || '?');
 }
 function computer(id) {
-  const ver = B.version(id);
+  const ver = B.version(id); if (B.master(id)) throw new Error('Master\'s yardstick is made by tools/own/yard.js on branch master-next (the network in C++)');
   if (!ver) return { choose: AI.choose, observe: null };
-  if (ver === Own.VERSION) return require('../tests/site-expert.js'); // our own network, through the site's worker
+  if (ownNow(id)) return require('../tests/site-expert.js'); // our own network, through the site's worker
   const XP = require('../js/expert.js');
   if (XP.VERSION !== ver) throw new Error(`${id}: js/expert.js is ${XP.VERSION}; a yardstick is made only for the Expert on the site`);
   return { choose: XP.choose, observe: XP.observe };
 }
 
-function playDeal(id, games, level) {
-  const s = B.setup(id, level), C = computer(level);
+/** Game k of deal id with four computers C ({ choose, observe }) of the level -> { win, vp, place, turns, x, moves }. */
+function playOne(id, k, level, C) {
+  const s = B.setup(id, level), actions = [];
   const seats = s.seats.map(q => ({ name: q.name, kind: 'cpu', level: B.cpuLevel(level) }));
+  let st = E.newGame(seats, s.rules, s.seed); L.track(st);
+  // Hard never uses its random numbers (measured 12-15: 10 games of one deal came out identical), so with the
+  // board, deck and dice fixed every game would be the same. The one luck left is which card a steal takes
+  // (st.seed after the deal is made): game 0 keeps the deal's own, the others draw their own, so the share is
+  // "<Level> in your seat over the steal luck". Board, deck and dice are untouched.
+  if (k > 0) st.seed = (mulberry(id * 7777 + k)() * 4294967296) | 0 || 1;
+  const rngs = [0, 1, 2, 3].map(i => mulberry(id * 1000003 + k * 7919 + i * 104729 + 17));
+  const memory = new Map(), ctx = { memory, key: 'g' }; // Expert's card counting, one store a game (as the page)
+  while (st.phase !== 'over') {
+    const p = E.actors(st)[0], a = C.choose(st, p, rngs[p], ctx);
+    st = E.apply(st, p, a); L.track(st); actions.push([p, a]);
+    if (C.observe) for (let i = 0; i < 4; i++) C.observe(st, i, ctx);
+    if (actions.length > 60000) throw new Error('stuck: deal ' + id + ' game ' + k);
+  }
+  return { win: st.winner === 0 ? 1 : 0, vp: E.vp(st, 0), place: B.place(E, st, 0), turns: st.turns, x: L.details(st, 0, st.lk).x, actions };
+}
+/** The games of one deal -> its line in the yardstick. */
+function average(games) {
   const acc = { g: 0, win: 0, vp: 0, place: 0, turns: 0, x: {}, xn: {} };
-  for (let k = 0; k < games; k++) {
-    let st = E.newGame(seats, s.rules, s.seed); L.track(st);
-    // Hard never uses its random numbers (measured 12-15: 10 games of one deal came out identical), so with the
-    // board, deck and dice fixed every game would be the same. The one luck left is which card a steal takes
-    // (st.seed after the deal is made): game 0 keeps the deal's own, the others draw their own, so the share is
-    // "<Level> in your seat over the steal luck". Board, deck and dice are untouched.
-    if (k > 0) st.seed = (mulberry(id * 7777 + k)() * 4294967296) | 0 || 1;
-    const rngs = [0, 1, 2, 3].map(i => mulberry(id * 1000003 + k * 7919 + i * 104729 + 17));
-    const memory = new Map(), ctx = { memory, key: 'g' }; // Expert's card counting, one store a game (as the page)
-    let moves = 0;
-    while (st.phase !== 'over') {
-      const p = E.actors(st)[0];
-      st = E.apply(st, p, C.choose(st, p, rngs[p], ctx)); L.track(st);
-      if (C.observe) for (let i = 0; i < 4; i++) C.observe(st, i, ctx);
-      if (++moves > 60000) throw new Error('stuck: deal ' + id + ' game ' + k);
-    }
-    const d = L.details(st, 0, st.lk);
-    acc.g++; acc.win += st.winner === 0 ? 1 : 0; acc.vp += E.vp(st, 0); acc.place += B.place(E, st, 0); acc.turns += st.turns;
-    Object.keys(d.x).forEach(key => { acc.x[key] = (acc.x[key] || 0) + d.x[key]; acc.xn[key] = (acc.xn[key] || 0) + 1; });
+  for (const r of games) {
+    acc.g++; acc.win += r.win; acc.vp += r.vp; acc.place += r.place; acc.turns += r.turns;
+    Object.keys(r.x).forEach(key => { acc.x[key] = (acc.x[key] || 0) + r.x[key]; acc.xn[key] = (acc.xn[key] || 0) + 1; });
   }
   const r3 = v => Math.round(v * 1000) / 1000;
   const x = {}; Object.keys(acc.x).forEach(key => { x[key] = r3(acc.x[key] / acc.xn[key]); });
   return { g: acc.g, win: r3(acc.win / acc.g), vp: r3(acc.vp / acc.g), place: r3(acc.place / acc.g), turns: r3(acc.turns / acc.g), x };
 }
+const playDeal = (id, games, level) => { const C = computer(level); return average(Array.from({ length: games }, (_, k) => playOne(id, k, level, C))); };
 
 function parse(argv) {
   const o = { n: 300, from: 1, to: 20, procs: 2, out: null, part: null, level: 'hard', json: null, merge: null };
@@ -128,4 +132,4 @@ if (require.main === module) {
     console.log('wrote ' + o.out + ' in ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s');
   }).catch(e => { console.error(e); process.exit(1); });
 }
-module.exports = { playDeal, fileText };
+module.exports = { playDeal, playOne, average, fileText };
