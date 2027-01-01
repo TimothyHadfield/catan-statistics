@@ -116,6 +116,8 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 | `beginner`: beginner board | 5126 | v5.1 | ready; offered already, untested |
 | `friendly`: friendly robber | 5127 | v4.2 | ready; v4.2 is what plays there, v5.1 doesn't cover this rule and its input can't show it |
 | `open`: Open table | 5128 | v5.1 | **only on branch `master-open`** (from master-next `366ee63`, with main's engine.js, ai.js, adapter.js, expert.js, own-encode.js, own-player.js and own-deep.js, unchanged). Entry `docs/entries/a6-open.txt` there, not queued. The network never learned asks, so both sides play through the page's trading layer (`traded` in teacher.js). master-next still refuses this table |
+| `points13`: 13 points to win | 5133 | v4.2 | added 01-01, same bar, before any of its games; branch `master-open`. The network's input can't show the target, the look-ahead's played-on games do end at 13 |
+| `notrades`: No trades | 5134 | v4.2 | added 01-01, same bar, before any of its games; branch `master-open`. The look-ahead used to imagine offers there and stopped with an error; fixed in own-encode.js on that branch only (`noTrades`). **The live site can't hit it (`aheads` wants Standard trading), but this fix must go along if the table ever opens** |
 | rehearsals | 5129 | | |
 
 - **Tools** (master-next `5e1a0bb`): `table: { players, rules }` in a games part, the C++ network also for three, `node tools/own/master.js --a6 TABLE DIRS`, `node tools/own/entries.js BASE a6-TABLE`. Runs are `sealed`. `tests/tables.test.js`, 7 tests, 5 planted faults each fail.
