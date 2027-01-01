@@ -49,9 +49,10 @@ function made(name, win) {
 }
 test('jobs get whole boards of three; an entry plays exactly the games its reader wants', () => {
   const l = made('three', () => 0); for (const x of l) { assert.strictEqual(x.rows[0][0] % 3, 0); assert.strictEqual(x.rows.length % 3, 0); }
-  for (const name of Object.keys(M.A6).filter(k => !(M.A6[k].table.rules || {}).trade || E.asking)) { const r = M.a6(made(name, () => 0), name); assert.strictEqual(r.games, name === 'three' ? 2001 : 2000); assert.ok(!r.pass && r.gain.difference === 0); }
-  if (!E.asking) assert.throws(() => entries('3918707', 'a6-open'), /does not know/); assert.strictEqual(new Set(Object.values(M.A6).map(s => s.seed)).size, 8);
-  const seeds = Object.values(M.A6).map(s => s.seed); assert.ok(seeds.every(s => (s >= 5123 && s <= 5128) || s === 5133 || s === 5134)); // 5129 = rehearsals
+  for (const name of Object.keys(M.A6).filter(k => !(M.A6[k].table.rules || {}).trade || E.asking)) { const r = M.a6(made(name, () => 0), name); assert.strictEqual(r.games, M.A6[name].table.players === 3 ? 2001 : 2000); assert.ok(!r.pass && r.gain.difference === 0); }
+  if (!E.asking) assert.throws(() => entries('3918707', 'a6-open'), /does not know/); assert.strictEqual(new Set(Object.values(M.A6).map(s => s.seed)).size, 9);
+  const h = entries('3918707', 'a6-threehard')[0].config.parts; assert.deepStrictEqual(h.map(p => [p.a, p.b]), [['own@look16', FAULT === 'hards' ? 'own@plain' : 'hard'], ['own@plain', 'hard']]);
+  const seeds = Object.values(M.A6).map(s => s.seed); assert.ok(seeds.every(s => (s >= 5123 && s <= 5128) || (s >= 5133 && s <= 5135))); // 5129 = rehearsals
 });
 test('the bar: the three games of a board are one draw; passed only above 0 for sure', () => {
   // whole boards won or lost together: 667 boards, the margin must be that of boards, not of games

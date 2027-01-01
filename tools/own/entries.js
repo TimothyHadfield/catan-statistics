@@ -17,7 +17,7 @@ function entries(base, what, net) {
   const map = (id, who, seed, games, jobs) => ({ id, kind: 'leak', player: 'own@' + who, seed, games, jobs, minutes: 320, worlds: 0.5, scale: 1 }), G = (id, a, b, seed, games, from, jobs) => ({ id, kind: 'games', a: 'own@' + a, b, seed, games, jobs: jobs || 4, minutes: 320, step: 2, ...(from ? { from } : {}) });
   if (yard) { const n = what === 'yard' ? 100 : 1; return [E(what + '-v5.1', { id: 'yard', kind: 'yard', player: 'own@look16', level: 'master-v5.1', deals: 10, n, games: 10 * n, keep: 10, jobs: n > 1 ? 4 : 1, minutes: 320 })]; } // C2
   if (a6) {
-    const T = require('./master.js').A6, name = what.slice(3), file = b => (b === 'plain' ? 'own@plain' : b), pair = (id, s, seed, games, j1, j2) => [{ ...G('master-' + id, 'look16', file(s.base), seed, games, 0, j1), table: s.table }, { ...G('now-' + id, 'plain', file(s.base), seed, games, 0, j2), a: file(s.base), table: s.table }];
+    const T = require('./master.js').A6, name = what.slice(3), file = b => (b === 'plain' ? 'own@plain' : b), pair = (id, s, seed, games, j1, j2) => [{ ...G('master-' + id, 'look16', file(s.against || s.base), seed, games, 0, j1), table: s.table }, { ...G('now-' + id, 'plain', file(s.against || s.base), seed, games, 0, j2), a: file(s.base), table: s.table }];
     if (name === 'try') return [E('a6-try', ...pair('three', T.three, 5129, 6, 1, 1), ...pair('friendly', { ...T.friendly }, 5129, 4, 1, 1))];
     if (name === 'open-try') return [E('a6-open-try', ...pair('open', T.open, 5129, 8, 1, 1))];
     if (name === 'two-try') return [E('a6-two-try', ...pair('points13', T.points13, 5129, 8, 1, 1), ...pair('notrades', T.notrades, 5129, 8, 1, 1))];

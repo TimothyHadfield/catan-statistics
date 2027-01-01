@@ -45,12 +45,13 @@ const A6 = {
   friendly: { seed: 5127, games: 2000, base: 'v42', table: { players: 4, rules: { friendly: true } } }, // v5.1 doesn't play this rule on the site, v4.2 does
   open: { seed: 5128, games: 2000, base: 'plain', table: { players: 4, rules: { trade: 'open' } } }, // needs an engine that knows the rule (games.js refuses without)
   points13: { seed: 5133, games: 2000, base: 'v42', table: { players: 4, rules: { vp: 13 } } }, // v4.2 is what plays these two on the site
+  threehard: { seed: 5135, games: 2001, base: 'plain', against: 'hard', table: { players: 3 } }, // three passed: now against Hards (against = who fills the other seats, else the base)
   notrades: { seed: 5134, games: 2000, base: 'v42', table: { players: 4, rules: { trade: 'none' } } }, // as open: branch master-open only
 };
 const sameTable = (x, y) => { try { require('assert').deepStrictEqual(x, y); return true; } catch (e) { return false; } };
 function a6(all, name) {
   const s = A6[name]; if (!s) throw new Error('no such table: ' + name); const l = all.filter(x => x.seed === s.seed), n = s.table.players; for (const x of l) if (!sameTable(x.table, s.table)) throw new Error(`${name}: games of another table: ${JSON.stringify(x.table)}`);
-  const X = whole(rowsOf(l, 'look16', s.base), { [s.seed]: s.games }, 'look16'), Y = whole(rowsOf(l, s.base, s.base), { [s.seed]: s.games }, s.base), d = diff(X, Y, n), gain = ci(d.m, d.se); return { table: name, gain, pass: d.m - 1.96 * d.se > 0, games: d.n, master: rate(X, n), [s.base]: rate(Y, n) };
+  const X = whole(rowsOf(l, 'look16', s.against || s.base), { [s.seed]: s.games }, 'look16'), Y = whole(rowsOf(l, s.base, s.against || s.base), { [s.seed]: s.games }, s.base), d = diff(X, Y, n), gain = ci(d.m, d.se); return { table: name, gain, pass: d.m - 1.96 * d.se > 0, games: d.n, master: rate(X, n), [s.base]: rate(Y, n) };
 }
 function count(l) { const by = {}, of = {}; for (const x of l) { const k = `${short(x.a)} vs ${short(x.b)}, seed ${x.seed}`; of[k] = G.seatsOf(x); (by[k] = by[k] || []).push(...x.rows.map(r => r[0])); } return Object.entries(by).map(([k, g]) => { g.sort((a, b) => a - b); const holes = []; for (let i = 0; i <= g[g.length - 1]; i += of[k]) if (!g.includes(i)) holes.push(i); return `${k}: ${g.length} games, ${g[0]} to ${g[g.length - 1]}, first missing boards (first game of each): ${holes.slice(0, 12).join(' ') || 'none'}${holes.length > 12 ? ' ... ' + holes.length : ''}`; }).join('\n'); }
 module.exports = { SETS, A4, A4_FIRST, A6, a6, stage1, count, same, pooled, rowsOf, diff, rate, short, whole };
