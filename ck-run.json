@@ -1,0 +1,44 @@
+{
+  "x": "tb",
+  "data": {
+    "jobs": 4,
+    "games": 120000,
+    "args": "--mix 0 --keep 0.2 --eps 0.1 --gift 0.3 --seed 700"
+  },
+  "train": [
+    {
+      "name": "g0a",
+      "args": "--h 128,32 --epochs 6 --lr 0.0015 --td 0.3 --max 6000000"
+    },
+    {
+      "name": "g0b",
+      "args": "--h 128,32 --epochs 6 --lr 0.0015 --td 0.7 --max 6000000"
+    }
+  ],
+  "arena": [
+    {
+      "name": "g0a",
+      "args": "--seed 710 --stats --ap net=nets/g0a.json",
+      "games": 2880,
+      "jobs": 1
+    },
+    {
+      "name": "g0b",
+      "args": "--seed 710 --stats --ap net=nets/g0b.json",
+      "games": 2880,
+      "jobs": 1
+    },
+    {
+      "name": "g0a-2",
+      "args": "--n 2 --seed 711 --stats --ap net=nets/g0a.json",
+      "games": 1440,
+      "jobs": 1
+    },
+    {
+      "name": "g0a-6",
+      "args": "--n 6 --seed 713 --stats --ap net=nets/g0a.json",
+      "games": 1440,
+      "jobs": 1
+    }
+  ]
+}
