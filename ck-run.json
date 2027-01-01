@@ -1,0 +1,19 @@
+{
+  "what": "Release bars of Seafarers + Cities & Knights together, fixed in docs/expansions/pair-ai-log.md before the first deciding game; only run if the main bar is passed",
+  "x": "pair",
+  "par": 4,
+  "arena": [
+    {
+      "name": "hater",
+      "args": "--seed 862 --a tools/x/ck-trick.cjs --ap habit=hater,net=nets/p2.json --b tools/x/pair-ai.cjs --bp net=nets/p2.json",
+      "games": 3000,
+      "jobs": 2
+    },
+    {
+      "name": "hoard",
+      "args": "--seed 863 --a tools/x/ck-trick.cjs --ap habit=hoard,net=nets/p2.json --b tools/x/pair-ai.cjs --bp net=nets/p2.json",
+      "games": 3000,
+      "jobs": 2
+    }
+  ]
+}
