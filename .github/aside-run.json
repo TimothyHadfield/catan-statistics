@@ -1,6 +1,6 @@
 { "parts": [
-  { "id": "live", "do": "pages", "ref": "7d114cbf25edaad71dbd77361189ae8015698eb9", "args": "tests/ui.look-notice.mjs" },
-  { "id": "look", "do": "pages", "ref": "25e569dc5ed01897398b41c0171f38cc186eca57", "args": "tests/ui.look-notice.mjs" },
-  { "id": "lost", "do": "pages", "ref": "deb750cc0b62aa061ca741c0b40291361765772a", "args": "tests/ui.look-notice.mjs" },
-  { "id": "pages", "do": "pages", "ref": "25e569dc5ed01897398b41c0171f38cc186eca57", "args": "tests/ui.bench-master.mjs tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench.mjs tests/ui.maps.mjs tests/ui.bench-versions.mjs tests/ui.menu.mjs tests/ui.newgame.mjs tests/ui.notice.mjs tests/ui.stats.mjs" }
+  { "id": "unit", "do": "tests", "ref": "25e569dc5ed01897398b41c0171f38cc186eca57", "shard": "1/1" },
+  { "id": "epfit", "do": "pages", "ref": "3450dcf154c6a9b4d509400b26d687e6f36b3d9f", "args": "tests/x-ep-ui.mjs tests/x-mix-ui.mjs" },
+  { "id": "epunit", "do": "tests", "ref": "3450dcf154c6a9b4d509400b26d687e6f36b3d9f", "shard": "1/1" },
+  { "id": "open", "do": "tests", "ref": "20cd082da499de9ab456451b0e1f86621c7a78c6", "shard": "1/1" }
 ] }
