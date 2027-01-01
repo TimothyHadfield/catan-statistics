@@ -2,7 +2,7 @@
 
 ## WHERE THIS STANDS (2026-12-31, 22:40 local): g2a passed every strength and speed bar, release branch `ep-ship`
 
-- **All runs read 12-31 22:10, 0 refused moves, 0 timeouts.** Release = branch `ep-ship` (main 7a33c44 + this branch, `ep` v 7, `list.js?v=14`): unit tests and Explorers page tests on GitHub, auditor, then main. This was the one further round the 48-hour plan allows; Explorers training stops here.
+- **All runs read 12-31 22:10, 0 refused moves, 0 timeouts.** Release = branch `ep-ship` (main 7a33c44 + this branch, `ep` v 8, `list.js?v=15`; 7 and 14 are taken by `catan-next`): unit tests and Explorers page tests on GitHub, auditor, then main. This was the one further round the 48-hour plan allows; Explorers training stops here.
 
 - **Round 2 done (run 52867916739, `ck-run/ep-g2`, 13,500 games, 0 broken, 0 refused): all three nets beat g1c.** g2a 29.4% (27.1-31.8) against three g1c, g2b 28.2% (25.9-30.6), g2c 27.9% (25.7-30.3); 25% = equal. Picked: **g2a**, the best against the parent. A small step (round 1 was +18 points over its parent), so the training is nearly used up.
 - **g2a's gates: the table "g2a's gates" below, seeds written before the first game.** Because g2a was the best of three, it must also beat g1c once more on a new seed.
