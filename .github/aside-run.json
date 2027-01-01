@@ -1,6 +1,3 @@
 { "parts": [
-  { "id": "old", "do": "pages", "ref": "fa914396c335f69cc91269d0a644dbb1e5459a87", "args": "tests/ui.look-notice.mjs" },
-  { "id": "fixed", "do": "pages", "ref": "829213da2b1496e7ba050c499fc6f83de0447e00", "args": "tests/ui.look-notice.mjs tests/ui.look.mjs tests/ui.master.mjs" },
-  { "id": "unit", "do": "tests", "ref": "829213da2b1496e7ba050c499fc6f83de0447e00", "shard": "1/1" },
-  { "id": "open", "do": "tests", "ref": "af47cbb86a9f0cb987046915dce8a81e0c4571f6", "shard": "1/1" }
+  { "id": "mainstats", "do": "pages", "ref": "f9a7092cbe75da715aeb39c67900d8606fcde9dd", "args": "tests/ui.stats.mjs" }
 ] }
