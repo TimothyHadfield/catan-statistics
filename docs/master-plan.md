@@ -118,7 +118,10 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 | `open`: Open table | 5128 | v5.1 | **only on branch `master-open`** (from master-next `366ee63`, with main's engine.js, ai.js, adapter.js, expert.js, own-encode.js, own-player.js and own-deep.js, unchanged). Entry `docs/entries/a6-open.txt` there, not queued. The network never learned asks, so both sides play through the page's trading layer (`traded` in teacher.js). master-next still refuses this table |
 | `points13`: 13 points to win | 5133 | v4.2 | added 01-01, same bar, before any of its games; branch `master-open`. The network's input can't show the target, the look-ahead's played-on games do end at 13 |
 | `notrades`: No trades | 5134 | v4.2 | added 01-01, same bar, before any of its games; branch `master-open`. The look-ahead used to imagine offers there and stopped with an error; fixed in own-encode.js on that branch only (`noTrades`). **The live site can't hit it (`aheads` wants Standard trading), but this fix must go along if the table ever opens** |
+| `threehard`: 3 players, the other two are Hard | 5135 | v5.1 | added 01-01 before any of its games, because `three` passed: Master and v5.1 each against two Hards, 2,001 a side, **same bar** (Master minus v5.1, lower bound above 0). Needed before 3 players opens; Tim's answer too |
 | rehearsals | 5129 | | |
+
+**Results.** `three` (run 53120590318, read once 01-01, complete): **PASS, +15.4 (13.4 to 17.4)**; Master 48.7% (46.5-50.9), v5.1 33.3%; a third is even.
 
 - **Tools** (master-next `5e1a0bb`): `table: { players, rules }` in a games part, the C++ network also for three, `node tools/own/master.js --a6 TABLE DIRS`, `node tools/own/entries.js BASE a6-TABLE`. Runs are `sealed`. `tests/tables.test.js`, 7 tests, 5 planted faults each fail.
 - **First entry:** `docs/entries/a6-three.txt` on master-next (1 run, 4 jobs). Reckoned from 6 rehearsal games in 1.9 minutes: about 8 to 11 job-hours, a rough number.
