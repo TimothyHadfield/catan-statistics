@@ -60,12 +60,12 @@
     /* a short phone: the board leaves the box under it its whole height with development cards in the hand too: one size for the whole game, so nothing jumps.
        tb-none: the barbarian attack keeps no cards in the hand; tb-two: the lines under the names and the hand can take a second row. + 54 with the card count, as in style.css */
     @media (max-width: 899px) and (min-height: 501px) and (orientation: portrait) {
-      body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) { --tb-low: 296px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-none) { --tb-low: 276px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-two) { --tb-low: 328px; }
+      body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) { --tb-low: 304px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-none) { --tb-low: 284px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-two) { --tb-low: 328px; }
       body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - var(--tb-low)); }
       body.at-table.cc-on:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - var(--tb-low) - 54px); }
       /* a trade offer is taller than that: it lies over the foot of the board while it's there, as it lies over the table on a laptop */
       .panel-col:has(~ .mine .tb-line):has(> .phase .offer) { overflow: visible; display: flex; flex-direction: column; justify-content: flex-end; position: relative; z-index: 3; }
-      .panel-col:has(~ .mine .tb-line):has(> .phase .offer) > * { flex: none; } .panel-col:has(~ .mine .tb-line):has(> .phase .offer) > :last-child { margin-bottom: auto; } .panel-col:has(~ .mine .tb-line) > .phase:has(.offer) { background: #0f1117; }
+      .panel-col:has(~ .mine .tb-line):has(> .phase .offer) > * { flex: none; } .panel-col:has(~ .mine .tb-line):has(> .phase .offer) > .netbar { flex: 0 1 auto; min-height: 0; overflow: hidden; } .panel-col:has(~ .mine .tb-line):has(> .phase .offer) > :last-child { margin-bottom: auto; } .panel-col:has(~ .mine .tb-line) > .phase:has(.offer) { background: #0f1117; }
     }
     .dfx-dice .tb-ev { width: 84px; height: 62px; } .dfx-dice .tb-ev b { font-size: 28px; line-height: 30px; }
   `; document.head.append(css);
