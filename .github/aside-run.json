@@ -1,6 +1,22 @@
-{ "parts": [
-  { "id": "mainfont", "do": "pages", "ref": "3450dcf154c6a9b4d509400b26d687e6f36b3d9f", "args": "tests/x-ep-ui.mjs tests/ui.stats.mjs" },
-  { "id": "oldfont", "do": "pages", "ref": "f9a7092cbe75da715aeb39c67900d8606fcde9dd", "args": "tests/x-ep-ui.mjs" },
-  { "id": "look", "do": "pages", "ref": "0d373fa5db2576fb76e287d6cbc7e55eb7fa7dda", "args": "tests/ui.look-notice.mjs tests/ui.bench-master.mjs tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench.mjs tests/ui.maps.mjs tests/ui.bench-versions.mjs tests/ui.menu.mjs tests/ui.newgame.mjs tests/ui.notice.mjs tests/ui.stats.mjs" },
-  { "id": "unit", "do": "tests", "ref": "0d373fa5db2576fb76e287d6cbc7e55eb7fa7dda", "shard": "1/1" }
-] }
+{
+  "parts": [
+    {
+      "id": "look",
+      "do": "pages",
+      "ref": "85bb0ad6087ed913ad8b376d18d015b406b02042",
+      "args": "tests/ui.look.mjs tests/ui.master.mjs"
+    },
+    {
+      "id": "page",
+      "do": "pages",
+      "ref": "85bb0ad6087ed913ad8b376d18d015b406b02042",
+      "args": "tests/ui.newgame.mjs tests/ui.menu.mjs tests/ui.notice.mjs tests/ui.own-expert.mjs"
+    },
+    {
+      "id": "unit",
+      "do": "tests",
+      "ref": "85bb0ad6087ed913ad8b376d18d015b406b02042",
+      "shard": "1/1"
+    }
+  ]
+}
