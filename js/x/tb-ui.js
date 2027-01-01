@@ -57,6 +57,13 @@
       .panel-col:has(~ .mine .tb-line) .phase:has(.builds) { padding-top: 4px; padding-bottom: 4px; } .panel-col:has(~ .mine .tb-line) .builds { margin-top: 3px; } .panel-col:has(~ .mine .tb-line) .bld-btn { min-height: 44px; padding: 3px 1px 2px; }
       .phase .tb-ev { height: 40px; margin: -5px 0; } .phase .tb-ev b { line-height: 18px; } .phase .tb-ev small { line-height: 10px; font-size: 9px; white-space: nowrap; letter-spacing: -.2px; } .phase .tb-ev { width: auto; min-width: 58px; }
     }
+    /* a short phone: the board leaves the box under it its whole height with development cards in the hand too: one size for the whole game, so nothing jumps.
+       tb-none: the barbarian attack keeps no cards in the hand; tb-two: the lines under the names and the hand can take a second row. + 54 with the card count, as in style.css */
+    @media (max-width: 899px) and (min-height: 501px) and (orientation: portrait) {
+      body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) { --tb-low: 310px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-none) { --tb-low: 284px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-two) { --tb-low: 340px; }
+      body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - var(--tb-low)); }
+      body.at-table.cc-on:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - var(--tb-low) - 54px); }
+    }
     .dfx-dice .tb-ev { width: 84px; height: 62px; } .dfx-dice .tb-ev b { font-size: 28px; line-height: 30px; }
   `; document.head.append(css);
 
@@ -612,7 +619,7 @@
     extra: (c, T) => '<i class="tb-on" hidden></i>' + part(c, 'extra', T),
     waiting(c, T) { const f = inPhase(c, 'wait'); return f ? f(c, c.toAct.map(T.name).join(', ')) : undefined; },
     seat(c, T, p) { const h = part(c, 'seat', T, p); return h ? `<div class="tb-line">${h}</div>` : ''; },
-    mine(c, T) { const h = part(c, 'mine', T); return h ? `<div class="tb-line">${h}</div>` : ''; },
+    mine(c, T) { const h = part(c, 'mine', T), o = O(c.g), low = o.scenario === 'attack' ? ' tb-none' : o.scenario && o.scenario !== 'none' && (o.harbour || o.two) ? ' tb-two' : ''; return h ? `<div class="tb-line${low}">${h}</div>` : ''; },
     dice: (g, d) => (g.x && S(g).ev ? { cls: ['tb-nodie', 'tb-nodie'], html: evCard(g, true) } : null),
     describe(g, e, me, who) { for (const q of on(g)) if (q.log && q.log[e.k]) return q.log[e.k](g, e, me, who); return e.k.startsWith('tb.') ? '' : undefined; },
     fx(c, T, e) { for (const q of on(c.g)) if (q.fx) { const r = q.fx(c, T, e); if (r) return true; } return undefined; },

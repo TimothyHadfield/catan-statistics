@@ -1,0 +1,11 @@
+{
+ "what": "release bars of round 1's pick g1c, 1 of 4: 4, 2, 3, 5 players against old Hards (nets/g1c.json goes along)",
+ "x": "tb",
+ "par": 4,
+ "arena": [
+  { "name": "n4", "args": "--seed 751 --stats --ap net=nets/g1c.json", "games": 4000, "jobs": 1 },
+  { "name": "n2", "args": "--seed 752 --n 2 --stats --ap net=nets/g1c.json", "games": 3000, "jobs": 1 },
+  { "name": "n3", "args": "--seed 753 --n 3 --stats --ap net=nets/g1c.json", "games": 3000, "jobs": 1 },
+  { "name": "n5", "args": "--seed 754 --n 5 --stats --ap net=nets/g1c.json", "games": 3000, "jobs": 1 }
+ ]
+}

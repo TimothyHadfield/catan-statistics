@@ -51,6 +51,7 @@
   const word = (s, px, y, col) => `<text y="${f1(y)}" text-anchor="middle" style="font:800 ${f1(px)}px system-ui,sans-serif;fill:${col}">${s}</text>`;
   // a path in tile units: numbers are times s
   const path = (s, a) => a.map(k => (typeof k === 'number' ? f1(k * s) : k)).join(' ');
+  const look = (...a) => (root.CatanLooks ? root.CatanLooks.art(...a) : ''); // the picture when the Realistic theme is on (js/looks.js), else ''
   // a small sailing boat round (0, 0), s = svg units per tile radius
   const boat = (s, col, sail) => `<path d="${path(s, ['M', -.06, .1, 'V', -.3, 'L', -.26, .04, 'H', -.06, 'Z'])}" fill="${sail || '#fff8e6'}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
       <path d="${path(s, ['M', 0, .08, 'V', -.42, 'Q', .3, -.2, .3, .04, 'H', 0, 'Z'])}" fill="${col}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
@@ -67,7 +68,7 @@
   const wake = (T, e) => { const [[ax, ay], [bx, by]] = T.edgeAt(e), t = .1; return `<line x1="${f1(ax + (bx - ax) * t)}" y1="${f1(ay + (by - ay) * t)}" x2="${f1(bx - (bx - ax) * t)}" y2="${f1(by - (by - ay) * t)}" stroke="#fff" stroke-opacity=".85" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/>`; };
   function ship(g, T, e, p) {
     const [x, y] = berth(g, T, e), F = X(g).fleet, k = F ? F.line[p].indexOf(e) : -1;
-    return wake(T, e) + at(x, y, boat(T.U, T.colorOf(p)) + (k >= 0 && k < F.war[p] ? at(-.24 * T.U, -.2 * T.U, swords(T.U)) : ''), `class="sea-ship" data-ship="${e}"`);
+    return wake(T, e) + at(x, y, (look('ship', T.colorOf(p), T.U) || boat(T.U, T.colorOf(p))) + (k >= 0 && k < F.war[p] ? at(-.24 * T.U, -.2 * T.U, swords(T.U)) : ''), `class="sea-ship" data-ship="${e}"`);
   }
   // the pirate: a bigger, black ship with a crossed sail. It lies beside the harbour token when its tile has one
   const pirateArt = s => `${boat(s * 1.45, '#2a2730', '#2a2730')}<path d="M${f1(s * .1)} ${f1(-s * .3)}l${f1(s * .2)} ${f1(s * .2)}m0 ${f1(-s * .2)}l${f1(-s * .2)} ${f1(s * .2)}" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`;
@@ -77,7 +78,7 @@
     const [mx, my] = mid(T.edgeAt(port.e)), d = Math.hypot(x - mx, y - my);
     return [x + (x - mx) / d * .42 * T.U, y + (y - my) / d * .42 * T.U];
   }
-  const pirate = (g, T, h) => at(...pirateAt(g, T, h), pirateArt(T.U), 'class="sea-pirate" style="pointer-events:none"');
+  const pirate = (g, T, h) => at(...pirateAt(g, T, h), look('pirate', T.U) || pirateArt(T.U), 'class="sea-pirate" style="pointer-events:none"');
   // the points a new area still gives this seat, on the highest tile of it
   function flags(c, T) {
     const g = c.g, Q = X(g), S = K().SC[scen(g)], U = T.U; if (!Q.each || (S.home && (c.seat < 0 || g.phase === 'setup'))) return '';
@@ -241,13 +242,14 @@
   }
   const tag = (L, where) => (L.length ? `<div class="sea-seat" style="position:absolute;right:6px;${where};z-index:1;display:flex;gap:6px;align-items:center;height:16px;padding:0 6px;border-radius:8px;background:#1d1405;box-shadow:0 0 0 1px ${GOLD};color:${GOLD};font-size:11px;font-weight:700;white-space:nowrap">${L.map(([title, html]) => `<span title="${title}" style="display:inline-flex;align-items:center;gap:2px">${html}</span>`).join('')}</div>` : '');
   // under my own hand: my tag, on the upper edge. On a phone the board gives way to the action box: Great works has a line more there,
-  // and development cards make the hand higher. On a laptop the players' cards lie under each other: their tag goes to the left, away
+  // and development cards (all five kinds, one bought this turn) make the hand higher. That room is kept all game, so the board never
+  // changes size; + 54 with the card count, as in style.css; with Cities and Knights ck-ui.js sets the size. On a laptop the players' cards lie under each other: their tag goes to the left, away
   // from the next card's Longest road / Largest army (both together take the whole width, so that card moves down)
   // with Cities and Knights there are 8 build buttons: still one row on a phone, so the board keeps its size
   const WITH_CK_CSS = '@media(max-width:899px){.builds:has(>:nth-child(8):last-child){grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:4px}.builds:has(>:nth-child(8):last-child) .bld-btn{font-size:11.5px}.builds:has(>:nth-child(7):last-child) .bld-btn{font-size:12.5px}}@media(min-width:900px) and (min-height:501px){.builds:has(>:nth-child(5):last-child) .bld-btn{font-size:12.5px}.builds:has(>:nth-child(7):last-child){grid-template-columns:repeat(4,minmax(0,1fr))!important}.ck-bar .ck-tr{width:84px}.ck-bar .ck-cards{width:58px}.ck-bar .ck-ship .t{gap:3px}}'; // laptop: these maps leave the hand 330 px
   const mineOf = c => { const W = X(c.g).wonder, low = (sel, px) => `${sel} .board-wrap.board-wrap{max-height:max(200px,calc(100dvh - ${px}px))}`;
     return `<style>#mine{position:relative}${c.g.x.ck ? WITH_CK_CSS : ''}
-      @media(max-width:899px) and (min-height:501px){${W ? low('body.at-table', 355) : ''}${low('body.at-table:has(#mine .devs)', W ? 369 : 344)}}
+      @media(max-width:899px) and (min-height:501px){${c.g.x.ck ? '' : low('body.at-table:not(.game-over)', W ? 393 : 368) + low('body.at-table.cc-on:not(.game-over)', W ? 447 : 422)}}
       @media(min-width:900px) and (min-height:501px){body.at-table .seats .sea-seat{right:auto!important;bottom:-14px!important;left:6px}body.at-table .seats .opp:has(.sea-seat)+.opp:has(.aw+.aw){margin-top:14px}}</style>${tag(wonOf(c.g, c.seat), 'top:-10px')}`; };
 
   // ------------------------------------------------------------ log lines, sounds

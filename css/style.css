@@ -123,6 +123,12 @@ body.lc-on .top { gap: 7px; }
   body.at-table:not([data-tab="review"]) { --head: 64px; }
   body.at-table:not([data-tab="review"]) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 252px); }
 }
+/* a trade offer that is taller than its place lies over the foot of the board while it's there, as it lies over the table on a laptop (app.js keepPanel) */
+@media (max-width: 899px) and (min-height: 501px) and (orientation: portrait) {
+  body.at-table .panel-col:has(> .phase .offer) { overflow: visible; display: flex; flex-direction: column; justify-content: flex-end; position: relative; z-index: 3; }
+  body.at-table .panel-col:has(> .phase .offer) > * { flex: none; } body.at-table .panel-col:has(> .phase .offer) > .netbar { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+  body.at-table .panel-col:has(> .phase .offer) > :last-child { margin-bottom: auto; } body.at-table .panel-col > .phase:has(.offer) { background: #0f1117; }
+}
 @media (min-width: 900px) {
   .live-chart { flex: 0 1 720px; margin: 5px 0; padding: 3px 10px 4px; column-gap: 6px; }
   body.lc-on .top #quitSlot { margin-left: auto; } body.lc-on .top #quitSlot:empty + .me-btn { margin-left: auto; }
