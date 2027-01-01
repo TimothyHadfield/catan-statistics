@@ -1,0 +1,11 @@
+{
+ "what": "round 2, filler (docs/expansions/tb-ai-log.md, Round 2): 20,000 games of g1c and training on all games of rounds 0 to 2. nets/g1a.json and g1c.json go along. In reuse: the runs of round 0, tb-g1d, tb-g1. --max only guards the memory and must stay above the number of positions (about 8.6 million)",
+ "x": "tb",
+ "par": 4,
+ "data": { "jobs": 4, "games": 20000, "args": "--mix 0.15 --keep 0.35 --eps 0.05 --gift 0.05 --seed 703 --ap net=nets/g1c.json" },
+ "reuse": [53120614094, 53131470428, 53138515141],
+ "train": [
+  { "name": "g2a", "args": "--h 128,32 --epochs 6 --lr 0.0007 --td 0.7 --max 9000000 --from nets/g1a.json" },
+  { "name": "g2b", "args": "--h 256,64 --epochs 6 --lr 0.0007 --td 0.7 --max 9000000 --from nets/g1c.json" }
+ ]
+}
