@@ -94,7 +94,9 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
   | Game | Power | Laptop busy before the game | Openings | Building | Longest round | |
   |---|---|---|---|---|---|---|
   | 7001 | battery, 54% | **98%** (other builders' work) | 8 | 23 | 12.7 s | misses on worlds; decides nothing |
-  | 7002, 7003 | | | | | | waiting for the browser lock |
+  | 7002 | battery, 43% | 14% | 32 | **20** | 13.0 s | misses on building; decides nothing |
+
+- **The notice that waits for OK and the 15 s clock** (`tests/ui.look-notice.mjs`, run 53101148311, notice open for 20 s at its default setting, the live site `f9a7092` and master-look): **no time is lost**, same tables a look, no move left to the plain Expert. The opposite did happen: answer a 7 at once, leave the notice open, and its 20 s were added to Master's time (28 s left instead of 8), because `longer()` also counted while the clock stood still. Fixed in look-clock.js `?v=3` (`829213d`); ships with C2. The 1.2 to 1.7 s gained in the robbery case came from the test: loading the table opened a notice of its own, whose wait was given back too.
 
 ## A6: Master at other tables (bar written 12-31, before any of its games)
 - **Question:** does today's Master (`look16`) win more there than what the site seats there today (the base)? One table at a time, `three` first.
