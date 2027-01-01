@@ -579,6 +579,7 @@ v5.1's rules with a newly trained network of the same size (net A, run 529165201
 | One v5.2 vs 2 v5.1 (3 players) | 16,002 | **35.4% (34.7-36.2)**, fair 33.3% (run 52985328495) |
 | Open table: one v5.2 vs 3 v5.1 | 16,000 | **27.1% (26.4-27.8)**, fair 25% (run 52988390158) |
 
+On the site since 12-31: its yardstick (run 53029935777, 300 games a deal) and "By skill level" numbers (run 53032618345: 67.4% +-2.1 vs 3 Hard, 2,000 games; v5.1 65.1%).
 Speed: a move takes 20.0 ms against 18.8 ms for v5.1 (median, laptop). Real iPhone and strength against people NOT measured.
 
 ### Our network at the Open table, and at 13 points and without trades (2026-12-30; the table below is v5.0, with its limits on offers)
