@@ -307,7 +307,7 @@
     'ep.port': (g, e, me, who) => (e.setup ? `${who} placed a port town` : `${who} built a port town`),
     'ep.ship': (g, e, me, who) => (e.setup ? '' : `${who} built a ship${e.scrap ? ' in place of an old one' : ''}`),
     'ep.settler': (g, e, me, who) => `${who} got a settler ready`, 'ep.crew': (g, e, me, who) => `${who} hired a crew`,
-    'ep.sell': (g, e, me, who) => `${who} sold ${e.c} ${RES[e.give]} for 1 gold`, 'ep.buy': (g, e, me, who) => `${who} bought 1 ${RES[e.get]} for 2 gold`,
+    'ep.sell': (g, e, me, who) => `${who} sold ${e.c} ${RES[e.give]} for 1 gold${e.c === 1 ? ' (village)' : ''}`, 'ep.buy': (g, e, me, who) => `${who} bought 1 ${RES[e.get]} for 2 gold`,
     'ep.step': (g, e, me, who) => (e.toll ? `${who} paid the pirate 1 gold` : `${who} sailed`), 'ep.boost': (g, e, me, who) => `${who} paid 1 sheep for 2 more steps`,
     'ep.cargo': (g, e, me, who) => `${who} moved cargo`, 'ep.dump': (g, e, me, who) => `${who} threw away ${e.what === 'settler' ? 'a settler' : e.what === 'crew' ? 'a crew' : e.what}`,
     'ep.land': (g, e, me, who) => `${who} settled a new coast`, 'ep.raid': (g, e, me, who) => `${who} sent ${plural(e.c, 'crew')} to a hideout${e.full ? ': it falls at the end of the turn' : ''}`,
@@ -318,7 +318,7 @@
     'ep.pirate': (g, e, me, who) => `${who} moved the pirate${e.gold ? ` and took 1 gold from ${nm(g, e.from, me)}` : ''}`,
     'ep.found': (g, e, me, who) => `${who} found ${found(e)}: +${gain(e)}`,
     'ep.lair': (g, e, me) => { const s = fight(g, e, me); return `Hideout taken. ${s[0].toUpperCase()}${s.slice(1)}`; },
-    'ep.gold': (g, e, me) => (e.gain[me] ? `You got ${e.gain[me]} gold` : ''),
+    'ep.gold': (g, e, me) => (e.gain[me] ? `You got ${e.gain[me]} gold (${[e.gain[me] > 1 && 'gold field', e.gain[me] % 2 && 'no card from the roll'].filter(Boolean).join(', ')})` : ''),
   };
   function describe(g, e, me, who) {
     if (e.k === 'robber' && e.pirate) return `${who} robbed ${nm(g, e.from, me)}${e.r >= 0 ? ` (1 ${RES[e.r]})` : ''} with the pirate`;
@@ -330,6 +330,32 @@
     if (e.k === 'ep.found' && c.seat >= 0) T.mark('h', e.h);
     if ((e.p === c.seat && ['ep.found', 'ep.nets', 'ep.chase', 'ep.trade'].includes(e.k)) || e.k === 'ep.lair' || (e.k === 'ep.pirate' && e.gold && e.from === c.seat)) T.toast(describe(c.g, e, c.seat, T.name(e.p)));
     return true;
+  }
+  // tap anything on the board (js/board-info.js)
+  function info(c, T) {
+    const g = c.g, D = X(g), U = T.U, out = [], own = p => (p === c.seat ? 'Your' : `${g.players[p].name}'s`), crew = n => `${n} crew${n === 1 ? '' : 's'}`;
+    g.hexRes.forEach((r, h) => { if (E.tileIs(g, h) === 'hidden') out.push({ h, only: 1, d: ['A ship that reaches it turns it over.'] }); if (r === A.GUILD) out.push({ h, t: 'Trade island', only: 1, d: ['Deliver fish and spice at its docks.'] }); });
+    Object.keys(D.shoal).forEach(k => { const q = D.shoal[k]; out.push({ h: +k, t: `Fishing ground, ${q.num}`, only: 1, d: [q.fish ? 'Fish is here: fetch it with an empty ship.' : `No fish now. A ${q.num} from the nets brings some.`] }); });
+    Object.keys(D.lairs).forEach(k => {
+      const L = D.lairs[k], n = E.sum(L.crew), who = L.crew.map((q, p) => (q ? `${p === c.seat ? 'you' : g.players[p].name} ${q}` : '')).filter(Boolean).join(', ');
+      out.push(L.taken ? { h: +k, t: `Gold field, ${g.hexNum[k]}`, only: 1, d: [`Pays 2 gold for each town on a ${g.hexNum[k]}.`] } : { h: +k, t: 'Pirate hideout', only: 1, d: [`Falls with 3 crews beside it. Now ${crew(n)}${who ? `: ${who}` : ''}.`] });
+    });
+    Object.keys(D.village).forEach(k => {
+      const V = D.village[k], who = V.crew.map((q, p) => (q ? (p === c.seat ? 'you' : g.players[p].name) : '')).filter(Boolean), what = { wind: ['Wind village', 'A crew here gives your ships 1 step more.'], guard: ['Lookout village', `With a crew here a ${V.num} also chases the pirate off.`], sale: ['Trading village', 'A crew here sells 1 card for 1 gold each turn.'] }[V.kind];
+      out.push({ h: +k, t: what[0], only: 1, d: [what[1], who.length ? `Crews: ${who.join(', ')}.` : 'Nobody is here yet.'] });
+    });
+    g.vOwner.forEach((o, v) => { const L = o >= 0 && g.vLevel[v] === 2 ? A.dockAt(g, v) : []; if (L.length) out.push({ v, d: [`Waiting here: ${names(L)}.`] }); });
+    if (D.pirate.p >= 0) out.push({ xy: T.hexAt(D.pirate.h), r: .6, t: `${own(D.pirate.p)} pirate`, d: [D.pirate.p === c.seat ? 'Others pay 1 gold to sail past it.' : 'Sailing past it costs you 1 gold.'] });
+    const by = {}; D.ships.forEach(s => { (by[s.e] = by[s.e] || []).push(s); });
+    Object.keys(by).forEach(e => { const L = by[e], [x, y, dx, dy] = mid(T, +e), flat = Math.abs(dy) > Math.abs(dx) * 1.2; L.forEach((s, i) => { const k = L.length > 1 ? (i ? 1 : -1) * .36 : 0; out.push({ xy: flat ? [x + k * 1.25 * U, y] : [x + k * dx, y + k * dy], r: L.length > 1 ? .42 : .5, t: `${own(s.p)} ship`, d: [s.hold.length ? `Carries ${names(s.hold)}.` : 'Empty.'] }); }); });
+    return out;
+  }
+  // the notice in the middle (js/notice.js): gold taken from you (cards: the page's own robbery notice), and a hideout you fought for
+  function notice(c, T, e) {
+    const me = c.seat, g = c.g; if (me < 0) return null;
+    if (e.k === 'ep.pirate' && e.gold && e.from === me && e.p !== me) return { t: `${g.players[e.p].name} robbed you with the pirate`, d: ['You had no cards, so you lost 1 gold.'] };
+    if (e.k === 'ep.lair' && e.who.includes(me)) { const s = fight(g, e, me); return { t: 'Hideout taken', good: true, d: [`${s[0].toUpperCase()}${s.slice(1)}.`, 'You got 2 gold and moved up 1 step.', e.hero === me ? 'You won the fight: 1 step more.' : ''].filter(Boolean) }; }
+    return null;
   }
 
   // ============================================================ Settings and How to play
@@ -353,7 +379,7 @@
   }
 
   E.X.ui('ep', {
-    goods: { gold: { name: 'gold', icon: I.gold } }, tiles, defs: DEFS, under, over, taps, buttons, panel, waiting, seat, mine, describe, fx, rules, actions,
+    goods: { gold: { name: 'gold', icon: I.gold } }, tiles, defs: DEFS, under, over, taps, buttons, panel, waiting, seat, mine, describe, fx, notice, info, rateWhy: () => 'for everybody', rules, actions,
     extra: c => (c.g.phase === 'main' || c.g.phase === 'build' ? `<i class="ep-on${c.g.phase === 'main' && mineShips(c).length ? ' ep-ready' : ''}" hidden></i>` : ''), // ready: Sail is the next step, not End
     cityName: ['port town', 'port towns'], seatOff: ['dev', 'knights', 'road'], off: ['board', 'friendly'], pace: { 'ep.step': 330, 'ep.found': 1000, 'ep.lair': 1600, 'ep.nets': 900, 'ep.chase': 900, 'ep.raid': 700, 'ep.deliver': 800, 'ep.trade': 800, 'ep.land': 800 },
     vp: o => (A.SCEN[o.scenario] || A.SCEN.s1).goal,

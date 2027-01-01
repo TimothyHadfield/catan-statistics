@@ -187,7 +187,7 @@
         ['city', o.city ? o.city[1][0].toUpperCase() + o.city[1].slice(1) : 'Cities', `${o.city ? esc(o.city[1][0].toUpperCase() + o.city[1].slice(1)) : 'Cities'} on the board.`],
         ships && ['ships', 'Ships', 'Ships on the board.', ships],
         ck && ['ckKn', 'Knights', 'Knights standing on the board, asleep ones too.', count(ck.kn, k => k.p)],
-        ck && ['ckOn', 'Knight strength', 'Strength of the awake knights, added up: what counts against the raiders.', i => sum(ck.kn.filter(k => k.p === i && k.on).map(k => k.s))],
+        ck && ['ckOn', 'Knight strength', 'Strength of the awake knights, added up: what counts against the barbarians.', i => sum(ck.kn.filter(k => k.p === i && k.on).map(k => k.s))],
         ck && ['ckLvl', 'City improvements', 'Levels bought on the three improvement tracks, added up.', i => sum(ck.lvl[i])],
         ck && ['ckWall', 'City walls', 'Walls under cities.', count(ck.walls, v => g.vOwner[v])],
         ...(!devs ? [] : [

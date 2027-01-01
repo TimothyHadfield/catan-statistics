@@ -1,6 +1,6 @@
 // In-person play in Safari's engine (headless WebKit), 2026-11-30: harbours in one tap each, towns into cities,
 // taking back a wrong roll, the Odds switch, Advisor rings, and a side column that never scrolls.
-// Usage: node tests/ui.tracker-inperson.mjs http://127.0.0.1:<port>/ [shotDir] [only: ports,cities,roll,odds,rings,fit,shots]
+// Usage: node tests/ui.tracker-inperson.mjs http://127.0.0.1:<port>/ [shotDir] [only: ports,cities,roll,back,odds,rings,fit,narrow,shots]
 // (the site root: the page is checked on its own and inside the site's In-person play tab, as it is used)
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -83,7 +83,7 @@ await section('ports', async () => {
   await tapMid(`[data-port][data-at="${h0.e.split('|')[0]}"] .ptok, [data-port][data-at="${h0.e.split('|')[1]}"] .ptok`);
   check(retyped === 'ore' && (await fr.$$eval('[data-port]', gs => gs.length)) === 8, `another kind changes a harbour (${retyped}); the same kind on its token takes it away`);
   await fr.click('[data-act=undo-all]');
-  check((await fr.$$eval('[data-port]', gs => gs.length)) === 9, '◀ brings the harbour back');
+  check((await fr.$$eval('[data-port]', gs => gs.length)) === 9, 'Undo brings the harbour back');
   await page.reload({ timeout: 30000 }); await fr.waitForSelector('[data-summary]', { timeout: 30000 });
   check((await fr.$$eval('[data-port][data-mate]', gs => gs.length)) === 9, 'harbours are still there after a reload');
   await ctx.close();
@@ -96,7 +96,7 @@ await section('ports', async () => {
   check(all === '3:1,3:1,3:1,3:1,brick,ore,sheep,wheat,wood', `Standard: the 9 harbours in one tap (${all})`);
   await shot(b.page, 'ports-standard-laptop');
   await b.fr.click('[data-act=undo-all]');
-  check((await b.fr.$$eval('[data-port]', gs => gs.length)) === 0, '◀ takes Standard back');
+  check((await b.fr.$$eval('[data-port]', gs => gs.length)) === 0, 'Undo takes Standard back');
   await b.ctx.close();
 });
 
@@ -119,7 +119,7 @@ await section('cities', async () => {
   const same = await fr.evaluate(([dd, key]) => { const [x, y] = key.split('_').map(Number); return window.CatanArt.cityD(x, y, 0.36 * 40) === dd; }, [d, town]);
   check(same, 'the city is the shared shape from js/board-art.js (Online play draws the same one)');
   await fr.click('[data-act=undo-all]');
-  check(!(await hasCity()) && !!(await fr.$(`[data-vertex="${town}"] [data-town]`)) && (await row()).all === before.all, '◀ turns it back into a town');
+  check(!(await hasCity()) && !!(await fr.$(`[data-vertex="${town}"] [data-town]`)) && (await row()).all === before.all, 'Undo turns it back into a town');
   await fr.click(`[data-vertex="${town}"]`);
   await shot(page, 'cities-phone');
   await page.reload({ timeout: 30000 }); await fr.waitForSelector('[data-summary]', { timeout: 30000 });
@@ -164,40 +164,77 @@ await section('roll', async () => {
   await page.mouse.move(5, 300); await page.waitForTimeout(250);
   check(await fr.$eval('[data-act=undo-roll]', b => b.disabled) && await pad() === p0, 'no rolls: greyed out, same size');
   await ctx.close();
-  // inside the site: the header's arrow (top-left of the screen) works on the In-person tab
+  // inside the site: Undo takes the roll back (the header's arrow only leaves: section back)
   for (const [vp, tag] of [[PHONE, 'phone'], [LAPTOP, 'laptop']]) {
     const s = await open(vp, { game, site: true });
     const dis0 = await s.page.$eval('#backBtn', b => b.disabled);
     await s.fr.click('[data-roll="8"]');
     await s.page.waitForTimeout(250);
     const dis1 = await s.page.$eval('#backBtn', b => b.disabled), t1 = await s.fr.textContent('[data-total]');
-    if (!dis1) await s.page.click('#backBtn');
+    await s.fr.click('[data-act=undo-all]');
     await s.page.waitForTimeout(250);
     const t2 = await s.fr.textContent('[data-total]');
-    // since the main menu (2026-12-16) the arrow is always on in a section: with nothing to undo it goes to the menu
-    check(!dis0 && !dis1 && t1 === '46 rolls' && t2 === '45 rolls' && await s.page.evaluate(() => location.hash) === '#tracker', `in the site (${tag}): the header's arrow is on (${!dis0}), takes the roll back first (${t1} -> ${t2}) and stays on In-person`);
+    check(!dis0 && !dis1 && t1 === '46 rolls' && t2 === '45 rolls' && await s.page.evaluate(() => location.hash) === '#tracker', `in the site (${tag}): Undo takes the roll back (${t1} -> ${t2}); the header's arrow is always on`);
     await s.fr.click('[data-roll="8"]');
     if (tag !== 'phone') await shot(s.page, `roll-takeback-${tag}`);
     await s.ctx.close();
   }
 });
 
-// ------------------------------------------------------------ 4. the Odds switch
+// ------------------------------------------------------------ Back only leaves, Undo only takes back (Tim 2026-12-31)
+await section('back', async () => {
+  const game = FX.fullGame(4);
+  for (const [vp, tag] of [[PHONE, 'phone'], [LAPTOP, 'laptop']]) {
+    const s = await open(vp, { game, site: true }), hash = () => s.page.evaluate(() => location.hash), total = () => s.fr.textContent('[data-total]');
+    const back = async () => { await s.page.click('#backBtn'); await s.page.waitForTimeout(300); };
+    const saved = () => s.page.evaluate(() => localStorage.getItem('catan.tracker'));
+    check(await s.fr.$eval('[data-act=undo-all]', b => b.disabled && b.textContent === 'Undo') && !(await s.fr.$('.back-btn')), `${tag}: an Undo button, grey with nothing to take back, and no second arrow`);
+    await s.fr.click('[data-roll="8"]'); await s.page.waitForTimeout(200); const kept = await saved();
+    // a box on top: the arrow closes it and stays
+    for (const [open1, box] of [['[data-act=why]', '[data-sheet=why]'], ['[data-act=finish]', '[data-sheet=finish]']]) {
+      await s.fr.click(open1); await s.fr.waitForSelector(box); await s.page.waitForTimeout(150); await back();
+      check(!(await s.fr.$(box)) && await hash() === '#tracker' && await total() === '46 rolls', `${tag}: Back closes the box ${box} and stays on the game`);
+    }
+    await s.fr.click('[data-act=edit]'); await s.fr.waitForSelector('[data-act=back]'); await s.page.waitForTimeout(150); await back();
+    check(!!(await s.fr.$('[data-summary]')) && await hash() === '#tracker', `${tag}: Back on the Edit screen goes back to the game`);
+    // nothing on top: the menu, and nothing is lost
+    await back(); check(await hash() !== '#tracker' && await saved() === kept, `${tag}: Back goes to the menu (${await hash()}); the game is saved as it was`);
+    await s.page.evaluate(() => __catan.goTab('tracker')); await s.page.waitForTimeout(300);
+    check(await total() === '46 rolls', `${tag}: the game goes on where it was (${await total()})`);
+    await s.fr.click('[data-act=undo-all]'); await s.page.waitForTimeout(100); // the Edit screen and back
+    for (let i = 0; i < 3 && await total() !== '45 rolls'; i++) { await s.fr.click('[data-act=undo-all]'); await s.page.waitForTimeout(100); }
+    check(await total() === '45 rolls' && !!(await s.fr.$('[data-summary]')), `${tag}: Undo still takes the roll back after that`);
+    // the Edit screen, then the page opened anew: the game is still one tap away
+    await s.fr.click('[data-act=edit]'); await s.page.waitForTimeout(150); await s.page.reload({ timeout: 30000 });
+    let fr = null; for (let i = 0; i < 150 && !fr; i++) { fr = s.page.frames().find(f => /tracker\.html/.test(f.url())); if (!fr) await s.page.waitForTimeout(100); }
+    await fr.waitForSelector('[data-act=random]', { timeout: 30000 }); check(!!(await fr.$('[data-act=back]')), `${tag}: left on the Edit screen and opened again: Back to the game is still there`);
+    if (await fr.$('[data-act=back]')) { await fr.click('[data-act=back]'); check((await fr.$$('[data-town]')).length === game.settlements.length, `${tag}: with every town`); }
+    await s.ctx.close();
+  }
+  // on/off options: lit, or crossed off; no switches
+  const o = await open(PHONE, { game });
+  const look = () => o.fr.$$eval('.tog:not(.off)', L => L.map(l => [l.dataset.act, l.querySelector('input').checked, getComputedStyle(l.querySelector('span')).textDecorationLine].join(':')).join(' '));
+  const was = await look(); await o.fr.click('[data-act=odds]'); const now = await look();
+  check(!(await o.fr.$('.switch')) && /odds:true:none/.test(was) && /odds:false:line-through/.test(now), `options are lit or crossed off (${was} -> ${now})`);
+  await o.ctx.close();
+});
+
+// ------------------------------------------------------------ 4. the Odds button
 await section('odds', async () => {
   const game = FX.fullGame(4);
   const { ctx, page, fr } = await open(PHONE, { game, site: true });
   const marks = () => fr.$$eval('[data-vertex] [data-sum], [data-vertex] [data-low], [data-vertex] [data-blocked]', es => es.length);
-  const levers = () => fr.$$eval('.dots .dw .odds-lever', ls => ls.map(l => { const r = l.getBoundingClientRect(); return [l.dataset.act, Math.round(r.x), Math.round(r.y), Math.round(r.width)].join(':'); }).join(' '));
+  const levers = () => fr.$$eval('.dots .dw .tog', ls => ls.map(l => { const r = l.getBoundingClientRect(); return [l.dataset.act, Math.round(r.x), Math.round(r.y), Math.round(r.width)].join(':'); }).join(' '));
   const lev = await fr.$('.dots .dw [data-act=odds]');
-  check(!!lev, 'an Odds switch sits with Weighted / Mine / Advisor');
-  if (!lev) throw new Error('no Odds switch');
-  const names = await fr.$$eval('.dots .dw .odds-lever', ls => ls.map(l => l.textContent.trim()).join());
-  const tops = await fr.$$eval('.dots .dw .odds-lever', ls => new Set(ls.map(l => Math.round(l.getBoundingClientRect().y))).size);
-  const style = await fr.$$eval('.dots .dw .odds-lever', ls => new Set(ls.map(l => { const c = getComputedStyle(l); return [c.fontSize, c.fontWeight, c.color, l.querySelector('.switch').className].join(); })).size);
+  check(!!lev, 'an Odds button sits with Weighted / Mine / Advisor');
+  if (!lev) throw new Error('no Odds button');
+  const names = await fr.$$eval('.dots .dw .tog', ls => ls.map(l => l.textContent.trim()).join());
+  const tops = await fr.$$eval('.dots .dw .tog', ls => new Set(ls.map(l => Math.round(l.getBoundingClientRect().y))).size);
+  const style = await fr.$$eval('.dots .dw .tog', ls => new Set(ls.map(l => { const c = getComputedStyle(l); return [c.fontSize, c.fontWeight, c.color, getComputedStyle(l.querySelector('span')).minHeight, l.className.replace(' off', '')].join(); })).size);
   check(names === 'Odds,Weighted,Mine,Advisor' && tops === 1 && style === 1, `same row, same style as the others (${names}; ${tops} line, ${style} style)`);
   const on = await marks(), l0 = await levers(), board0 = await rectOf(fr, '[data-board] svg'), side0 = await rectOf(fr, '.ip-side');
   check(await fr.$eval('[data-act=odds] input', i => i.checked) && on > 20, `on by default: ${on} corner numbers and dots`);
-  await fr.click('[data-act=odds] .switch');
+  await fr.click('[data-act=odds]');
   check(await marks() === 0, `off: no numbers or dots on the corners (${await marks()})`);
   check(await levers() === l0 && await rectOf(fr, '[data-board] svg') === board0 && await rectOf(fr, '.ip-side') === side0, 'nothing moved or resized');
   await shot(page, 'odds-off-phone');
@@ -207,12 +244,12 @@ await section('odds', async () => {
   check((await fr.evaluate(() => JSON.parse(localStorage.getItem('catan.settings') || '{}').spotOdds)) === false, 'saved under Online play\'s own key (catan.settings.spotOdds)');
   // Weighted off: Mine keeps its place, so the row does not jump
   const l1 = await levers();
-  await fr.click('[data-act=weighted] .switch');
-  check(await levers() === l1 && await fr.$eval('[data-act=mine]', l => getComputedStyle(l).visibility) === 'hidden', 'Weighted off: Mine is hidden in place, the other switches do not move');
-  await fr.click('[data-act=weighted] .switch');
+  await fr.click('[data-act=weighted]');
+  check(await levers() === l1 && await fr.$eval('[data-act=mine]', l => getComputedStyle(l).visibility) === 'hidden', 'Weighted off: Mine is hidden in place, the other buttons do not move');
+  await fr.click('[data-act=weighted]');
   // the site's own settings do not undo it: change another setting there, Odds stays off
   await page.evaluate(() => __catan.goTab('settings')); // (the tab bar became the main menu, 2026-12-16)
-  await page.click('.set-row:has([data-sw=friendly]) .switch');
+  await page.click('.set-row:has([data-sw=friendly]) :is(.tog, .switch)');
   const kept = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('catan.settings') || '{}'); return [s.spotOdds, s.friendly].join(); });
   check(kept === 'false,true', `a setting changed in the site keeps Odds off (spotOdds,friendly = ${kept})`);
   await page.evaluate(() => __catan.goTab('tracker'));
@@ -267,7 +304,7 @@ await section('rings', async () => {
   check(a1.goldEdges.length === 1 && JSON.stringify(await drawnRings(fr)) === JSON.stringify(expectedRings(a1, HEX)), 'then: a gold and a silver ring on the two best roads from that town');
   await fr.click('[aria-label="blue player"]');
   check(JSON.stringify(await drawnRings(fr)) === JSON.stringify(expectedRings(TA.advise(one, 'blue', {}), HEX)), 'pick another colour: the rings are for that colour');
-  await fr.click('[data-act=advisor] .switch');
+  await fr.click('[data-act=advisor]');
   check(!(await fr.$('#board [data-rings]')), 'Advisor off: no rings');
   await ctx.close();
   // later in the game: next town / city, and roads in Road mode
@@ -294,13 +331,13 @@ const measure = fr => fr.evaluate(() => {
     if (e.clientHeight > 0 && cs.overflowY !== 'visible' && e.scrollHeight > e.clientHeight + 1) bad.push(`${(e.className && String(e.className).split(' ')[0]) || e.tagName} is cut off: ${e.scrollHeight} of content in ${e.clientHeight}`);
   });
   // every row, switch, bar label and caption is inside it and on screen
-  const need = [...side.querySelectorAll('[data-row], .dr.dh, .odds-lever:not(.off), .chart .lbls, .chart .plot, [data-total]')];
+  const need = [...side.querySelectorAll('[data-row], .dr.dh, .tog:not(.off), .chart .lbls, .chart .plot, [data-total]')];
   need.forEach(e => {
     const r = e.getBoundingClientRect();
     if (r.height < 1 || r.top < sr.top - 1 || r.bottom > sr.bottom + 1 || r.left < sr.left - 1 || r.right > sr.right + 1 || r.bottom > innerHeight + 1) bad.push(`${e.dataset.row || e.dataset.act || e.className} is outside the column (${Math.round(r.top)}-${Math.round(r.bottom)} in ${Math.round(sr.top)}-${Math.round(sr.bottom)})`);
   });
-  const wrap = new Set([...side.querySelectorAll('.odds-lever')].map(l => Math.round(l.getBoundingClientRect().y))).size;
-  if (wrap !== 1) bad.push(`switches on ${wrap} lines`);
+  const wrap = new Set([...side.querySelectorAll('.tog')].map(l => Math.round(l.getBoundingClientRect().y))).size;
+  if (wrap !== 1) bad.push(`option buttons on ${wrap} lines`);
   const pad = q('[data-pad]').getBoundingClientRect(), bd = q('[data-board] svg').getBoundingClientRect(), plot = q('.ip-side .chart .plot').getBoundingClientRect();
   if (de.scrollHeight > innerHeight + 1 || de.scrollWidth > innerWidth) bad.push(`the page itself scrolls (${de.scrollWidth}x${de.scrollHeight} in ${innerWidth}x${innerHeight})`);
   if (pad.bottom > innerHeight + 1) bad.push('the roll pad is off screen');
@@ -318,10 +355,36 @@ await section('fit', async () => {
     // taps do not move things: a roll, a switch, another colour
     const boxes = () => fr.evaluate(() => ['.ip-side', '[data-board] svg', '[data-pad]', '[data-players]', '.ip-side .chart'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }).join(' | '));
     const b0 = await boxes();
-    await fr.click('[data-roll="6"]'); await fr.click('[data-act=advisor] .switch'); await fr.click('[data-act=advisor] .switch'); await fr.click('[aria-label="blue player"]');
+    await fr.click('[data-roll="6"]'); await fr.click('[data-act=advisor]'); await fr.click('[data-act=advisor]'); await fr.click('[aria-label="blue player"]');
     check(await boxes() === b0, `${n} colours, ${tag}${site ? '' : ' alone'}: a roll, a switch and another colour move nothing`);
     if (site && tag !== 'small') await shot(page, `side-${n}p-${tag}`);
     await ctx.close();
+  }
+});
+
+// ------------------------------------------------------------ narrow phones and wide letters: nothing cut off, off the screen or on another
+await section('narrow', async () => {
+  const TC = require('../js/tracker-ck.js');
+  for (const ck of [false, true]) for (const n of [3, 4, 6]) for (const wide of [false, true]) for (const [vp, tag] of [[{ width: 320, height: 568 }, '320'], [PHONE, '393'], [LAPTOP, 'laptop']]) {
+    if (n === 3 && wide) continue;
+    const game = FX.fullGame(n, { cities: 1 }); if (ck) game.ck = TC.fresh();
+    const s = await open(vp, { game: ck ? null : game }), nm = `${ck ? 'ck' : 'base'}-${n}p-${tag}${wide ? '-wide' : ''}`;
+    if (ck) { await s.page.evaluate(g => localStorage.setItem('catan.tracker', g), JSON.stringify(game)); await s.page.reload({ timeout: 30000 }); await s.fr.waitForSelector('[data-die=y1]', { timeout: 30000 }); }
+    if (wide) { await s.page.addStyleTag({ content: '* { font-family: Verdana, sans-serif !important; }' }); await s.page.waitForTimeout(200); }
+    const bad = () => s.fr.evaluate(() => {
+      const out = [], W = innerWidth, H = innerHeight, B = [];
+      if (document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H + 1) out.push('the page scrolls');
+      document.querySelectorAll('.ip button:not(.q), .ip .tog span').forEach(b => { const r = b.getBoundingClientRect(); if (!r.width || getComputedStyle(b).visibility === 'hidden') return; const l = b.closest('[data-act]'), name = (l && l.dataset.act) || b.getAttribute('aria-label') || b.textContent.trim();
+        if (r.left < -.5 || r.right > W + .5 || r.top < -.5 || r.bottom > H + .5) out.push(name + ' is off the screen'); if (b.scrollWidth > b.clientWidth + 1) out.push(`${name}: text cut by ${b.scrollWidth - b.clientWidth}`); B.push([name, r]); });
+      const L = document.querySelector('[data-players] .undo-btn'), line = L && new Set([L, ...document.querySelectorAll('[data-players] > .ip-col')].map(e => { const r = e.getBoundingClientRect(); return Math.round((r.y + r.bottom) / 6); })).size; if (line > 1) out.push('Undo and the colours are on two lines');
+      if (W === 393 && document.querySelector('.ip:not(.ck) [data-players]') && document.querySelector('[data-players]').offsetHeight > 48) out.push('the bar is two lines high');
+      B.forEach(([m, a], i) => B.slice(i + 1).forEach(([k, b]) => { if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push(`${m} on ${k}`); }));
+      return out;
+    });
+    const b1 = await bad(); check(!b1.length, `${nm}: nothing cut off or covered${b1.length ? ': ' + b1.slice(0, 6).join('; ') : ''}`); await shot(s.page, nm);
+    if (ck && tag !== 'laptop') { await s.fr.locator('[data-tab=odds] >> visible=true').first().click(); await s.page.waitForTimeout(80); const b2 = await bad(); check(!b2.length, `${nm} odds: nothing cut off or covered${b2.length ? ': ' + b2.slice(0, 6).join('; ') : ''}`); if (n === 6) await shot(s.page, nm + '-odds'); }
+    if (n === 6) { await s.fr.click('[data-act=edit]'); await s.page.waitForTimeout(100); const b3 = await bad(); check(!b3.length, `${nm} start screen: nothing cut off or covered${b3.length ? ': ' + b3.slice(0, 6).join('; ') : ''}`); await shot(s.page, nm + '-start'); }
+    await s.ctx.close();
   }
 });
 
@@ -334,7 +397,7 @@ await section('shots', async () => {
   for (const [vp, tag] of [[LAPTOP, 'laptop'], [WIDE, 'wide']]) {
     let s = await open(vp, { game: half, site: true }); await s.fr.click('[data-mode=port]'); await s.fr.click('[data-port-type="wheat"]'); await shot(s.page, `ports-placing-${tag}`); await s.ctx.close();
     s = await open(vp, { game: withCities, site: true }); await shot(s.page, `cities-${tag}`); await s.ctx.close();
-    s = await open(vp, { game: full, site: true }); await s.fr.click('[data-act=odds] .switch'); await shot(s.page, `odds-off-${tag}`); await s.ctx.close();
+    s = await open(vp, { game: full, site: true }); await s.fr.click('[data-act=odds]'); await shot(s.page, `odds-off-${tag}`); await s.ctx.close();
     s = await open(vp, { game: empty, settings: { advisor: true }, site: true }); await shot(s.page, `rings-setup-${tag}`); await s.ctx.close();
     s = await open(vp, { game: full, settings: { advisor: true }, site: true }); await shot(s.page, `rings-mid-${tag}`); await s.fr.click('[data-mode=road]'); await shot(s.page, `rings-road-${tag}`); await s.ctx.close();
   }

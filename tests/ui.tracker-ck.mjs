@@ -92,7 +92,11 @@ for (const [vp, tag] of [[PHONE, 'phone'], [LAPTOP, 'laptop']]) for (const n of 
   check((await row(p, 'blue')).pts === 4, `${name}: blue 4 points: town 1, city 2, card 1`);
   // the ship: 7 steps; strength 3 (red 2, blue 1) against 2: blue, the weakest with a city, loses it on the roll that lands
   for (let i = 0; i < 6; i++) await die('y1', 'r1', 'fship'); same([await p.getAttribute('[data-ship]', 'data-ship'), await p.getAttribute('[data-end]', 'data-end')], ['6', 'blue'], `${name}: 6 steps, and it says blue would lose a city`);
-  check((await p.$('[data-robber][opacity]')) !== null, `${name}: the robber sleeps`); const before = await saved(p);
+  check((await p.$('[data-robber][opacity]')) !== null, `${name}: the robber sleeps`);
+  // computer: Online play's track in the board's corner, with the ship and the locked cell; a phone shows it in the bar
+  const track = () => p.$$eval('#board .ck-track', L => L.filter(e => e.getClientRects().length).map(e => [e.dataset.left, /locked/.test(e.getAttribute('aria-label'))].join()).join()); same([await track(), await p.isVisible('[data-act=ck-ship] svg.way')], tag === 'phone' ? ['', true] : ['1,true', false], `${name}: the barbarians' track is drawn once: ${tag === 'phone' ? 'in the bar' : 'in the board\'s corner'}`);
+  if (tag === 'laptop') { await p.locator('#board .ck-track').click(); check(!!(await p.$('[data-sheet=ck-ship]')), `${name}: a tap on the track opens the barbarians box`); await p.click('[data-close]'); }
+  const before = await saved(p);
   await die('y5', 'r3', 'fship'); await p.waitForTimeout(150); let a = await saved(p);
   check(/blue|Maximiliana/i.test(await p.innerText('[data-strip=land]')), `${name}: it says who lost: ${(await p.innerText('[data-strip=land]')).replace(/\s+/g, ' ')}`);
   same([a.settlements.find(q => q.vertex === K).city || false, a.ck.walls, a.ck.kn[0].on, a.ck.ship, a.ck.attacks, (await row(p, 'blue')).got], [false, [], 0, 0, 1, '1 ore'], `${name}: city to town, wall gone, knights asleep, ship back, and the 8 pays a town`);
@@ -116,8 +120,8 @@ for (const [vp, tag] of [[PHONE, 'phone'], [LAPTOP, 'laptop']]) for (const n of 
 
 // ------------------------------------------------------------ setting up from nothing, and Finish to Past games
 await section('setup', async () => {
-  const p = await open(PHONE); await p.waitForSelector('[data-act=random]'); check(!(await p.isChecked('[data-act=ck] input')), 'setup: the switch is off by default'); await shot(p, 'setup');
-  const box = await p.locator('[data-act=ck]').boundingBox(); check(box.height >= 40 && box.y + box.height < 659, 'setup: the switch is on screen, 40 px high');
+  const p = await open(PHONE); await p.waitForSelector('[data-act=random]'); check(!(await p.isChecked('[data-act=ck] input')), 'setup: Cities & Knights is off by default'); await shot(p, 'setup');
+  const box = await p.locator('[data-act=ck]').boundingBox(); check(box.height >= 40 && box.y + box.height < 659, 'setup: its button is on screen, 40 px high');
   await p.click('[data-act=ck]'); await p.click('[data-act=random]'); await p.waitForTimeout(200); if (await p.$('[data-act=lock]')) await p.click('[data-act=lock]'); await p.waitForSelector('[data-pad] [data-die=fship]'); check(true, 'setup: Random and Lock lead to the Cities and Knights page'); await fit(p, 'setup: empty board');
   // the first towns: a colour's second building is a city by itself
   const s = await saved(p), g = FX.geometry(s.hexes), pick = []; const no = new Set(); for (const k of g.keys) { if (pick.length === 2) break; if (no.has(k)) continue; pick.push(k); no.add(k); g.nbrs[k].forEach(u => no.add(u)); }
