@@ -2,10 +2,9 @@
 
 ## WHERE THIS STANDS (2027-01-01, afternoon): g1c is SHIPPED (main 8dcbefe, live 01-01 11:45 local). Only round 2 is open, as filler
 
-- **Round 2 now:** `ck-run/tb-g2` (run 53188162325) has its 20,000 games and g2a; g2b was still training. Nobody waits for it on the laptop. The pick `ck-run/tb-g2p` is **not started**: its entry for keep-busy is `docs/expansions/tb-queue.json` (the lead puts it into `keep-busy/queue.json`). It starts from `ep-base/tb-g2p` = c5a6fb7 (the engine of 4913620; its workflow fetches the nets of the run in `"nets"`, a step not yet tried on GitHub).
-- **Before the pick is believed:** `node tools/x/ck-run.cjs get tb-g2` (refused 0, broken 0), and in the logs of both training jobs "N positions" above 8.3 and under 9.0 million (at 9.0 million some were cut off).
-- **Read the pick, once, when it is complete:** `node tools/x/ck-run.cjs wait tb-g2p` (from any checkout of `tb-ai`).
-- **Rules:** the higher share is picked; if neither is above 25%, training stops. The pick then plays 4,000 games against three g1c on seed 757 (`ck-run/tb-g2q`: the same base and settings with one arena entry, the picked net). **On to release bars only with a lower bound above 25% AND a share of at least 28%; otherwise training of this expansion stops for good. No round 3 under 30%.** Release bars need new seeds, written here first.
+- **Round 2 now (16:15):** `ck-run/tb-g2` (run 53188162325) is complete and checked: 20,000 games, 0 refused, 0 broken, both training logs 8,572,459 positions. The first pick run `ck-run/tb-g2p` (53214215989) **failed before any game**: both net artifacts hold the same g1a and g1c (equal sha1), and `cp` refuses to write a file twice. Fixed in `ep-base/tb-g2p` = b24bc5e (c5a6fb7 with a copy loop; nothing else changed). The same settings and seed play as **`ck-run/tb-g2p-b`**, sent by keep-busy.
+- **Read the pick, once, when it is complete:** `node tools/x/ck-run.cjs wait tb-g2p-b` (from any checkout of `tb-ai`).
+- **Rules:** the higher share is picked; if neither is above 25%, training stops. The pick then plays 4,000 games against three g1c on seed 757 (`ck-run/tb-g2q`: the same base (b24bc5e) and settings with one arena entry, the picked net). **On to release bars only with a lower bound above 25% AND a share of at least 28%; otherwise training of this expansion stops for good. No round 3 under 30%.** Release bars need new seeds, written here first.
 - The worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-g1` (4913620) can go once round 2 is closed.
 
 Older, for the record:
