@@ -1,5 +1,6 @@
 // Cities and Knights on GitHub Actions (see ck-run.yml). On the laptop:
 //   node tools/x/ck-run.cjs push <name> settings.json [file=path ...]   pushes the temporary branch ck-run/<name> (this commit + the settings + extra files, e.g. nets/a.json=C:/x/a.json)
+//   node tools/x/ck-run.cjs base <name> [file=path ...]                 pushes ep-base/<name>, the base for runs that wait in ../keep-busy/queue.json
 //   node tools/x/ck-run.cjs get|wait <name> [folder]                    prints the state, or (wait: as soon as it is finished) fetches and prints the report
 // The other words (plan, data, train, arena, report) are the workflow's own steps.
 'use strict';
@@ -9,12 +10,12 @@ const git = (args, o) => execFileSync('git', ['-C', ROOT, ...args], Object.assig
 const go = (file, args) => new Promise((ok, no) => { const c = spawn(process.execPath, ['--max-old-space-size=7000', file, ...args], { cwd: ROOT, stdio: 'inherit' }); c.on('exit', k => (k ? no(new Error(file + ' ' + k)) : ok())); });
 const words = s => (Array.isArray(s) ? s : String(s || '').split(' ').filter(Boolean));
 async function main() {
-  if (cmd === 'push') {
+  if (cmd === 'push' || cmd === 'base') { // base: no settings and no run, a2 is an extra file too
     const idx = path.join(os.tmpdir(), 'ckidx' + process.pid), env = Object.assign({}, process.env, { GIT_INDEX_FILE: idx }), g = (args, o) => git(args, Object.assign({ env }, o)); // own index: the worktree is not touched
     g(['read-tree', 'HEAD']); const put = (at, file) => g(['update-index', '--add', '--cacheinfo', '100644,' + g(['hash-object', '-w', file]) + ',' + at]);
     for (const f of g(['ls-files', '.github/workflows']).split('\n').filter(Boolean)) g(['update-index', '--force-remove', f]);
-    put('.github/workflows/ck-run.yml', path.join(ROOT, 'tools/x/ck-run.yml')); put('ck-run.json', path.resolve(a2)); for (const m of more) { const [at, file] = m.split('='); put(at, path.resolve(file)); }
-    const c = g(['commit-tree', g(['write-tree']), '-p', 'HEAD', '-m', 'ck run ' + a1]); fs.unlinkSync(idx); git(['push', '-q', '-f', 'origin', c + ':refs/heads/ck-run/' + a1]); console.log('pushed ck-run/' + a1, c.slice(0, 8)); return;
+    put('.github/workflows/ck-run.yml', path.join(ROOT, 'tools/x/ck-run.yml')); if (cmd === 'push') put('ck-run.json', path.resolve(a2)); for (const m of cmd === 'base' && a2 ? [a2, ...more] : more) { const [at, file] = m.split('='); put(at, path.resolve(file)); }
+    const c = g(['commit-tree', g(['write-tree']), '-p', 'HEAD', '-m', (cmd === 'base' ? 'Base for ' : 'ck run ') + a1]), to = (cmd === 'base' ? 'ep-base/' : 'ck-run/') + a1; fs.unlinkSync(idx); git(['push', '-q', '-f', 'origin', c + ':refs/heads/' + to]); console.log('pushed ' + to, c.slice(0, 8)); return;
   }
   if (cmd === 'get' || cmd === 'wait') { // wait = get, once it is finished
     if (cmd === 'wait') for (;;) { let s = ''; try { s = execFileSync('gh', ['run', 'list', '-R', REPO, '--branch', 'ck-run/' + a1, '--limit', '1', '--json', 'status', '--jq', '.[0].status'], { encoding: 'utf8' }).trim(); } catch (e) { /* no network for a moment */ } if (s === 'completed') break; await new Promise(k => setTimeout(k, 40000)); }
