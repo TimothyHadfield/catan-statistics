@@ -1,6 +1,8 @@
 # Traders & Barbarians Hard: net + whole-turn search (branch `tb-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is published (main 0165fca); round 1's pick is g1c (read 16:25 UTC), its seed 756 games are next (`ck-run/tb-g1q`)
+## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is published (main 0165fca); round 1's pick is g1c (read 16:25 UTC), and it passed seed 756 too (34.6%)
+
+- **Now: g1c's other release bars, four runs one after another: `ck-run/tb-g1r`, `tb-g1s`, `tb-g1t`, `tb-g1u`** (3 or 4 jobs each, seeds as fixed below). Then the laptop bars. **Nothing ships before the auditor has seen seed 756.** Round 2 is allowed now, its bars first.
 
 - **Published by the lead: 0165fca** = main 5ea7fdf + g0b, tb 7, `list.js` 20.
 - **Phone page test at 393 px is red, on main too**: "action box cut by 5 to 17 px" (the action box runs under the hand when a card row stands below it). GitHub, same test: this branch 5 scenarios (run 53141768622), main before the guides (4803e3f) 5 and main with them (5ea7fdf) 6 (run 53142586598). So not from g0b. Not checked: whether a real iPhone shows it. Another builder fixes it.
@@ -53,7 +55,7 @@ g0b against itself, 40,000 games (seeds 701 and 702), learned together with roun
 Release bars for the picked net, never for choosing it. A net that misses one is not shipped and g0b stays:
 | Bar | Seed, games | Result |
 |---|---|---|
-| 4 players against three g0b, once more (it was the best of three): lower bound above 25%, **and no scenario proven under 25% against three g0b** (the upper 95% bound of every scenario at or above 25%; added 01-01 after the auditor's review, see below) | 756, 4,000 | |
+| 4 players against three g0b, once more (it was the best of three): lower bound above 25%, **and no scenario proven under 25% against three g0b** (the upper 95% bound of every scenario at or above 25%; added 01-01 after the auditor's review, see below) | 756, 4,000 | **passed: 34.6% (33.1-36.1)** = 1384/4000, 0 refused, 0 timeouts (run 53165699394, started 16:25 UTC; the scenario bar was committed 13:37 UTC). none 38.2 (34.6-41.9), fish 36.4 (32.8-40.1), rivers 32.3 (28.9-36.0), caravans 32.9 (29.5-36.6), attack 36.3 (32.7-40.0), traders 31.5 (28.1-35.1): every board's lower bound is above 25% too |
 | 4 players against three old: lower bound above 35%, no scenario proven under an even share | 751, 4,000 | |
 | 2, 3, 5, 6 players against old: lower bound above the even share | 752, 753, 754, 755, 3,000 each | |
 | trick bots one against three of it: no lower bound above 25% | spam 761, hater 762, hoard 763, gold 764, 3,000 each | |

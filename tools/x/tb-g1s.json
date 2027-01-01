@@ -1,0 +1,10 @@
+{
+ "what": "release bars of round 1's pick g1c, 2 of 4: 6 players against old Hards, 2 and 3 against g0b (nets/g1c.json and g0b.json go along)",
+ "x": "tb",
+ "par": 3,
+ "arena": [
+  { "name": "n6", "args": "--seed 755 --n 6 --stats --ap net=nets/g1c.json", "games": 3000, "jobs": 1 },
+  { "name": "n2-parent", "args": "--seed 772 --n 2 --stats --ap net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 3000, "jobs": 1 },
+  { "name": "n3-parent", "args": "--seed 773 --n 3 --stats --ap net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 3000, "jobs": 1 }
+ ]
+}
