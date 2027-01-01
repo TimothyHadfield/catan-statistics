@@ -54,5 +54,17 @@ Seeds: 841 to 865 were in no config, log or `ck-run` branch before (searched 01-
 - `ck-run/pair-main`, 53172718047 (commit adc00ca): the main bar, about 2.7 job-hours.
 - The release bars are `tools/x/pair-gate.json`, sent in five runs of at most 4 jobs by `tools/x/pair-gate.cjs`. They need about 20 job-hours, more than the 15 planned for everything: the plan had not counted them properly. The bars stay as fixed. "gold" has no meaning of its own here (no gold cards in this game): that bot makes card offers like "spam", so it is a second sample of spam.
 
+- **Speed next to today's Hard** (not a bar; asked for by the lead on 01-01): `slow.mjs`, Chromium slowed 6 times on the laptop, one game per map, board seed 4711 on both sides (the games differ, as the computers do).
+
+  | | p95 of a move | longest move | longest turn | turns over 5 s |
+  |---|---|---|---|---|
+  | new, 4 players | 674 ms | 1.6 s | 10.2 s (world, 16 moves) | 18 of 1,226 (1.5%) |
+  | today's, 4 | 290 ms | 4.7 s | 11.9 s (shores, 9 moves) | 2 of 1,181 (0.2%) |
+  | new, 6 | 527 ms | 2.1 s | 11.9 s (world, 16 moves) | 27 of 2,068 (1.3%) |
+  | today's, 6 | 368 ms | 1.3 s | 7.2 s (four, 11 moves) | 7 of 2,202 (0.3%) |
+
+  The 12.7 s of the first measurement was 6 players on world.
+- Merge with main 8dcbefe (d920b15, 0270576): ck 12, list.js 24, also in index.html and tracker.html. The embedded net equals p2.json (0 of 40,641 weights differ). `tools/x/pair-replay.cjs`: 10 games, 8,486 moves, fingerprint 20b1bef43efa8ec5 before and after. Units 678 of 678 (run 53190959771); page tests of Seafarers, C&K and the pair at 393 and 1280 px passed (run 53188610536, before the tracker.html line). Runs pair-r2 to pair-r5 start from the merged commit; no file of the computers in this game differs from 88185a7.
+
 ## Rehearsals (small, never counted as strength)
 - Laptop, seed 899, 20 games each, no training yet: today's against itself 5 of 20, the padded net with the new search 10 of 20, 0 refused, 19 ms a move, longest 0.4 s. The code runs; 20 games say nothing about strength.
