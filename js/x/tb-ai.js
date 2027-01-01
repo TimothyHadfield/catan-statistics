@@ -6,6 +6,7 @@
   const node = typeof module !== 'undefined' && module.exports;
   const E = node ? require('../engine.js') : root.CatanEngine;
   const AI = node ? require('../ai.js') : root.CatanAI;
+  if (node) require('./tb.js');
   const { fn: F, data: D } = E.X.mods.tb;
   const pips = E.pips, S = st => st.x.tb, O = st => st.rules.x.tb;
   const copy = x => JSON.parse(JSON.stringify(x));

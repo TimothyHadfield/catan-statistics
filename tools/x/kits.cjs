@@ -4,7 +4,7 @@
 //   deal(rng, i, n) the same for a game to learn from: { n, rules, first }
 //   note(e, up)  counts one log line, final(st, p, c) the things to count at the end, luck(st, rng) = see ck-data.cjs --gift
 'use strict';
-const path = require('path'), ROOT = path.join(__dirname, '../..'), E = require(path.join(ROOT, 'js/engine.js')), { mulberry } = require(path.join(ROOT, 'tests/x-base-kit.cjs'));
+const path = require('path'), ROOT = path.join(__dirname, '../..'), E = require(path.join(ROOT, 'js/engine.js')), AI = require(path.join(ROOT, 'js/ai.js')), { mulberry } = require(path.join(ROOT, 'tests/x-base-kit.cjs'));
 const cards = (st, res, rng) => { const any = L => L[Math.floor(rng() * L.length)], lose = rng() < 0.5; for (let c = 1 + Math.floor(rng() * 3); c > 0; c--) { const L = res.map((_, r) => r).filter(r => (lose ? res[r] : st.bank[r]) > 0); if (!L.length) break; const r = any(L); res[r] += lose ? -1 : 1; st.bank[r] -= lose ? -1 : 1; } };
 
 const ck = {
@@ -102,6 +102,8 @@ const ep = {
 const TB = ['none', 'fish', 'rivers', 'caravans', 'attack', 'traders'];
 const tb = {
   key: 'tb', ai: 'js/x/tb-ai.js', old: 'tests/tb-ai-old.js', direct: true,
+  // the base computer's answer, as js/adapter.js gives it: the first version builds on it and without it only ends its turns
+  next: (st, p, rng) => (st.phase.includes('.') ? null : st.phase === 'trade' && st.offer.stage === 'ask' && (st.offer.gx || st.offer.wx) ? { t: 'answer', yes: false } : AI.chooseOwn(st, p, rng)),
   // a scenario with each small variant half of the time; 'none' has at least one of them; two players always play the game for two
   rules(scenario, n, r) { const o = { scenario }; for (const k of ['harbour', 'events', 'friendly']) if (r() < 0.5) o[k] = true; if (scenario === 'none' && !o.harbour && !o.events && !o.friendly) o[['harbour', 'events', 'friendly'][Math.floor(r() * 3)]] = true; if (n === 2) o.two = true; return { vp: E.X.mods.tb.goal(o), x: { tb: o } }; },
   game(o) { const scenario = o.scen || TB[o.g % 6], r = mulberry(o.g * 7717 + o.seed * 31 + 5), rules = tb.rules(scenario, o.n, r); return { name: scenario, rules, first: Math.floor(r() * o.n) }; },
@@ -113,7 +115,6 @@ const tb = {
     else if (e.k === 'play') up(e.p, 'play.' + e.card);
     else if (e.k === 'tb.fish') up(e.p, 'fish.' + e.what);
     else if (e.k === 'tb.arrive') { if (e.sold) up(e.p, 'sold'); if (e.took) up(e.p, 'took'); up(e.p, 'soldGold', e.gold); }
-    else if (e.k === 'tb.victory') (e.got || []).forEach((x, q) => up(q, 'caught', typeof x === 'number' ? x : 0));
     else if (e.k.startsWith('tb.') || ['settle', 'city', 'road', 'buy', 'bank', 'offer'].includes(e.k)) up(e.p, e.k);
   },
   final(st, p, c) { const n = l => st.vOwner.filter((o, v) => o === p && st.vLevel[v] === l).length, s = st.x.tb; c.points = E.vp(st, p); c.pTown = n(1); c.pCity = 2 * n(2); c.pRoad = st.longest.p === p ? 2 : 0; c.pArmy = st.army.p === p ? 2 : 0; c.pCards = st.players[p].vpCards; for (const r of E.pointRows(st, p)) if (typeof r[1] === 'number') c['p' + r[0]] = r[1]; c.leftHand = E.sum(st.players[p].res); if (s.gold) c.leftGold = s.gold[p]; },

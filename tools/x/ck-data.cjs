@@ -26,7 +26,7 @@ function play(i) {
     const L = E.actors(st), p = L[k++ % L.length]; let m = null;
     if (st.phase === 'main' && rng() < eps) { const O = E.legal(st, p).filter(a => a.t !== 'bank' && a.t !== 'end'); if (O.length) m = O[Math.floor(rng() * O.length)]; } // now and then something else
     if (!m && KIT.direct) { // without the page's trial of every move on a copy: half the time. A refused move is asked for again the usual way
-      try { m = (who[p] ? OLD : NEW).choose(() => null, st, p, rng); if (m) { st = E.apply(st, p, m); continue; } } catch (e) { CG.refused.n++; CG.refused.last = { key: st.phase, move: m, why: e.message }; }
+      try { m = (who[p] ? OLD : NEW).choose(() => (KIT.next ? KIT.next(st, p, rng) : null), st, p, rng); if (m) { st = E.apply(st, p, m); continue; } } catch (e) { CG.refused.n++; CG.refused.last = { key: st.phase, move: m, why: e.message }; }
       m = null;
     }
     st = E.apply(st, p, m || CG.game.bot({ state: st }, p, rng));
