@@ -193,7 +193,7 @@
           row('', 'Harbour master', 'The anchor on a card is harbour strength. +2 means they have the points.'),
           row('<span class="tb-ev gd-ev"><b>8</b></span>', 'Event cards', 'This card takes the place of the dice. Tap it to see what is left.'),
           row(bld('Repair'), 'A broken road', 'Repair takes the place of Road until you fixed it.'),
-          row(bld('Tokens', '5'), 'Two players', 'You roll twice. Each time you build, you also build for a neutral colour. Tokens buys tricks.'),
+          row(bld('Tokens', '5'), 'Two players', 'You roll twice. Your roads and towns each bring one for a neutral colour. Tokens opens the list of tricks.'),
         ])],
         ['fish', 'Fishermen', more({ scenario: 'fish' }) + rows([
           row('', 'The fish on a card', 'How many fish tokens they hold. A boot: they need 1 point more.'),
