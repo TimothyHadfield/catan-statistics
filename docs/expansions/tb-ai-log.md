@@ -1,6 +1,8 @@
 # Traders & Barbarians Hard: net + whole-turn search (branch `tb-ai`)
 
-## WHERE THIS STANDS (2027-01-01, afternoon): g1c is SHIPPED (main 8dcbefe, live 01-01 11:45 local). Only round 2 is open, as filler
+## WHERE THIS STANDS (2027-01-01, afternoon): g1c is SHIPPED (main 8dcbefe, live 01-01 11:45 local). Round 2 is CLOSED, no gain: training of this expansion stops for good
+
+- **Round 2's pick, read once 01-01 (`tb-g2p-b`, 53215052686, seed 742, 2,880 games each against three g1c, 0 refused): g2a 25.5% (23.9–27.1), g2b 25.8% (24.3–27.5).** g2b would be the pick. The confirming 4,000 games on seed 757 were NOT played, the lead's call: going on needs a share of at least 28%, above g2b's whole interval (*reasoned*: about a 2% chance, less after picking the better of two), so they could not change the decision. Seed 757 stays unused. g1c stays live. The bullets below are history.
 
 - **Round 2 now (16:15):** `ck-run/tb-g2` (run 53188162325) is complete and checked: 20,000 games, 0 refused, 0 broken, both training logs 8,572,459 positions. The first pick run `ck-run/tb-g2p` (53214215989) **failed before any game**: both net artifacts hold the same g1a and g1c (equal sha1), and `cp` refuses to write a file twice. Fixed in `ep-base/tb-g2p` = b24bc5e (c5a6fb7 with a copy loop; nothing else changed). The same settings and seed play as **`ck-run/tb-g2p-b`**, sent by keep-busy.
 - **Read the pick, once, when it is complete:** `node tools/x/ck-run.cjs wait tb-g2p-b` (from any checkout of `tb-ai`).
