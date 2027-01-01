@@ -92,7 +92,7 @@ jobs:
           mkdir -p nets
           for r in $(node -p '(require("./ck-run.json").nets || []).join(" ")'); do
             gh run download "$r" -R "$GITHUB_REPOSITORY" -p 'net-*' -D "got/$r"
-            cp got/"$r"/*/*.json nets/
+            for f in got/"$r"/*/*.json; do cp "$f" nets/; done
           done
           ls -l nets
       - run: node tools/x/ck-run.cjs arena ${{ matrix.part }}
