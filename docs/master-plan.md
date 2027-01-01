@@ -121,7 +121,7 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 | `threehard`: 3 players, the other two are Hard | 5135 | v5.1 | added 01-01 before any of its games, because `three` passed: Master and v5.1 each against two Hards, 2,001 a side, **same bar** (Master minus v5.1, lower bound above 0). Needed before 3 players opens; Tim's answer too |
 | rehearsals | 5129 | | |
 
-**Results.** `three` (run 53120590318, read once 01-01, complete): **PASS, +15.4 (13.4 to 17.4)**; Master 48.7% (46.5-50.9), v5.1 33.3%; a third is even. `spread` (run 53126163830, read once 01-01 05:58, complete, 2,000 a side): **PASS, +12.85 (10.88 to 14.82)**; Master 37.85% (35.75-40.0), v5.1 25.0%; the site offers Master there already.
+**Results.** `three` (run 53120590318, read once 01-01, complete): **PASS, +15.4 (13.4 to 17.4)**; Master 48.7% (46.5-50.9), v5.1 33.3%; a third is even. `spread` (run 53126163830, read once 01-01 05:58, complete, 2,000 a side): **PASS, +12.85 (10.88 to 14.82)**; Master 37.85% (35.75-40.0), v5.1 25.0%; the site offers Master there already. `balanced` (53126150405, read once 01-01 06:30, complete): **PASS, +13.4 (11.31 to 15.49)**; Master 38.4%. `beginner` (53127150940, read once 01-01 06:30, complete): **PASS, +14.0 (11.85 to 16.15)**; Master 39.0%. Both are offered already too.
 
 - **Tools** (master-next `5e1a0bb`): `table: { players, rules }` in a games part, the C++ network also for three, `node tools/own/master.js --a6 TABLE DIRS`, `node tools/own/entries.js BASE a6-TABLE`. Runs are `sealed`. `tests/tables.test.js`, 7 tests, 5 planted faults each fail.
 - **First entry:** `docs/entries/a6-three.txt` on master-next (1 run, 4 jobs). Reckoned from 6 rehearsal games in 1.9 minutes: about 8 to 11 job-hours, a rough number.
