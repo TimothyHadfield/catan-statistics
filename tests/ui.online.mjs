@@ -1,5 +1,5 @@
 // Two phones, one online room, against the real free Firebase project (th-board-games):
-//   node tests/ui.online.mjs <baseUrl> [outDir]      (TRADE=ask|open|none: with that Trading house rule)
+//   node tests/ui.online.mjs <baseUrl> [outDir]      (TRADE=ask|open|none: with that Trading house rule; RELOAD=1: the host's page reloads three times)
 // Host makes a 3-player room (host, an "Online friend" seat, one computer), the friend joins by
 // code, both play a whole game. Each side's moves come from the Medium computer looking only at
 // that phone's own screen (public table + own hand), sent through the same act() the buttons use.
@@ -57,6 +57,20 @@ try {
   };
   await host.evaluate(driver); await friend.evaluate(driver);
   let shot = false;
+  // RELOAD=1: the host's page reloads just after the friend moved (the host may hold that move for 20 s before the room is written).
+  // Nothing the friend saw may be taken back, and both go on soon (online.js before e980ca45: the move lost, about 45 s of waiting)
+  if (process.env.RELOAD) for (const round of [1, 2, 3]) {
+    const at = (p) => p.evaluate(() => { const n = window.__catan.app.net; return n && n.pub ? n.pub.logN : -1; });
+    const moved = await friend.evaluate(() => window.__drv.moves);
+    await friend.waitForFunction((n) => window.__drv.moves > n + 1 && !window.__catan.app.net.sending, moved, { timeout: 120000, polling: 30 });
+    const [h0, f0] = [await at(host), await at(friend)], t = Date.now();
+    await host.reload({ waitUntil: 'load' });
+    await host.waitForFunction(() => { const n = window.__catan && window.__catan.app.net; return n && n.pub && n.mine; }, null, { timeout: 60000 });
+    const h1 = await at(host), back = Date.now() - t; await host.evaluate(driver);
+    await friend.waitForFunction((n) => window.__catan.app.net.pub.logN > n, Math.max(h0, f0), { timeout: 120000 });
+    const on = Date.now() - t, line = `reload ${round}: the host saw ${h0}, the friend ${f0}; back after ${back} ms at ${h1}; the friend's table goes on after ${on} ms`;
+    console.log(line); if (h1 < Math.max(h0, f0)) errors.push('moves taken back: ' + line); if (on > 25000) errors.push('stuck: ' + line);
+  }
   while (Date.now() - t0 < 20 * 60000) {
     await host.waitForTimeout(3000);
     const [h, f] = [await host.evaluate(() => window.__drv), await friend.evaluate(() => window.__drv)];

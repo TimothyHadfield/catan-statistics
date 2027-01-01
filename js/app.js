@@ -3,7 +3,7 @@
 // ONLINE is on (Tim 2026-10-27: "enable it to all games for now and we can disable it later").
 // One online game costs ~500 Firestore writes with online.js v2 (_online/test/cost.mjs). false hides it.
 const ONLINE = true;
-if (ONLINE) import('./net.js?v=8');
+if (ONLINE) import('./net.js?v=9');
 const E =window.CatanEngine, AI = window.CatanAI, CG = window.CatanGame, W = window.TrackerWeights;
 const RES = E.RES.slice(), COST = E.COST; // RES, RES_NAME, RES_COL, RES_ICON: the kinds of cards in hand (setKinds() adds an expansion's)
 const zero = () => RES.map(() => 0);
@@ -2266,9 +2266,10 @@ async function joinRoom() {
   if (!netReady() || app.netBusy) return;
   const code = ($('#netCode').value || '').trim().toUpperCase();
   if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code'); return; } // 10-99, or an old long code
-  app.netBusy = true; render();
+  app.netBusy = true; app.leaving = null; render(); // perhaps the room left a moment ago: it may show again
   const r = await window.CatanNet.joinRoom(code, netName());
   app.netBusy = false;
+  if (r.left) { render(); return; } // cancelled before the host answered: nothing to say
   if (!r.ok) { toast(r.message); app.net = null; render(); }
 }
 // the room is gone: the game on this device that waited meanwhile is back
@@ -2695,7 +2696,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=28&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=29&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }
