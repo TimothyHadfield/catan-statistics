@@ -12,8 +12,10 @@ const CASES = [['base', null, [2, 4, 6]], ['tb rules', tb(all), [4, 6]], ['tb tw
   ['sea', { sea: {} }, [4, 6]], ['ck', { ck: {} }, [4, 6]], ['sea+ck', { sea: {}, ck: {} }, [4]], ['ep', { ep: { scenario: 's5' } }, [4, 6]]].flatMap(([k, x, L]) => L.map(n => [`${k} ${n}p`, x, n])).filter(c => c[0].includes(only));
 const rng = a => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 function midGame(n, x, seed) {
-  const r = rng(seed); let st = E.newGame(NAMES.slice(0, n).map(name => ({ name, kind: 'cpu', level: 'easy' })), { x: x ? JSON.parse(JSON.stringify(x)) : undefined, vp: 18 }, seed);
+  const r = rng(seed); let st = E.newGame(NAMES.slice(0, n).map(name => ({ name, kind: 'cpu', level: 'easy' })), { x: x ? JSON.parse(JSON.stringify(x)) : undefined, vp: x ? 18 : 13 }, seed);
   for (let i = 0; i < 20000 && !(st.phase === 'main' && st.turn === 0 && st.turns >= 2 * n); i++) { const p = E.actors(st)[0]; st = E.apply(st, p, CG.game.bot({ state: st }, p, r)); }
+  // the hand: as it came, with two kinds of development cards more, with every kind (out of the deck)
+  const kinds = { 92: 2, 93: 5 }[seed - n] || 0, deck = st.deck; if (deck && !(st.x && st.x.ck)) for (const k of [...new Set(deck)].slice(0, kinds)) { deck.splice(deck.indexOf(k), 1); st.players[0].dev.push(k); }
   st.players[0].kind = 'human'; st.gid = 'box' + seed; st.v = 1; return st;
 }
 const WATCH = () => {
