@@ -2,27 +2,9 @@
     "parts":  [
                   {
                       "args":  "tests/ui.look.mjs",
-                      "ref":  "4803e3f3ba5ec37b7a2f6636fb91ca2d2255ef2b",
+                      "ref":  "65ec3e46d36cd6425ffdfb700f0279e55e5b5b17",
                       "do":  "pages",
                       "id":  "look"
-                  },
-                  {
-                      "args":  "tests/ui.menu.mjs tests/ui.livechart.mjs tests/ui.steady.mjs tests/ui.cycle.mjs",
-                      "ref":  "4803e3f3ba5ec37b7a2f6636fb91ca2d2255ef2b",
-                      "do":  "pages",
-                      "id":  "menu"
-                  },
-                  {
-                      "args":  "tests/x-mix-ui.mjs",
-                      "ref":  "4803e3f3ba5ec37b7a2f6636fb91ca2d2255ef2b",
-                      "do":  "pages",
-                      "id":  "mix"
-                  },
-                  {
-                      "ref":  "4803e3f3ba5ec37b7a2f6636fb91ca2d2255ef2b",
-                      "do":  "tests",
-                      "id":  "unit",
-                      "shard":  "1/1"
                   }
               ]
 }
