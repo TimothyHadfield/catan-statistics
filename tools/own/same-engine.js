@@ -6,7 +6,7 @@
 const path = require('path'), fs = require('fs'), { execFileSync } = require('child_process'), pool = require('./pool.js'), HERE = path.join(__dirname, '../..');
 function play(m) { // one game with the files of m.root
   const T = require(path.join(m.root, 'tools/own/teacher.js')), moves = [], t0 = Date.now();
-  const st = T.table(m.players.map(T.player), m.seed, 'ours', null, (s, p, a) => moves.push(p + ' ' + JSON.stringify(a)), m.rules); return { moves, end: JSON.stringify(st), winner: st.winner, seconds: Math.round((Date.now() - t0) / 1000) };
+  const st = T.table(m.players.map(T.player), m.seed, 'ours', null, (s, p, a) => moves.push(p + ' ' + JSON.stringify(a)), m.rules); return { moves, end: JSON.stringify({ ...st, rec: undefined }) /* the record for the Stats sheet, new in engine 18: counts only, no rule reads it */, winner: st.winner, seconds: Math.round((Date.now() - t0) / 1000) };
 }
 function compare(a, b) { let i = 0; while (i < a.moves.length && i < b.moves.length && a.moves[i] === b.moves[i]) i++; return { moves: a.moves.length, differsAt: i === a.moves.length && i === b.moves.length ? -1 : i, old: a.moves[i], now: b.moves[i], table: a.end === b.end }; }
 async function main(o) {

@@ -248,6 +248,7 @@
     const order = []; for (let i = 0; i < n; i++) order.push((f + i) % n); for (let i = n - 1; i >= 0; i--) order.push((f + i) % n);
     fillGame(st, seats, R, n, b, Gm, deck, order);
     if (DS != null) st.dseed = (DS >>> 0) || 1;
+    newRec(st);
     return { ...st }; // a fresh copy: JavaScript keeps an object built field by field in a form that is ~10x slower to copy
   }
   function baseDeck(big) { const deck = []; for (const k in DEV) for (let i = 0; i < DEV[k] + (big ? DEV_BIG[k] : 0); i++) deck.push(k); return deck; }
@@ -308,10 +309,57 @@
   function payBuild(st, p, what) {
     const cost = costOf(st, p, what); pay(st, p, cost);
     const s = stat(st, p); if (s && s.spent !== undefined) s.spent += addUp(cost);
+    spend(st, p, addUp(cost));
   }
   /** Card efficiency (Tim 2026-12-28): cards paid for roads, towns, cities and dev cards / cards from production (dice + the
-   *  second town's starting cards = got). Steals, trades, discards and cards left in hand move it; it can pass 1. null = not known. */
-  function efficiency(g, p) { const s = g.stats && g.stats[p], got = s ? addUp(s.got) : 0; return got && s.spent !== undefined ? s.spent / got : null; }
+   *  second town's starting cards = got). Steals, trades, discards and cards left in hand move it; it can pass 1. null = not known.
+   *  In an expansion: cards paid for anything built, bought or used, from the record below. */
+  function efficiency(g, p) {
+    const s = g.stats && g.stats[p], got = s ? addUp(s.got) : 0, spent = s && s.spent !== undefined ? s.spent : s && g.rec ? g.rec.c[p].spent : undefined;
+    return got && spent !== undefined ? spent / got : null;
+  }
+
+  // ---- the record for the Stats sheet (docs/statistics-plan.md). Everything newer than st.hist is in this one field, made with
+  // the game and never later: a game from before it has none, so nothing half counted is ever shown.
+  //   k = names of the columns; c = each player's counters; d = one entry per row of st.hist with only what changed since the row
+  //   before, [place, value, place, value, ...], place = player x k.length + column; rob = who last moved the robber (-1: nobody);
+  //   set = the dice of this roll were chosen, not rolled.
+  //   c: spent = cards paid for what was built, bought or used; exp = cards the dice give on average, in 36ths; dice = cards the
+  //   dice gave; gave, took = cards in bank and player trades; acc = own offers taken; hurt = cards the others lost to the robber
+  //   this player moved (blocked + stolen).
+  // Public numbers only, never the kind of a stolen card. Computers never see it (adapter.js seatView), a look-ahead never writes it.
+  const COUNTED = ['spent', 'exp', 'dice', 'gave', 'took', 'acc', 'hurt'], KEPT = ['bank', 'port', 'deal', 'offer'], WAYS = [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1];
+  function newRec(st) {
+    const kind = zeros(st.bank.length), k = COUNTED.concat(KEPT, kind.map((_, r) => 'got' + r), kind.map((_, r) => 'dot' + r));
+    st.rec = { k, c: st.players.map(() => { const o = {}; COUNTED.forEach(n => { o[n] = 0; }); return o; }), rob: -1, set: 0, d: [] };
+  }
+  const recOf = st => (st.stats === null ? null : st.rec || null);
+  /** Player p paid n cards for something built, bought or used (payFor does this by itself). */
+  function spend(st, p, n) { const R = recOf(st); if (R) R.c[p].spent += n; }
+  /** Probability dots of every player per kind of card: a city counts twice, the robber's tile counts too. */
+  function dots(st) { return (st.x ? xs(st).q : BASE).dots(st, WAYS, true); }
+  function dots0(st, W, all) {
+    const out = st.players.map(() => zeros(st.bank.length)), q = st.x ? xs(st).q : BASE, HV = geo(st).hexVerts;
+    for (let h = 0; h < st.hexNum.length; h++) {
+      let w = 0; for (let t = 2; t <= 12; t++) if (W[t] && q.hits(st, h, t)) w += W[t];
+      if (!w || (!all && q.blocked(st, h))) continue;
+      for (const v of HV[h]) { const o = st.vOwner[v]; if (o >= 0 && st.players[o].kind !== 'none') q.yields(st, h, v).forEach((c, r) => { out[o][r] += c * w; }); }
+    }
+    return out;
+  }
+  // the dice were rolled and are about to pay: what each player gets on average from a roll like this
+  function expectRoll(st) {
+    const R = recOf(st); if (!R || R.set) return;
+    const q = st.x ? xs(st).q : BASE, W = q.ways(st), all = addUp(W);
+    q.dots(st, W, false).forEach((a, p) => { const c = R.c[p]; c.exp = Math.round((c.exp + addUp(a) * 36 / all) * 100) / 100; }); // whole numbers, unless some totals can't come up
+  }
+  function snapRec(st, S) {
+    const R = recOf(st); if (!R) return;
+    const was = [], out = [], D = dots(st), n = R.k.length;
+    for (const e of R.d) for (let i = 0; i < e.length; i += 2) was[e[i]] = e[i + 1];
+    R.c.forEach((c, p) => COUNTED.map(k => c[k]).concat(KEPT.map(k => S[p][k]), S[p].got, D[p]).forEach((v, j) => { if (v !== (was[p * n + j] || 0)) out.push(p * n + j, v); }));
+    R.d.push(out);
+  }
   function snap(st, p) {
     const S = stats(st); if (!S) return;
     if (!st.hist) { st.hist = []; st.histVp = []; }
@@ -321,7 +369,7 @@
       row.push(publicVP(st, i), sum(s.got), sum(P.res), sum(s.blk), s.robbed + s.monoLost, s.disc,
         st.eOwner.filter(o => o === i).length, count(st, i, 1), count(st, i, 2), P.knights, s.buy, (st.roadLen || [])[i] || 0);
     });
-    st.hist.push(row); st.histVp.push(st.players.map(P => P.vpCards));
+    st.hist.push(row); st.histVp.push(st.players.map(P => P.vpCards)); snapRec(st, S);
   }
   function farEnough(st, v) { return st.x ? xs(st).q.free(st, v) : farEnough0(st, v); }
   function farEnough0(st, v) {
@@ -416,7 +464,7 @@
       if (num !== roll) return;
       const r = st.hexRes[h], S = h === st.robber ? stats(st) : null;
       if (h === st.robber) { // the robber's tile pays nothing: count what each player lost to it
-        if (S) for (const v of geo(st).hexVerts[h]) if (st.vOwner[v] >= 0) S[st.vOwner[v]].blk[r] += st.vLevel[v];
+        if (S) for (const v of geo(st).hexVerts[h]) if (st.vOwner[v] >= 0) { S[st.vOwner[v]].blk[r] += st.vLevel[v]; hurt(st, st.vOwner[v], st.vLevel[v]); }
         return;
       }
       for (const v of geo(st).hexVerts[h]) if (st.vOwner[v] >= 0) want[st.vOwner[v]][r] += st.vLevel[v];
@@ -434,8 +482,12 @@
     }
     got.forEach((g, p) => g.forEach((c, r) => { st.players[p].res[r] += c; st.bank[r] -= c; }));
     const S = stats(st); if (S) got.forEach((g, p) => g.forEach((c, r) => { S[p].got[r] += c; }));
+    const R = recOf(st); if (R && !R.set) got.forEach((g, p) => { R.c[p].dice += addUp(g); });
     return got;
   }
+  // the robber cost player o n cards: counted for whoever put it there, not for a player blocking their own towns
+  function hurt(st, o, n) { const R = recOf(st); if (R && R.rob >= 0 && R.rob !== o) R.c[R.rob].hurt += n; }
+  function robbedBy(st, p, got) { const R = recOf(st); if (R) { R.rob = p; if (got >= 0) R.c[p].hurt++; } }
 
   // ------------------------------------------------------------ who acts
   function actors(st) { return st.x ? xs(st).q.actors(st) : actors0(st); }
@@ -557,7 +609,7 @@
     if (st.x) return xRoll(st);
     const die = st.dseed != null ? diceRnd : rnd;
     const d =[1 + Math.floor(die(st) * 6), 1 + Math.floor(die(st) * 6)], t = d[0] + d[1];
-    st.dice = d; st.rolls[t]++;
+    st.dice = d; st.rolls[t]++; expectRoll(st);
     if (t === 7) {
       { const s = stat(st, st.turn); if (s) s.sev++; }
       log(st, { k: 'roll', p: st.turn, d, gain: null });
@@ -603,7 +655,7 @@
     let from = -1;
     if (vs.length) { if (!vs.includes(a.from)) fail('Pick who to rob'); from = a.from; }
     st.robber = a.h;
-    const got = from >= 0 ? steal(st, from, p) : -1;
+    const got = from >= 0 ? steal(st, from, p) : -1; robbedBy(st, p, got);
     log(st, { k: 'robber', p, h: a.h, from, r: got });
     st.phase = st.robberBack;
     if (st.x) emit(st, 'robbed', p, a.h, from);
@@ -758,7 +810,7 @@
         if (P.res[g] < k) fail('Need ' + k + ' ' + kinds(st)[g]);
         if (st.bank[w] < 1) fail('The bank is out of ' + kinds(st)[w]);
         P.res[g] -= k; st.bank[g] += k; P.res[w]++; st.bank[w]--;
-        { const s = stat(st, p); if (s) { if (k < 4) s.port++; else s.bank++; } }
+        { const s = stat(st, p); if (s) { if (k < 4) s.port++; else s.bank++; } traded(st, p, k, 1); }
         log(st, { k: 'bank', p, give: g, c: k, get: w }); break;
       }
       case 'offer': {
@@ -791,6 +843,7 @@
     return st;
   }
 
+  function traded(st, p, gave, took) { const R = recOf(st); if (R) { R.c[p].gave += gave; R.c[p].took += took; } }
   function settleAsk(st) {
     const o = st.offer;
     if (o.ask) o.want.forEach((w, q) => { if (w) log(st, { k: 'answer', p: q, with: o.from, give: o.get.slice(), get: w.slice() }); }); // the prices named, once everyone has answered (a pass is not written: it could be a "can't")
@@ -821,7 +874,7 @@
     for (let r = 0; r < st.bank.length; r++) { A.res[r] += o.get[r] - o.give[r]; B.res[r] += o.give[r] - o.get[r]; }
     for (const [x, from, to] of [[o.gx, o.from, a.with], [o.wx, a.with, o.from]]) if (x) for (const k of Object.keys(x)) part(st, 'goods', k).move(st, from, to, x[k]);
     log(st, Object.assign({ k: 'deal', p: o.from, with: a.with, give: o.give, get: o.get }, o.gx ? { gx: o.gx } : null, o.wx ? { wx: o.wx } : null));
-    { const S = stats(st); if (S) { S[o.from].deal++; S[a.with].deal++; } }
+    { const S = stats(st); if (S) { S[o.from].deal++; S[a.with].deal++; } const R = recOf(st), g = addUp(o.give), w = addUp(o.get); if (R) R.c[o.from].acc++; traded(st, o.from, g, w); traded(st, a.with, w, g); }
     st.offer = null; st.phase = 'main';
     checkWin(st);
     return st;
@@ -838,8 +891,8 @@
   // what everyone at the table can see: hands and dev cards as counts, no deck order, no seed,
   // no hidden victory-point cards, and a steal shows who robbed whom but not the card
   function view(st) {
-    let g = {};
-    for (const k of Object.keys(st)) if (k !== 'seed' && k !== 'dseed' && !(k === 'histVp' && st.phase !== 'over') && st[k] !== undefined) g[k] = copy(st[k]);
+    let g = {}; const cut = 'hist' in st && st.hist === undefined; // a computer thinking ahead leaves the turn lists out: the record goes with them
+    for (const k of Object.keys(st)) if (k !== 'seed' && k !== 'dseed' && !(k === 'histVp' && st.phase !== 'over') && !(cut && k === 'rec') && st[k] !== undefined) g[k] = copy(st[k]);
     g = { ...g }; // see newGame: this is what the Expert computer copies for every line it tries
     g.deck = st.deck.length;
     g.players.forEach((P, i) => { P.res = sum(st.players[i].res); P.dev = st.players[i].dev.length; P.fresh = st.players[i].fresh.length; P.vpCards = 0; });
@@ -943,6 +996,10 @@
     rate: rate0,
     wins: (st, p) => vp(st, p) >= st.rules.vp,
     extraBuild: st => !!st.rules.big,
+    // for the statistics only: nothing in the rules asks these
+    ways: () => WAYS,        // out of how many ways each total 2-12 comes up on this roll
+    fair: () => true,        // false = the player chose these dice
+    dots: dots0,             // (st, ways, all): each player's cards per kind x the ways to roll them; all = blocked tiles too
   };
 
   function xNewGame(st, seats, R, on) {
@@ -970,6 +1027,7 @@
     const extra = [].concat(...L.mods.map(m => m.kinds || []));
     extra.forEach(k => st.bank.push((R.big && k.bankBig) || k.bank || 0)); st.players.forEach(P => { P.res = zeros(st.bank.length); });
     if (DS != null) st.dseed = (DS >>> 0) || 1;
+    newRec(st);
     for (const m of L.mods) st.x[m.key] = {};
     st.deck = shuffle(st, L.q.deck(st, !!R.big).slice());
     for (const m of L.mods) st.x[m.key] = (m.init && m.init(st, R.x[m.key], (b.keep || {})[m.key])) || {};
@@ -987,6 +1045,7 @@
   }
 
   function xRoll(st) {
+    { const R = recOf(st); if (R) R.set = xs(st).q.fair(st) ? 0 : 1; }
     const d = xs(st).q.dice(st), t = d[0] + d[1];
     st.dice = d; if (t >= 2 && t <= 12) st.rolls[t]++;
     if (t === 7) { const s = stat(st, st.turn); if (s) s.sev++; }
@@ -996,7 +1055,7 @@
     return st;
   }
   function xPay(st) {
-    const { t, n } = st.x.pay; delete st.x.pay; st.x.rolled = t;
+    const { t, n } = st.x.pay; delete st.x.pay; st.x.rolled = t; expectRoll(st);
     if (t === 7) { xs(st).q.seven(st); if (st.phase === 'x.pay') st.phase = 'main'; return; }
     st.phase = 'main';
     const got = produce(st, t), last = st.log[st.log.length - 1];
@@ -1013,6 +1072,7 @@
         const o = st.vOwner[v]; if (o < 0 || st.players[o].kind === 'none') continue;
         const y = q.yields(st, h, v), to = stop ? S && S[o].blk : want[o];
         if (to) y.forEach((c, r) => { to[r] += c; });
+        if (stop && h === st.robber) hurt(st, o, addUp(y));
       }
     });
     return want;
@@ -1116,15 +1176,15 @@
   function give(st, p, k, c) { const n = Math.max(0, Math.min(c, st.bank[k])); st.players[p].res[k] += n; st.bank[k] -= n; const s = stat(st, p); if (s) s.got[k] += n; return n; }
   function take(st, p, k, c) { if (st.players[p].res[k] < c) fail('You don\'t have those'); st.players[p].res[k] -= c; st.bank[k] += c; }
   const affords = (st, p, what) => canPay(st.players[p].res, costOf(st, p, what));
-  function payFor(st, p, what) { if (!affords(st, p, what)) fail('You can\'t pay for that'); pay(st, p, costOf(st, p, what)); }
+  function payFor(st, p, what) { if (!affords(st, p, what)) fail('You can\'t pay for that'); const c = costOf(st, p, what); pay(st, p, c); spend(st, p, addUp(c)); }
   function left(st, p, what) {
     if (what === 'road') return roadsLeft(st, p); if (what === 'settle') return settlesLeft(st, p); if (what === 'city') return citiesLeft(st, p);
     if (what === 'dev' || what === 'buy') return typeof st.deck === 'number' ? st.deck : st.deck.length;
     const d = part(st, 'pieces', what); return limitOf(st, p, what) - (d ? d.used(st, p) : 0);
   }
-  function moveRobber(st, h) { st.robber = h; }
+  function moveRobber(st, h) { st.robber = h; robbedBy(st, -1, -1); } // sent away by the rules: nobody's robber
   /** The whole robber move outside its phase (a knight chases it, a card): h from robberHexes, from out of victims (-1 = nobody). */
-  function robberTake(st, p, h, from) { st.robber = h; const r = from >= 0 ? steal(st, from, p) : -1; log(st, { k: 'robber', p, h, from, r }); emit(st, 'robbed', p, h, from); return r; }
+  function robberTake(st, p, h, from) { st.robber = h; const r = from >= 0 ? steal(st, from, p) : -1; robbedBy(st, p, r); log(st, { k: 'robber', p, h, from, r }); emit(st, 'robbed', p, h, from); return r; }
   function robberDone(st) { st.phase = st.robberBack; }
   function built(st, p, what, at) { emit(st, 'built', p, what, at); }
   function setTile(st, h, res, num) { st.hexRes[h] = res; st.hexNum[h] = num || 0; }
@@ -1176,7 +1236,7 @@
 
 
   const api = { RES, COST, PIECES, DEV, DEV_BIG, COLORS, G, BIG, geo, build, BEGIN_PORTS, HEXES, pips, hexAdj, tables, newGame, apply, actors, vp, publicVP, rate, portsOf,
-    robberHexes, canBuildAny, HIST, stats, efficiency,
+    robberHexes, canBuildAny, HIST, stats, efficiency, dots, spend,
     roadOk, settleOk, legalRoads, legalSettles, setupSpots, farEnough, playable, longestRoad, victims, view, sum, canPay, offerKey, offersLeft, asking,
     roadsLeft, settlesLeft, citiesLeft, rnd, BEGIN_RES, BEGIN_NUM, maxCluster,
     // the hook layer (docs/expansions/API.md)
