@@ -1,0 +1,23 @@
+{
+ "what": "the bars of docs/expansions/ep-ai-log.md for round 2's net g2a, embedded in js/x/ep-ai.js; g1c (the live one before) is nets/g1c.json on the base branch. Runs ck-run/ep2-gate-1 to -4",
+ "runs": [
+  { "x": "ep", "arena": [
+   { "name": "n4-g1c", "args": "--seed 616 --stats --b js/x/ep-ai.js --bp net=nets/g1c.json", "games": 4000, "jobs": 1 },
+   { "name": "n4", "args": "--seed 611 --stats", "games": 4000, "jobs": 1 },
+   { "name": "n2", "args": "--seed 612 --n 2 --stats", "games": 3000, "jobs": 1 },
+   { "name": "n3", "args": "--seed 613 --n 3 --stats", "games": 3000, "jobs": 1 } ] },
+  { "x": "ep", "arena": [
+   { "name": "n5", "args": "--seed 614 --n 5 --stats", "games": 3000, "jobs": 1 },
+   { "name": "n6", "args": "--seed 615 --n 6 --stats", "games": 3000, "jobs": 1 },
+   { "name": "spam", "args": "--seed 621 --stats --a tools/x/ck-trick.cjs --ap habit=spam --b js/x/ep-ai.js", "games": 3000, "jobs": 1 },
+   { "name": "hater", "args": "--seed 622 --stats --a tools/x/ck-trick.cjs --ap habit=hater --b js/x/ep-ai.js", "games": 3000, "jobs": 1 } ] },
+  { "x": "ep", "arena": [
+   { "name": "hoard", "args": "--seed 623 --stats --a tools/x/ck-trick.cjs --ap habit=hoard --b js/x/ep-ai.js", "games": 3000, "jobs": 1 },
+   { "name": "gold", "args": "--seed 624 --stats --a tools/x/ck-trick.cjs --ap habit=gold --b js/x/ep-ai.js", "games": 3000, "jobs": 1 } ] },
+  { "x": "ep", "arena": [
+   { "name": "n2-g1c", "args": "--seed 632 --n 2 --stats --b js/x/ep-ai.js --bp net=nets/g1c.json", "games": 3000, "jobs": 1 },
+   { "name": "n3-g1c", "args": "--seed 633 --n 3 --stats --b js/x/ep-ai.js --bp net=nets/g1c.json", "games": 3000, "jobs": 1 },
+   { "name": "n5-g1c", "args": "--seed 635 --n 5 --stats --b js/x/ep-ai.js --bp net=nets/g1c.json", "games": 3000, "jobs": 1 },
+   { "name": "n6-g1c", "args": "--seed 636 --n 6 --stats --b js/x/ep-ai.js --bp net=nets/g1c.json", "games": 3000, "jobs": 1 } ] }
+ ]
+}
