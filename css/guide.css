@@ -20,7 +20,9 @@
 /* the real controls, standing still: nothing here can be tapped */
 .gd .gd-p, .gd .gd-i, .gd .gd-opp, .gd .gd-bar { pointer-events: none; }
 .gd .gd-p .btn { min-height: 34px; padding: 3px 10px; font-size: 13px; }
-.gd .gd-bld { position: relative; min-width: 48px; padding-left: 3px; padding-right: 3px; }
+.gd .gd-bld { position: relative; flex: none; min-width: 58px; padding: 9px 4px 4px; }
+.gd .gd-bld .left { position: absolute; top: 1px; right: 5px; font-size: 10.5px; line-height: 12px; }
+.sheet:has(.gd) > .sheet-h .btn { min-height: 40px; }
 .gd .gd-bld .cost.tr { white-space: nowrap; }
 .gd .gd-rc { flex: none; width: 42px; height: 46px; }
 .gd .gd-rc .ri { width: 22px; height: 22px; } .gd .gd-rc b { font-size: 15px; }
@@ -35,8 +37,8 @@
 .gd-red { color: #ff8a7a; font-size: 16px; } .gd-x { color: #e5432f; font-size: 24px; line-height: 1; }
 .gd-glow { width: 20px; height: 14px; border-radius: 4px; border: 1px solid #5a8dee; box-shadow: 0 0 0 2px #5a8dee, 0 0 8px #5a8dee; }
 .gd-nm { justify-content: center; }
-.gd .gd-dim { opacity: .6; } .gd .devc { flex: none; display: inline-flex; padding: 4px 9px; min-height: 32px; align-items: center; font-size: 12.5px; } .gd .devc small { position: static; margin: 0; border: 0; background: none; }
-.gd .gd-et { flex: none; width: 40px; height: 34px; }
+.gd .gd-dim { opacity: .6; } .gd .devc { flex: none; display: inline-flex; padding: 4px 9px; min-height: 32px; align-items: center; flex-direction: column; font-size: 12.5px; } .gd .devc small { position: static; margin: 0; padding: 0; border: 0; background: none; }
+.gd .gd-et { flex: none; width: 40px; height: 34px; display: grid; place-items: center; }
 .gd-bar { margin-bottom: 10px; } .gd-tr { display: inline-flex; } .gd-ri { width: 18px; height: 18px; } .gd-bars { width: 32px; display: block; }
 .gd .gd-die { --die-size: 34px; } .gd .gd-ev { pointer-events: none; }
 .gd .gd-hull { min-height: 40px; }

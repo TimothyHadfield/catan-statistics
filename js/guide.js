@@ -76,12 +76,12 @@
         row(bld('Road', cost('road'), 13, 'on') + pic(land() + house(E, 16, 28) + glow(E, 30, 28, 74, 28)), 'Tap it, then the glowing spot', 'Tap the button again to cancel.'),
         row(pic(land() + house(E, 44, 27) + ring(44, 26, 18)), 'City', 'Tap City, then a town with a ring.'),
         row(bld('End', 'turn', null, 'end'), 'End your turn', 'With 5 or 6 players others may build then. Done passes.'),
-        row(btn('Undo'), 'Undo', 'Takes back your last building or bank trade. Not online, and not after anything else happened.'),
+        row(btn('Undo'), 'Undo', 'Takes back your last road, town, city or bank trade. Only right away, and not online.'),
       ])],
       ['trade', 'Trade with players', rows([
         row(bld('Trade', '⇄'), 'Send an offer', 'Roll first. Tap Trade, set Give and Get, then Offer.'),
         row(btn('Ben') + btn('Mia'), 'Who gets the deal?', 'Everybody answers. Tap one who said yes, or Cancel.'),
-        row(btn('Accept', 'primary') + btn('Decline'), 'Answer an offer', 'It shows in the box under the board.'),
+        row(btn('Accept', 'primary') + btn('Decline'), 'Answer an offer', 'It shows in the box with your buttons.'),
         row('', 'Want other terms?', 'Decline it, then send your own offer on your turn.'),
         row(btn('Name a price', 'primary'), 'Somebody only asks', 'Pick what you want for it, or Pass.'),
         row('', 'How many offers', 'You get 3 each turn. Trading in Settings changes that, or lets you ask for prices.'),
@@ -97,12 +97,12 @@
       ])],
       ['dev', 'Development cards', rows([
         row(bld('Card', cost('dev'), 21), 'Buy one', 'The corner number is how many are left.'),
-        row('<span class="devc">Knight</span>', 'Play one', 'They sit under your hand. Tap one to play it.'),
+        row('<span class="devc">Knight</span>', 'Play one', 'They sit beside your cards. Tap one to play it.'),
         row('<span class="devc gd-dim">Knight <small>next turn</small></span>', 'Just bought', 'It lights up on your next turn.'),
       ])],
       ['settings', 'Settings that matter', `<p class="gd-t">The gear at the top. You can change these during a game.</p>${rows([
         row('', 'Computer speed', 'Normal or Fast.'), row('', 'Wait for me', 'Stops for an OK so you don\'t miss things. Not online.'),
-        row('', 'Help', 'Spot odds, Advisor and Card counting. Turn them off for a fair fight.'),
+        row('', 'Help', 'Spot odds, Advisor and Card counting. The last two are for the base game only.'),
         row('<span class="et-btn gd-et">⇄</span><span class="et-btn gd-et">4:1</span>', 'Easy trade', 'Trade by tapping your own cards. These buttons sit beside your hand.'),
         row('', 'House rules', 'Points to win, trading, friendly robber. They count from the next game.'),
       ])}`],
@@ -153,10 +153,9 @@
       const good = id => `<svg viewBox="0 0 20 20" class="ri gd-ri" aria-hidden="true">${K.kinds[id].icon}</svg>`, tr = k => `<span class="gd-tr" style="color:${W.TRACK[k].col}">${W.ic(W.ICON[k])}</span>`;
       return parts([
         ['bar', 'The bar at your hand', `<div class="gd-bar">${own(E, 'ck', g)}</div>${rows([
-          row('', 'The ship', 'How many steps until the barbarians land, and who would win now. Red: you would lose a city. Tap it for the table.'),
+          row('', 'The ship', 'Steps until the barbarians land. Red: you would lose a city. Tap it for more. On a laptop it sails in the corner of the board.'),
           row('', 'Improve', 'Your three tracks. A gold edge means you can pay for one.'),
           row('', 'Progress', 'Your progress cards. Tap to read and play them.'),
-          row('', 'On a laptop', 'The ship sails in the corner of the board instead.'),
         ])}`],
         ['improve', 'Improve your cities', keyList([0, 1, 2].map(k => [tr(k) + good(['paper', 'cloth', 'coin'][k]), `${W.TRACK[k].name}, paid with ${['paper', 'cloth', 'coins'][k]}`])) + rows([
           row(btn('Build', 'primary'), 'Tap Improve, then Build', 'The next level has a gold frame.'),
@@ -171,7 +170,7 @@
           row(pic(land() + kn(44, 1, 1, 1)), 'A small clock', 'It woke this turn, so it can act from your next one.'),
         ])],
         ['rest', 'Walls, dice and cards', rows([
-          row(bld('Wall', c('wall'), 3), 'City wall', 'Tap Wall, then a city with a ring. Your card count turns red later.'),
+          row(bld('Wall', c('wall'), 3), 'City wall', 'Tap Wall, then a city with a ring. Each lets you hold 2 more cards on a 7.'),
           row(`<div class="ck-die gd-die" style="color:#ff9d8a">${W.ic(W.SHIP)}</div><div class="ck-die gd-die" style="color:${W.TRACK[0].col}">${W.ic(W.ICON[0])}</div>`, 'The third die', 'A ship: the barbarians sail a step. A colour: that track may bring cards.'),
           row('', 'Cards played before the roll', 'A card that sets the dice shows as a button under Roll.'),
           row('', 'Too many cards', 'You may keep 4. The page asks which one to put back.'),
@@ -183,7 +182,7 @@
     },
     tb(E, o) {
       const S5 = ['fish', 'rivers', 'caravans', 'attack', 'traders'], now = o.x && o.x.tb, s = now ? S5.find(k => now[k]) : S5.find(k => k === (o.optsOf ? o.optsOf('tb').scenario : null)), G = x => sample(E, 'tb', x); // the one in play opens by itself
-      const more = (opt, pts) => { const g = G(opt); return opp(E, { pts: pts || 4, cards: 5, more: line(E, 'tb', g, 1) }); }, cost = (opt, k) => { const g = G(opt); return dots(E.costOf(g, 0, k), kindCols(E, g)); };
+      const more = (opt, pts, off) => { const g = G(opt); return opp(E, { pts: pts || 4, cards: 5, off, more: line(E, 'tb', g, 1) }); }, cost = (opt, k) => { const g = G(opt); return dots(E.costOf(g, 0, k), kindCols(E, g)); };
       return parts([
         ['setup', 'Set it up', rows([
           row(btn('Change'), 'Pick a scenario', 'One at a time. The switches under it add small rules to any of them.'),
@@ -209,7 +208,7 @@
           row('', 'Place the wagon', 'Tap where it goes. If it can go both ways, tap the corner it drives to.'),
           row('', 'The wagon on a card', 'Points from towns between two wagons.'),
         ])],
-        ['attack', 'Barbarian attack', more({ scenario: 'attack' }) + rows([
+        ['attack', 'Barbarian attack', more({ scenario: 'attack' }, 4, ['dev']) + rows([
           row(bld('Card', cost({ scenario: 'attack' }, 'dev')), 'Cards work at once', 'What you buy is played right away. The page asks where.'),
           row(btn('Done'), 'Knights move at the end', 'After End turn, tap a knight, then where it goes. Gold edges cost 1 wheat.'),
           row('<b class="gd-x">✕</b>', 'A red cross', 'That tile is conquered, or that town has no tiles left.'),
@@ -257,7 +256,7 @@
     if (!keys.length) return `${head('Guide')}<div class="gd"><p class="gd-lead">You know Catan. This is how this site works.</p>${basics(E)}</div>`;
     const tab = (id, name, on) => `<button data-gdtab="${id}" aria-pressed="${!!on}">${name}</button>`;
     return `${head('Guide')}<div class="gd"><div class="ex-t">${tab('', 'Basics')}${keys.map((k, i) => tab(k, esc(o.names([k])), !i)).join('')}</div>
-      <section data-gdpage="" hidden>${basics(E)}</section>${keys.map((k, i) => `<section data-gdpage="${k}"${i ? ' hidden' : ''}><p class="gd-lead">Only what ${esc(o.names([k]))} adds. New to this site? Read Basics first.</p>${PAGES[k](E, o)}</section>`).join('')}</div>`;
+      <section data-gdpage="" hidden>${basics(E)}</section>${keys.map((k, i) => `<section data-gdpage="${k}"${i ? ' hidden' : ''}><p class="gd-lead">Only what ${esc(o.names([k]))} adds. The rest is in Basics.</p>${PAGES[k](E, o)}</section>`).join('')}</div>`;
   }
   if (typeof document !== 'undefined') document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-gdtab]'); if (!b) return; const G = b.closest('.gd');
