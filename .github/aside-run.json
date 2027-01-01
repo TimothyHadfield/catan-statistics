@@ -1,4 +1,3 @@
 { "parts": [
-  { "id": "menu", "do": "pages", "ref": "167b59ba6fe61de5a35c77814fce75b06adc0eab", "args": "tests/ui.menu.mjs tests/ui.newgame.mjs tests/ui.notice.mjs" },
-  { "id": "mainmenu", "do": "pages", "ref": "c429e65fd1c8feaa249a4c986f399dc6e5db9d2e", "args": "tests/ui.menu.mjs tests/ui.newgame.mjs" }
+  { "id": "mainmix", "do": "pages", "ref": "c429e65fd1c8feaa249a4c986f399dc6e5db9d2e", "args": "tests/x-mix-ui.mjs" }
 ] }
