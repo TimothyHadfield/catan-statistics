@@ -1,6 +1,3 @@
 { "parts": [
-  { "id": "look", "do": "pages", "ref": "b7460fa3af5a19a9823220d6881783246f785821", "args": "tests/ui.bench-list.mjs tests/ui.look-notice.mjs tests/ui.bench-master.mjs tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench.mjs" },
-  { "id": "look2", "do": "pages", "ref": "b7460fa3af5a19a9823220d6881783246f785821", "args": "tests/ui.maps.mjs tests/ui.bench-versions.mjs tests/ui.menu.mjs tests/ui.newgame.mjs tests/ui.notice.mjs tests/ui.stats.mjs" },
-  { "id": "mix", "do": "pages", "ref": "b7460fa3af5a19a9823220d6881783246f785821", "args": "tests/x-mix-ui.mjs tests/ui.own-expert.mjs" },
-  { "id": "unit", "do": "tests", "ref": "b7460fa3af5a19a9823220d6881783246f785821", "shard": "1/1" }
+  { "id": "unit", "do": "tests", "ref": "c562e887f5f6f87669e460633455dee980d2697f", "shard": "1/1" }
 ] }
