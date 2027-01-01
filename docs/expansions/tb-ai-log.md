@@ -53,7 +53,7 @@ g0b against itself, 40,000 games (seeds 701 and 702), learned together with roun
 Release bars for the picked net, never for choosing it. A net that misses one is not shipped and g0b stays:
 | Bar | Seed, games | Result |
 |---|---|---|
-| 4 players against three g0b, once more (it was the best of three): lower bound above 25% | 756, 4,000 | |
+| 4 players against three g0b, once more (it was the best of three): lower bound above 25%, **and no scenario proven under 25% against three g0b** (the upper 95% bound of every scenario at or above 25%; added 01-01 after the auditor's review, see below) | 756, 4,000 | |
 | 4 players against three old: lower bound above 35%, no scenario proven under an even share | 751, 4,000 | |
 | 2, 3, 5, 6 players against old: lower bound above the even share | 752, 753, 754, 755, 3,000 each | |
 | trick bots one against three of it: no lower bound above 25% | spam 761, hater 762, hoard 763, gold 764, 3,000 each | |
@@ -61,6 +61,11 @@ Release bars for the picked net, never for choosing it. A net that misses one is
 | WebKit 393 px, slowed Chromium, tests | as for g0b | |
 
 If no net passes the first row, training stops here and g0b is the last one.
+
+Auditor's review, 01-01 (g0b stays live, the picking of round 1 is sound, one gap): the scenario bar in the seed 756 row, no extra games. Also:
+- **A round 2 (about 10 job-hours) only if round 1's pick passes seed 756 too**, its bars written here first.
+- **Nothing ships before the auditor has looked at the seed 756 result**: report to the lead then.
+- The full unit tests run again on the next release merge (they were not rerun after 5ea7fdf).
 
 ### Kept games
 Round 0's games (data-0 to data-3 of run 53120614094, deleted 01-08) are copied by `ck-run/tb-keep` (run 53138319793, 450 MB, kept until 2027-03-02). New games of this branch stay 30 days.
