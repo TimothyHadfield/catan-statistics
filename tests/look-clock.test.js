@@ -67,3 +67,7 @@ test('only a seat marked for it, at four, in a game the Expert covers, and never
   const memory = new Map(), r = await C.move(st, 1, memory, null, null, B); assert.ok(r.ahead); assert.strictEqual(seen.length, 1); const q = seen[0]; assert.strictEqual(typeof q.view.deck, 'number'); assert.ok(!('seed' in q.view) && !('hist' in q.view)); assert.ok(q.view.players.every((P, i) => i === 1 || typeof P.res === 'number')); assert.strictEqual(q.notes.pub.length, 4);
   assert.deepStrictEqual(Object.keys(q).sort(), ['budget', 'id', 'notes', 'seat', 'seed', 'tracker', 'view']);
 }));
+test('a wait for OK while the clock stands still adds no time to the round', () => {
+  const st = table(3), c = Clock.make(); st.phase = 'main'; st.turn = 1; c.go(st, 0); c.stop(st, 3000); c.longer(20000); c.go(st, 23000); assert.strictEqual(c.spent(23000), 3000);
+  c.longer(500); assert.strictEqual(c.spent(24000), 3500, 'while it runs the wait is taken off');
+});
