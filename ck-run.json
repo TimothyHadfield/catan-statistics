@@ -1,0 +1,10 @@
+{
+ "what": "release bars of round 1's pick g1c, 3 of 4: 5 and 6 players against g0b, the spam bot against three g1c (nets/g1c.json and g0b.json go along)",
+ "x": "tb",
+ "par": 3,
+ "arena": [
+  { "name": "n5-parent", "args": "--seed 775 --n 5 --stats --ap net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 3000, "jobs": 1 },
+  { "name": "n6-parent", "args": "--seed 776 --n 6 --stats --ap net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 3000, "jobs": 1 },
+  { "name": "spam", "args": "--seed 761 --stats --a tools/x/ck-trick.cjs --ap habit=spam,net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g1c.json", "games": 3000, "jobs": 1 }
+ ]
+}
