@@ -119,7 +119,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   // 5b. pick a level: Expert (this site's version) with its own series, the older version's kept apart
   await p.click('[data-menu="stats"]'); await p.waitForTimeout(150); await p.click('[data-menu="bench"]'); await p.waitForTimeout(200);
   const seg = await p.$$eval('#benchSeg button', bs => bs.map(x => x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : '')).join());
-  check(seg === `Easy,Medium,Hard*,Expert ${XV},Expert ${NV}${n === 'laptop' ? ',Master' : ''}`,`${n}: level picker ${seg}`);
+  check(seg.replace(/ \((checking speed|computer too slow or busy)\)$/, n === 'laptop' ? '' : '$&') === `Easy,Medium,Hard*,Expert ${XV},Expert ${NV},Master${n === 'laptop' ? '' : ' (computer only)'}`,`${n}: level picker ${seg}`);
   check(await visible(p, '#benchSeg') && await visible(p, '#benchBtn'), `${n}: picker and Start on screen without scrolling`);
   await p.click(`[data-blv="${XID}"]`); await p.waitForTimeout(200);
   const xb = await p.evaluate(() => ({ box: document.querySelector('.bench-row').innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('.ser-row')].map(r => r.innerText.replace(/\s+/g, ' ').trim()), sub: document.querySelector('.pg-bench .phase .small.muted').innerText }));

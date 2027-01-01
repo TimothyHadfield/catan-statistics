@@ -1,6 +1,6 @@
 // Master as a level of the Benchmark (docs/master-plan.md, C2), headless. Both widths start with a stored Master series of one game (played here by Hard).
 // Laptop: the level comes by itself after the short timing, plays at a fixed number of tables, a reload goes on, the moves are kept, the waits are printed.
-// Phone: the level never shows and nothing of the look-ahead starts, but the stored game opens by its link and replays.
+// Phone: the level stands there greyed out ("computer only") and nothing of the look-ahead starts, but the stored game opens by its link and replays.
 //   node tests/ui.bench-master.mjs <baseUrl> [outDir] [turns]      (serve the folder first)     FAULT=phone|worlds|moves plants a fault it must catch
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -50,7 +50,7 @@ for (const [n, opts, eng] of [['phone', { ...pw.devices['iPhone 15'], viewport: 
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); if (m.type() === 'warning') warns.push(m.text()); });
   await p.goto(base + '#bench'); await p.waitForTimeout(700); const first = await levels(p);
   if (n === 'phone') {
-    await p.waitForTimeout(6000); const l = await levels(p); check(!l.includes('Master') && l.includes('Hard'), `phone: levels ${l.join(', ')}`);
+    await p.waitForTimeout(6000); const l = await levels(p); check(l[l.length - 1] === 'Master (computer only)' && l.includes('Hard') && await p.evaluate(() => [...document.querySelectorAll('[data-blv]')].pop().disabled), `phone: levels ${l.join(', ')}`);
     check(await p.evaluate(() => !window.__far.length), 'phone: nothing of the look-ahead started'); check(!(await overflow(p)), 'phone: no sideways overflow (Benchmark page)'); await shot(p, 'bench-master-phone.png');
   } else {
     check(!first.includes('Master'), `laptop: before the timing ${first.join(', ')}`); const t = Date.now(); let l; while (!(l = await levels(p)).includes('Master') && Date.now() - t < 30000) await p.waitForTimeout(100);

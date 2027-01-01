@@ -77,11 +77,13 @@ let farAsked = false, farSlow = false; const FAR = 'catan.ahead', farMouse = () 
   farCan = () => !!XA && store.get(FAR, 0) === 1 && XA.ok();
 function farFit(bench) { // bench: asked on the Benchmark page, whose games don't follow the settings
   if (!XA || farAsked || farCan() || (!bench && (seatsN() !== 4 || xPicked().length || !farRules())) || !farMouse()) return; farAsked = true;
-  const show = () => { if (document.activeElement && document.activeElement.tagName === 'SELECT') { farOptions(); setTimeout(show, 1000); return; } if (app.setup || !app.st || app.tab === 'bench') render(); }; // never under an open list
-  setTimeout(() => XA.fit().then(ok => { if (!hasAhead(app.st)) XA.close(); farSlow = !ok; if (ok) store.set(FAR, 1); else setTimeout(() => { farAsked = false; }, 30000); show(); }), 800); // too slow: perhaps only busy just now, so the next look at this screen asks again
+  const show = () => { if (app.tab === 'bench') { benchFar(); return; } if (document.activeElement && document.activeElement.tagName === 'SELECT') { farOptions(); setTimeout(show, 1000); return; } if (app.setup || !app.st || farHeld()) render(); }; // never under an open list
+  const again = () => { if (document.hidden) { setTimeout(again, 30000); return; } farAsked = false; if (app.tab === 'bench' || farHeld()) farFit(true); else if (app.tab === 'play' && (app.setup || !app.st)) farFit(); };
+  setTimeout(() => XA.fit().then(ok => { if (!hasAhead(app.st)) XA.close(); farSlow = !ok; if (ok) store.set(FAR, 1); else setTimeout(again, 30000); show(); }), 800); // too slow: perhaps only busy just now, so it's asked again while the screen that wants it is open
 }
+const farHeld = () => !!document.querySelector('#pageView:not([hidden]) [data-held]'), farSpeed = () => (farSlow || !XA || !XA.ok() ? 'computer too slow or busy' : 'checking speed'); // held: a Master game to go on with is on the page, but can't be played yet
 // why Master can't be picked for the next game ('' = it can). The seat list says so: Tim couldn't find Master when it was just left out (1-1)
-const farWhy = () => { const R = gameRules(); return farHere() ? '' : !farMouse() ? 'computer only' : seatsN() !== 4 ? '4 players only' : R.vp !== 10 ? '10 points only' : R.trade ? 'Standard trading only' : R.friendly ? 'no friendly robber' : !farRules() ? 'not with these rules' : farSlow || !XA.ok() ? 'computer too slow or busy' : 'checking speed'; };
+const farWhy = () => { const R = gameRules(); return farHere() ? '' : !farMouse() ? 'computer only' : seatsN() !== 4 ? '4 players only' : R.vp !== 10 ? '10 points only' : R.trade ? 'Standard trading only' : R.friendly ? 'no friendly robber' : !farRules() ? 'not with these rules' : farSpeed(); };
 const farName = () => { const y = farWhy(); return 'Computer · Master' + (y ? ` (${y})` : ''); };
 const farOptions = () => document.querySelectorAll('[data-seat] option[value="ahead"]').forEach(o => { o.disabled = !!farWhy(); o.textContent = farName(); }); // also while a seat's list has the focus
 const farHere = () => farCan() && seatsN() === 4 && !xPicked().length && farRules(), hasAhead = st => !!st && st.players.some(P => P.ahead);
@@ -1787,8 +1789,15 @@ const XP_IDS = BN && XP ? [XP.VERSION].concat(XO ? [XO.VERSION] : []).map(BN.exp
 const oldOpen = () => (BN && XP ? expertIdsHere().reverse().filter(id => !XP_IDS.includes(id) && canPlay(id) && !!BN.open(BN.load(store, id))) : []);
 // Master (the look-ahead): only on a computer that is fast enough for it. A series belongs to its version too; its saved games replay anywhere.
 const MA_ID = BN && MASTER ? BN.masterId(MASTER.tag) : null, masterHere = () => !!MA_ID && farCan();
-const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_IDS, masterHere() ? [MA_ID] : []);
-const benchPick = () => { const p = store.get('catan.bench.pick', null); return benchLevels().includes(p) ? p : 'hard'; };
+const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_IDS, MA_ID ? [MA_ID] : []);
+const benchPick = () => { const p = store.get('catan.bench.pick', null); return benchLevels().includes(p) ? p : MA_ID && BN.master(p) ? MA_ID : 'hard'; };
+// Master always stands in the list, like in the seat list, with the reason while it can't be played. Its games have their own fixed rules, so only the device counts.
+const maWhy = lv => (!BN || lv !== MA_ID || farCan() ? '' : farMouse() ? farSpeed() : 'computer only'), maNote = lv => { const y = maWhy(lv); return y ? ` (${y})` : ''; };
+function benchFar() { // the check ended: in place, so that nothing under the finger or with the focus is drawn again
+  document.querySelectorAll(`[data-blv="${MA_ID}"]`).forEach(b => { if (b.disabled) b.style.flexBasis = '100%'; // with a reason it has a row of its own (css): it stays there, so Start doesn't move
+    b.disabled = !!maWhy(MA_ID); b.textContent = BN.label(MA_ID) + maNote(MA_ID); });
+  const go = $('#benchBtn'); if (go) go.disabled = !!maWhy(go.dataset.lv);
+}
 const canPlay = lv => !!BN && BN.valid(lv) && (BN.master(lv) ? lv === MA_ID && masterHere() : XP_IDS.includes(lv) || (!!XO && XO.has(BN.version(lv))) || BN.playable(lv, XP ? XP.VERSION : null)) && (!BN.version(lv) || !!XP);
 // every Expert version with a series on this device, plus the one on the site (newest first)
 function expertIdsHere(master) { // master: the same for Master's versions
@@ -1913,7 +1922,7 @@ function benchResumable() {
 function benchBox() {
   if (!BN) return '';
   const b = benchState();
-  return `<div class="bench-row"><div class="row"><b class="grow">Benchmark ${BN.label(b.lv)} ${why('bench')}</b>${b.prog ? `<span class="small muted num" id="benchProg">${b.prog}</span>` : ''}<button class="btn ${b.cur || !b.Sr.series.length ? 'primary ' : ''}sm" id="benchBtn" data-bench="${b.resume ? 'resume' : 'start'}">${b.label}</button></div></div>`;
+  return `<div class="bench-row"><div class="row"><b class="grow">Benchmark ${BN.label(b.lv)} ${why('bench')}</b>${b.prog ? `<span class="small muted num" id="benchProg">${b.prog}</span>` : ''}<button class="btn ${b.cur || !b.Sr.series.length ? 'primary ' : ''}sm" id="benchBtn" data-lv="${b.lv}" data-bench="${b.resume ? 'resume' : 'start'}"${maWhy(b.lv) ? ' disabled' : ''}>${b.label}</button></div></div>`;
 }
 // End screen of a benchmark game: this game, Hard in your seat on the same deal, the series so far.
 // Game 10: "Benchmark complete" with the final numbers and the way into the full review (Tim 2026-12-16).
@@ -1929,14 +1938,14 @@ function benchResultHTML() {
       <div class="row"><b class="grow bd-h">Benchmark complete</b><span class="small muted num">Game 10: ${g.quit ? 'quit' : ord(g.place)} · ${g.vp} pts</span></div>
       <div class="bd-nums"><div><b class="num">${rv.wins}</b><small>${rv.wins === 1 ? 'win' : 'wins'}</small></div><div><b class="num">${rv.hard.wins == null ? '–' : f1(rv.hard.wins)}</b><small>${nm} ${why('yard')}</small></div><div><b class="num">${f1(rv.even.wins)}</b><small>even ${why('even')}</small></div></div>
       <div class="bd-v ${tone(rv)}">${esc(rv.verdict)}</div>
-      <div class="row" style="margin-top:8px"><button class="btn primary grow" id="benchReview" data-series="${bArg(b.level, ser.n)}">See full review</button><button class="btn" id="benchNext">Start new</button></div></div>`;
+      <div class="row" style="margin-top:8px"><button class="btn primary grow" id="benchReview" data-series="${bArg(b.level, ser.n)}">See full review</button><button class="btn" id="benchNext"${maWhy(b.level) ? ' disabled' : ''}>Start new${maNote(b.level)}</button></div></div>`;
   }
   const tbl = m.stats.length ? `<table class="bench-tbl small"><thead><tr><th></th><th>You</th><th>${BN.label(b.level)}</th></tr></thead><tbody>${m.stats.map(s => `<tr><td>${s.name}</td><td class="num">${f1(s.you)}</td><td class="num">${s.hard == null ? '–' : f1(s.hard)}</td></tr>`).join('')}</tbody></table>` : '';
   return `<div class="bench-res">
     <div class="row"><b class="grow">Benchmark ${k} of ${BN.N}</b><span class="num">${g.quit ? 'quit' : ord(g.place)} · ${g.vp} points</span></div>
     <div class="small muted">${BN.label(b.level)} in your seat: ${y ? `${pct(y.win)} wins · ${f1(y.vp)} points` : 'yardstick pending'}</div>
     <div class="small"><b>${fin ? 'Final' : 'So far'}:</b> ${m.wins} win${m.wins === 1 ? '' : 's'}${m.missing < m.played ? ` · ${f1(m.exp)} expected` : ''} · ${f1(m.vp)} points${m.missing < m.played ? ` vs ${f1(m.expVp)}` : ''}</div>
-    <button class="btn primary block" id="benchNext" style="margin-top:6px">${fin ? 'Start new benchmark' : 'Next benchmark game'}</button>
+    <button class="btn primary block" id="benchNext" style="margin-top:6px"${maWhy(b.level) ? ' disabled' : ''}>${fin ? 'Start new benchmark' : 'Next benchmark game'}${maNote(b.level)}</button>
     ${tbl}</div>`;
 }
 // ------------------------------------------------------------ main menu + pages (Tim 2026-12-16)
@@ -1956,16 +1965,17 @@ function resumables() {
   if (cur) out.push(app.bench ? { go: 'cur', key: 'b:' + app.bench.level, x: '', sub: `Benchmark ${benchK(app.bench.deal)}/${BN.N}${turn(app.st)}` } : game('cur', app.st));
   if (BN) benchResumable().forEach(b => {
     const sv = store.get(BN.gameKey(b.lv), null); if (cur && app.bench && app.bench.level === b.lv) return;
-    out.push({ go: 'bench', lv: b.lv, key: 'b:' + b.lv, x: '', sub: `Benchmark ${b.lv === 'hard' ? '' : BN.label(b.lv) + ' '}${benchK(sv.deal)}/${BN.N}${turn(sv.st)}` });
+    out.push({ go: 'bench', lv: b.lv, key: 'b:' + b.lv, x: '', sub: `Benchmark ${b.lv === 'hard' ? '' : BN.label(b.lv) + ' '}${benchK(sv.deal)}/${BN.N}${turn(sv.st)}${maNote(b.lv)}`, held: !!maWhy(b.lv) });
   });
   const sv = savedLocal();
   if (sv && (app.bench || !cur)) out.push(game(!app.bench && xSaved(sv) ? 'x' : 'local', sv));
   keptGames().forEach(q => out.push(game('kept', q.st)));
   const i = cur ? 0 : out.findIndex(r => r.key === app.prefer); if (i > 0) out.unshift(out.splice(i, 1)[0]);
-  return out;
+  return out.filter(r => !r.held).concat(out.filter(r => r.held)); // held: a Master game this device can't go on with now. Listed with the reason, never the big Continue
 }
-const resumeInfo = () => resumables()[0] || null;
+const resumeInfo = () => resumables().find(r => !r.held) || null;
 const ofGame = key => resumables().filter(r => r.x == null || r.x === key); // those of one game (a room shows in every one)
+const moreGames = (key, fresh) => { const all = ofGame(key); return fresh || !all[0] || all[0].held ? all : all.slice(1); }; // the ones beside the menu's Continue
 // Redesign (Tim 2026-12-20: "I really don't like the catan main menu right now"; go 2026-12-21): the board you are
 // about to play (or left) lies on the table, one big gold Play / Continue under it, then Online, In-person, Stats.
 // Settings = the gear in the header; Benchmark is opened from Stats.
@@ -1991,15 +2001,15 @@ function setupLine() {
   const line = n('online') ? 'Online room' : fr ? [plural(fr, 'friend'), cpu].filter(Boolean).join(', ') : 'vs ' + cpu;
   return line;
 }
-const goAttr = r => `data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r.lv}"` : ''}${r.id ? ` data-id="${esc(r.id)}"` : ''}${r.x == null ? '' : ` data-x="${r.x}"`}`;
-const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinished games</span><button class="btn sm ghost" data-close>Close</button></div>${ofGame(xPicked().join('+')).slice(freshMap() ? 0 : 1).map((r, i) => `<button class="btn block"${i ? ' style="margin-top:8px"' : ''} ${goAttr(r)}>${esc(r.sub)}</button>`).join('')}`, sh => {
+const goAttr = r => `data-menu="resume" data-go="${r.go}"${r.lv ? ` data-lv="${r.lv}"` : ''}${r.id ? ` data-id="${esc(r.id)}"` : ''}${r.x == null ? '' : ` data-x="${r.x}"`}${r.held ? ' data-held disabled' : ''}`;
+const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinished games</span><button class="btn sm ghost" data-close>Close</button></div>${moreGames(xPicked().join('+'), freshMap()).map((r, i) => `<button class="btn block"${i ? ' style="margin-top:8px"' : ''} ${goAttr(r)}>${esc(r.sub)}</button>`).join('')}`, sh => {
   sh.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => closeSheet(false, () => onMenu(b))));
 });
 // the first screen: a card per game (its picture, its rules behind the ?), and the game you left
 function homeHTML() {
   const r = resumeInfo(), G = xGames(), turn = q => cap(q.sub.split(' · ').pop());
   const card = g => {
-    const key = g.join('+'), q = resumables().find(z => z.x === key), wide = !g.length || g.length > 1;
+    const key = g.join('+'), q = resumables().find(z => z.x === key && !z.held), wide = !g.length || g.length > 1;
     const sub = !g.length ? 'Towns, trades and the robber' : g.length > 1 ? 'Both at once' : XL[key].sub;
     return `<div class="ed${wide ? ' wide' : ''}${g.length ? '' : ' first'}${g.length > 1 ? ' pair' : ''}"><button class="ed-go" data-xgame="${key}">${window.CatanScene(key)}<span class="ed-tx"><b>${esc(xGameName(g))}</b><small>${esc(sub)}</small></span>${q ? `<span class="ed-on">${esc(turn(q))}</span>` : ''}</button><button class="q" data-why="ed:${key}" aria-label="Rules: ${esc(xGameName(g))}"><span>?</span></button></div>`;
   };
@@ -2056,7 +2066,7 @@ function pickMap(c) {
 }
 const IN_PERSON = ['', 'ck']; // the games the In-person page knows
 function menuHTML() {
-  const on = xPicked(), key = on.join('+'), all = ofGame(key), fresh = freshMap(), r = (!fresh && all[0]) || null, more = fresh ? all : all.slice(1), net = r && app.net && app.net.status !== 'none';
+  const on = xPicked(), key = on.join('+'), fresh = freshMap(), r = (!fresh && ofGame(key).find(q => !q.held)) || null, more = moreGames(key, fresh), net = r && app.net && app.net.status !== 'none';
   const tile = (id, label) => `<button class="mn-tile" data-menu="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg><span class="mn-l">${label}</span></button>`;
   const go = r ? goAttr(r) : 'data-menu="start"';
   // beside it: change the setup, or a new game (the unfinished ones stay saved); under it: the other unfinished games
@@ -2100,9 +2110,9 @@ function benchPageHTML() {
   const rows = ids.map(id => BN.load(store, id).series.slice().reverse().filter(s => s.games.length).map(s => {
     const rv = RV.seriesReview(s, yardOf(id), id), d = rv.wins - vsBase(rv);
     const name = id === lv ? `Series ${s.n}` : `${BN.version(id) || BN.master(id)} · Series ${s.n}`;
-    return `<button class="ser-row" data-series="${bArg(id, s.n)}"><b>${name}</b><span class="small muted num">${rv.final ? 'done' : canPlay(id) ? `${rv.played}/${BN.N}` : 'incomplete'}</span><span class="grow"></span><span class="num">${plural(rv.wins, 'win')}</span><span class="num sr-d ${toneOf(d)}" title="vs ${rv.hard.wins != null ? BN.label(id) + ' in your seat' : 'even'}">${signed(d)}</span><span class="more" aria-hidden="true">›</span></button>`;
+    return `<button class="ser-row" data-series="${bArg(id, s.n)}"><b>${name}</b><span class="small muted num">${rv.final ? 'done' : canPlay(id) || id === MA_ID ? `${rv.played}/${BN.N}` : 'incomplete'}</span><span class="grow"></span><span class="num">${plural(rv.wins, 'win')}</span><span class="num sr-d ${toneOf(d)}" title="vs ${rv.hard.wins != null ? BN.label(id) + ' in your seat' : 'even'}">${signed(d)}</span><span class="more" aria-hidden="true">›</span></button>`;
   }).join('')).join('');
-  const seg = `<div class="seg bench-seg" id="benchSeg" aria-label="Level">${benchLevels().map(id => `<button data-blv="${id}" aria-pressed="${id === lv}">${BN.label(id)}</button>`).join('')}</div>`;
+  const seg = `<div class="seg bench-seg" id="benchSeg" aria-label="Level">${benchLevels().map(id => `<button data-blv="${id}" aria-pressed="${id === lv}"${maWhy(id) ? ' disabled' : ''}>${BN.label(id)}${maNote(id)}</button>`).join('')}</div>`;
   return `<div class="pg pg-bench">
     <div class="phase">${seg}${benchBox()}<div class="small muted">10 games on fixed boards and dice vs 3 ${BN.label(lv)} computers.${yardOf(lv) ? '' : ' Yardstick pending.'}</div></div>
     <div class="phase"><div class="cap">Reviews</div>${rows || '<div class="small muted">Finish a game to see it here.</div>'}</div>
@@ -2123,7 +2133,7 @@ function seriesPageHTML(arg) {
   const stats = rv.stats.length ? `<div class="phase sr-st"><div class="cap">Average per game</div><table class="bench-tbl small"><thead><tr><th></th><th>You</th><th>${nm}</th></tr></thead><tbody>${rv.stats.map(s => `<tr><td>${s.name}</td><td class="num">${f1(s.you)}</td><td class="num">${s.hard == null ? '–' : f1(s.hard)}</td></tr>`).join('')}</tbody></table></div>` : '';
   return `<div class="pg pg-series">
     <div class="sr-left"><div class="phase">
-      <div class="head"><span class="h">Benchmark ${nm} · series ${ser.n}</span><span class="small muted num">${rv.final ? 'Final' : canPlay(lv) ? `${rv.played}/${BN.N} so far` : `incomplete · ${rv.played}/${BN.N}`}</span></div>
+      <div class="head"><span class="h">Benchmark ${nm} · series ${ser.n}</span><span class="small muted num">${rv.final ? 'Final' : canPlay(lv) || lv === MA_ID ? `${rv.played}/${BN.N} so far` : `incomplete · ${rv.played}/${BN.N}`}</span></div>
       <div class="bd-v ${tone(rv)}">${esc(rv.verdict)}</div>${sum}</div>${stats}</div>
     <div class="phase sr-games"><table class="sr-list num"><thead><tr><th>Deal</th><th>Turn</th><th>Place</th><th>Pts</th><th>${nm} wins</th><th>Luck ${why('luck')}</th><th></th></tr></thead><tbody>${games}</tbody></table></div>
   </div>`;
@@ -2144,11 +2154,12 @@ function renderPage() {
   const pg = $('#pageView');
   if (app.tab === 'maps' && !hasMaps()) { goTab('menu', 'replace'); return; } // a link to it while another game is picked
   if (app.tab === 'maps') mapsPage(pg); else pg.innerHTML = app.tab === 'home' ? homeHTML() : app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
-  pg.scrollTop = 0; if (app.tab === 'bench') farFit(true);
+  pg.scrollTop = 0; if (app.tab === 'bench' || farHeld()) farFit(true);
   const on = (sel, f) => pg.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
   on('[data-menu]', onMenu);
   on('[data-xgame]', b => { pickGame(b.dataset.xgame); app.mapPick = false; goTab(hasMaps() ? 'maps' : 'menu'); });
-  on('#benchBtn', b => { const lv = benchPick(); setBenchAside(); if (b.dataset.bench !== 'resume' || !resumeBench(lv)) startBench(lv); goTab('play'); scheduleBots(); });
+  on('#benchBtn', b => { const lv = b.dataset.lv; if (!canPlay(lv)) { renderPage(); return; } setBenchAside(); // the level shown, whatever the saved pick says by now
+ if (b.dataset.bench !== 'resume' || !resumeBench(lv)) startBench(lv); goTab('play'); scheduleBots(); });
   on('[data-blv]', b => { store.set('catan.bench.pick', b.dataset.blv); renderPage(); });
   const sArg = v => (v.includes(':') ? v : +v);
   on('[data-series]', b => goTab('series', true, sArg(b.dataset.series)));
@@ -2837,7 +2848,7 @@ if (PF) {
 const saved = store.get('catan.game', null);
 // a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume
 // (per level; an older Expert's game can't go on, so its open log entry is settled as given up)
-if (PF && BN) [...new Set(benchLevels().concat(expertIdsHere(), expertIdsHere(true)))].forEach(lv => { const sv = store.get(BN.gameKey(lv), null); PF.settle(canPlay(lv) && !!(sv && sv.st && sv.st.phase !== 'over'), benchSlot(lv)); });
+if (PF && BN) [...new Set(benchLevels().concat(expertIdsHere(), expertIdsHere(true)))].forEach(lv => { const sv = store.get(BN.gameKey(lv), null); PF.settle((canPlay(lv) || lv === MA_ID) && !!(sv && sv.st && sv.st.phase !== 'over'), benchSlot(lv)); });
 // the same for the games vs computer: one whose save is gone was given up, a kept one still waits
 if (PF) { const mine = [savedLocal()].concat(keptGames().map(q => q.st)).filter(Boolean).map(st => st.sl || 'g'); for (let i = 1; i <= 40; i++) { const s = 'g' + (i > 1 ? i : ''); if (PF.openGame(s) && !mine.includes(s)) PF.settle(false, s); } }
 const benchActive = BN ? store.get('catan.bench.active', null) : null;
