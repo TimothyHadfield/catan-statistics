@@ -55,7 +55,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   check(new Set(looks).size === 5 && looks.every(l => l.endsWith('#menu')), `${n}: each game has its own menu and look: ${looks.join(' ')}`);
   // 1. menu
   const tiles = await p.$$eval('[data-menu]', bs => bs.map(x => x.dataset.menu).join());
-  check(tiles === 'start,start,setup,online,tracker,rules,stats', `${n}: menu sections ${tiles}`);
+  check(tiles === 'start,start,setup,online,tracker,guide,rules,stats', `${n}: menu sections ${tiles}`);
   check(await p.evaluate(() => { const v = document.querySelector('#pageView'); return v.scrollHeight <= v.clientHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1; }), `${n}: menu fits without scrolling`);
   check(await visible(p, '.mn-go') && await visible(p, '[data-menu="stats"]') && await visible(p, '.mn-board') && await visible(p, '#gearBtn'), `${n}: board, Play, tiles and the Settings gear on screen`);
   check(/^Play\s*vs 3 Medium$/.test((await p.innerText('.mn-go')).trim()), `${n}: Play names the last setup`);

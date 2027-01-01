@@ -227,6 +227,11 @@ function rulesSheet(key) {
     openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${a}${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}${z}`);
   });
 }
+// how to use this site (js/guide.js), for the game on screen: a sheet, so closing it leaves the table as it was
+function guideSheet() {
+  const keys = themeKey().split('+').filter(k => XL[k]), g = ['play', 'online'].includes(app.tab) ? (app.net && app.net.pub) || app.st : null;
+  needX(keys).then(ok => { if (ok) openSheet(window.CatanGuide.html(E, keys, { names: xNames, x: g && g.x, optsOf: k => xOptsOf(k, null, keys) }), sh => { sh.scrollTop = 0; }); else xSorry(keys); });
+}
 function bindXPicker(on) {
   const save = x => { S.x = x; saveSettings(); render(); };
   document.querySelectorAll('[data-xopt]').forEach(el => el.addEventListener('change', () => {
@@ -444,6 +449,7 @@ const ICON = {
   tracker: '<rect x="3" y="9" width="11" height="11" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 6.2l1.2-1.6a2.4 2.4 0 0 1 3.4-.5l5 3.8a2.4 2.4 0 0 1 .5 3.4l-3.3 4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g fill="currentColor"><circle cx="6.4" cy="12.4" r="1.2"/><circle cx="10.6" cy="16.6" r="1.2"/><circle cx="6.4" cy="16.6" r="1.2"/><circle cx="10.6" cy="12.4" r="1.2"/></g>',
   stats: '<path d="M4 19l5-6 4 3 7-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   settings: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  guide: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.3 9.6a2.7 2.7 0 1 1 4 2.400c-.9.5-1.300 1-1.300 1.900" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.800" r="1.200" fill="currentColor"/>',
   rules: '<path d="M4 5.5c3-1.4 5.6-1 8 .8 2.4-1.8 5-2.2 8-.8v13c-3-1.4-5.6-1-8 .8-2.4-1.8-5-2.2-8-.8zM12 6.3v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   resume: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
 };
@@ -545,6 +551,7 @@ const videosHTML = () => `<div class="cap" style="margin-top:12px">Videos</div><
 const rulesExtra = () => `<p class="why small muted">5-6 players: bigger board and an extra build step after each turn. House rules (friendly robber, balanced board, trading, points to win) are in Settings.</p>${videosHTML()}`;
 document.addEventListener('click', e => {
   const q = e.target.closest('[data-why]'); if (!q) return;
+  if (q.dataset.why === 'guide') { guideSheet(); return; }
   if (q.dataset.why.startsWith('ed:')) { rulesSheet(q.dataset.why.slice(3)); return; }
   if (q.dataset.why.startsWith('x:')) { xRulesSheet(q.dataset.why.slice(2)); return; }
   const [t, b] = WHY[q.dataset.why] || ['', ''];
@@ -2062,7 +2069,7 @@ function menuHTML() {
     <div class="mn-t">${window.CatanScene(key)}<span class="ed-tx"><b>${esc(xGameName(on))}</b>${!r && hasMaps() && xLoaded(on) ? `<small>${esc(mapCards().find(c => c.now).name)}</small>` : ''}</span></div>
     <button class="mn-pic" ${go} tabindex="-1" aria-hidden="true">${boardPic(menuGame(r))}</button>
     <div class="mn-main"><button class="mn-go" ${go}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">${r ? 'Continue' : 'Play'}</span><span class="mn-gs">${esc(r ? r.sub : setupLine())}</span></span></button>${side}${others}</div>
-    <div class="mn-row">${ONLINE ? tile('online', 'Online') : ''}${IN_PERSON.includes(key) ? tile('tracker', 'In-person') : ''}${tile('rules', 'Rules')}${tile('stats', 'Stats')}</div>
+    <div class="mn-row">${ONLINE ? tile('online', 'Online') : ''}${IN_PERSON.includes(key) ? tile('tracker', 'In-person') : ''}${tile('guide', 'Guide')}${tile('rules', 'Rules')}${tile('stats', 'Stats')}</div>
   </div>`;
 }
 // off the table: a finished game (its end screen), so Play / Change start fresh
@@ -2077,6 +2084,7 @@ function onMenu(b) {
     else if (go === 'x') loadLocal(); // its files are still loading, or didn't: once more
     goTab('play'); scheduleBots(); return;
   }
+  if (id === 'guide') { guideSheet(); return; }
   if (id === 'rules') { rulesSheet(xPicked().join('+')); return; }
   if (id === 'start' || id === 'setup') {
     setBenchAside(); clearOver();
@@ -2714,7 +2722,7 @@ function renderMain() {
   if (bar) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><span class="grow">${bar}</span></div>`);
   livePlace(); // again: that line lifts the opponents' boxes on the laptop
   fitLast(); if (!ending) keepPanel(c); fitDice();
-  if (!over) $('#statsSlot').innerHTML = '<button class="btn sm ghost" id="statsBtn">Stats</button>';
+  if (!over) $('#statsSlot').innerHTML = '<button class="btn sm ghost" id="statsBtn">Stats</button><button class="btn sm ghost gd-btn gd-lap" data-why="guide">Guide</button>';
   $('#quitSlot').innerHTML = c.online && !ending ? '<button class="btn sm ghost" id="leaveBtn">Leave</button>' : over ? '' : '<button class="btn sm ghost" id="quitBtn">Quit<span class="q-game">&nbsp;game</span></button>';
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));
   bindPanel();
