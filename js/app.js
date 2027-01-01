@@ -54,12 +54,12 @@ const benchBuild = lv => (BN.master(lv) ? BN.masterTag(MASTER.tag) : XO && XO.ha
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
 // Expert v5.2 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
-const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=17&ai=5.4&adapter=7&weights=4&net=4&big=1&netw=18&expert=23&own=5';
+const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WORKER = 'js/expert-worker.js?v=5&engine=18&ai=5.4&adapter=8&weights=4&net=4&big=1&netw=18&expert=23&own=5';
 // The look-ahead (js/own/look-*.js, docs/look-live-plan.md): v5.1 that plays its best moves on before it chooses, for seats with players[i].ahead.
 // People see it as "Master" (Tim 2026-12-31; "Grandmaster" is kept for the final version). Everything stored still says "ahead".
 // Only on a computer that a short timing found fast enough (farFit); all computers' turns between two of yours share one clock.
 // Its network is named in look-client.js (MASTER), so a new Expert doesn't change it.
-const MASTER = (window.CatanLookClient || {}).MASTER, XA = XO && MASTER && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look3'), weights: MASTER.weights, limits: MASTER.limits, cores: navigator.hardwareConcurrency || 0 }) : null;
+const MASTER = (window.CatanLookClient || {}).MASTER, XA = XO && MASTER && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look4'), weights: MASTER.weights, limits: MASTER.limits, cores: navigator.hardwareConcurrency || 0 }) : null;
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, Ahead: XA, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 // which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one

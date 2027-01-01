@@ -123,7 +123,7 @@ test('saved before the data existed: no charts, charts from the middle, no count
   const b = rowsOf(late); for (const k of ['vp', 'got', 'hand', 'total', 'pp10', 'lead']) assert.deepStrictEqual(b[k], want[k], 'late charts: ' + k);
   const none = copy(full); delete none.hist; delete none.stats;
   assert.deepStrictEqual(S.values(none), []); assert.match(S.sheetHTML(none, 0, () => '#888', c => 'R' + c), /No counts yet/);
-  const old = copy(full); old.stats.forEach(s => { delete s.spent; delete s.discN; });
+  const old = copy(full); delete old.rec; old.stats.forEach(s => { delete s.spent; delete s.discN; });
   const d = rowsOf(old); assert.ok(!('eff' in d)); assert.deepStrictEqual(d.discN, [0, 0, 0, 0]);
 });
 

@@ -457,7 +457,7 @@
   function stepWagon(st, p, a, d) {
     const T = S(st).traders, G = S(st).gold, N = net(st);
     if (a.stay) { E.done(st); return; }
-    if (a.wheat) { E.take(st, p, 3, 1); d.wheat = true; d.mp += 2; log(st, { k: 'tb.feed', p }); return; }
+    if (a.wheat) { E.take(st, p, 3, 1); E.spend(st, p, 1);d.wheat = true; d.mp += 2; log(st, { k: 'tb.feed', p }); return; }
     if (a.swift) { const P = st.players[p]; P.dev.splice(P.dev.indexOf('tb.swift'), 1); st.devUsed = true; Object.assign(d, { mp: TRACK.mp[T.col[p]], wheat: false, over: false, steps: 0 }); log(st, { k: 'play', p, card: 'tb.swift' }); return; }
     if (a.off !== undefined) {
       const die = E.die(st), ok = die >= TRACK.off[T.col[p]]; d.tried.push(a.off); log(st, { k: 'tb.drive', p, e: T.barb[a.off], die, ok: ok ? 1 : 0 });
@@ -572,6 +572,12 @@
       const w = new Set(C.wagons.map(x => x.e)); return next().map(r => (w.has(r.e) ? Object.assign({}, r, { w: 2 }) : r));
     },
     dice: rollDice,
+    // statistics: totals that can't come up (rolled again, see rollDice), and the event card of the last roll isn't part of the odds
+    ways(next, st) {
+      const s = S(st), W = next().slice(); if (sc(st) === 'traders' && !st.rules.big) W[2] = W[12] = 0;
+      if (s.two && !s.ev && s.two.rolls.length === 2) W[s.two.rolls[0]] = 0; return W;
+    },
+    dots(next, st) { const V = S(st).ev, c = V && V.card; if (!c) return next(); V.card = null; const a = next(); V.card = c; return a; },
     rollAgain(next, st) { const T = S(st).two; return next() || (!!T && T.rolls.length < 2); },
     yields(next, st, h, v) { const y = next(), V = S(st).ev; return V && V.card && V.card.k === 'sick' && st.vLevel[v] === 2 ? y.map(c => Math.ceil(c / 2)) : y; },
     hits(next, st, h, t) { const r = S(st).rivers; return next() || (!!r && t === 2 && h === r.twelve); },
@@ -710,7 +716,7 @@
       apply(st, p, a) { E.payFor(st, p, 'road'); layPath(st, p, a); } },
     upgrade: { in: BM, undo: true, why: (st, p) => { const T = S(st).traders; return !T ? 'Not in this game' : T.col[p] >= 5 ? 'The wagon can\'t get better' : !E.canPay(st.players[p].res, TRACK.cost[T.col[p] + 1]) ? 'Need ' + (T.col[p] >= 3 ? '2 wood' : 'wood') + ', sheep, ore' : null; },
       list: (st, p) => { const T = S(st).traders; return T && T.col[p] < 5 && E.canPay(st.players[p].res, TRACK.cost[T.col[p] + 1]) ? [{}] : []; },
-      apply(st, p) { const T = S(st).traders; TRACK.cost[T.col[p] + 1].forEach((c, r) => { if (c) E.take(st, p, r, c); }); T.col[p]++; log(st, { k: 'tb.upgrade', p, c: T.col[p] }); } },
+      apply(st, p) { const T = S(st).traders; TRACK.cost[T.col[p] + 1].forEach((c, r) => { if (c) { E.take(st, p, r, c); E.spend(st, p, c); } }); T.col[p]++; log(st, { k: 'tb.upgrade', p, c: T.col[p] }); } },
   };
   function layBridge(st, p, e) { st.eOwner[e] = p; S(st).rivers.bridges.push(e); log(st, { k: 'tb.bridge', p, e }); E.updateLongest(st); }
   const chaseOk = st => { const d = deserts(st); return d.length ? !d.includes(st.robber) : st.robber >= 0; };
@@ -756,7 +762,7 @@
       apply(st, p, a) { E.done(st); if (a.skip) return; const F = S(st).fish; F.swapped[p] = true; F.have[p][a.n - 1]--; F.used[a.n - 1]++; drawFish(st, p); log(st, { k: 'tb.swapFish', p }); } },
     bid: { who: (st, d) => d.q.slice(0, 1), no: 'You don\'t have those',
       list(st, p) { const R = st.players[p].res, out = []; for (let s = 0; s <= R[2]; s++) for (let w = 0; w <= R[3]; w++) out.push({ s, w }); return out; },
-      apply(st, p, a, d) { E.take(st, p, 2, a.s); E.take(st, p, 3, a.w); d.bids[p] = [a.s, a.w]; log(st, { k: 'tb.bid', p, s: a.s, w: a.w }); if (nextQ(st, d)) countBids(st, d); } },
+      apply(st, p, a, d) { E.take(st, p, 2, a.s); E.take(st, p, 3, a.w); E.spend(st, p, a.s + a.w); d.bids[p] = [a.s, a.w]; log(st, { k: 'tb.bid', p, s: a.s, w: a.w }); if (nextQ(st, d)) countBids(st, d); } },
     vote: { who: (st, d) => d.q.slice(0, 1), no: 'A wagon must continue a caravan', list: st => places(st).map(w => ({ e: w.e, from: w.from })),
       apply(st, p, a, d) { d.on.push({ p, e: a.e, from: a.from }); log(st, { k: 'tb.vote', p, e: a.e, from: a.from, c: d.votes[p] }); if (nextQ(st, d)) countVotes(st, d); } },
     wagon: { who: (st, d) => (places(st).length && S(st).caravans.left > 0 ? d.q.slice(0, 1) : []), no: 'A wagon must continue a caravan', why: (st, p, a) => (S(st).caravans.wagons.some(w => w.e === a.e) ? 'There is already a wagon' : null),
@@ -788,7 +794,7 @@
       },
       apply(st, p, a, d) {
         if (a.done) { E.done(st); fights(st); return; }
-        if (a.w) E.take(st, p, 3, 1);
+        if (a.w) { E.take(st, p, 3, 1); E.spend(st, p, 1); }
         knightOn(st, a.k).e = a.e; d.moved.push(a.e); log(st, { k: 'tb.march', p, from: a.k, e: a.e, w: a.w });
         if (!marches(st, p, d).some(m => !m.done)) { E.done(st); fights(st); }
       } },

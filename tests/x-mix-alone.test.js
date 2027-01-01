@@ -21,7 +21,7 @@ function sumOf([, how, n, rules, seed], levels) {
   const h = crypto.createHash('sha1'); let seen = 0;
   const o = { rules, n, seed, levels: levels || LV.slice(0, n), check(st) { for (const e of st.log) if (e.n > seen) { seen = e.n; h.update(JSON.stringify(e)); } h.update(JSON.stringify([st.phase, st.turn, st.players.map(P => P.res)])); } };
   const r = how === 'random' ? K.playRandom(Object.assign(o, { maxMoves: 40000 })) : K.playComputers(o);
-  h.update(JSON.stringify(K.copy(r.st))); return `${r.moves} ${h.digest('hex')}`;
+  h.update(JSON.stringify(Object.assign(K.copy(r.st), { rec: undefined }))); /* rec = counters newer than the sums */ return `${r.moves} ${h.digest('hex')}`;
 }
 const name = g => `${g[0]}, ${g[2]} players, ${g[1]}, seed ${g[4]}`;
 
