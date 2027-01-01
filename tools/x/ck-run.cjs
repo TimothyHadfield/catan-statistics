@@ -24,7 +24,7 @@ async function main() {
     const to = path.resolve(a2 || path.join(os.tmpdir(), 'claude/ck-res', a1)); fs.rmSync(to, { recursive: true, force: true }); execFileSync('gh', ['run', 'download', String(id), '-R', REPO, '-n', 'report', '-D', to]); console.log(to); process.stdout.write(fs.readFileSync(path.join(to, 'report.txt'), 'utf8')); return;
   }
   const C = cfg(), X = C.x ? ['--x', C.x] : []; // the settings say which expansion ("x": "sea"; without it ck)
-  if (cmd === 'plan') { const list = n => JSON.stringify(Array.from({ length: n }, (_, i) => i)); console.log('data=' + list(C.data ? C.data.jobs : 0)); console.log('train=' + list((C.train || []).length)); console.log('arena=' + JSON.stringify([].concat(...(C.arena || []).map((x, i) => Array.from({ length: x.jobs || 1 }, (_, j) => i + '-' + j))))); return; }
+  if (cmd === 'plan') { const list = n => JSON.stringify(Array.from({ length: n }, (_, i) => i)); console.log('par=' + (C.par || 8)); console.log('keep=' + (C.keep || 0)); console.log('data=' + list(C.data ? C.data.jobs : 0)); console.log('train=' + list((C.train || []).length)); console.log('arena=' + JSON.stringify([].concat(...(C.arena || []).map((x, i) => Array.from({ length: x.jobs || 1 }, (_, j) => i + '-' + j))))); return; }
   if (cmd === 'data') { const k = C.data.jobs * CPUS, per = Math.ceil(C.data.games / k), at = +a1 * CPUS; fs.mkdirSync('out', { recursive: true }); await Promise.all(Array.from({ length: CPUS }, (_, i) => go('tools/x/ck-data.cjs', ['--out', `out/d-${at + i}.bin`, '--range', String((at + i) * per), String((at + i + 1) * per), ...X, ...words(C.data.args)]))); return; }
   if (cmd === 'train') {
     fs.mkdirSync('data', { recursive: true }); fs.mkdirSync('nets', { recursive: true });
