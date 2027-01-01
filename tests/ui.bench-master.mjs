@@ -38,7 +38,7 @@ if (FAULT === 'moves') { const r = store.get(BN.replayKey(LV, 1)); r.actions.spl
 const end = [0, 1, 2, 3].map(i => EN.vp(st, i)).join(','), hard = { v: 1, level: 'hard', series: [{ n: 1, games: [{ deal: 1, build: 'hard@5', won: true, place: 1, vp: 10, t: 1, x: { got: 50 }, turns: 60 }] }] };
 
 for (const [n, opts, eng] of [['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }, 'webkit'], ['laptop', { viewport: { width: 1280, height: 800 } }, 'chromium']]) {
-  const b = await pw[eng].launch({ headless: true }), ctx = await b.newContext(opts), seed = { ...store.m, 'catan.bench.hard': JSON.stringify(hard), 'catan.settings': JSON.stringify({ speed: 'fast' }) };
+  const b = await pw[eng].launch({ headless: true }), ctx = await b.newContext(opts), seed = { ...store.m, 'catan.bench.hard': JSON.stringify(hard), 'catan.settings': JSON.stringify({ speed: 'fast', wait: 'never' }) };
   if (FAULT === 'phone' && n === 'phone') seed['catan.ahead'] = '1';
   await ctx.addInitScript(m => {
     try { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); for (const k in m) localStorage.setItem(k, m[k]); sessionStorage.setItem('seeded', '1'); } } catch (e) {}

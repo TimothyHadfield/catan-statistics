@@ -51,7 +51,7 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
   check(cards.startsWith(',sea,ck,tb,ep') && await p.evaluate(() => { const v = document.querySelector('#pageView'); return v.scrollHeight <= v.clientHeight + 1 && document.querySelector('#backBtn').disabled; }) && !(await overflow(p)), `${n}: first screen: a card per game, no scrolling, back is off: ${cards}`);
   await p.click('[data-why="ed:sea"]'); await p.waitForTimeout(400); check((await p.innerText('#sheet')).length > 400, `${n}: ? on a card opens that game's rules`); await p.click('#sheet [data-close]'); await p.waitForTimeout(400);
   const looks = [];
-  for (const k of ['sea', 'ck', 'tb', 'ep', '']) { await p.click(`[data-xgame="${k}"]`); await p.waitForTimeout(700); looks.push(await p.evaluate(() => document.body.dataset.x + getComputedStyle(document.body).backgroundColor + getComputedStyle(document.body).backgroundImage.length + location.hash)); if (k) { await p.click('#backBtn'); await p.waitForTimeout(200); } }
+  for (const k of ['sea', 'ck', 'tb', 'ep', '']) { await p.click(`[data-xgame="${k}"]`); if (k === 'sea') await p.click('.mp'); await p.waitForTimeout(700); looks.push(await p.evaluate(() => document.body.dataset.x + getComputedStyle(document.body).backgroundColor + getComputedStyle(document.body).backgroundImage.length + location.hash)); for (let i = k === 'sea' ? 2 : k ? 1 : 0; i--;) { await p.click('#backBtn'); await p.waitForTimeout(200); } }
   check(new Set(looks).size === 5 && looks.every(l => l.endsWith('#menu')), `${n}: each game has its own menu and look: ${looks.join(' ')}`);
   // 1. menu
   const tiles = await p.$$eval('[data-menu]', bs => bs.map(x => x.dataset.menu).join());

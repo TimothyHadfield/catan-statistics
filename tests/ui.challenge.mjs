@@ -5,6 +5,7 @@ await check({
   game: 'catan', url: process.argv[2], out: process.argv[3],
   init: () => { try { if (!localStorage.getItem('catan.settings')) localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test', n: 4, advisor: true, weighted: true, seats: ['human', 'hard', 'medium', 'easy', 'medium', 'easy'] })); } catch (e) {} },
   setup: async (p) => { if (await playing(p)) { await p.evaluate(() => (document.querySelector('#againBtn') || document.querySelector('#quitBtn')).click()); const y = p.locator('#quitYes'); if (await y.isVisible().catch(() => false)) await y.click(); await p.waitForTimeout(300); } },
+  ready: async (p) => { await p.evaluate(() => { location.hash = '#play'; }); await p.waitForTimeout(300); },   // the site opens on Home
   start: (p) => p.click('#startBtn'),
   off: (p) => p.evaluate(() => !document.querySelector('[data-lever="advisor"], [data-lever="weighted"]')),
   move: async (p) => { await p.waitForFunction(() => { const c = __catan.current(); return c.toAct.includes(c.seat); }); await p.evaluate(() => { const c = __catan.current(); __catan.act(CatanAI.choose(__catan.app.st, c.seat, Math.random)); }); await p.waitForTimeout(200); },

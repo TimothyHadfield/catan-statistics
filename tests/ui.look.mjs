@@ -29,7 +29,7 @@ const play = (p, turns) => p.evaluate(n => new Promise(res => {
 for (const [n, opts, eng] of [['laptop', { viewport: { width: 1280, height: 800 } }, engine || 'chromium'], ['phone', { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } }, 'webkit']]) {
   const b = await pw[eng].launch({ headless: true }), ctx = await b.newContext(opts);
   await ctx.addInitScript(seats => {
-    try { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'fast', n: 4, seats })); sessionStorage.setItem('seeded', '1'); } } catch (e) {}
+    try { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'fast', wait: 'never', n: 4, seats })); sessionStorage.setItem('seeded', '1'); } } catch (e) {}
     const W0 = window.Worker; window.__far = [];
     window.Worker = function (url, o) { const w = new W0(url, o); if (/look-lead/.test(url)) window.__far.push(w); return w; };
   }, ['human', n === 'phone' ? 'ahead' : 'expert', n === 'phone' ? 'ahead' : 'expert', n === 'phone' ? 'ahead' : 'expert', 'medium', 'medium']);
