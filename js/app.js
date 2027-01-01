@@ -2361,6 +2361,31 @@ function chartHTML(g) {
   const lbls = N.map(n => `<div class="bar"><b>${n}</b><span>${g.rolls[n]}</span></div>`).join('');
   return `<div class="chart"><div class="plot">${bars}${ART.diceCurve(max)}</div><div class="lbls">${lbls}</div></div><div class="small muted"><i class="key a"></i> rolled % <i class="key t"></i> expected (n/36, as in In-person play) · ${g.rolls.reduce((a, b) => a + b, 0)} rolls</div>`;
 }
+// The numbers furthest from what's expected, at least one roll off, worst first, three a side (Tim 2027-01-01: "maybe show
+// simple details like 'overrolled: 3,4,2 Underrolled: 7, 5,12' or something like that *if there's space*")
+function diceSum(g) {
+  const tot = g.rolls.reduce((a, b) => a + b, 0), off = ART.DICE_EXP.map((e, i) => [i + 2, g.rolls[i + 2] - tot * e / 100]);
+  const top = s => off.filter(x => s * x[1] >= 1).sort((a, b) => s * (b[1] - a[1])).slice(0, 3).map(x => x[0]).join(', ');
+  return [['Overrolled', top(1)], ['Underrolled', top(-1)]].filter(x => x[1]).map(x => `<span>${x[0]}: <b>${x[1]}</b></span>`).join(' ');
+}
+// Laptop: the message box keeps the height of your turn's buttons, so the table and the dice under it never move. A shorter message
+// leaves room in it, a taller one (a trade offer) lies over the top of the table while it's there (Tim 2027-01-01: "the table below it
+// gets shifted down and kind of slides off")
+const SLOT = {}; // by expansion: the tallest your turn's buttons have been
+function keepPanel(c) {
+  const b = document.querySelector('#panel > .phase'); if (!b) return; b.style.minHeight = b.style.marginBottom = ''; b.classList.remove('over-side');
+  if (!wideTable() || c.g.phase === 'over' || b.classList.contains('side-only')) return;
+  const k = c.g.x ? c.g.x.on.join('+') : '', h = b.offsetHeight; if (c.toAct.includes(c.seat) && c.g.phase === 'main' && app.coverFor < 0) SLOT[k] = Math.max(SLOT[k] || 0, h);
+  const s = SLOT[k] || (k ? 150 : 104); b.style.minHeight = s + 'px'; if (h > s) { b.style.marginBottom = s - h + 'px'; b.classList.add('over-side'); }
+}
+// The laptop's dice box gets the height the table leaves. Too low to read the graph: a short box with the numbers above instead
+// (Tim 2027-01-01: "when the table get's condensed enough you can't really see the graph at all"); high enough: both. A click opens it big
+const DICE_LOW = 48, DICE_BOTH = 96;
+function fitDice() {
+  const b = document.querySelector('.side-chart'), col = b && b.closest('.panel-col'); if (!b) return; b.classList.remove('flat', 'both', 'bare');
+  const h = b.querySelector('.plot').getBoundingClientRect().height; if (!b.getClientRects().length) return;
+  if (h >= DICE_BOTH) b.classList.add('both'); else if (h < DICE_LOW) { b.classList.add('flat'); if (col && col.scrollHeight > col.clientHeight + 1) b.classList.add('bare'); }
+}
 // The dice part of the Stats sheet (its own Dice button is gone: Tim 2026-12-31, "Remove the dice button entirely,
 // because if dice can be shown, they will be on the right side"): the dice chart, the dots table, everyone's cards and
 // the Card counting switch; kept current by render() while open. Since the groups (2026-12-31) the dice chart is the Dice
@@ -2520,9 +2545,9 @@ function sideHTML(c) {
   const { g } = c;
   const mT = sideMin('table'), mC = sideMin('chart');
   return (allowed('table') ? (mT ? `<div class="phase side-only side-min" id="dotsBox"><span class="cap">Table</span>${minBtn('table', 'table', true)}</div>`
-      : `<div class="phase side-only side-box${mC || !allowed('chart') ? ' side-grow' : ''}" id="dotsBox">${minBtn('table', 'table', false)}${dotsHTML(c, true)}</div>`) : '')
+      : `<div class="phase side-only side-box${mC || !allowed('chart') ? ' side-grow' : g.n >= 5 ? ' tight' : ''}" id="dotsBox">${minBtn('table', 'table', false)}${dotsHTML(c, true)}</div>`) : '')
     + (allowed('chart') ? (mC ? `<div class="phase side-only side-min sc-min"><span class="cap">Dice this game</span>${minBtn('chart', 'dice chart', true)}</div>`
-      : `<div class="phase side-only side-chart side-box">${minBtn('chart', 'dice chart', false)}<div class="cap">Dice this game</div>${chartHTML(g)}</div>`) : '');
+      : `<div class="phase side-only side-chart side-box">${minBtn('chart', 'dice chart', false)}<div class="cap">Dice this game</div>${chartHTML(g)}<div class="dice-sum">${diceSum(g)}</div></div>`) : '');
 }
 
 // ------------------------------------------------------------ settings
@@ -2617,7 +2642,7 @@ function fitHand() {
 // same test as the CSS laptop layout (@media (min-width: 900px) and (min-height: 501px))
 const wideTable = () => matchMedia('(min-width: 900px) and (min-height: 501px)').matches;
 let wasWide = null;
-addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); fitLast(); ntDraw(); } catch (e) {} });
+addEventListener('resize', () => { try { const w = wideTable(); if (wasWide !== null && w !== wasWide && app.tab === 'play') render(); wasWide = w; fitHand(); livePlace(); fitLast(); if (app.tab === 'play' && current()) keepPanel(current()); fitDice(); ntDraw(); } catch (e) {} });
 function renderMain() {
   try { autoDecline(current()); } catch (e) {} // before the tab checks: also when Settings or In-person is open
   document.body.dataset.tab = app.tab; document.body.dataset.x = themeKey();
@@ -2676,7 +2701,7 @@ function renderMain() {
   const bar = c.online && !ending ? 'Room ' + esc(app.net.code) : over ? '' : app.bench ? `Benchmark ${app.bench.deal - (Math.ceil(app.bench.deal / BN.N) - 1) * BN.N}/${BN.N}` : c.g.x ? esc(xNames(c.g.x.on)) : '';
   if (bar) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><span class="grow">${bar}</span></div>`);
   livePlace(); // again: that line lifts the opponents' boxes on the laptop
-  fitLast();
+  fitLast(); if (!ending) keepPanel(c); fitDice();
   if (!over) $('#statsSlot').innerHTML = '<button class="btn sm ghost" id="statsBtn">Stats</button>';
   $('#quitSlot').innerHTML = c.online && !ending ? '<button class="btn sm ghost" id="leaveBtn">Leave</button>' : over ? '' : '<button class="btn sm ghost" id="quitBtn">Quit<span class="q-game">&nbsp;game</span></button>';
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));
