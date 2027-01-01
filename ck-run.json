@@ -1,0 +1,22 @@
+{
+  "x": "tb",
+  "data": {
+    "jobs": 1,
+    "games": 10000,
+    "args": "--mix 0 --keep 0.25 --eps 0.1 --gift 0.3 --seed 795"
+  },
+  "train": [
+    {
+      "name": "reh",
+      "args": "--h 128,32 --epochs 6 --lr 0.0015 --td 0.3"
+    }
+  ],
+  "arena": [
+    {
+      "name": "reh",
+      "args": "--seed 795 --stats --ap net=nets/reh.json",
+      "games": 480,
+      "jobs": 1
+    }
+  ]
+}
