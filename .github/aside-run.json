@@ -1,9 +1,27 @@
 {
  "parts": [
   {
+   "id": "sea",
+   "do": "pages",
+   "ref": "6ef8b13720131ffe7adadc28a69297e76e7165d4",
+   "args": "tests/x-sea-ui.mjs tests/ui.maps.mjs tests/ui.home-look.mjs"
+  },
+  {
+   "id": "ck",
+   "do": "pages",
+   "ref": "6ef8b13720131ffe7adadc28a69297e76e7165d4",
+   "args": "tests/x-ck-ui.mjs tests/ui.actionbox.mjs tests/ui.tracker-ck.mjs"
+  },
+  {
+   "id": "mix",
+   "do": "pages",
+   "ref": "6ef8b13720131ffe7adadc28a69297e76e7165d4",
+   "args": "tests/x-mix-ui.mjs tests/ui.table-mix.mjs"
+  },
+  {
    "id": "unit",
    "do": "tests",
-   "ref": "027057620e9a8e777570cf46fbb87d031de1eb85",
+   "ref": "6ef8b13720131ffe7adadc28a69297e76e7165d4",
    "shard": "1/1"
   }
  ]
