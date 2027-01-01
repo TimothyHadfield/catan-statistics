@@ -5,6 +5,7 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 ## Current state (keep this block true)
 - **12-31 17:05: A5 passed (all three trick bots). A5b passed: against three Masters GS wins 14.9%, v5.1 16.3%. ** **12-31 22:14: A2 read, MISSED (section A2): Master stays on v5.0's network.** The state column of the "Runs" table is older than this line: all A2 runs are complete and read (new-old1 = 53065094621).
 - **12-31 22:25, the lead, after the auditor: A4 first** (stage 1, section A4), then C2 (Master in the Benchmark), the site's clock with settings by kind, A6 (three players). Track B is closed. C1: v5.2's half plays; **Master's half waits until A4 has decided which Master stays.** A7 waits.
+- **12-31, late: all four jobs are built.** A4 stage 1 is playing. C2 (section C2) and the clock by kind (end of section A4, switched off) are on `master-look`, ready for review. A6's tools, bar and seeds are ready (section A6). Open: the two laptop measurements (Benchmark waits, three games with `more`).
 - Expert v5.2 (net A) is live since 12-31. Master stays on v5.0's network until A2 says otherwise: `MASTER.weights` and `.tag` in `js/own/look-client.js`.
 - **Name (job 1):** merged and live (main 9011df3). Tim, 12-31: "Let's name this new model Master for now. Grandmaster is saved for our final version that is as perfect as we can get it." Only what a person sees: the chip, the seat choice, the setup line, the My stats row. Stored values stay (`level:'expert', ahead:1`, `catan.ahead`, tag `expert@v5.1-ahead/s30m`), so old games open.
 - **Run tooling:** branch `master-run` (worktree catan-mrun, from `d27d85b`). It fetches GS on GitHub, so it is never merged into main. Its head `3918707` is the base of every queued A2 and A5b run: don't move it. New tools go on `master-next` (same worktree, built on it). Reader: `tools/own/master.js`, tests: `tests/master.test.js`.
@@ -86,8 +87,26 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 - **Entries:** `node tools/own/entries.js BASE a4-1` and `... a4-2` on `master-next` (BASE e6cf4eb or later). 6 and 8 runs, at most 4 jobs each. Reckoned from the walls under "Runs" and the questions asked: stage 1 about 68 job-hours, stage 2 about 84. `look24` against v5.1 is the longest, about 3.7 hours a job. Rehearsed with 8 games a side on spare seed 5198 (`deep-run/a4-try`; only whether it runs was looked at).
 - **Tested** (`tests/master.test.js`, 7 tests, each seen failing against a planted fault): both stages together are exactly the bar's games, the settings are the screen's, STOP at -0.0125 points, a hole stops the reader, a sealed run shows no result.
 
-## A6: not started
-- 3 players, Open table, friendly robber and house rules v5.1 covers, one at a time, 2,000 a side, once, paired gain above 0, round under 15 s. Seeds 5123 to 5129.
+- **The site's clock by kind: built, switched off** (`5a86877`). `MASTER.form` in `js/own/look-client.js`: `today` (unchanged, checked by a fixed sum over its numbers) or `more` (= `lookD`). To switch on: `form` to `more` **and** a new `tag`. One whole game each on a GitHub computer (run 53095537977), `more`: openings and building median 32 worlds, longest round 11.3 s, none over 15; `today`: 32 and 28, longest 13.0 s. **That is not the laptop.** The three games that decide stage 2, on the lead's word, with slot1.lock and 4 GB free: `node tools/look/bench.mjs --runs "site/0:7001/all,site/0:7002/all,site/0:7003/all" --form more` (prints `openings`, `build`, `both`, `longest`, `over15`).
+
+## A6: Master at other tables (bar written 12-31, before any of its games)
+- **Question:** does today's Master (`look16`) win more there than what the site seats there today (the base)? One table at a time, `three` first.
+- **Games:** one Master against a table of the base, and one base in the same seats on the same boards. 2,000 a side (2,001 with three players: 667 boards, each played from all three seats). Read once, when complete.
+- **Bar: Master minus base, lower 95% bound above 0,** a board's games counting as one draw. Before a table is opened on the site, also: longest round under 15 s there and the hidden-card check at that table. No extension, no second try.
+
+| Table | Seed | Base | Note |
+|---|---|---|---|
+| `three`: 3 players | 5123 | v5.1 | ready |
+| `balanced`: balanced board | 5124 | v5.1 | ready; the site offers Master here already, untested |
+| `spread`: spread resources | 5125 | v5.1 | ready; offered already, untested |
+| `beginner`: beginner board | 5126 | v5.1 | ready; offered already, untested |
+| `friendly`: friendly robber | 5127 | v4.2 | ready; v4.2 is what plays there, v5.1 doesn't cover this rule and its input can't show it |
+| `open`: Open table | 5128 | v5.1 | **not playable:** master-next's `js/engine.js` is older than the rule "Trading". It needs main's engine.js, ai.js, expert.js, adapter.js and own-*.js there; engine.js is off limits for `look`, so the lead decides. The tool refuses instead of ignoring the rule |
+| rehearsals | 5129 | | |
+
+- **Tools** (master-next `5e1a0bb`): `table: { players, rules }` in a games part, the C++ network also for three, `node tools/own/master.js --a6 TABLE DIRS`, `node tools/own/entries.js BASE a6-TABLE`. Runs are `sealed`. `tests/tables.test.js`, 7 tests, 5 planted faults each fail.
+- **First entry:** `docs/entries/a6-three.txt` on master-next (1 run, 4 jobs). Reckoned from 6 rehearsal games in 1.9 minutes: about 8 to 11 job-hours, a rough number.
+- On the site Master is still offered at 4 players only (`farHere` in app.js, `aheads` in expert-client, `time()` in own-look.js); opening 3 players is page work for after a pass.
 
 ## C1: which decisions still lose games (written 12-31, before any of its games)
 - **Question:** where does Master still give away win chance, and does it show again on new boards? And which of v5.1's known leaks does **v5.2** still have (the lead, 12-31, before any game: v5.2 is what people face now)? Answer: at most five leaks each. No strength number comes out of this.
@@ -110,7 +129,11 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 - **Tool:** `tests/c1.test.js` (4 tests; 5 planted faults each fail it): the map plays the very same game as the strength tests' table, a planted leak is found, one in a single half is not, none where there is none.
 - **Entries, ready and not queued:** `node tools/own/entries.js 450ec80 c1 old|new` on `master-next`.
 
-## C2: Master as a level in the Benchmark (plan only, no page code yet)
+## C2: Master as a level in the Benchmark (built 12-31, `e711ddf`, test fix `d24713e`; not merged)
+- **Checked on GitHub, phone 393 px and laptop width** (runs 53094601394 and 53095537977): all unit tests, `tests/ui.bench-master.mjs` with screenshots, and three planted faults (shown on a phone, other worlds, lost moves) each make it fail. Waits between turns at 16 worlds on the runner: 1.9 to 6.6 s. **Not measured on Tim's laptop** (the browser lock was taken); above 15 s there it becomes 8 worlds (`WORLDS` in js/bench.js) and the yardstick below is the wrong one.
+- **New on the page:** opening the Benchmark on a laptop now also times it for Master once (about 1.5 s, loads v5.0's weights), as the New game page does.
+- **Yardstick:** tool `tools/own/yard.js`, entry `docs/entries/yard.txt` (master-next): 1 run, 4 jobs, about 13 to 14 job-hours. Rehearsed (run 53095002173): 10 games in 8 minutes on 4 cores, and their stored moves rebuild all 10 games on the site's engine. When read: `node tools/own/yard.js --file js/bench-data-master-v5.1.js master-v5.1 expert@v5.1-ahead/s30m/w16 10 100 DIRS`, then the script line in index.html. Until then the level says "Yardstick pending".
+- Below is the plan as it was written.
 - **What Tim gets:** "Master" beside the other levels: the same 20 deals, his points against three Masters, its own score line. Laptop only, like the look-ahead itself.
 - **Its own series for each version:** level id `master-<version>` (the version from `MASTER.tag`, today v5.1), so keys `catan.bench.master-v5.1`, `.game` and `.r<deal>`. A new Master starts a new series beside the old one, as Expert's versions do. Existing keys, Hard's format and Expert's series are not touched.
 - **Replays:** `.r<deal>` keeps every move already (deal, level, build, moves) and the engine rebuilds the game from them. So a Master replay needs no computer at all and opens on the phone too.
@@ -155,6 +178,11 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 | deep-run/master-new-v51a, -v51b | A2, the candidate (net A), seed 5110 | 4 + 4 | 53058798740, 53058807654 | playing |
 | deep-run/master-new-gs, -v42 | A2, the candidate, seeds 5111 and 5112 | 3 + 3 | 52980934942, 52995766724 | complete, not read |
 | deep-run/master-new-old1, -old2 | A2, the candidate, seeds 5091 + 5092, and 5093 | 4 + 3 | -, 52998779583 | old1 queued, old2 complete, not read |
+| aside-run/bench-master1 | C2: unit tests, `ui.bench-master`, 5 older page tests | 4 | 53094601394 | pass, but `ui.bench-versions` at laptop width: the test counted Master's timing worker as Expert's; fixed in `d24713e` |
+| aside-run/look-clock1 | the clock by kind: unit and page tests, planted page faults, one game a form | 4 | 53095537977 | pass; the run is red because the planted-fault script counts a fault caught by a timeout as not caught |
+| deep-run/yard-try-v5.1 | C2's yardstick, 10 games | 1 | 53095002173 | read, all 10 rebuilt |
+| aside-run/bench-versions1 | the fixed test, and the old one on main | 2 | 53096720982 | both pass, both widths |
+| deep-run/a6-try | A6's rehearsal, seed 5129, three players and friendly robber | 4 | 53096749621 | runs, no game missing, results not looked at; C++ and JS networks agree with three players (0.00003), the planted fault fails |
 
 ## Not verified, and things to know
 - The list of games in My stats says Master from the build tag (`shownFoe` in gamelog.js; the page rewords the kit's list, saved records untouched). It can't tell: a game left early (no tag saved), and which seat was Master at a mixed table with two or more Expert seats. A table of Expert seats of which only some were Master counts as Master. The kit's "Level" filter and its Levels tab still put Master under Expert.
