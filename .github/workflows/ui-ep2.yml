@@ -1,0 +1,97 @@
+{
+  "name": "Explorers g2a: all unit tests and the page tests",
+  "on": {
+    "push": {
+      "branches": [
+        "ui-run/ep2-*"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "test": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 60,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "fetch-depth": 0,
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "run": "mkdir -p ~/.claude/tools shots && npm i --prefix ~/.claude/tools playwright && (cd ~/.claude/tools && npx playwright install --with-deps chromium webkit)"
+        },
+        {
+          "name": "Selawik, the free font with Segoe UI's widths",
+          "run": "mkdir -p ~/.fonts ~/.config/fontconfig && curl -sSfL -o /tmp/s.zip https://github.com/microsoft/Selawik/releases/download/1.01/Selawik_Release.zip && unzip -qo /tmp/s.zip -d /tmp/s && find /tmp/s -iname '*.ttf' -exec cp {} ~/.fonts/ \\; && echo '<?xml version=\"1.0\"?><!DOCTYPE fontconfig SYSTEM \"fonts.dtd\"><fontconfig><match target=\"pattern\"><edit name=\"family\" mode=\"prepend\" binding=\"strong\"><string>Selawik</string></edit></match></fontconfig>' > ~/.config/fontconfig/fonts.conf && fc-cache -f && fc-match system-ui | tee font.txt && grep -qi selaw font.txt"
+        },
+        {
+          "run": "(nohup python3 -m http.server 8099 --bind 127.0.0.1 > /dev/null 2>&1 &) && sleep 2 && curl -sf http://127.0.0.1:8099/ > /dev/null"
+        },
+        {
+          "name": "Folders",
+          "run": "mkdir -p shots/x-ep-ui shots/x-mix-ui shots/ui.own-expert shots/ui.names"
+        },
+        {
+          "name": "Page tests",
+          "run": "bad=0; set -o pipefail\nfor f in x-ep-ui x-mix-ui ui.own-expert ui.names; do timeout 1500 node tests/$f.mjs http://127.0.0.1:8099/ shots/$f 2>&1 | tee $f.txt || bad=1; done; exit $bad"
+        },
+        {
+          "name": "Speed in WebKit at 393 px, 4 and 6 players",
+          "if": "always()",
+          "run": "set -o pipefail; for n in 4 6; do node tools/x/webkit.mjs http://127.0.0.1:8099/ ep $n 2>&1 | tee speed-$n.txt; done"
+        },
+        {
+          "if": "always()",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "width",
+            "path": "*.txt\nshots",
+            "retention-days": 30
+          }
+        }
+      ]
+    },
+    "unit": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 90,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "fetch-depth": 0,
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "run": "set -o pipefail; node --test --test-concurrency=2 tests/*.test.js tests/*.test.mjs 2>&1 | tee unit.txt | tail -60"
+        },
+        {
+          "if": "always()",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "unit",
+            "path": "unit.txt",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}
