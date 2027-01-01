@@ -23,9 +23,9 @@ One new Hard against old Hards (`tests/tb-ai-old.js`), all six boards in turn (n
 |---|---|---|
 | Round 0, 4 players, each net: which one is better, and is it worth a second round (aim 60%+) | 710, 2,880 | **g0b 64.3% (62.5-66.0)**: none 43.5, fish 69.8, rivers 71.9, caravans 51.5, attack 74.6, traders 74.6; g0a 62.6% (60.8-64.3). Yes, a second round |
 | Round 0, net g0a at 2 and 6 players, a first look | 711, 713, 1,440 each | 2 players 76.8% (74.6-78.9), 6 players 50.1% (47.6-52.7) |
-| 4 players: lower bound above 35%, no scenario proven under an even share | 721, 4,000 | |
-| 2 players (share 50%), 3 (33.3%), 5 (20%), 6 (16.7%): lower bound above the share | 722, 723, 725, 726, 3,000 each | |
-| trick bots one against three new: no lower bound above 25% | spam 731, hater 732, hoard 733, gold 734, 3,000 each | |
+| 4 players: lower bound above 35%, no scenario proven under an even share | 721, 4,000 | **passed: 63.0% (61.5-64.5)**, none 44.9, fish 61.8, rivers 74.9, caravans 50.3, attack 73.9, traders 72.4 (run 53131427727, all of these) |
+| 2 players (share 50%), 3 (33.3%), 5 (20%), 6 (16.7%): lower bound above the share | 722, 723, 725, 726, 3,000 each | **passed**, all four: 76.2% (74.6-77.7), 67.7% (66.0-69.4), 51.6% (49.8-53.4), 48.6% (46.8-50.4); the lowest board is always none: 62.0, 50.5, 39.4, 34.3 |
+| trick bots one against three new: no lower bound above 25% | spam 731, hater 732, hoard 733, gold 734, 3,000 each | **passed**: spam 23.8% (22.3-25.3), hater 22.9% (21.5-24.5), hoard 5.4% (4.6-6.3), gold 23.3% (21.9-24.9) |
 | WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | **passed** (01-01): p95 62 ms with 4 (4,122 moves, longest 721) and 62 ms with 6 (4,436, longest 379); refused 0, page errors 0 |
 | headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | **passed** (01-01): p95 401 ms with 4 (4,026 moves, longest 3,145) and 285 ms with 6 (4,436, longest 1,908); a seat's whole turn p95 1.7 s and 0.9 s, longest 12.7 s (attack, 4 players) |
 | Easy and Medium the same move for move; refused moves 0; the base game and the other expansions unchanged; nothing hidden read | tests | |
