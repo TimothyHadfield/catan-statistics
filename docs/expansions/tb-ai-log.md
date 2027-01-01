@@ -1,6 +1,10 @@
 # Traders & Barbarians Hard: net + whole-turn search (branch `tb-ai`)
 
-## WHERE THIS STANDS (2026-12-31): built, round 0 about to go into the queue
+## WHERE THIS STANDS (2026-12-31, 23:50 local): built, rehearsal playing, round 0 waiting in the queue
+
+- `ck-run/tb-reh` started 23:32 (run 53101094058). `ck-run/tb-g0` waits in `../keep-busy/queue.json` behind four `deep-run` entries of 4 jobs each.
+- **One engine for all of round 0: both runs play on `ep-base/tb-g0` = 28844844. Don't push that base again and don't merge main into it.** Main moves to f9a7092 (engine 18, adapter 8, tb 6, list 17; new games carry `st.rec`). Merge main only when a release is prepared, with tb 7 and `list.js` above 18, and leave `st.rec` out when whole end states are compared.
+- Tests 12-31: 57 of 57 (all `x-tb*`, `x-ep-ai`, `x-sea-ai`). Five planted faults (two hidden-card peeks, wrong points, a refused move, a changed Medium) each made `x-tb-ai.test.js` fail.
 
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-ai`, branch `tb-ai`. Same method as `ep-ai-log.md`.
 - **The live game is unchanged by this branch**: no net is embedded, so Hard still plays as the first version, move for move (`tests/x-tb-ai.test.js`).
