@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
 const require = createRequire(import.meta.url), pw = require(path.join(os.homedir(), '.claude/tools/node_modules/playwright'));
-const E = require('../js/engine.js'), AI = require('../js/ai.js'), [base, , fault] = process.argv.slice(2), HOLD = 20000, copy = o => JSON.parse(JSON.stringify(o));
+const E = require('../js/engine.js'), AI = require('../js/ai.js'), [base, , fault = 'lost'] = process.argv.slice(2), HOLD = 20000, copy = o => JSON.parse(JSON.stringify(o));
 const rng = a => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 let bad = 0; const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) bad++; };
 // games of four Hard computers up to a move of seat 1, which plays right after you (seat 0), that does `want` to you
