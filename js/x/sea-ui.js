@@ -242,13 +242,14 @@
   }
   const tag = (L, where) => (L.length ? `<div class="sea-seat" style="position:absolute;right:6px;${where};z-index:1;display:flex;gap:6px;align-items:center;height:16px;padding:0 6px;border-radius:8px;background:#1d1405;box-shadow:0 0 0 1px ${GOLD};color:${GOLD};font-size:11px;font-weight:700;white-space:nowrap">${L.map(([title, html]) => `<span title="${title}" style="display:inline-flex;align-items:center;gap:2px">${html}</span>`).join('')}</div>` : '');
   // under my own hand: my tag, on the upper edge. On a phone the board gives way to the action box: Great works has a line more there,
-  // and development cards make the hand higher. On a laptop the players' cards lie under each other: their tag goes to the left, away
+  // and development cards (all five kinds, one bought this turn) make the hand higher. That room is kept all game, so the board never
+  // changes size; + 54 with the card count, as in style.css; with Cities and Knights ck-ui.js sets the size. On a laptop the players' cards lie under each other: their tag goes to the left, away
   // from the next card's Longest road / Largest army (both together take the whole width, so that card moves down)
   // with Cities and Knights there are 8 build buttons: still one row on a phone, so the board keeps its size
   const WITH_CK_CSS = '@media(max-width:899px){.builds:has(>:nth-child(8):last-child){grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:4px}.builds:has(>:nth-child(8):last-child) .bld-btn{font-size:11.5px}.builds:has(>:nth-child(7):last-child) .bld-btn{font-size:12.5px}}@media(min-width:900px) and (min-height:501px){.builds:has(>:nth-child(5):last-child) .bld-btn{font-size:12.5px}.builds:has(>:nth-child(7):last-child){grid-template-columns:repeat(4,minmax(0,1fr))!important}.ck-bar .ck-tr{width:84px}.ck-bar .ck-cards{width:58px}.ck-bar .ck-ship .t{gap:3px}}'; // laptop: these maps leave the hand 330 px
   const mineOf = c => { const W = X(c.g).wonder, low = (sel, px) => `${sel} .board-wrap.board-wrap{max-height:max(200px,calc(100dvh - ${px}px))}`;
     return `<style>#mine{position:relative}${c.g.x.ck ? WITH_CK_CSS : ''}
-      @media(max-width:899px) and (min-height:501px){${W ? low('body.at-table', 355) : ''}${low('body.at-table:has(#mine .devs)', W ? 369 : 344)}}
+      @media(max-width:899px) and (min-height:501px){${c.g.x.ck ? '' : low('body.at-table:not(.game-over)', W ? 393 : 368) + low('body.at-table.cc-on:not(.game-over)', W ? 447 : 422)}}
       @media(min-width:900px) and (min-height:501px){body.at-table .seats .sea-seat{right:auto!important;bottom:-14px!important;left:6px}body.at-table .seats .opp:has(.sea-seat)+.opp:has(.aw+.aw){margin-top:14px}}</style>${tag(wonOf(c.g, c.seat), 'top:-10px')}`; };
 
   // ------------------------------------------------------------ log lines, sounds

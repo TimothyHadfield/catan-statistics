@@ -1,5 +1,5 @@
-// On a phone (393 x 659) the whole action box is in sight in every state: above the hand, not cut and not under it, in Traders & Barbarians
-// and Explorers & Pirates. Plays games in the page (the computer picks your moves) and measures after every redraw; the board must also keep one size.
+// On a phone (393 x 659) the whole action box is in sight in every state: above the hand, not cut and not under it, in Seafarers, Traders
+// & Barbarians and Explorers & Pirates. LOOK=real in the environment: in that theme. Plays games in the page (the computer picks your moves) and measures after every redraw; the board must also keep one size.
 //   node tests/ui.actionbox.mjs <baseUrl> [outDir] [only]      (serve the folder first; only = part of a case's name)
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -9,7 +9,7 @@ const E = require('../js/engine.js'), CG = require('../js/adapter.js'); for (con
 const [base, out, only = ''] = process.argv.slice(2), NAMES = ['You', 'Bart', 'Max', 'Chris', 'Dee', 'Eve'];
 const tb = o => ({ tb: o }), all = { friendly: true, harbour: true, events: true };
 const CASES = [['base', null, [2, 4, 6]], ['tb rules', tb(all), [4, 6]], ['tb two', tb({ two: true, events: true, harbour: true }), [2]], ...['fish', 'rivers', 'caravans', 'attack', 'traders'].flatMap(s => [[`tb ${s}`, tb({ scenario: s }), [4, 6]], [`tb ${s} + rules`, tb({ scenario: s, ...all }), [4]], [`tb ${s} two`, tb({ scenario: s, two: true, events: true, harbour: true }), [2]]]),
-  ['sea', { sea: {} }, [4, 6]], ['ck', { ck: {} }, [4, 6]], ['sea+ck', { sea: {}, ck: {} }, [4]], ['ep', { ep: { scenario: 's5' } }, [4, 6]]].flatMap(([k, x, L]) => L.map(n => [`${k} ${n}p`, x, n])).filter(c => (only ? c[0].includes(only) : /^(tb|ep)/.test(c[0]))); // the others only by name: a few states are still cut there (base and sea 10 px with a card bought this turn, ck 50 px after Commercial Harbor)
+  ['sea', { sea: {} }, [4, 6]], ['ck', { ck: {} }, [4, 6]], ['sea+ck', { sea: {}, ck: {} }, [4]], ['ep', { ep: { scenario: 's5' } }, [4, 6]]].flatMap(([k, x, L]) => L.map(n => [`${k} ${n}p`, x, n])).filter(c => (only ? c[0].includes(only) : /^(tb|ep|sea \d)/.test(c[0]))); // the others only by name: a few states are still cut there (base: with a card bought this turn, ck: 50 px after Commercial Harbor)
 const rng = a => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 function midGame(n, x, seed) {
   const r = rng(seed); let st = E.newGame(NAMES.slice(0, n).map(name => ({ name, kind: 'cpu', level: 'easy' })), { x: x ? JSON.parse(JSON.stringify(x)) : undefined, vp: x ? 18 : 13 }, seed);
@@ -35,7 +35,7 @@ const WATCH = () => {
 };
 let bad = 0; const b = await pw.webkit.launch({ headless: true }), phone = { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } };
 async function open(st) {
-  const ctx = await b.newContext(phone), errs = []; await ctx.addInitScript(([s, on]) => { localStorage.setItem('catan.game', s); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test', x: { on, opt: {} } })); }, [JSON.stringify(st), Object.fromEntries(((st.x || {}).on || []).map(k => [k, true]))]);
+  const ctx = await b.newContext(phone), errs = []; await ctx.addInitScript(([s, on, look]) => { localStorage.setItem('catan.game', s); localStorage.setItem('catan.settings', JSON.stringify({ speed: 'test', look, x: { on, opt: {} } })); }, [JSON.stringify(st), Object.fromEntries(((st.x || {}).on || []).map(k => [k, true])), process.env.LOOK || 'classic']);
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '?x=all#play'); await p.waitForSelector('#panel > .phase'); await p.waitForTimeout(500); return { ctx, p, errs };
 }
 const run = async ([tag, x, n]) => {
@@ -47,7 +47,7 @@ const run = async ([tag, x, n]) => {
   }
   const ok = !worst && Object.keys(sum.board).length === 1 && !errs.length && sum.looks > 60; if (!ok) bad++;
   const st = worst && worst.st; if (worst) delete worst.st; console.log(`${ok ? 'PASS' : 'FAIL'} ${tag}: ${sum.looks} redraws, ${sum.devs} with development cards, ${sum.offers} with a trade offer (${sum.over} px over the board); board ${JSON.stringify(sum.board)}; cut ${JSON.stringify(sum.cut)}${worst ? '\n     worst ' + JSON.stringify(worst) : ''}${errs.length ? '\n     ' + [...new Set(errs)].slice(0, 3).join(' | ') : ''}`);
-  if (out) for (const [name, s] of [['box', st ? JSON.parse(st) : midGame(n, x, 93 + n)], ['offer', offer && JSON.parse(offer)]]) if (s) { const o = await open(s); await o.p.screenshot({ path: path.join(out, `${name}-${tag.replace(/[^\w]+/g, '-')}.png`) }); await o.ctx.close(); }
+  if (out) for (const [name, s] of [['box', st ? JSON.parse(st) : midGame(n, x, 93 + n)], ['offer', offer && JSON.parse(offer)]]) if (s) { const o = await open(s); await o.p.screenshot({ path: path.join(out, `${name}-${tag.replace(/[^\w]+/g, '-')}${process.env.LOOK ? '-' + process.env.LOOK : ''}.png`) }); await o.ctx.close(); }
 };
 const todo = CASES.slice(); await Promise.all([0, 1, 2].map(async () => { while (todo.length) await run(todo.shift()); }));
 await b.close(); console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);
