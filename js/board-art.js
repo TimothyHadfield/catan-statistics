@@ -24,7 +24,7 @@
   // only on boards of expansions: gold (pays any card) and tiles not turned over yet
   const XDEFS = `<pattern id="xpGold" width="20" height="16" patternUnits="userSpaceOnUse"><rect width="20" height="16" fill="#c9972b"/><path d="M0 12q5-5 10 0t10 0" fill="none" stroke="#a87817" stroke-width="1.3"/><circle cx="6" cy="5" r="2.2" fill="#ffe08a"/><circle cx="15" cy="8" r="1.6" fill="#ffe08a"/></pattern>
   <pattern id="xpHidden" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#33475c"/><path d="M0 16L16 0" stroke="#3f566e" stroke-width="2"/></pattern>`;
-  const patterns = extra => `<defs>${DEFS}${extra || ''}</defs>`;
+  const patterns = extra => `<defs>${root.CatanArt.DEFS}${extra || ''}</defs>`; // as the picked look has them (js/looks.js)
   // a town: k = half width in svg units
   const houseD = (x, y, k) => `M${x - k},${y + k * .75}V${y - k * .15}L${x},${y - k * .95}L${x + k},${y - k * .15}V${y + k * .75}Z`;
   // a city: k = 0.36 hex radii in both Online and In-person play

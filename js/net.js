@@ -1,5 +1,5 @@
 // Online rooms. Nothing touches the network until a room is made or joined.
-import { createOnline, findPlayers } from './online.js?v=b68202f2';
+import { createOnline, findPlayers } from './online.js?v=e980ca45';
 
 window.CatanNet = createOnline({ game: window.StandIn.wrap(window.CatanGame.game), gameId: 'catan', botDelayMs: 700 });
 window.dispatchEvent(new Event('catannet'));
