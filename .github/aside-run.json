@@ -1,3 +1,5 @@
 { "parts": [
-  { "id": "mainmix", "do": "pages", "ref": "c429e65fd1c8feaa249a4c986f399dc6e5db9d2e", "args": "tests/x-mix-ui.mjs" }
+  { "id": "live", "do": "pages", "ref": "5026cfaa665eca5cd2909eb60fad2bb3ac339244", "args": "tests/ui.look-notice.mjs" },
+  { "id": "look", "do": "pages", "ref": "311872c1a93f399b16aed3cc068f522bd892418a", "args": "tests/ui.look-notice.mjs" },
+  { "id": "lost", "do": "pages", "ref": "b7ca5cc67db822410bd92db30634dec195e2e6d1", "args": "tests/ui.look-notice.mjs" }
 ] }
