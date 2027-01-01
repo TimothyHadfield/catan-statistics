@@ -34,9 +34,9 @@ async function bench(o) {
 }
 // the way the site plays (js/app.js scheduleBots): js/expert-client.js, js/own/look-client.js and one clock for the round, with the real pauses
 async function site(o) {
-  const L = CatanLookClient.make({ worker: () => new Worker('../../js/own/look-lead.js'), weights: CatanLookClient.MASTER.weights, limits: LIMITS, cores: o.workers ? o.workers * 2 : navigator.hardwareConcurrency }), t0 = performance.now(), rate = await L.open(), opened = Math.round(performance.now() - t0);
+  const L = CatanLookClient.make({ worker: () => new Worker('../../js/own/look-lead.js'), weights: CatanLookClient.MASTER.weights, limits: LIMITS, form: o.form, cores: o.workers ? o.workers * 2 : navigator.hardwareConcurrency }), t0 = performance.now(), rate = await L.open(), opened = Math.round(performance.now() - t0);
   const C = CatanExpertClient.make({ Expert: CatanExpert, Own: X, Ahead: L, AI: CatanAI, E, worker: () => new Worker('../../js/expert-worker.js?own=2&net=4'), timeoutMs: 6000, key: () => 'g' }); C.warm();
-  const plain = X.player(CatanExpertNets['v5.0']), memory = new Map(), notes = CatanOwnEncode.freshNotes(4), clock = CatanLookClock.make(o.limit ? { limit: o.limit } : {}), out = [];
+  const plain = X.player(CatanExpertNets['v5.0']), memory = new Map(), notes = CatanOwnEncode.freshNotes(4), clock = CatanLookClock.make(Object.assign({ form: o.form || 'today' }, o.limit ? { limit: o.limit } : {})), out = [];
   let st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: i ? 'cpu' : 'human', level: 'expert' })), {}, o.seed), R = null, stood = 0, last = performance.now(); st.players.forEach((P, i) => { if (i) P.ahead = 1; });
   const beat = setInterval(() => { const n = performance.now(); stood = Math.max(stood, n - last - 10); last = n; }, 10), mine = s => (s.phase === 'setup' ? s.order[s.step] : s.turn) === 0;
   const close = () => { if (R) { R.ms = Math.round(performance.now() - R.t); delete R.t; if (R.moves) out.push(R); R = null; } };

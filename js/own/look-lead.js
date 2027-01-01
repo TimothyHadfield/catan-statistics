@@ -14,7 +14,7 @@
     self.importScripts('../nets/expert-net-w-' + o.weights + '.js'); const buf = self.CatanOwnExpert.buffer(self.CatanExpertNets[o.weights]), net = self.CatanOwnFast.best(buf); delete self.CatanExpertNets[o.weights];
     await Promise.all(Array.from({ length: o.workers }, () => start(o)));
     for (const w of crew) w.onerror = e => self.postMessage({ broken: 'worker ' + (e.message || '') }); // later: the page goes on without the look-ahead
-    lead = self.CatanOwnLook.lead(net, self.CatanOwnLook.pool(crew), { limits: o.limits }); return { ok: true, rate: await lead.time(), form: net.fast || 'own-net' };
+    lead = self.CatanOwnLook.lead(net, self.CatanOwnLook.pool(crew), { limits: o.limits, form: o.form }); return { ok: true, rate: await lead.time(), form: net.fast || 'own-net' };
   }
   self.onmessage = ev => {
     const d = ev.data;

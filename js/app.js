@@ -59,7 +59,7 @@ const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WO
 // People see it as "Master" (Tim 2026-12-31; "Grandmaster" is kept for the final version). Everything stored still says "ahead".
 // Only on a computer that a short timing found fast enough (farFit); all computers' turns between two of yours share one clock.
 // Its network is named in look-client.js (MASTER), so a new Expert doesn't change it.
-const MASTER = (window.CatanLookClient || {}).MASTER, XA = XO && MASTER && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look2'), weights: MASTER.weights, limits: MASTER.limits, cores: navigator.hardwareConcurrency || 0 }) : null;
+const MASTER = (window.CatanLookClient || {}).MASTER, XA = XO && MASTER && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look3'), weights: MASTER.weights, limits: MASTER.limits, cores: navigator.hardwareConcurrency || 0 }) : null;
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, Ahead: XA, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 // which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one
@@ -973,7 +973,7 @@ function scheduleBots() {
   // in the Benchmark it always plays out the same number of tables, whatever the clock says: games of different days are compared
   const far = bots.some(b => XPC && XPC.aheads(st, b)), budget = (s, b, pause, now) => (app.bench ? { free: pause, left: 20000, ahead: 0, worlds: BN.WORLDS } : app.clock.budget(s, b, pause, now)); let job = null;
   if (far) {
-    const now = performance.now(), ck = app.clock || (app.clock = window.CatanLookClock.make(S.speed === 'test' ? { limit: 1500 } : {})); ck.go(st, now);
+    const now = performance.now(), ck = app.clock || (app.clock = window.CatanLookClock.make(Object.assign({ form: MASTER.form }, S.speed === 'test' ? { limit: 1500 } : {}))); ck.go(st, now);
     const short = ck.pause(260 + (lastRoll ? 350 : 0), now); if (fast) delay = short;
     if (!app.farJob || app.farJob.st !== st) { if (S.speed === 'normal') ck.longer(delay - short); app.farJob = { st, p: XPC.aheads(st, bots[0]) ? XPC.move(st, bots[0], xmem, undefined, undefined, budget(st, bots[0], delay, now)) : null }; } job = app.farJob;
   }

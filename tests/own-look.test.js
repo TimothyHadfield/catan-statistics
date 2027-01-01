@@ -1,5 +1,5 @@
 // The look-ahead with its tables shared out over several players must give the reference's moves and scores (js/own/own-deep.js), whatever
-// order the results come back in; with a time limit it must give a legal move in time. FAULT=<name> plants a fault the test must catch.
+// order the results come back in; with a time limit it must give a legal move in time. FAULT=order | nolimit | form plants a fault the test must catch.
 'use strict';
 const test = require('node:test'), assert = require('node:assert');
 const K = require('../tools/look/kit.js'), L = require('../js/own/own-look.js'), N = require('../js/own/own-encode.js'), FAULT = process.env.FAULT || '';
@@ -23,6 +23,25 @@ test('shared out over 3 workers: the same moves, scores, notes and tables as the
     st = K.E.apply(st, p, plain.choose(st, p, null, ctx[p])); for (let q = 0; q < 4; q++) ref.observe(st, q, ctx[q]);
   }
   assert.ok(looks > 60 && ['town1', 'town2', 'build', 'end'].every(k => kinds[k]), looks + ' ' + Object.keys(kinds));
+});
+
+test('the forms (MASTER.form): with a fixed amount, today plays like one setting for every kind, more like lookD of docs/master-plan.md', async () => {
+  const today = { top: 4, min: 0.02, sure: 0.9, worlds: 16, rounds: 2, c: 0.01, z: 0, halve: true }, some = { top: 10, min: 0.01, sure: 0.95, worlds: 16, rounds: 1, c: 0.003, z: 0, halve: true }, more = { ...some, worlds: 32, rounds: 2 };
+  const plans = { today: { all: today }, more: { all: some, town1: more, town2: more, openroad1: more, openroad2: more, build: more } }, moves = {};
+  for (const form of ['today', 'more', undefined]) {
+    const want = FAULT === 'form' ? 'today' : form || 'today', ref = K.D.make(quick(), { plans: plans[want], limits: K.LIMITS, everyone: K.LIMITS, looks: 12 }), two = [], lead = L.lead(quick(), crew(3), { limits: K.LIMITS, form, look: x => two.push([x.kind, x.C, x.q, x.best]) });
+    const plain = K.P.make(K.P.brain(quick()), { quick: true, limits: K.LIMITS }), ctx = [0, 1, 2, 3].map(() => ({ memory: new Map() })); let st = K.newGame(8), n = 0; const rng = K.mulberry(3);
+    for (let i = 0; i < 150 && st.phase !== 'over'; i++) {
+      const p = K.D.actor(st); if (i < 4 || (i > 8 && i < 12) || rng() < 0.05) {
+        const J = x => JSON.parse(JSON.stringify(x)), one = [], view = require('../js/adapter.js').seatView({ ...J(st), hist: undefined, histVp: undefined }, p), A = new Map(), seed = 1000 + i; two.length = 0; // seed 1000 + i: both start from the same numbers
+        const a = ref.choose(view, p, K.mulberry(seed), { memory: A, look: x => one.push([x.kind, x.C, x.q, x.best]) }), notes = N.freshNotes(4); notes.pub = [0, 1, 2, 3].map(() => N.freshNotes(4));
+        const b = await lead.move({ view: J(view), seat: p, notes, tracker: null, seed, budget: { free: 1, left: 1, ahead: 1, worlds: 16 } }); assert.deepStrictEqual(b.a, a, form + ' move ' + i); assert.deepStrictEqual(two, one, form + ' looks of move ' + i); n += one.length; (moves[want] = moves[want] || []).push(JSON.stringify(one));
+      }
+      st = K.E.apply(st, p, plain.choose(st, p, null, ctx[p])); for (let q = 0; q < 4; q++) ref.observe(st, q, ctx[q]);
+    }
+    assert.ok(n > 10, form + ' ' + n);
+  }
+  assert.notDeepStrictEqual(moves.today, moves.more);
 });
 
 test('a time limit: the move comes in time, is legal, and is made from the worlds that are in', async () => {

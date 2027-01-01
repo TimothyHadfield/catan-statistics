@@ -68,11 +68,13 @@
   }
   // The look-ahead as the site plays it, with a number of worlds that fits the time. It is told only what the seat can see:
   //   q = { view, seat, notes (own-expert.js observe with pub), tracker (expert.js card counting), budget (look-clock.js; or { worlds } = always so many), seed }
-  // own = { limits, worlds(kind, answers): a fixed number in place of the time (tests, tools/look/peek.js) }
+  // own = { limits, form: 'today' or 'more' (FORMS, and look-clock.js FORMS for its time), worlds(kind, answers): a fixed number in place of the time (tests, tools/look/peek.js) }
   const SET = { top: 4, min: 0.02, sure: 0.9, worlds: 32, rounds: 2, c: 0.01, z: 0, halve: true, least: 4 };
+  const DEEP = Object.assign({}, SET, { top: 10, min: 0.01, sure: 0.95, c: 0.003 }), WIDE = Object.assign({}, DEEP, { worlds: 16, rounds: 1 }); // lookD of docs/master-plan.md, A4
+  const FORMS = { today: { all: SET }, more: { all: WIDE, town1: DEEP, town2: DEEP, openroad1: DEEP, openroad2: DEEP, build: DEEP } };
   const mulberry = a => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   function lead(net, crew, own) {
-    const ai = make(net, crew, { plans: { all: SET }, limits: own.limits, everyone: own.limits, looks: 12, world: own.world || D.world }), per = {}, me = { rate: own.rate || 1, ai }; let last = Promise.resolve(), no = 0;
+    const form = own.form || 'today', F = K.FORMS[form], ai = make(net, crew, { plans: FORMS[form], limits: own.limits, everyone: own.limits, looks: 12, world: own.world || D.world }), per = {}, me = { rate: own.rate || 1, ai }; let last = Promise.resolve(), no = 0;
     /** Questions a ms: a few games on a new table, played like a look. The first run only warms the code up. */
     me.time = async () => {
       const st = root_E().newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: 'cpu' })), {}, 7), S = D.start(st, st.order[0], { memory: new Map() }, own.limits), rng = mulberry(1), W = Array.from({ length: 48 }, () => o_world(S, rng)); let r = 0;
@@ -85,11 +87,11 @@
         if (mine !== no) return { gone: true };
         const seat = q.seat, notes = q.notes, pub = notes.pub, memory = new Map([['own:' + seat, notes]]), looks = []; delete notes.pub; if (pub) memory.set('own-pub:' + seat, pub); if (q.tracker) memory.set('own-cards:' + seat, q.tracker);
         const a = await ai.choose(q.view, seat, mulberry(q.seed), { memory, plan: (kind, C) => {
-          if (own.worlds) return { worlds: own.worlds(kind, C) }; if (mine !== no) return null; if (q.budget.worlds) return { worlds: q.budget.worlds }; // a fixed number, no clock: the Benchmark
-          const y = K.plan(q.budget, kind, C, me.rate, per[kind] || 28, now() - t0); if (!y) { me.rate *= 1.02; looks.push([kind, 0, C]); } return y; // skipped: next time it may be tried again
+          if (own.worlds) return { worlds: own.worlds(kind, C) }; if (mine !== no) return null; if (q.budget.worlds) return { worlds: form === 'today' ? q.budget.worlds : F.most(kind) * q.budget.worlds / 16 }; // a fixed number, no clock: the Benchmark (16 = as the form was tested)
+          const y = K.plan(q.budget, kind, C, me.rate, per[kind] || F.per(kind), now() - t0, F); if (!y) { me.rate *= 1.02; looks.push([kind, 0, C]); } return y; // skipped: next time it may be tried again
         }, look: x => {
           const ms = x.ms, w = x.q[x.best === x.C[0].a ? 0 : x.C.findIndex(c => c.a === x.best)].length; looks.push([x.kind, w, x.C.length, Math.round(ms), x.calls, x.late ? 1 : 0]);
-          if (x.calls > 200) { me.rate = me.rate * 0.8 + 0.2 * x.calls / ms; if (!x.late) per[x.kind] = (per[x.kind] || 28) * 0.7 + 0.3 * x.calls / x.games; } if (own.look) own.look(x);
+          if (x.calls > 200) { me.rate = me.rate * 0.8 + 0.2 * x.calls / ms; if (!x.late) per[x.kind] = (per[x.kind] || F.per(x.kind)) * 0.7 + 0.3 * x.calls / x.games; } if (own.look) own.look(x);
         } });
         const back = memory.get('own:' + seat); back.pub = memory.get('own-pub:' + seat); return mine === no ? { a, notes: back, looks, rate: me.rate, ms: now() - t0 } : { gone: true };
       }));
@@ -97,6 +99,6 @@
     return me;
   }
   const root_E = () => (node ? require('../engine.js') : root.CatanEngine);
-  const api = { make, pool, lead, SET };
+  const api = { make, pool, lead, SET, FORMS };
   if (node) module.exports = api; else root.CatanOwnLook = api;
 })(typeof window !== 'undefined' ? window : globalThis);

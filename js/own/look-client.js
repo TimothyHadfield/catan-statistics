@@ -7,8 +7,8 @@
   'use strict';
   const FAST = 1, OPEN = 25000, SLACK = 700, STRIKES = 3; // FAST = questions a ms it takes for about 8 worlds a look in a full round; Tim's laptop makes 2 (docs/look-live-plan.md)
   // What Master plays with, by name: its own network, its limits on offers, its tag in the game log, and the Expert (that same network) that
-  // plays what it can't. Today's Expert may change without it.
-  const MASTER = { weights: 'v5.0', limits: [2, 99], tag: 'expert@v5.1-ahead/s30m', rest: 'v5.1' };
+  // plays what it can't. Today's Expert may change without it. form = the switch for how it thinks (own-look.js FORMS): another form needs another tag.
+  const MASTER = { weights: 'v5.0', limits: [2, 99], form: 'today', tag: 'expert@v5.1-ahead/s30m', rest: 'v5.1' };
   function make(o) {
     let w = null, seq = 0, opening = null, broken = o.cores < 4 ? 'too few cores' : '', late = 0; const waiting = new Map(), me = { rest: MASTER.rest, rate: 0, moves: 0, fell: 0, last: null, looks: [] };
     const stop = why => { broken = broken || why; if (w) w.terminate(); w = null; for (const f of waiting.values()) f({ error: why }); waiting.clear(); };
@@ -22,7 +22,7 @@
       try { w = o.worker(); } catch (e) { stop('no worker'); return Promise.resolve(0); }
       w.onmessage = ev => { const d = ev.data || {}; if (d.broken) { stop(d.broken); return; } const f = waiting.get(d.id); if (f) { waiting.delete(d.id); f(d); } };
       w.onerror = () => stop('worker error');
-      return (opening = ask({ open: { weights: o.weights, limits: o.limits, workers: Math.max(2, Math.min(6, Math.floor(o.cores / 2))) } }, OPEN).then(d => { if (!d.ok) stop(d.error || 'did not start'); me.form = d.form; return (me.rate = d.ok ? d.rate : 0); }));
+      return (opening = ask({ open: { weights: o.weights, limits: o.limits, form: o.form || MASTER.form, workers: Math.max(2, Math.min(6, Math.floor(o.cores / 2))) } }, OPEN).then(d => { if (!d.ok) stop(d.error || 'did not start'); me.form = d.form; return (me.rate = d.ok ? d.rate : 0); }));
     }
     async function move(q) {
       if (broken) return { error: broken }; if (!me.rate) { // the game began before it had started: wait a little, out of the same budget (a fixed number of worlds: until it is there)
