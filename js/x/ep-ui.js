@@ -66,6 +66,12 @@
       .panel-col:has(~ .mine .ep-line) { padding: 1px 10px; } .mine:has(.ep-line) { padding-top: 3px; padding-bottom: 3px; }
       .play:has(.mine .ep-line) .board-col { padding-top: 1px; padding-bottom: 0; } .phase:has(.ep-sail) { padding-top: 3px; padding-bottom: 3px; }
       .panel-col:has(~ .mine .ep-line) .phase:has(.builds) { padding-top: 3px; padding-bottom: 3px; } .panel-col:has(~ .mine .ep-line) .builds { margin-top: 2px; gap: 3px 5px; } .panel-col:has(~ .mine .ep-line) .bld-btn { min-height: 41px; padding: 2px 1px 1px; gap: 1px; }
+      .seats.many .opp .ep-line:has(> :nth-child(3)) { gap: 0 1px; } .seats.many .opp .ep-line:has(> :nth-child(3)) .ep-chip { gap: 0; }
+    }
+    /* a short phone: the board leaves the action box its three rows of buttons (the same height in every phase, so nothing jumps); + 54 with the card count under the names, as in style.css */
+    @media (max-width: 899px) and (min-height: 501px) and (orientation: portrait) {
+      body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .ep-line) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 285px); }
+      body.at-table.cc-on:not(.game-over):not([data-tab="review"]) .play:has(.mine .ep-line) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - 339px); }
     }
   `; document.head.append(css);
 

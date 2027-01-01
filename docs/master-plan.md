@@ -95,6 +95,11 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
   |---|---|---|---|---|---|---|
   | 7001 | battery, 54% | **98%** (other builders' work) | 8 | 23 | 12.7 s | misses on worlds; decides nothing |
   | 7002 | battery, 43% | 14% | 32 | **20** | 13.0 s | misses on building; decides nothing |
+  | 7001 | plugged in, 48% | 5% | 32 | 32 | 11.8 s | **passes** |
+  | 7002 | plugged in, 53% | 19% | 32 | 24 | 12.5 s | **passes**, exactly at the bar |
+  | 7003 | plugged in, 59% | 20% | 24 | 32 | 12.6 s | **passes**, exactly at the bar |
+
+  **Bar met, all three games plugged in (1-1, 00:02 to 00:11; clock of `829213d`).** No move left to the plain Expert, no round over 15 s. On battery it is too slow for 24 worlds.
 
 - **The notice that waits for OK and the 15 s clock** (`tests/ui.look-notice.mjs`, run 53101148311, notice open for 20 s at its default setting, the live site `f9a7092` and master-look): **no time is lost**, same tables a look, no move left to the plain Expert. The opposite did happen: answer a 7 at once, leave the notice open, and its 20 s were added to Master's time (28 s left instead of 8), because `longer()` also counted while the clock stood still. Fixed in look-clock.js `?v=3` (`829213d`); ships with C2. The 1.2 to 1.7 s gained in the robbery case came from the test: loading the table opened a notice of its own, whose wait was given back too.
 
@@ -141,6 +146,7 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 ## C2: Master as a level in the Benchmark (built 12-31, `e711ddf`, test fix `d24713e`; not merged)
 - **Checked on GitHub, phone 393 px and laptop width** (runs 53094601394 and 53095537977): all unit tests, `tests/ui.bench-master.mjs` with screenshots, and three planted faults (shown on a phone, other worlds, lost moves) each make it fail. Waits between turns at 16 worlds on the runner: 1.9 to 6.6 s. **Not measured on Tim's laptop** (the browser lock was taken); above 15 s there it becomes 8 worlds (`WORLDS` in js/bench.js) and the yardstick below is the wrong one.
 - **Laptop, 16 worlds, one whole game, 12-31 23:01, `ec1a160`** (`node tools/look/bench-page.mjs`): on battery (BatteryStatus 1, 58 to 55%), how busy the laptop was is not known (98% a minute later). 15 rounds, **longest 28.2 s, three over 15 s**, middle 9.7 s; Master made every move itself, 133 looks of 16 worlds, none cut short. **A fail on battery decides nothing** (the lead): repeat plugged in, on a quiet laptop. If it fails again: `WORLDS` = 8 and a new yard entry. `yard.txt` waits. The same game on a GitHub computer: 18 rounds, longest 13.2 s, middle 6.3 s (run 53097756190).
+- **The same, plugged in (BatteryStatus 2, 43 to 47%), 12-31 23:59, 18% busy before: passes.** 14 rounds, longest 13.5 s, none over 15, middle 8.4 s; 117 looks, all of 16 worlds, none cut short, every move Master's own. So `WORLDS` stays 16 and `yard.txt` stands. On battery a round can still go over 15 s (28.2 s seen).
 - **New on the page:** opening the Benchmark on a laptop now also times it for Master once (about 1.5 s, loads v5.0's weights), as the New game page does.
 - **Yardstick:** tool `tools/own/yard.js`, entry `docs/entries/yard.txt` (master-next): 1 run, 4 jobs, about 13 to 14 job-hours. Rehearsed (run 53095002173): 10 games in 8 minutes on 4 cores, and their stored moves rebuild all 10 games on the site's engine. When read: `node tools/own/yard.js --file js/bench-data-master-v5.1.js master-v5.1 expert@v5.1-ahead/s30m/w16 10 100 DIRS`, then the script line in index.html. Until then the level says "Yardstick pending".
 - Below is the plan as it was written.
