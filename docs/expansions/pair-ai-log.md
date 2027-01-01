@@ -1,0 +1,52 @@
+# Seafarers + Cities & Knights together: a Hard with a net of its own (branch `pair-ai`)
+
+## WHERE THIS STANDS (2027-01-01, 07:02 local): bars and seeds fixed, no deciding game played yet
+
+- Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-pair`, branch `pair-ai`, from main 0165fca. Method as in `tb-ai-log.md`. Main is never pushed from here; the lead reviews and publishes.
+- Next: `ck-run/pair-g0` (games, two trainings, the picking arena), then the main bar as a run of its own. **A miss of the main bar ends this: written down, reported, no second try.**
+
+## Why, and what is tried
+Today's Hard for the pair plays the turn with the net of Cities & Knights (trained without water) and leaves ships, start towns and gold to Seafarers' net (trained without commodities) and hand-written rules (`mix-log.md`). Neither ever saw a game of the pair.
+
+**What the C&K net sees in the pair (read in the code, 01-01):** points for islands already reached, and ships as if they were roads on the way to a corner. **It does not see** gold tiles (own or blocked), corners that only touch gold, the points for a town on a *new* island, hidden tiles, the pirate, ships in play or left, what a ship costs, whether a step is over land or water, or which map it is. Its search can't move a ship, never chooses the pirate and doesn't know that a hidden tile may come up. So counting ships as routes is not enough, and inputs are added.
+
+**What is built, all in `js/x/ck-ai.js`, and only used when `TRAINED_PAIR` holds a net:**
+- 47 more inputs behind the 237 of C&K (`featsP`): the things listed above, for this seat and the three others nearest to winning. They stand at the end, so the live net continues from where it is: `tools/x/pair-pad.cjs` gives it 0 for the new ones. Measured: the padded net judges 420 of 420 positions exactly as today.
+- The search gets ship moves, the pirate (after a 7 and by a knight), free roads or ships, gold picks, hidden tiles (the mean over what they may be) and the start towns, all judged by the pair's net. A clock of 0.9 s per move for a very slow phone.
+- `js/x/sea-ai.js` and the C&K net are not touched. Without a pair net the answers are today's: 3,820 of 3,820 (laptop, seed 898).
+
+**Today's Hard** in every bar = `tests/pair-ai-old.js` (ck-ai.js at 0165fca, frozen) with `js/x/sea-ai.js` behind it. Kit: `--x pair` in `tools/x/kits.cjs`: shores, desert, four, world, fog in turn, mixed tiles in half of the games.
+
+## The plan and its cost (about 15 job-hours)
+One game with 4 players takes about 7 s on the laptop, so 1,000 are about half a job-hour.
+1. **Games:** 12,000 of today's Hard in every seat, 3 to 6 players, all five maps; now and then another move (5%) or a stroke of luck (5%). Seed 841, 3 jobs. About 6 job-hours.
+2. **Training, from the padded C&K net:** `p1` = 6 rounds, step 0.0007, td 0.7. `p2` = 8 rounds, step 0.0015, td 0.3.
+3. **Three candidates, never more:** A = p1, B = p2, C = p1 that leaves the end of its turn to Seafarers' computer as today (`REST=1`).
+4. **Picking:** each against three of today's, seed 842, 1,440 games each. The highest share is picked, nothing else picks.
+5. **The main bar**, then (only if passed) the release bars.
+
+## Bars (fixed 01-01 07:02 local, before any of these games)
+One new Hard, the other seats today's Hard; 95% intervals (Wilson); each read once, when complete.
+| Bar | Seed, games | Result |
+|---|---|---|
+| Picking: A, B, C at 4 players | 842, 1,440 each | |
+| **MAIN: the picked one, 4 players, all five maps: lower bound above 25%, and no map proven under 25%** | 843, 4,000 | |
+
+If it misses: stop. No second try, no more games, no other bar.
+
+Release bars, only if the main bar is passed; a miss of any = not released:
+| Bar | Seed, games | Result |
+|---|---|---|
+| 4 players once more: lower bound above 25%, no map proven under 25% | 851, 4,000 | |
+| 3 players (share 33.3%), 5 (20%), 6 (16.7%): lower bound above the share, no map proven under it | 853, 855, 856, 3,000 each | |
+| trick bots, one against three new: no lower bound above 25% | spam 861, hater 862, hoard 863, pirate 864, gold 865, 3,000 each | |
+| refused moves | all of the above: 0 | |
+| WebKit at 393 px, 4 and 6 players, all maps: p95 of a move under 1.5 s | GitHub or laptop | |
+| headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | GitHub or laptop | |
+| nothing hidden read: the same answers when other hands, cards, decks and hidden tiles are changed | test | |
+| Easy and Medium on the pair move for move as before; plain Seafarers, plain Cities & Knights and all other games move for move as before | tests | |
+
+Seeds: 841 to 865 were in no config, log or `ck-run` branch before (searched 01-01). Rehearsals: 890 to 899, never counted.
+
+## Rehearsals (small, never counted as strength)
+- Laptop, seed 899, 20 games each, no training yet: today's against itself 5 of 20, the padded net with the new search 10 of 20, 0 refused, 19 ms a move, longest 0.4 s. The code runs; 20 games say nothing about strength.
