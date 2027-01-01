@@ -2,7 +2,7 @@
 
 ## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is published (main 0165fca); round 1's pick is g1c (read 16:25 UTC), and it passed seed 756 too (34.6%)
 
-- **Now: g1c's other release bars, four runs one after another: `ck-run/tb-g1r`, `tb-g1s`, `tb-g1t`, `tb-g1u`** (3 or 4 jobs each, seeds as fixed below). Then the laptop bars. **Nothing ships before the auditor has seen seed 756.** Round 2 is allowed now, its bars first.
+- **g1c passed every bar. Release commit 8dcbefe** (main 5e82e22 + g1c, tb 9, `list.js` 23); the lead publishes it. Round 2 is filler: `ck-run/tb-g2` (games and training), then the pick `tb-g2p`.
 
 - **Published by the lead: 0165fca** = main 5ea7fdf + g0b, tb 7, `list.js` 20.
 - **Phone page test at 393 px is red, on main too**: "action box cut by 5 to 17 px" (the action box runs under the hand when a card row stands below it). GitHub, same test: this branch 5 scenarios (run 53141768622), main before the guides (4803e3f) 5 and main with them (5ea7fdf) 6 (run 53142586598). So not from g0b. Not checked: whether a real iPhone shows it. Another builder fixes it.
@@ -58,8 +58,8 @@ Release bars for the picked net, never for choosing it. A net that misses one is
 | 4 players against three g0b, once more (it was the best of three): lower bound above 25%, **and no scenario proven under 25% against three g0b** (the upper 95% bound of every scenario at or above 25%; added 01-01 after the auditor's review, see below) | 756, 4,000 | **passed: 34.6% (33.1-36.1)** = 1384/4000, 0 refused, 0 timeouts (run 53165699394, started 16:25 UTC; the scenario bar was committed 13:37 UTC). none 38.2 (34.6-41.9), fish 36.4 (32.8-40.1), rivers 32.3 (28.9-36.0), caravans 32.9 (29.5-36.6), attack 36.3 (32.7-40.0), traders 31.5 (28.1-35.1): every board's lower bound is above 25% too |
 | 4 players against three old: lower bound above 35%, no scenario proven under an even share | 751, 4,000 | **passed: 68.5% (67.1-70.0)**: none 48.8, fish 71.6, rivers 78.7, caravans 58.4, attack 73.3, traders 80.6 (run 53169267906) |
 | 2, 3, 5, 6 players against old: lower bound above the even share | 752, 753, 754, 755, 3,000 each | **passed**: 83.2% (81.8-84.5), 77.1% (75.6-78.6), 61.6% (59.8-63.3) (run 53169267906), 57.3% (55.5-59.1) (run 53171562414) |
-| trick bots one against three of it: no lower bound above 25% | spam 761, hater 762, hoard 763, gold 764, 3,000 each | |
-| 2, 3, 5, 6 players against g0b: not proven worse (upper bound not under the even share) | 772, 773, 775, 776, 3,000 each | |
+| trick bots one against three of it: no lower bound above 25% | spam 761, hater 762, hoard 763, gold 764, 3,000 each | **passed**: spam 24.8% (23.3-26.4) (run 53173124413), hater 22.1% (20.7-23.7), hoard 5.4% (4.7-6.3), gold 24.3% (22.8-25.8) (run 53176918489) |
+| 2, 3, 5, 6 players against g0b: not proven worse (upper bound not under the even share) | 772, 773, 775, 776, 3,000 each | **passed, and proven better at all four**: 58.3% (56.6-60.1), 42.9% (41.1-44.6) (run 53171562414), 27.8% (26.2-29.4), 24.4% (22.9-26.0) (run 53173124413). Refused 0; one 2-player fish game reached the turn limit |
 | WebKit 393 px, slowed Chromium (p95 as for g0b), tests | laptop | **passed** (01-01, 17:15 UTC, on the merge 8dcbefe): WebKit p95 19 ms with 4 (longest 73) and 15 ms with 6 (longest 147), page errors 0; slowed Chromium p95 133 ms with 4 and 100 ms with 6; refused 0. Unit tests 669 of 669 on the merge, the hidden-card test with g1c in the file (3,330 answers). Page tests of T&B at 393 and 1280 px all passed, 227 (run 53172115936) |
 | **longest single move at most 5 s on the slowed Chromium**, 4 and 6 players (auditor's bar, written 01-01 before any speed run of g1c); the longest whole turn is reported, no bar | laptop | **passed**: 0.6 s with 4, 1.0 s with 6; longest whole turn 2.2 s and 3.6 s. See "the laptop's load" below |
 | it is g1c that is tested: all 87,425 packed numbers equal `g1c.json`; some Hard games move for move the same by the arena's code (4913620 + the json) and the merged code | laptop | **yes**: 0 different; 36 games, 17,042 moves, 0 different (with g0b all 36 differ) |
@@ -81,7 +81,10 @@ Once, and only as filler: it never delays the g1c release or other queued runs.
 - The pick is made on a new seed and confirmed with 4,000 games against three g1c on another new seed.
 - Release bars only if the confirming run's lower bound is above 25% **and** the share is at least 28%. Otherwise training of this expansion stops for good.
 - No round 3 unless round 2 reaches 30%.
-- Settings and seeds are written here before its first game. Not started.
+- Games: 20,000 of g1c against itself, seed 703 (`tools/x/tb-g2.json`), learned together with the 7,239,567 positions of rounds 0 and 1. Same engine as before (the tree at 4913620). Only 20,000, because all positions together must fit into the 16 GB of one GitHub computer.
+- Nets: **g2a** = 128,32 carried on from g1a, td 0.7; **g2b** = 256,64 carried on from g1c, td 0.7.
+- Pick: seed 742, 2,880 games each against three g1c (`tools/x/tb-g2p.json`); the higher share is picked. If neither share is above 25%, training stops there.
+- Confirming: seed 757, 4,000 games of the pick against three g1c, read by the rule above.
 
 ### Kept games
 Round 0's games (data-0 to data-3 of run 53120614094, deleted 01-08) are copied by `ck-run/tb-keep` (run 53138319793, 450 MB, kept until 2027-03-02). New games of this branch stay 30 days.
