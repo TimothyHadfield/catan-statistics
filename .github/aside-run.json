@@ -1,6 +1,4 @@
 { "parts": [
-  { "id": "t1", "do": "tests", "ref": "5a868773b8eec29031b35b0b0a2740c3191990c0", "shard": "1/2" },
-  { "id": "t2", "do": "tests", "ref": "5a868773b8eec29031b35b0b0a2740c3191990c0", "shard": "2/2" },
-  { "id": "p1", "do": "pages", "ref": "5a868773b8eec29031b35b0b0a2740c3191990c0", "args": "tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench-master.mjs" },
-  { "id": "p2", "do": "pages", "ref": "23610037dd5c9baff2eff12dcd83c91836896e50", "args": "tests/ui.tmp-faults.mjs tests/ui.tmp-clock.mjs" }
+  { "id": "p1", "do": "pages", "ref": "d24713e1a75a911ff97de67485ab6b8a9ad93e73", "args": "tests/ui.bench-versions.mjs" },
+  { "id": "p2", "do": "pages", "ref": "7a33c44c40f0b8dafa2f92e40bde07248bc6a068", "args": "tests/ui.bench-versions.mjs" }
 ] }
