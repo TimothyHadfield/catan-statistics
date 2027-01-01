@@ -111,7 +111,7 @@ function runGames(dir, set, refDir, every, weights) {
     const { moves, st } = play(M, g, q => { for (const x of q) H3.num(x); });
     if (process.env.VERBOSE) console.error(JSON.stringify(g), moves.length, recs - r0);
     probe(M, st, x => H2.num(x)); // also covers tables without the net
-    const S = Object.assign({}, st); return { g, moves: JSON.stringify(moves), end: JSON.stringify(S, (k, v) => (k === 'spent' ? undefined : v)), /* spent = a counter newer than the recorded games */ search: H3.end(), net: H1.end(), evals: H2.end(), recs: recs - r0 };
+    const S = Object.assign({}, st); return { g, moves: JSON.stringify(moves), end: JSON.stringify(S, (k, v) => (k === 'spent' || k === 'rec' ? undefined : v)), /* spent, rec = counters newer than the recorded games */ search: H3.end(), net: H1.end(), evals: H2.end(), recs: recs - r0 };
   });
   return { games, recs, refN, diffs };
 }

@@ -62,7 +62,7 @@
     return out;
   }
   /** What seat `me` could see at that step (the end reveals everything, like the end screen). */
-  const view = (CG, step, me) => CG.seatView(step.st, me);
+  const view = (CG, step, me) => { const g = CG.seatView(step.st, me); if (step.st.rec) g.rec = step.st.rec; return g; }; // the record for the Stats sheet: seatView leaves it out
 
   // ---- vs each level, from the game log ----
   const LV = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard'], ['expert', 'Expert'], ['mixed', 'Mixed']];

@@ -53,8 +53,9 @@
   // Everything one seat may know (for the Expert computer): the public table, its own hand, and the card of
   // EVERY steal it took part in (privateView carries only the last one, which is all a screen needs).
   // Same result as merge(E.view(st), game.privateView(st, seat), seat) plus those cards, with one copy.
+  // The record for the Stats sheet (st.rec, js/engine.js) is taken out before the copy: a computer never gets it.
   function seatView(st, seat) {
-    const g = E.view(st), P = st.players[seat];
+    const g = E.view(st.rec ? Object.assign({}, st, { rec: undefined }) : st), P = st.players[seat];
     Object.assign(g.players[seat], { res: P.res.slice(), dev: P.dev.slice().sort((a, b) => order(a) - order(b)), fresh: P.fresh.slice().sort((a, b) => order(a) - order(b)), vpCards: P.vpCards });
     const mine = new Map();
     for (const e of st.log) if (e.k === 'robber' && e.from >= 0 && (e.p === seat || e.from === seat)) mine.set(e.n, e.r);
