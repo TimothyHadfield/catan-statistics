@@ -56,9 +56,9 @@ k = 8 (Hard's own judgement counts like 8 worlds) and gap = 0.08 in all three. *
 Measured on the laptop, one core, 2 games a cell, seed 914, other agents working (processor at 2 to 100%, so up to about 2 times too slow); 0 refused moves, 0 broken moves in the made-up games. Seconds an own turn / seconds a turn look / the longest single move:
 | | none | attack | traders | Wall seconds a game: none, attack, traders |
 |---|---|---|---|---|
-| A | 2.8 / 0.8 / 1.7 | 6.7 / 1.6 / 4.1 | 3.9 / 1.0 / 4.1 or less | 45, 84, 45 |
-| B | 3.0 / 0.9 / not noted | 10.0 / 2.2 / 4.8 | 29 / 6.3 / 23 | 43, 89, 331 |
-| C | 7.1 / 2.3 / 8.2 | 28 / 6.7 / 22 | 28 / 7.5 / not noted | 100, 302, about 300 |
+| A | 2.8 / 0.8 / 1.7 | 6.7 / 1.6 / 4.1 | 3.9 / 1.0 / 2.6 | 45, 84, 45 |
+| B | 3.0 / 0.9 / 2.8 | 10.0 / 2.2 / 4.8 | 29 / 6.3 / 23 | 43, 89, 331 |
+| C | 7.1 / 2.3 / 8.2 | 28 / 6.7 / 22 | 28 / 7.5 / 18 | 100, 302, about 300 |
 
 Expected job-hours for 320 games each, *reasoned* (4 games at once a job, 1.5 times slower than here): A 2, B 5, C 6, together 13 (limit 15 before the confirming run). Jobs: A 1, B 2 (one run), then C 4; longest job about 2.5 hours.
 
