@@ -1,6 +1,6 @@
 { "parts": [
-  { "id": "unit", "do": "tests", "ref": "25e569dc5ed01897398b41c0171f38cc186eca57", "shard": "1/1" },
-  { "id": "epfit", "do": "pages", "ref": "3450dcf154c6a9b4d509400b26d687e6f36b3d9f", "args": "tests/x-ep-ui.mjs tests/x-mix-ui.mjs" },
-  { "id": "epunit", "do": "tests", "ref": "3450dcf154c6a9b4d509400b26d687e6f36b3d9f", "shard": "1/1" },
-  { "id": "open", "do": "tests", "ref": "20cd082da499de9ab456451b0e1f86621c7a78c6", "shard": "1/1" }
+  { "id": "old", "do": "pages", "ref": "fa914396c335f69cc91269d0a644dbb1e5459a87", "args": "tests/ui.look-notice.mjs" },
+  { "id": "fixed", "do": "pages", "ref": "829213da2b1496e7ba050c499fc6f83de0447e00", "args": "tests/ui.look-notice.mjs tests/ui.look.mjs tests/ui.master.mjs" },
+  { "id": "unit", "do": "tests", "ref": "829213da2b1496e7ba050c499fc6f83de0447e00", "shard": "1/1" },
+  { "id": "open", "do": "tests", "ref": "af47cbb86a9f0cb987046915dce8a81e0c4571f6", "shard": "1/1" }
 ] }
