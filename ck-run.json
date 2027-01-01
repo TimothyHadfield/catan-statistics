@@ -1,0 +1,1 @@
+{"what":"Release bars of Seafarers + Cities & Knights together, fixed in docs/expansions/pair-ai-log.md before the first deciding game; only run if the main bar is passed","x":"pair","par":4,"arena":[{"name":"n4","args":"--seed 851 --stats --ap net=nets/p2.json","games":4000,"jobs":2},{"name":"n5","args":"--n 5 --seed 855 --ap net=nets/p2.json","games":3000,"jobs":2}]}
