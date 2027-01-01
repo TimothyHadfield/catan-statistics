@@ -4,9 +4,10 @@
 
 - **Round 0 done (run 53120614094): g0b 64.3% (62.5-66.0), g0a 62.6% (60.8-64.3) against three old Hards**, 0 refused, 0 timeouts. Picked by that arena: **g0b**. It is embedded in `js/x/tb-ai.js` on this branch only; main has it only once every bar below has passed.
 - g0b's release bars: `ck-run/tb-gate` (settings `tools/x/tb-gate.json`), read once, when it is complete: `node tools/x/ck-run.cjs wait tb-gate`. Then the laptop bars and the tests.
-- Round 1: "Round 1" below. Its games: `ck-run/tb-g1d` (first half), then `ck-run/tb-g1` (second half, training, arenas).
+- Round 1: "Round 1" below. Its games: `ck-run/tb-g1d` (first half), then `ck-run/tb-g1` (second half, training).
 - Round 0's games (run 53120614094, 450 MB) would be deleted 01-08; `ck-run/tb-keep` copies them for 60 days ("Kept games").
-- At most 4 jobs of this branch at once (`par` in the settings).
+- **At most 4 open jobs of this branch at once, waiting ones included** (20 open jobs block every site's publishing). `par` only limits the running ones: the rest of a run still stand in GitHub's line. So no run with more than 4 jobs in a step, one run at a time, and the next one only when the last is finished. (`tb-gate` and `tb-g1d` broke this: 25 open jobs together.)
+- Order: `tb-gate` and `tb-g1d` finish, then `tb-keep`, `tb-g1` (games and training), `tb-g1p` (round 1's bar), `tb-g1o` (a look).
 - **One engine for rounds 0 and 1 and g0b's bars: the code of `ep-base/tb-g0` = 28844844. Don't push that base again and don't merge main into this branch before all those games are played.** Main moves to f9a7092 (engine 18, adapter 8, tb 6, list 17; new games carry `st.rec`). Merge main only when a release is prepared, with tb 7 and `list.js` above 18, and leave `st.rec` out when whole end states are compared.
 - Tests 12-31: 57 of 57 (all `x-tb*`, `x-ep-ai`, `x-sea-ai`). Five planted faults (two hidden-card peeks, wrong points, a refused move, a changed Medium) each made `x-tb-ai.test.js` fail.
 

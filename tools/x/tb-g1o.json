@@ -1,0 +1,10 @@
+{
+ "what": "round 1, a look only: each net against three old Hards (the nets go along as extra files)",
+ "x": "tb",
+ "par": 3,
+ "arena": [
+  { "name": "g1a", "args": "--seed 741 --stats --ap net=nets/g1a.json", "games": 1440, "jobs": 1 },
+  { "name": "g1b", "args": "--seed 741 --stats --ap net=nets/g1b.json", "games": 1440, "jobs": 1 },
+  { "name": "g1c", "args": "--seed 741 --stats --ap net=nets/g1c.json", "games": 1440, "jobs": 1 }
+ ]
+}
