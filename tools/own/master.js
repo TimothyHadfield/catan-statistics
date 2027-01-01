@@ -47,6 +47,8 @@ const A6 = {
   points13: { seed: 5133, games: 2000, base: 'v42', table: { players: 4, rules: { vp: 13 } } }, // v4.2 is what plays these two on the site
   threehard: { seed: 5135, games: 2001, base: 'plain', against: 'hard', table: { players: 3 } }, // three passed: now against Hards (against = who fills the other seats, else the base)
   openhard: { seed: 5136, games: 2000, base: 'plain', against: 'hard', table: { players: 4, rules: { trade: 'open' } } }, // open passed: now against Hards
+  friendlyhard: { seed: 5137, games: 2000, base: 'v42', against: 'hard', table: { players: 4, rules: { friendly: true } } }, // friendly and notrades passed: now against Hards
+  notradeshard: { seed: 5138, games: 2000, base: 'v42', against: 'hard', table: { players: 4, rules: { trade: 'none' } } },
   notrades: { seed: 5134, games: 2000, base: 'v42', table: { players: 4, rules: { trade: 'none' } } }, // as open: branch master-open only
 };
 const sameTable = (x, y) => { try { require('assert').deepStrictEqual(x, y); return true; } catch (e) { return false; } };
