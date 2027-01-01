@@ -323,7 +323,9 @@ function xTile(g, r, h, P) { // a tile the base game doesn't have
   const x = G.HEXES[h].x * U, y = G.HEXES[h].y * U, own = g.x.on.map(k => ((E.X.uis[k] || {}).tiles || {})[r]).find(Boolean);
   const land = fill => `<polygon points="${P}" fill="${fill}"/><polygon points="${P}" fill="url(#tileShade)" class="hedge"/>`;
   let s;
-  if (own) s = (own.fill ? land(own.fill) : '') + (own.svg ? own.svg(x, y, U) : '');
+  const kind = own ? '' : r === E.TILE.GOLD ? 'gold' : E.tileIs(g, h) === 'hidden' ? 'fog' : '', pic = kind && LOOK.art('tile', kind, x, y, U, G.rot === 0, 0); // Realistic
+  if (pic) s = `${pic}<polygon points="${P}" fill="transparent"/>${kind === 'fog' ? `<text x="${x}" y="${y + 0.16 * U}" class="tokn" style="fill:#22303f">?</text>` : ''}`;
+  else if (own) s = (own.fill ? land(own.fill) : '') + (own.svg ? own.svg(x, y, U) : '');
   else if (E.isSea(g, h)) s = `<polygon points="${P}" fill="none" stroke="#dff1fb" stroke-opacity=".16" stroke-width="1.2"/>`;
   else if (E.tileIs(g, h) === 'hidden') s = `${land('url(#xpHidden)')}<text x="${x}" y="${y + 0.16 * U}" class="tokn" style="fill:#d5dfec;opacity:.75">?</text>`;
   else s = land(r === E.TILE.GOLD ? 'url(#xpGold)' : 'url(#pt5)');
@@ -602,23 +604,30 @@ function staticHTML(g) {
     .map(([x, y]) => (x * U).toFixed(1) + ',' + (y * U).toFixed(1)).join(' ');
   let h = patterns(g.x ? ART.XDEFS + xEach(g, u => u.defs) : '');
   h += `<polygon class="frame" points="${sea}" /><polygon points="${sea}" fill="url(#seaG)"/><polygon points="${sea}" fill="url(#waves)"/>`;
+  const real = LOOK.real(), flat = G.rot === 0, P0 = i => hexPts(i).map(q => q.map(x => x.toFixed(1)).join(',')).join(' '); let tops = '';
+  if (real) h += LOOK.art('shore', g.hexRes.map((_, i) => i).filter(i => !g.x || E.isLand(g, i)).map(P0)) + LOOK.art('tray', sea);
   // harbours: two piers and a token
   g.ports.forEach(p => {
     const [a, b] = G.E[p.e].v, [ax, ay] = pt(a), [bx, by] = pt(b), [tx, ty] = portAt(g, p);
     const r = E.kinds(g).indexOf(p.type);
+    if (real) { h += LOOK.art('pier', ax, ay, tx, ty, U) + LOOK.art('pier', bx, by, tx, ty, U); tops += `<g class="port">${LOOK.art('port', r, tx, ty, U)}</g>`; return; } // the token over the tiles
     h += `<g class="port"><path d="M${ax},${ay}L${tx},${ty}M${bx},${by}L${tx},${ty}" class="pier"/>
       <circle cx="${tx}" cy="${ty}" r="${0.38 * U}" class="ptok" ${r >= 0 ? `style="stroke:${RES_COL[r]}"` : ''}/>
       ${r >= 0 ? `<svg x="${tx - 0.15 * U}" y="${ty - 0.35 * U}" width="${0.3 * U}" height="${0.3 * U}" viewBox="0 0 20 20" aria-hidden="true">${RES_ICON[r]}</svg>` : ''}
       <text x="${tx}" y="${ty + (r >= 0 ? 0.19 : 0.13) * U}" class="ptxt">${r >= 0 ? '2:1' : '3:1'}</text></g>`;
   });
-  g.hexRes.forEach((r, i) => {
-    const P = hexPts(i).map(q => q.map(x => x.toFixed(1)).join(',')).join(' ');
+  const order = g.hexRes.map((_, i) => i); if (real) order.sort((a, b) => G.HEXES[a].y - G.HEXES[b].y); // mountains and trees stand up over the tile behind
+  order.forEach(i => {
+    const r = g.hexRes[i], P = P0(i), pic = real && r >= -1 && LOOK.art('tile', r, G.HEXES[i].x * U, G.HEXES[i].y * U, U, flat, g.hexRes.slice(0, i).filter(q => q === r).length);
+    if (pic) { h += `<g class="hex" data-h="${i}">${pic}<polygon points="${P}" fill="transparent"/></g>`; return; }
     if (g.x && r < -1) { h += xTile(g, r, i, P); return; }
     h += `<g class="hex" data-h="${i}"><polygon points="${P}" fill="url(#pt${r < 0 ? 5 : r})"/><polygon points="${P}" fill="url(#tileShade)" class="hedge"/></g>`;
   });
+  h += tops;
   g.hexNum.forEach((n, i) => {
     if (!n) return;
     const cx = G.HEXES[i].x * U, cy = G.HEXES[i].y * U, pp = E.pips(n), red = n === 6 || n === 8;
+    if (real) { h += `<g class="tok${red ? ' red' : ''}" data-num="${i}">${LOOK.art('token', n, cx, cy, U, tk)}</g>`; return; }
     let dots = ''; for (let k = 0; k < pp; k++) dots += `<circle cx="${cx + (k - (pp - 1) / 2) * 0.1 * tk * U}" cy="${cy + 0.25 * tk * U}" r="${0.034 * tk * U}" />`;
     h += `<g class="tok${red ? ' red' : ''}" data-num="${i}"><circle cx="${cx}" cy="${cy}" r="${0.4 * tk * U}" class="tokc"/><text x="${cx}" y="${cy + 0.1 * tk * U}" class="tokn">${n}</text><g class="pips">${dots}</g></g>`;
   });
@@ -639,17 +648,19 @@ function piecesHTML(g, c) {
   g.eOwner.forEach((o, e) => {
     if (o < 0) return;
     const [a, b] = G.E[e].v, [ax, ay] = pt(a), [bx, by] = pt(b), t = 0.17;
+    const pic = LOOK.art('road', ax, ay, bx, by, colorOf(o), U, G.rot === 0); if (pic) { h += pic; return; }
     const x1 = ax + (bx - ax) * t, y1 = ay + (by - ay) * t, x2 = bx - (bx - ax) * t, y2 = by - (by - ay) * t;
     h += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="road-u"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="road" style="stroke:${colorOf(o)}"/>`;
   });
   // robber
   const rh = G.HEXES[g.robber]; // -1: beside the board (expansions)
   const rx = rh && rh.x * U - (0.52 + (TK() - 1) * 0.4) * U, ry = rh && rh.y * U + 0.05 * U;
-  if (rh && (!g.x || E.robberOn(g))) h += `<g class="robber" transform="translate(${rx},${ry})"><ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/></g>`;
+  if (rh && (!g.x || E.robberOn(g))) h += `<g class="robber" transform="translate(${rx},${ry})">${LOOK.art('robber', U) || `<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/>`}</g>`;
   // buildings
-  g.vOwner.forEach((o, v) => {
-    if (o < 0) return;
-    const [x, y] = pt(v);
+  const vs = g.vOwner.map((_, v) => v); if (LOOK.real()) vs.sort((a, b) => pt(a)[1] - pt(b)[1]);
+  vs.forEach(v => {
+    const o = g.vOwner[v]; if (o < 0) return;
+    const [x, y] = pt(v), pic = g.vLevel[v] < 3 && LOOK.art(g.vLevel[v] === 2 ? 'city' : 'town', x, y, colorOf(o), U); if (pic) { h += pic; return; }
     h += g.vLevel[v] > 2 ? xBuilding(g, g.vLevel[v], x, y, colorOf(o)) : g.vLevel[v] === 2 ? city(x, y, colorOf(o)) : house(x, y, 0.27, 'bld', colorOf(o));
   });
   return lc ? h + xLayer(lc, 'over') : h;
@@ -1223,7 +1234,7 @@ function flyGains(g, me, gain, num) {
   cards.forEach(({ h, r, o }, i) => {
     const [sx, sy] = svgToScreen(G.HEXES[h].x * U, G.HEXES[h].y * U);
     const to = o === me ? document.querySelector(`#mine .rc[data-r="${r}"]`) : document.querySelector(`.opp[data-p="${o}"]`);
-    const el = document.createElement('div'); el.className = 'res-fly'; el.style.cssText = `--rc:${RES_COL[r]};left:${sx - 14}px;top:${sy - 18}px;opacity:0`;
+    const el = document.createElement('div'); el.className = 'res-fly'; el.dataset.r = r; el.style.cssText = `--rc:${RES_COL[r]};left:${sx - 14}px;top:${sy - 18}px;opacity:0`;
     el.innerHTML = resIcon(r);
     document.body.appendChild(el);
     let frames;
@@ -1353,7 +1364,7 @@ function ccReport(c) {
 // up to 25 little icons on every redraw: as pictures (one per kind, drawn once) they cost far less than as inline drawings
 let ccPics = null;
 function ccIcon(r) {
-  if (!ccPics) { const st = ccPics = document.createElement('style'); st.textContent = [0, 1, 2, 3, 4].map(k => `.cc-i${k} { background-image: url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${RES_ICON[k]}</svg>`)}"); }`).join('\n'); document.head.append(st); }
+  if (!ccPics) { const st = ccPics = document.createElement('style'); st.textContent = [0, 1, 2, 3, 4].map(k => `.cc-i${k} { background-image: url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${LOOK.DRAWN[k]}</svg>`)}"); }`).join('\n'); document.head.append(st); }
   return `<i class="cc-i cc-i${r}"></i>`;
 }
 function ccRow(g, i, R) { // always the same six places, so nothing moves as cards come and go

@@ -1,0 +1,53 @@
+// node tests/ui.looks.mjs <baseUrl> [screenshot folder]: Settings > Theme in a real page (WebKit, iPhone size). Serve this folder first.
+// Picks Realistic in the middle of a game: same game, picture board, kept after a reload, seen by the In-person page;
+// taps, odds badges, advice rings and the flash of a rolled number work on it; a lost picture leaves the drawing; Classic is back.
+import { createRequire } from 'node:module'; import path from 'node:path'; import os from 'node:os';
+const pw = createRequire(import.meta.url)(path.join(os.homedir(), '.claude/tools/node_modules/playwright')), [base, shots] = process.argv.slice(2);
+let bad = 0; const ok = (x, name) => { console.log((x ? 'ok   ' : 'FAIL ') + name); if (!x) bad++; };
+const b = await pw.webkit.launch({ headless: true });
+async function open(set, block) {
+  const ctx = await b.newContext({ viewport: { width: 393, height: 659 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), errs = [], art = [];
+  await ctx.route(/js\/net\.js/, r => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  if (block) await ctx.route(block, r => r.abort());
+  await ctx.addInitScript(s => { if (!localStorage.getItem('catan.settings')) localStorage.setItem('catan.settings', s); }, JSON.stringify(Object.assign({ speed: 'test', n: 4, advisor: true }, set)));
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (/art\/real/.test(r.url())) art.push(r.url()); });
+  await p.goto(base + '#play'); await p.waitForFunction(() => window.__catan); await p.waitForTimeout(700);
+  return { ctx, p, errs, art };
+}
+const go = (p, tab) => p.evaluate(t => { location.hash = t; }, tab).then(() => p.waitForTimeout(900));
+const count = (p, s) => p.evaluate(q => document.querySelectorAll(q).length, s);
+const game = p => p.evaluate(() => { const g = window.__catan.app.st; return g && JSON.stringify([g.hexRes, g.hexNum, g.vOwner, g.eOwner, g.players.map(x => x.res), g.turn, g.phase]); });
+// one tap of whatever this seat has to place, in the middle of the mark
+const tap = async p => { const q = await p.evaluate(() => { const t = document.querySelector('#live .hl-v .hit, #live .hit-edge'); if (!t) return null; const r = t.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); if (q) { await p.mouse.click(...q); await p.waitForTimeout(700); } return !!q; };
+const yes = p => p.evaluate(() => { const x = document.querySelector('#confirm:not([hidden]), [data-act="confirm"]'); if (x) x.click(); });
+
+const { ctx, p, errs, art } = await open({});
+// start a game by hand against computers
+await p.evaluate(() => { const a = [...document.querySelectorAll('button')].find(x => /start/i.test(x.id) && x.offsetParent); if (a) a.click(); }); await p.waitForTimeout(1500);
+if (!(await game(p))) { await p.evaluate(() => { location.hash = 'menu'; }); await p.waitForTimeout(800); await p.evaluate(() => document.querySelector('#startBtn') && document.querySelector('#startBtn').click()); await p.waitForTimeout(1800); }
+ok(await game(p), 'a game is on'); ok(art.length === 0, 'Classic fetches no picture'); ok(await count(p, '#static .rl') === 0, 'Classic draws none');
+for (let i = 0; i < 4 && (await game(p)).includes('"setup') && await count(p, '#live .hl-v, #live .hit-edge'); i++) { if (i === 1) break; await tap(p); await yes(p); }
+const g0 = await game(p), html0 = await p.evaluate(() => document.querySelector('#static').innerHTML);
+await go(p, 'settings'); await p.click('[data-set="look"] [data-v="real"]'); await p.waitForTimeout(1500);
+ok(await p.evaluate(() => JSON.parse(localStorage.getItem('catan.settings')).look) === 'real', 'the choice is saved on this device');
+await go(p, 'play'); ok(await game(p) === g0, 'the game is the same after the switch');
+ok(await count(p, '#static .hex .rl') === 19, 'all 19 tiles are pictures'); ok(await count(p, '#static .tok .rl') === 18, 'all 18 numbers'); ok(await count(p, '#live .bld, #live .road') === 0 && await count(p, '#live .rl') > 0, 'every piece is a picture');
+ok(await count(p, '#live .adv-r') > 0, 'advice rings'); ok(await count(p, '#live .hl-c') > 0, 'odds badges');
+const pieces = () => p.evaluate(() => { const g = window.__catan.app.st; return g.vOwner.filter(o => o === 0).length + g.eOwner.filter(o => o === 0).length; });
+const n0 = await pieces(); await tap(p); await yes(p); await p.waitForTimeout(600); ok(await pieces() === n0 + 1, 'a tap on a mark places the piece');
+for (let i = 0; i < 6 && (await pieces()) < 4; i++) { await tap(p); await yes(p); await p.waitForTimeout(600); } ok(await pieces() === 4, 'the whole setup by taps');
+await p.evaluate(() => { window.flash = 0; new MutationObserver(L => L.forEach(m => { if (m.target.classList.contains('hit-num')) window.flash = getComputedStyle(m.target.querySelector('.tokc')).animationName; })).observe(document.querySelector('#static'), { subtree: true, attributes: true, attributeFilter: ['class'] }); });
+await p.waitForTimeout(800); for (let i = 0; i < 25 && !(await p.evaluate(() => window.flash)); i++) { await p.evaluate(() => { const B = [...document.querySelectorAll('button')].filter(x => x.offsetParent && !x.disabled), q = B.find(x => /^\s*(Roll|End)/.test(x.textContent)); if (q) q.click(); }); await p.waitForTimeout(500); if (await count(p, '#live .hl-hex')) await p.evaluate(() => document.querySelector('#live .hl-hex').dispatchEvent(new MouseEvent('click', { bubbles: true }))); }
+ok(await p.evaluate(() => window.flash) === 'numhit', 'a rolled number flashes');
+if (shots) await p.screenshot({ path: path.join(shots, 'looks-real.png') });
+await p.reload(); await p.waitForTimeout(2500); ok(await count(p, '#static .hex .rl') === 19, 'still Realistic after a reload');
+// the In-person page beside it follows
+await go(p, 'tracker'); await p.waitForTimeout(4000); const fr = p.frames().find(f => /tracker\.html/.test(f.url())); ok(fr && await fr.evaluate(() => document.documentElement.dataset.look) === 'real', 'In-person opens in it');
+await go(p, 'settings'); await p.click('[data-set="look"] [data-v="clear"]'); await p.waitForTimeout(600);
+ok(await fr.evaluate(() => document.documentElement.dataset.look) === 'clear', 'In-person follows a change while open');
+await p.click('[data-set="look"] [data-v="classic"]'); await go(p, 'play'); ok(await count(p, '.rl') === 0 && await p.evaluate(() => document.querySelector('#static').innerHTML) === html0, 'Classic again: the very same board as at the start');
+ok(!errs.length, 'no errors ' + errs.join(' | ')); await ctx.close();
+
+// no connection to the pictures: the drawings
+{ const q = await open({ look: 'real' }, /art\/real/); ok(await count(q.p, '.hex, .mn-board, .ed') > 0 && !q.errs.length, 'pictures unreachable: the page works'); ok(await q.p.evaluate(() => !window.CatanLooks.real() && !document.querySelector('.rl')), 'and draws as always'); await q.ctx.close(); }
+await b.close(); console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);

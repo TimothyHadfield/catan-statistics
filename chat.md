@@ -147,3 +147,10 @@
 - **Speed (GitHub, old and new in turn on the same computer, order swapped every pair, same moves):** Master's questions per ms -0.03% ±0.11 over 45 pairs on one computer; on a second one the middle of 33 pairs is +0.24% (mean +3.0% ±3.1, four slow runs of the old code). 25 whole games of Hard take 3.6% longer, about 2 ms a game: the recording in the real game.
 - **Four recorded-game tests** compare whole end states, so they leave out `rec` like they leave out `spent`: `bench`, `expert-same` (through `tools/speed-check.js`), `x-base`, `x-mix-alone`.
 - **Open:** a real online room, a real iPhone, Master in a real browser with the new files.
+
+## 2027-01-01 — themes: Classic, Clear colors, Realistic (builder, branch themes)
+- **Asked (Tim):** "I like those catan themes and the other ideas you have. Also add a "realistic" theme to catan that doesn't change any names or labels or anything, but does change the artwork and design and look of everything."
+- **Built:** Settings > Game > Theme, kept on the device; `js/looks.js`, `css/looks.css`, `art/real/`; both play pages and In-person. Clear colors = today's drawings with tiles nobody mixes up. Realistic = pictures for tiles, sea, harbours, numbers, pieces, robber, cards, dice, table, ships, pirate, knights, walls, metropolises, barbarian ship.
+- **Decided (plainest, Tim's call):** the names Theme and Classic, the row first in Settings > Game; harbours show the resource's picture as they do today; the gold tile brightened.
+- **Found on the way:** the number on a knight must stay readable, so it is still written over the picture; ships sit low so the harbour beside them can be read; the robber stands left of the number.
+- **Open:** a real iPhone, a real online room; what keeps today's drawing is listed in `progress.md`.

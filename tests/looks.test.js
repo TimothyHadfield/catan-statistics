@@ -30,6 +30,35 @@ test('Clear colors: any two tiles, gold and the sea differ 10 or more for everyb
 test('a change is told once, and not when nothing changes', () => {
   const got = [], off = L.on(x => got.push(x)); L.set('clear'); L.set('clear'); L.set('classic'); off(); L.set('clear'); L.set('classic'); assert.deepStrictEqual(got, ['clear', 'classic']);
 });
+// Realistic in a pretend page: pictures come in when load() is called
+function page(saved) {
+  const vm = require('node:vm'), asked = [], late = [], w = { localStorage: { getItem: () => JSON.stringify({ look: saved }) }, addEventListener() {}, CatanEngine: require('../js/engine.js') };
+  const item = () => { const el = {}; Object.defineProperty(el, 'src', { set(s) { asked.push(s); late.push([s, el]); } }); return el; };
+  w.window = w; w.Image = function () { return item(); }; w.document = { documentElement: { dataset: {} }, createElement: item, head: { append() {} } };
+  vm.createContext(w); for (const f of ['js/board-art.js', 'js/looks.js']) vm.runInContext(read(f), w);
+  const load = (ok = true) => { while (late.length) { const [s, el] = late.shift(); if (ok && /\.js$/.test(s)) vm.runInContext(read(s), w); ok ? el.onload() : el.onerror(); } };
+  return { w, L: w.CatanLooks, asked, load, data: w.document.documentElement.dataset };
+}
+const ALL = L => [...[0, 1, 2, 3, 4, -1].flatMap(r => [[r, 0, false], [r, 1, false], [r, 0, true], [r, 1, true]]), ['gold', 0, false], ['gold', 0, true], ['fog', 0, false], ['fog', 0, true]].map(([r, n, flat]) => L.art('tile', r, 0, 0, 40, flat, n))
+  .concat(['red', 'blue', 'white', 'orange', 'green', 'brown'].flatMap(c => [L.art('town', 0, 0, c, 40), L.art('city', 0, 0, c, 40), L.art('ship', c, 40), L.art('knight', 0, 0, c, 40, true), L.art('knight', 0, 0, c, 40, false),
+    ...[30, 90, 150].map(a => L.art('road', 0, 0, Math.cos(a / 57.3), Math.sin(a / 57.3), c, 40, false)), ...[0, 60, 120].map(a => L.art('road', 0, 0, Math.cos(a / 57.3), Math.sin(a / 57.3), c, 40, true))]))
+  .concat(L.art('robber', 40), L.art('pirate', 40), L.art('wall', 0, 0, 40), L.art('barb'), [0, 1, 2].map(k => L.art('metro', k, 0, 0, 40)));
+test('Realistic: nothing is fetched for the other themes; the drawings stay until the pictures are in, or if they never come', () => {
+  for (const look of ['classic', 'clear', undefined]) { const p = page(look); assert.ok(ALL(p.L).every(s => s === '')); assert.deepStrictEqual(p.asked, []); assert.strictEqual(p.data.look, look === 'clear' ? 'clear' : undefined); }
+  const p = page('real'), drawn = JSON.stringify(p.w.CatanArt.RES_ICON); let told = 0; p.L.on(() => told++);
+  assert.ok(p.asked.length > 5); assert.ok(ALL(p.L).every(s => s === '')); assert.strictEqual(p.L.real(), false);
+  p.load(false); assert.strictEqual(p.L.real(), false); assert.strictEqual(JSON.stringify(p.w.CatanArt.RES_ICON), drawn); // no connection: as drawn
+  p.L.set('classic'); p.L.set('real'); told = 0; p.load(); assert.ok(p.L.real()); assert.strictEqual(told, 1, 'told once, when all are in');
+});
+test('Realistic: every piece, tile and number has its picture, every picture exists, and Classic comes back exactly', () => {
+  const p = page('real'); p.load(); ALL(p.L); p.load(); const got = ALL(p.L).concat([2, 6, 12].map(n => p.L.art('token', n, 0, 0, 40, 1)), [-1, 0, 1, 2, 3, 4].map(r => p.L.art('port', r, 0, 0, 40)), p.L.art('pier', 0, 0, 30, 0, 40), p.w.CatanArt.DEFS, [...p.w.CatanArt.RES_ICON]);
+  got.forEach((s, i) => { assert.ok(s && !/NaN|undefined/.test(s), i + ': ' + s); });
+  const used = new Set(got.join('').match(/art\/real\/[\w-]+\.webp/g)); assert.ok(used.size > 50); used.forEach(f => assert.ok(fs.existsSync(path.join(root, f)), f));
+  (read('css/looks.css').match(/art\/real\/[\w-]+\.webp/g)).forEach(f => assert.ok(fs.existsSync(path.join(root, f)), f));
+  assert.match(p.L.art('token', 8, 0, 0, 40, 1), /class="tokc".*class="tokn">8</); assert.strictEqual(p.L.art('token', 8, 0, 0, 40, 1).split('<circle').length - 1, 6); // the ring that flashes, five dots
+  ['seaG', 'waves', 'tileShade', 'pt0', 'pt5'].forEach(id => assert.strictEqual(p.w.CatanArt.DEFS.split(`id="${id}"`).length, 2, id));
+  const A = p.w.CatanArt, all = () => JSON.stringify([A.RES_COL, A.RES_ICON, A.DEFS, A.XDEFS]); p.L.set('classic'); assert.strictEqual(all(), JSON.stringify(JSON.parse(before).slice(0, 4)));
+});
 test('both pages load it right after the board art, and Settings has the choice', () => {
   for (const f of ['index.html', 'tracker.html']) assert.match(read(f), /board-art\.js\?v=\d+"><\/script>\s*(<!--.*?-->\s*)?<script src="js\/looks\.js\?v=\d+"/, f);
   assert.match(read('js/app.js'), /seg\('look', /);
