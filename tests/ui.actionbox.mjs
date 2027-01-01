@@ -39,7 +39,7 @@ async function open(st) {
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '?x=all#play'); await p.waitForSelector('#panel > .phase'); await p.waitForTimeout(500); return { ctx, p, errs };
 }
 const run = async ([tag, x, n]) => {
-  const sum = { looks: 0, devs: 0, offers: 0, over: 0, board: {}, cut: {} }; let worst = null, errs = [];
+  const sum = { looks: 0, devs: 0, offers: 0, over: 0, board: {}, cut: {} }; let worst = null, offer = null, errs = [];
   for (const seed of [91, 92, 93]) {
     const o = await open(midGame(n, x, seed + n)); await o.p.evaluate(WATCH); await o.p.waitForFunction(() => { const c = __catan.current(); return !c || c.g.phase === 'over'; }, null, { timeout: 12000 }).catch(() => {});
     const s = await o.p.evaluate(() => window.__seen); sum.looks += s.looks; sum.devs += s.devs; sum.offers += s.offers; if (s.offer && (!offer || s.over > sum.over)) offer = s.offer; sum.over = Math.max(sum.over, s.over); for (const k in s.board) sum.board[k] = (sum.board[k] || 0) + s.board[k]; for (const k in s.cut) sum.cut[k] = Math.max(sum.cut[k] || 0, s.cut[k]);
