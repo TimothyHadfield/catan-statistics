@@ -1,0 +1,56 @@
+{
+  "name": "v5.2 yardstick and skill level: page tests",
+  "on": {
+    "push": {
+      "branches": [
+        "ui-run/v52-*"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "test": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 60,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "fetch-depth": 0,
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "run": "mkdir -p ~/.claude/tools shots && npm i --prefix ~/.claude/tools playwright && (cd ~/.claude/tools && npx playwright install --with-deps chromium webkit)"
+        },
+        {
+          "name": "Selawik, the free font with Segoe UI's widths",
+          "run": "mkdir -p ~/.fonts ~/.config/fontconfig && curl -sSfL -o /tmp/s.zip https://github.com/microsoft/Selawik/releases/download/1.01/Selawik_Release.zip && unzip -qo /tmp/s.zip -d /tmp/s && find /tmp/s -iname '*.ttf' -exec cp {} ~/.fonts/ \\; && echo '<?xml version=\"1.0\"?><!DOCTYPE fontconfig SYSTEM \"fonts.dtd\"><fontconfig><match target=\"pattern\"><edit name=\"family\" mode=\"prepend\" binding=\"strong\"><string>Selawik</string></edit></match></fontconfig>' > ~/.config/fontconfig/fonts.conf && fc-cache -f && fc-match system-ui | tee font.txt && grep -qi selaw font.txt"
+        },
+        {
+          "run": "(nohup python3 -m http.server 8099 --bind 127.0.0.1 > /dev/null 2>&1 &) && sleep 2 && curl -sf http://127.0.0.1:8099/ > /dev/null"
+        },
+        {
+          "run": "bad=0; set -o pipefail\nfor f in ui.bench-yard ui.skill ui.own-expert; do timeout 1500 node tests/$f.mjs http://127.0.0.1:8099/ shots 2>&1 | tee $f.txt || bad=1; done; exit $bad"
+        },
+        {
+          "if": "always()",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "width",
+            "path": "*.txt\nshots",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}
