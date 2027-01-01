@@ -31,6 +31,14 @@ test('the look-ahead plays whole games of three, and with the friendly robber it
   }
 });
 
+// branch master-open only (an engine that knows the rule Trading)
+test('an open table: network players ask, name prices and trade by the layer every computer has on the page; an ask never reaches the network', { skip: !E.asking }, () => {
+  const raw = { ...Deep.make(quick(), { limits: [2, 99], everyone: [2, 99], looks: 1, plans: { all: { top: 2, min: 0, sure: 1.1, worlds: 1, rounds: 1, c: 0.01 } } }), level: 'expert' }; let sawAsk = 0, n = { ask: 0, price: 0, offer: 0, deal: 0 };
+  const seen = { ...raw, choose: (st, ...a) => { if (st.phase === 'trade' && st.offer.ask) sawAsk++; return raw.choose(st, ...a); } }, ai = FAULT === 'ask' ? seen : T.traded(seen);
+  for (let g = 0; g < 2; g++) { const st = T.table(Array(4).fill(ai), 5129 + g, 'ours', null, (s, p, a) => { if (a.t === 'answer' && a.want) n.price++; else if (a.t in n) n[a.t]++; }, M.A6.open.table.rules); assert.strictEqual(st.phase, 'over'); }
+  assert.strictEqual(sawAsk, 0); assert.ok(n.ask > 0 && n.price > 0 && n.offer > 0 && n.deal > 0, JSON.stringify(n));
+});
+
 // the games of an entry as its jobs would save them; win(master?, game) = 0 or 1
 function made(name, win) {
   const [e] = entries('3918707', 'a6-' + name); assert.ok(e.jobs <= 4 && e.config.sealed);
@@ -38,8 +46,8 @@ function made(name, win) {
 }
 test('jobs get whole boards of three; an entry plays exactly the games its reader wants', () => {
   const l = made('three', () => 0); for (const x of l) { assert.strictEqual(x.rows[0][0] % 3, 0); assert.strictEqual(x.rows.length % 3, 0); }
-  for (const name of Object.keys(M.A6).filter(k => k !== 'open')) { const r = M.a6(made(name, () => 0), name); assert.strictEqual(r.games, name === 'three' ? 2001 : 2000); assert.ok(!r.pass && r.gain.difference === 0); }
-  assert.throws(() => entries('3918707', 'a6-open'), /does not know/); assert.strictEqual(new Set(Object.values(M.A6).map(s => s.seed)).size, 6);
+  for (const name of Object.keys(M.A6).filter(k => k !== 'open' || E.asking)) { const r = M.a6(made(name, () => 0), name); assert.strictEqual(r.games, name === 'three' ? 2001 : 2000); assert.ok(!r.pass && r.gain.difference === 0); }
+  if (!E.asking) assert.throws(() => entries('3918707', 'a6-open'), /does not know/); assert.strictEqual(new Set(Object.values(M.A6).map(s => s.seed)).size, 6);
   const seeds = Object.values(M.A6).map(s => s.seed); assert.ok(seeds.every(s => s >= 5123 && s <= 5128)); // 5129 = rehearsals
 });
 test('the bar: the three games of a board are one draw; passed only above 0 for sure', () => {

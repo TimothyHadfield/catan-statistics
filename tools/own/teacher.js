@@ -43,6 +43,9 @@ function deep(name) { // own@NAME:FILE
   return { ...(o.plans ? require('../../js/own/own-deep.js').make(own(f), o) : Player.make(Player.brain(own(f)), { quick: true, limits: o.limits })), level: 'expert' };
 }
 
+// At a table with the house rule Trading the layer of js/ai.js stands round every network player, as on the page (js/own/own-expert.js player):
+// it makes the asks and answers them by putting a few exact offers to this same player. v42 and the other computers have it in their own choose.
+const traded = p => ({ ...p, choose: (st, me, rng, ctx) => (st.rules.trade ? require('../../js/ai.js').trading(st, me, null, 'expert', v => p.choose(v, me, rng, ctx)) : p.choose(st, me, rng, ctx)) });
 const made = {};
 function player(name) {
   if (made[name]) return made[name];
@@ -51,7 +54,7 @@ function player(name) {
   else if (name.startsWith('own@')) p = deep(name);
   else if (name.startsWith('own:')) p = { ...Player.make(Player.brain(own(name.slice(4)))), level: 'expert' };
   else { const s = spec(name === 'v42' ? 'js/expert.js:expert:b180' : name === 'hard' ? 'js/ai.js:hard' : name); p = { choose: s.ai.choose, observe: s.ai.observe, level: s.level }; }
-  return (made[name] = p);
+  return (made[name] = /^(gs|own)/.test(name) ? traded(p) : p);
 }
 
 // seats answer and discard clockwise, as at a table with the original Good Settler
@@ -76,4 +79,4 @@ function table(seats, seed, ports, extra, each, rules) {
   }
   return st;
 }
-module.exports = { player, teacher, table, searchSeed, actor, moveMap, theirSit, bytes, gs, own };
+module.exports = { player, traded,teacher, table, searchSeed, actor, moveMap, theirSit, bytes, gs, own };
