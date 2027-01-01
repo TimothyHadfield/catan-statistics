@@ -3,9 +3,8 @@
 For the next Claude. Owner: builder `look`. Governing file: `Board and Card Games/docs/48h-plan.md` (the lead edits it). How the look-ahead came to be: `docs/look-live-plan.md`; how it works: `docs/own-deep-plan.md`.
 
 ## Current state (keep this block true)
-- **12-31 17:05: A5 passed (all three trick bots). A5b passed: against three Masters GS wins 14.9%, v5.1 16.3%. ** **12-31 22:14: A2 read, MISSED (section A2): Master stays on v5.0's network.** The auditor looks at A2 + A5b now. C1 is queued with the "old" entries; A4 ("old": `look16` against `lookD`) waits for the auditor. The state column of the "Runs" table is older than this line: all A2 runs are complete and read (new-old1 = 53065094621).
-- **Prepared for after A2, not queued:** A4's entries for both outcomes, C1's tool and entries (sections A4 and C1; `tools/own/entries.js` on branch `master-next`). C2 is a plan only.
-- **Order (the lead, 12-31), after A2 and A5b are read and the auditor has answered; each only when the lead says so:** track B's extra round if A2 passed (21 job-hours, `own-deep`'s builder), then C1 (30), then A4 (120). C1 goes first because it is short and can change what A4's successor should fix.
+- **12-31 17:05: A5 passed (all three trick bots). A5b passed: against three Masters GS wins 14.9%, v5.1 16.3%. ** **12-31 22:14: A2 read, MISSED (section A2): Master stays on v5.0's network.** The state column of the "Runs" table is older than this line: all A2 runs are complete and read (new-old1 = 53065094621).
+- **12-31 22:25, the lead, after the auditor: A4 first** (stage 1, section A4), then C2 (Master in the Benchmark), the site's clock with settings by kind, A6 (three players). Track B is closed. C1: v5.2's half plays; **Master's half waits until A4 has decided which Master stays.** A7 waits.
 - Expert v5.2 (net A) is live since 12-31. Master stays on v5.0's network until A2 says otherwise: `MASTER.weights` and `.tag` in `js/own/look-client.js`.
 - **Name (job 1):** merged and live (main 9011df3). Tim, 12-31: "Let's name this new model Master for now. Grandmaster is saved for our final version that is as perfect as we can get it." Only what a person sees: the chip, the seat choice, the setup line, the My stats row. Stored values stay (`level:'expert', ahead:1`, `catan.ahead`, tag `expert@v5.1-ahead/s30m`), so old games open.
 - **Run tooling:** branch `master-run` (worktree catan-mrun, from `d27d85b`). It fetches GS on GitHub, so it is never merged into main. Its head `3918707` is the base of every queued A2 and A5b run: don't move it. New tools go on `master-next` (same worktree, built on it). Reader: `tools/own/master.js`, tests: `tests/master.test.js`.
@@ -69,9 +68,23 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
   - **A4's candidate = `lookD`** (set "D ..., c 0.003"): openings and building 32 worlds, 2 turns; everything else 16 worlds, 1 turn; everywhere up to 10 moves, share at least 1%, no look above 95%, c 0.003, halving. +5.4 (3.2 to 7.5) over today by the win output, +4.0 (0.4 to 7.8) by real wins, for 99% of the questions. Second within the limit: A, c 0.003 (+4.1, +3.5, 85%). The choosy rule needs 134% and more: out.
   - **Light form (A7) = `lookL`** (set "openings 32, building 16, rest 8 at 1 turn, c 0.003"): over 8 worlds everywhere +4.6 (3.1 to 6.1), real wins +4.5 (2.2 to 6.8), 97% of its questions. **A3's bar is met on stored looks**, nothing played yet.
   - Exact numbers: `tools/own/sets/mixed.json` and `light.json` on `master-run`; both are plain `plans` for own-deep.js, no new code.
-- **Order, fixed now:** A4 is played after A2 is read, both sides with the network A2 leaves under Master. Seeds 5120 to 5122, both sides new.
+- **A4's rules, from the auditor, 12-31 22:20, before the screen below and before any game (they replace the older order and entries):**
+  - **Today's side is `look24`**, today's form at 24 worlds, because the live Master really looks at 22 to 25 on average. Both sides on v5.0's network (A2 missed). Both sides new.
+  - **First a screen on the stored looks:** if `lookD`'s lower bound over today's form at 24 worlds isn't above 0, A4 isn't played.
+  - **Two stages,** games a side (the first games of each seed are stage 1):
 
-- **A4's queue entries, ready and not queued:** `node tools/own/entries.js 3918707 a4 old` (A2 fails: `look16` against `lookD`) or `... a4 new` (A2 passes: `lookA` against `lookDA`, both on net A). 14 runs, at most 4 jobs each, 32,000 games, about 120 job-hours (today's costs; lookD asks 99% as much on the stored looks). Read once: `master.js --a4 lookD look16 DIRS` or `--a4 lookDA lookA DIRS`; it refuses a set with a hole. The entries and the bar are tested against each other (`tests/master.test.js`, branch `master-next`).
+| Against three | Seed | Stage 1 | Stage 2 | Together |
+|---|---|---|---|---|
+| v5.1 | 5120 | 3,000 | 5,000 | 8,000 |
+| GS | 5121 | 2,000 | 2,000 | 4,000 |
+| v4.2 | 5122 | 2,000 | 2,000 | 4,000 |
+
+  - **After stage 1: STOP if the pooled difference (weights 0.5, 0.25, 0.25, as in the bar) is below 0, otherwise GO ON.** It never passes early. The reader (`master.js --a4-stage1 DIRS`) says only those words; no number of stage 1 is looked at. The runs themselves are `sealed`: their logs and summaries say which games were played, not how they went.
+  - **After stage 2: A2's bar on the whole set,** read once (`master.js --a4 DIRS`): lower bound of `lookD` minus `look24` above 0, and no opponent whose upper bound is below 0. Stopping early only for a bad result can't make a false pass more likely.
+  - **During stage 1** the site's clock learns moves, turns and c by kind, and 3 whole games are timed on the laptop: openings and building must reach a middle (median) of 24 worlds within 15 s, or stage 2 is cancelled.
+- **The screen, read 12-31 22:22 (run 53093489153, sets `clock24.json` and `clock32.json` on `master-next` 192756b): A4 may be played.** `lookD` minus today's form at 24 worlds **+3.12 (0.74 to 5.45)** by the win output for 66% of the questions; **by real wins +0.94 (-3.06 to 4.97), so not shown there.** 24 minus 16 worlds +2.30, 32 minus 24 +0.24. Same maps as the screens above: exploratory, flattered.
+- **Entries:** `node tools/own/entries.js BASE a4-1` and `... a4-2` on `master-next` (BASE e6cf4eb or later). 6 and 8 runs, at most 4 jobs each. Reckoned from the walls under "Runs" and the questions asked: stage 1 about 68 job-hours, stage 2 about 84. `look24` against v5.1 is the longest, about 3.7 hours a job. Rehearsed with 8 games a side on spare seed 5198 (`deep-run/a4-try`; only whether it runs was looked at).
+- **Tested** (`tests/master.test.js`, 7 tests, each seen failing against a planted fault): both stages together are exactly the bar's games, the settings are the screen's, STOP at -0.0125 points, a hole stops the reader, a sealed run shows no result.
 
 ## A6: not started
 - 3 players, Open table, friendly robber and house rules v5.1 covers, one at a time, 2,000 a side, once, paired gain above 0, round under 15 s. Seeds 5123 to 5129.
