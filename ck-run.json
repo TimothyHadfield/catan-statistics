@@ -1,0 +1,10 @@
+{
+ "what": "release bars of round 1's pick g1c, 4 of 4: the other trick bots against three g1c (nets/g1c.json goes along)",
+ "x": "tb",
+ "par": 3,
+ "arena": [
+  { "name": "hater", "args": "--seed 762 --stats --a tools/x/ck-trick.cjs --ap habit=hater,net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g1c.json", "games": 3000, "jobs": 1 },
+  { "name": "hoard", "args": "--seed 763 --stats --a tools/x/ck-trick.cjs --ap habit=hoard,net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g1c.json", "games": 3000, "jobs": 1 },
+  { "name": "gold", "args": "--seed 764 --stats --a tools/x/ck-trick.cjs --ap habit=gold,net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g1c.json", "games": 3000, "jobs": 1 }
+ ]
+}
