@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/profile.css?v=2.1.0">
 <link rel="stylesheet" href="css/stats.css?v=5">
 <link rel="stylesheet" href="css/explain.css?v=1">
+<link rel="stylesheet" href="css/guide.css?v=1">
 </head>
 <body>
 <div id="app">
@@ -34,7 +35,7 @@
       <section class="seats" id="seats" aria-label="Other players" hidden></section>
       <section class="board-col"><div class="board-wrap" id="boardWrap">
         <svg id="board" role="img" aria-label="Catan board" viewBox="-224 -194 448 388"><g id="static"></g><g id="live"></g></svg>
-        <div class="zoom-bar"><button class="zoom fit" id="fitBtn" aria-label="Fit whole board"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="zoom" id="zoomOut" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zoom" id="zoomIn" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+        <div class="zoom-bar"><button class="zoom fit" id="fitBtn" aria-label="Fit whole board"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="zoom" id="zoomOut" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zoom" id="zoomIn" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><button class="zoom gd-btn gd-ph" data-why="guide" aria-label="Guide">?</button>
       </div></section>
       <section class="panel-col" id="panel"></section>
       <section class="mine" id="mine" aria-label="Your hand" hidden></section>
@@ -102,7 +103,8 @@
 <script src="js/editions.js?v=1"></script>
 <script src="js/map-menu.js?v=1"></script>
 <script src="js/explain.js?v=1"></script>
+<script src="js/guide.js?v=1"></script>
 <script src="js/standin.js?v=2"></script>
-<script type="module" src="js/app.js?v=125"></script>
+<script type="module" src="js/app.js?v=126"></script>
 </body>
 </html>
