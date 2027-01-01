@@ -93,10 +93,10 @@
     if (typeof document === 'undefined' || !src) return;
     const ch = src.querySelector('.chart'); if (!ch) return;
     const old = document.querySelector('.chart-pop'); if (old) old.remove();
-    const cap = ch.nextElementSibling;
+    const cap = ch.nextElementSibling, sum = src.querySelector('.dice-sum');
     const pop = document.createElement('div');
     pop.className = 'chart-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', title || 'Dice');
-    pop.innerHTML = `<div class="cp-box">${title ? `<div class="cp-h">${title}</div>` : ''}${ch.outerHTML}${cap ? cap.outerHTML : ''}</div>`;
+    pop.innerHTML = `<div class="cp-box">${title ? `<div class="cp-h">${title}</div>` : ''}${ch.outerHTML}${cap ? cap.outerHTML : ''}${sum ? sum.outerHTML : ''}</div>`;
     const key = e => { if (e.key === 'Escape') close(); };
     const close = () => { document.removeEventListener('keydown', key); pop.classList.remove('open'); setTimeout(() => pop.remove(), 160); };
     pop.addEventListener('click', close); document.addEventListener('keydown', key);

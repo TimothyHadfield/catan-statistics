@@ -246,9 +246,12 @@
     const head = `<tr><th>Tap a row to draw it</th>${order.map(i => `<th title="${esc(g.players[i].name)}">${dot(c, i)}<span>${esc(g.players[i].name)}</span></th>`).join('')}</tr>`;
     return c.G.map(q => `<table class="st-tab" data-of="${q.id}"${q.id === grp ? '' : ' hidden'}>${head}${q.rows.map(r => {
       const cells = r.k === 'rolls' ? `<td colspan="${order.length}">${sum(g.rolls)}</td>` : order.map(i => { const v = r.f ? r.f(i) : val(V, last, i, r.k); return `<td class="${v || (v === 0 && PCT.includes(r.k)) ? '' : 'zero'}">${fmt(r.k, v)}</td>`; }).join('');
-      return `<tr class="${r.cls || ''}" data-k="${r.k}" tabindex="0"><td>${r.l}</td>${cells}</tr>`;
+      return `<tr class="${r.cls || ''}" data-k="${r.k}" tabindex="0"><td>${r.l}${c.o.onStar && isM(r.k) ? starHTML(c, r.k) : ''}</td>${cells}</tr>`;
     }).join('')}</table>`).join('');
   }
+
+  // starred rows are the ones the small live chart cycles through (js/app.js liveStar)
+  const starHTML = (c, k) => { const on = (c.o.favs || []).includes(k); return `<button type="button" class="st-star" data-star="${k}" aria-pressed="${on}" aria-label="Favorite ${esc(label(k))}">${on ? '★' : '☆'}</button>`; };
 
   // fills the sheet and wires it: groups, rows (tap, or Enter), the graph's hover / tap
   function mount(sh, g, seat, colorOf, o) {
@@ -256,10 +259,12 @@
     cur = Object.assign(context(g, seat, colorOf, Object.assign({}, o)), { el, at: -1 });
     const c = cur;
     el.addEventListener('click', e => {
+      const s = e.target.closest('[data-star]');
+      if (s) { c.o.favs = c.o.onStar(s.dataset.star); el.querySelectorAll('[data-star]').forEach(q => { const on = c.o.favs.includes(q.dataset.star); q.textContent = on ? '★' : '☆'; q.setAttribute('aria-pressed', on); }); return; }
       const b = e.target.closest('.st-groups [data-grp]'), r = e.target.closest('.st-tab tr[data-k]');
       if (b) { grp = b.dataset.grp; c.at = -1; draw(c); el.querySelector('.st-side').scrollTop = 0; } else if (r) choose(c, r.dataset.k);
     });
-    el.addEventListener('keydown', e => { const r = e.target.closest('.st-tab tr[data-k]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(c, r.dataset.k); } });
+    el.addEventListener('keydown', e => { if (e.target.closest('[data-star]')) return; const r = e.target.closest('.st-tab tr[data-k]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose(c, r.dataset.k); } });
     draw(c);
   }
   function choose(c, k) { picks[grp] = k; c.at = -1; draw(c); if (isM(k) && c.o.onPick) c.o.onPick(k); }
