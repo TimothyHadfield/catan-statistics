@@ -126,7 +126,10 @@
   const PAGES = {
     sea(E) {
       const g = sample(E, 'sea', {}), C = kindCols(E, g), ship = dots(E.costOf(g, 0, 'sea.ship'), C);
-      const boat = (x, y) => `<path d="M${x - 11} ${y + 3}h22l-4 8h-14z" fill="${col(E, 0)}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M${x - 1} ${y + 2}v-14q11 4 10 12z" fill="#f6ead0" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>`;
+      // the same ship and pirate as on the board (js/x/sea-ui.js: boat, pirateArt)
+      const ship3 = (x, y, k, c, sail) => { const n = v => +(v * k).toFixed(1), d = (q, fill) => `<path d="${q.map(v => (typeof v === 'number' ? n(v) : v)).join(' ')}" fill="${fill}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`;
+        return `<g transform="translate(${x},${y})">${d(['M', -.06, .1, 'V', -.3, 'L', -.26, .04, 'H', -.06, 'Z'], sail)}${d(['M', 0, .08, 'V', -.42, 'Q', .3, -.2, .3, .04, 'H', 0, 'Z'], c)}${d(['M', -.38, .1, 'H', .38, 'Q', .32, .34, .18, .34, 'H', -.18, 'Q', -.32, .34, -.38, .1, 'Z'], c)}${sail === c ? `<path d="M${n(.07)} ${n(-.21)}l${n(.14)} ${n(.14)}m0 ${n(-.14)}l${n(-.14)} ${n(.14)}" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>` : ''}</g>`; };
+      const boat = (x, y) => ship3(x, y, 34, col(E, 0), '#fff8e6'), pirate = (x, y) => ship3(x, y, 50, '#2a2730', '#2a2730');
       return parts([
         ['map', 'Pick a map', rows([
           row('', 'Maps come first', 'Each card shows the map, how many can play and the points to win.'),
@@ -138,7 +141,7 @@
           row(btn('Road') + btn('Ship'), 'On the coast', 'For a free piece the page asks: road or ship.'),
         ])],
         ['pirate', 'Robber or pirate', rows([
-          row(pic(sea + '<circle cx="44" cy="26" r="14" fill="#15110d" opacity=".55"/>' + boat(44, 26)), 'After a 7', 'Tap land to move the robber. Tap water to move the pirate.'),
+          row(pic(sea + pirate(44, 27)), 'After a 7', 'Tap land to move the robber. On most maps you can tap water instead, to move the pirate.'),
         ])],
         ['marks', 'New marks', keyList([
           ['<span class="gd-lv">?</span>', 'A hidden tile. It turns over when you reach it'], ['⚑', 'Island points, on a player\'s card'],

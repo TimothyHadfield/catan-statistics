@@ -44,7 +44,7 @@
 .gd .gd-hull { min-height: 40px; }
 /* during a game: on a phone in the board's free corner (the header's room belongs to the live graph), on a laptop beside Stats */
 .gd-ph { position: absolute; right: 2px; bottom: 2px; width: 40px; height: 40px; font: 700 18px/1 system-ui, sans-serif; display: none; }
-@media (max-width: 899px) { body.at-table:not([data-tab="review"]) .gd-ph { display: grid; } .btn.gd-lap { display: none; } }
+@media (max-width: 899px) { body.at-table:not([data-tab="review"]) .gd-ph { display: grid; } .board-wrap:has(.ep-map) .gd-ph { right: -6px; width: 34px; } .btn.gd-lap { display: none; } }
 @media (min-width: 900px) { #statsSlot { gap: 6px; } .gd-r { grid-template-columns: 112px minmax(0, 1fr); } .gd-r p { font-size: 14px; } }
 /* five tiles in the base game's menu */
 @media (max-width: 899px) { .mn-row:has(> :nth-child(5)) { gap: 6px; } .mn-row:has(> :nth-child(5)) .mn-tile { padding: 8px 2px; } .mn-row:has(> :nth-child(5)) .mn-l { font-size: 13px; } }
