@@ -1,0 +1,80 @@
+{
+ "today, 24 worlds": {
+  "top": 4,
+  "min": 0.02,
+  "sure": 0.9,
+  "worlds": 24,
+  "rounds": 2,
+  "c": 0.01,
+  "halve": true
+ },
+ "lookD": {
+  "top": 10,
+  "min": 0.01,
+  "sure": 0.95,
+  "worlds": 16,
+  "rounds": 1,
+  "c": 0.003,
+  "halve": true,
+  "by": {
+   "town1": {
+    "top": 10,
+    "min": 0.01,
+    "sure": 0.95,
+    "rounds": 2,
+    "c": 0.003,
+    "worlds": 32
+   },
+   "town2": {
+    "top": 10,
+    "min": 0.01,
+    "sure": 0.95,
+    "rounds": 2,
+    "c": 0.003,
+    "worlds": 32
+   },
+   "openroad1": {
+    "top": 10,
+    "min": 0.01,
+    "sure": 0.95,
+    "rounds": 2,
+    "c": 0.003,
+    "worlds": 32
+   },
+   "openroad2": {
+    "top": 10,
+    "min": 0.01,
+    "sure": 0.95,
+    "rounds": 2,
+    "c": 0.003,
+    "worlds": 32
+   },
+   "build": {
+    "top": 10,
+    "min": 0.01,
+    "sure": 0.95,
+    "rounds": 2,
+    "c": 0.003,
+    "worlds": 32
+   }
+  }
+ },
+ "today, 16 worlds": {
+  "top": 4,
+  "min": 0.02,
+  "sure": 0.9,
+  "worlds": 16,
+  "rounds": 2,
+  "c": 0.01,
+  "halve": true
+ },
+ "today, 32 worlds": {
+  "top": 4,
+  "min": 0.02,
+  "sure": 0.9,
+  "worlds": 32,
+  "rounds": 2,
+  "c": 0.01,
+  "halve": true
+ }
+}
