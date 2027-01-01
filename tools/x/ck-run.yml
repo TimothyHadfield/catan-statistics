@@ -75,7 +75,7 @@ jobs:
     needs: [plan, train]
     if: always() && needs.plan.outputs.arena != '[]' && needs.train.result != 'failure'
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 290
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.plan.outputs.par) }}
@@ -89,6 +89,7 @@ jobs:
         with: { pattern: 'net-*', path: nets, merge-multiple: true }
       - run: node tools/x/ck-run.cjs arena ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
+        if: always() # look-ahead games are saved one by one: a job that is cut keeps what it has
         with: { name: 'arena-${{ matrix.part }}', path: out/, retention-days: 30 }
   report:
     needs: [plan, train, arena]

@@ -13,11 +13,12 @@ const line = R => { const [a, b] = wilson(R.wins, R.games); return `${pct(R.wins
 const table = R => Object.keys(Object.assign({}, R.A, R.B)).sort().map(k => `${k.padEnd(16)} A ${((R.A[k] || 0) / R.games).toFixed(2).padStart(7)}   B ${((R.B[k] || 0) / R.games / (R.n - 1)).toFixed(2).padStart(7)}`).join('\n');
 const maps = R => Object.keys(R.maps || {}).map(k => { const m = R.maps[k], [a, b] = wilson(m.wins, m.games); return `  ${k.padEnd(8)} ${pct(m.wins / m.games).padStart(5)}% (${pct(a)}-${pct(b)}) ${m.wins}/${m.games}, turns ${(m.turns / m.games).toFixed(0)}, timeouts ${m.timeout}`; }).join('\n');
 function add(a, b) { for (const k of Object.keys(b)) if (typeof b[k] === 'number') a[k] = k === 'maxA' ? Math.max(a[k] || 0, b[k]) : k === 'n' ? b[k] : (a[k] || 0) + b[k]; else if (b[k] && typeof b[k] === 'object') add(a[k] = a[k] || {}, b[k]); return a; }
-const say = R => line(R) + (R.maps ? '\n' + maps(R) : '');
+const looks = R => { const L = R.look; return L ? `\n  looks ${L.looks} (${(L.looks / R.ownTurns).toFixed(2)} an own turn), another move in ${L.changed}, made-up rounds ${L.playouts} of ${(L.steps / L.playouts).toFixed(1)} moves, broken moves in them ${L.broken}, left out ${L.skipped}; A ${(R.msA / R.ownTurns / 1000).toFixed(2)} s an own turn\n  ` + Object.keys(L.kinds).map(k => `${k}: ${L.kinds[k].n} looks, ${(L.kinds[k].ms / L.kinds[k].n / 1000).toFixed(2)} s each, ${L.kinds[k].changed} changed`).join('; ') : ''; };
+const say = R => line(R) + (R.maps ? '\n' + maps(R) : '') + looks(R);
 
 if (process.argv.includes('--merge')) {
   const R = {}; process.argv.slice(process.argv.indexOf('--merge') + 1).filter(f => f.endsWith('.json')).forEach(f => add(R, JSON.parse(fs.readFileSync(f, 'utf8'))));
-  console.log(line(R) + (R.from ? ' ' + JSON.stringify(R.from) : '') + (R.maps ? '\n' + maps(R) : '')); console.log(table(R)); process.exit(0);
+  console.log(line(R) + (R.from ? ' ' + JSON.stringify(R.from) : '') + (R.maps ? '\n' + maps(R) : '') + looks(R)); console.log(table(R)); process.exit(0);
 }
 
 const KIT = require('./kits.cjs').kits[arg('x', 'ck')], E = require(path.join(ROOT, 'js/engine.js')), CG = require(path.join(ROOT, 'js/adapter.js')); require(path.join(ROOT, `js/x/${KIT.key}.js`));
@@ -28,7 +29,8 @@ function load(file, params) {
   if (params) { if (!m.tune) throw new Error(file + ' has no tuning numbers'); m.tune(settings(params)); }
   return m;
 }
-const A = load(arg('a', KIT.ai), arg('ap')), B = load(arg('b', KIT.old), arg('bp'));
+// --look worlds=16,top=4,... : A = today's computer with the look-ahead of tb-look.cjs (a test, only --x tb)
+const LOOK = arg('look') ? require('./tb-look.cjs').make(Object.assign({ ai: arg('a', KIT.ai) }, settings(arg('look')))) : null, A = LOOK || load(arg('a', KIT.ai), arg('ap')), B = load(arg('b', KIT.old), arg('bp'));
 let seatA = 0; E.X.ai(KIT.key, { choose: (next, st, p, rng) => (p === seatA ? A : B).choose(next, st, p, rng) });
 const timed = f => { const s = process.hrtime.bigint(), m = f(); return [m, Number(process.hrtime.bigint() - s) / 1e6]; };
 
@@ -62,9 +64,11 @@ function play(i) {
   R.games++; R.turns += st.turns; R.wins += won; if (st.winner >= 0) { const o = 'win+' + (st.winner - seatA + n) % n; R.from[o] = (R.from[o] || 0) + 1; } R.refused += CG.refused.n - r0; R.timeout += late;
   if (G.name) add((R.maps = R.maps || {})[G.name] = R.maps[G.name] || {}, { games: 1, wins: won, turns: st.turns, timeout: late });
   if (CG.refused.n > r0) console.log('refused', G.name || '', JSON.stringify(CG.refused.last));
+  if (LOOK) { R.ownTurns = (R.ownTurns || 0) + (C[seatA].ends || 0); R.look = LOOK.stats; if (arg('out')) save(); } // a look-ahead game takes minutes: what is done is kept
   if (process.argv.includes('--v') || R.games % 100 === 0) console.log(R.games, line(R), ((Date.now() - t0) / 1000).toFixed(0) + ' s');
 }
+function save() { fs.mkdirSync(path.dirname(arg('out')), { recursive: true }); fs.writeFileSync(arg('out'), JSON.stringify(R)); }
 if (R.bad) { console.log(`::warning::${R.bad} of ${to - from} games broke`); if (R.bad > Math.max(3, 0.02 * (to - from))) process.exitCode = 1; }
 console.log(say(R)); if (process.argv.includes('--stats')) console.log(table(R));
 if (arg('slow') && slow.length) fs.writeFileSync(arg('slow'), JSON.stringify(slow));
-if (arg('out')) { fs.mkdirSync(path.dirname(arg('out')), { recursive: true }); fs.writeFileSync(arg('out'), JSON.stringify(R)); }
+if (arg('out')) save();
