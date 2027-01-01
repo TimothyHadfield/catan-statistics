@@ -3,15 +3,15 @@
 ## WHERE THIS STANDS (2027-01-01, 14:45 local): main bar PASSED (B = net p2, embedded); the release games are half sent; not released
 
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-pair`, branch `pair-ai`, merged with main 8dcbefe. Main is never pushed from here; the lead reviews and publishes. The builder that wrote this has stopped, and so has its sender (`pair-gate.cjs`): **don't start that again, r3 to r5 go through keep-busy.**
-- **Read and passed:** picking, main bar, speed, nothing hidden read, unchanged games, units 678 of 678, page tests. **Not read yet: every release bar played on GitHub**, also those of r1, which is finished.
+- **Read and passed:** picking, main bar, speed, nothing hidden read, unchanged games, units 678 of 678, page tests, and the release bars for 4, 5 and 6 players and spam. **Not read yet:** 3 players and the other four trick bots.
 
-| Run | Bars | State at 14:45 |
+| Run | Bars | State at 15:05 |
 |---|---|---|
-| `ck-run/pair-r1`, 53183027664 | n4 (seed 851), n5 (855) | finished, success, NOT read |
-| `ck-run/pair-r2`, 53193882512 | n6 (856), spam (861) | playing since 13:17 |
-| `ck-run/pair-r3` | hater (862), hoard (863) | not sent, in `pair-queue.json`, after r2 |
-| `ck-run/pair-r4` | pirate (864), gold (865) | not sent, in `pair-queue.json` |
-| `ck-run/pair-r5` | n3 (853) | not sent, in `pair-queue.json` |
+| `ck-run/pair-r1`, 53183027664 | n4 (seed 851), n5 (855) | read, both passed |
+| `ck-run/pair-r2`, 53193882512 | n6 (856), spam (861) | read, both passed |
+| `ck-run/pair-r3` | hater (862), hoard (863) | in keep-busy's queue, starts by itself |
+| `ck-run/pair-r4`, 53205160156 | pirate (864), gold (865) | playing since 14:52 |
+| `ck-run/pair-r5`, 53205172073 | n3 (853) | playing since 14:52 |
 
 - **`docs/expansions/pair-queue.json`**: r3 to r5 as entries for `keep-busy/queue.json` (the lead puts them in). Base = pushed branch `ep-base/pair-r`, 2c470db2 (6715cf1 + ck-run.yml + net p2); keep that branch until all three have started. Checked without starting anything: the same files as the sender would push, only `ck-run.json` is indented instead of on one line, with equal settings. r4 and r5 have no "after", because the run before them has no id yet: as they are, they start as soon as there is room, so up to 9 of these jobs could run at once. Add `"after": [id of r3]` to r4, and r4's id to r5, to keep them at 4.
 - **To read a bar** (each once, when its run is finished; prints the share, the interval, the maps and the refused moves), in the worktree: `node tools/x/ck-run.cjs get pair-r1`, then `pair-r2`, `pair-r3`, `pair-r4`, `pair-r5`. The results stay on GitHub for 30 days.
@@ -50,9 +50,9 @@ If it misses: stop. No second try, no more games, no other bar.
 Release bars, only if the main bar is passed; a miss of any = not released:
 | Bar | Seed, games | Result |
 |---|---|---|
-| 4 players once more: lower bound above 25%, no map proven under 25% | 851, 4,000 | |
-| 3 players (share 33.3%), 5 (20%), 6 (16.7%): lower bound above the share, no map proven under it | 853, 855, 856, 3,000 each | |
-| trick bots, one against three new: no lower bound above 25% | spam 861, hater 862, hoard 863, pirate 864, gold 865, 3,000 each | |
+| 4 players once more: lower bound above 25%, no map proven under 25% | 851, 4,000 | **PASSED**, pair-r1, read 01-01 15:03: **35.4% (33.9–36.9)**, 1,416 of 4,000; shores 42.8 (39.4–46.2), desert 39.4 (36.0–42.8), four 33.1 (30.0–36.5), world 32.1 (29.0–35.4), fog 29.6 (26.6–32.9); 0 refused |
+| 3 players (share 33.3%), 5 (20%), 6 (16.7%): lower bound above the share, no map proven under it | 853, 855, 856, 3,000 each | **5 players PASSED** (r1, 15:03): 30.1% (28.5–31.7), 902 of 3,000; lowest map fog 25.2 (21.9–28.8). **6 players PASSED** (r2, 15:03): 27.8% (26.2–29.4), 841 of 3,024; lowest map world 21.0 (17.9–24.4). 0 refused. 3 players: open (r5) |
+| trick bots, one against three new: no lower bound above 25% | spam 861, hater 862, hoard 863, pirate 864, gold 865, 3,000 each | **spam PASSED** (r2, 15:03): 24.4% (22.9–26.0), 734 of 3,008, 0 refused. hater, hoard (r3), pirate, gold (r4): open |
 | refused moves | all of the above: 0 | |
 | WebKit at 393 px, 4 and 6 players, all maps: p95 of a move under 1.5 s | laptop, 01-01, `tools/x/pair-speed.mjs` | **passed**: 132 ms (longest 916) and 92 ms (longest 622), 0 refused, 0 page errors |
 | headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | the same | **passed**: 587 ms (longest 1,265) and 639 ms (longest 1,970, a start town); a seat's whole turn p95 2.5 s, longest 12.7 s; 0 refused |
