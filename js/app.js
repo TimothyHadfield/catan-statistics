@@ -105,6 +105,7 @@ const app = {
 const RES_NAME = ['Wood', 'Brick', 'Sheep', 'Wheat', 'Ore'];
 const ART = window.CatanArt; // shared board art (js/board-art.js), also used by In-person play
 const RES_COL = ART.RES_COL.slice();
+const LOOK = window.CatanLooks; S.look = LOOK.get(); // Settings > Theme (js/looks.js): this device's drawings only
 const DEV_NAME = { K: 'Knight', V: 'Victory point', R: 'Road building', P: 'Year of plenty', M: 'Monopoly' };
 const colorOf = p => E.COLORS[p].hex;
 
@@ -921,7 +922,7 @@ const undoBtn = () => (undoOn() ? `<button class="btn sm undo-btn" id="undoBtn" 
 function pushUndo(u) { undo.push(u); if (undo.length > 60) undo.shift(); }
 function setSetting(key, val) {
   if (S[key] === val) return;
-  S[key] = val; saveSettings(); render();
+  S[key] = val; saveSettings(); if (key === 'look') { LOOK.set(val); return; } render();
 }
 function undoTop() { // the newest step that can still be taken back; game steps go stale once the game moves on
   while (undo.length) {
@@ -1350,9 +1351,9 @@ function ccReport(c) {
   return rv.cc[rv.i];
 }
 // up to 25 little icons on every redraw: as pictures (one per kind, drawn once) they cost far less than as inline drawings
-let ccPics = false;
+let ccPics = null;
 function ccIcon(r) {
-  if (!ccPics) { ccPics = true; const st = document.createElement('style'); st.textContent = [0, 1, 2, 3, 4].map(k => `.cc-i${k} { background-image: url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${RES_ICON[k]}</svg>`)}"); }`).join('\n'); document.head.append(st); }
+  if (!ccPics) { const st = ccPics = document.createElement('style'); st.textContent = [0, 1, 2, 3, 4].map(k => `.cc-i${k} { background-image: url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">${RES_ICON[k]}</svg>`)}"); }`).join('\n'); document.head.append(st); }
   return `<i class="cc-i cc-i${r}"></i>`;
 }
 function ccRow(g, i, R) { // always the same six places, so nothing moves as cards come and go
@@ -2020,6 +2021,11 @@ function mapPic(c, i) {
   return mapPics[key] || (mapPics[key] = boardPic(E.newGame(Array.from({ length: n }, () => ({})), { board: 'random', x, layout: { seed: 7 } }, 7), 'mp' + i + '-' + n));
 }
 let mapGrid = { sig: '', el: null };
+LOOK.on(look => { // another theme (here or in another tab), or its pictures came in: everything kept is drawn again
+  S.look = look; [0, 1, 2, 3, 4].forEach(r => { RES_COL[r] = ART.RES_COL[r]; RES_ICON[r] = ART.RES_ICON[r]; });
+  view.sig = ''; Object.keys(mapPics).forEach(k => { delete mapPics[k]; }); mapGrid = { sig: '', el: null }; if (ccPics) { ccPics.remove(); ccPics = null; }
+  render();
+});
 function mapsPage(pg) {
   const on = xPicked(), key = on.join('+'), r = ofGame(key)[0];
   pg.innerHTML = `<div class="maps"><div class="mp-h">${esc(xGameName(on))}</div>${r ? `<button class="mn-go ed-cont" ${goAttr(r)}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">Continue</span><span class="mn-gs">${esc(r.sub)}</span></span></button>` : ''}</div>`;
@@ -2530,6 +2536,7 @@ function settingsPanel() {
   const seg = (key, opts) => `<div class="seg" data-set="${key}">${opts.map(([v, l]) => `<button aria-pressed="${S[key] === v}" data-v="${v}">${l}</button>`).join('')}</div>`;
   return `<div class="settings">
     <div class="phase"><div class="head"><span class="h">Game</span></div>
+      <div class="set-row set-col"><span class="grow">Theme</span>${seg('look', LOOK.LIST)}</div>
       <div class="set-row"><span class="grow">Computer speed</span>${seg('speed', [['normal', 'Normal'], ['fast', 'Fast']])}</div>
       <div class="set-row set-col"><span class="grow">Wait for me<span class="sub">What stays on screen until you tap OK. Big moments: attacks, and anything done to you.</span></span>${seg('wait', WAITS)}</div>
       <div class="set-row togs">${[['id="oddsSw"', 'Spot odds', S.spotOdds, 'odds'], ['id="oddsAllSw"', 'Red odds', S.oddsAll, 'oddsAll'], ['data-sw="weighted"', 'Weighted', S.weighted, 'weighted'], ['data-sw="mine"', 'Mine', S.mine, 'mine'], ['data-sw="advisor"', 'Advisor', S.advisor, 'advisor'], ['data-sw="count"', 'Card counting', S.count, 'count']].map(([at, l, v, w]) => `<span>${tog(at, l, v)}${why(w)}</span>`).join('')}</div>
@@ -2625,7 +2632,7 @@ function renderMain() {
   $('#pageView').hidden = !page;
   if (app.tab !== 'play' && app.tab !== 'review') document.body.classList.remove('at-table', 'game-over', 'finale');
   // location.replace, not src: loading the frame must not add a browser-history step (Back would only empty the frame)
-  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=27&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
+  if (app.tab === 'tracker') { const f = $('#trackerFrame'); if (!f.dataset.on) { f.dataset.on = '1'; f.contentWindow.location.replace(new URL(`tracker.html?v=28&x=${encodeURIComponent(xPicked().join('+'))}`, location.href).href); } else f.contentWindow.postMessage({ catanTracker: 'game', x: xPicked().join('+') }, '*'); return; }
   if (app.tab === 'settings') { renderSettings(); return; }
   if (page) { renderPage(); return; }
   if (app.tab === 'review') { renderReview(); return; }

@@ -25,7 +25,9 @@
     <script src="js/tracker-advice.js?v=2"></script>
     <script src="js/tracker-ck.js?v=1"></script>
     <script src="js/undo.js?v=1"></script>
-    <script src="js/board-art.js?v=8"></script>
+    <script src="js/board-art.js?v=9"></script>
+    <!-- the theme picked in Online play's Settings, kept on this device -->
+    <script src="js/looks.js?v=1"></script>
     <script src="js/history.js?v=2"></script>
     <script src="js/winodds-model.js?v=1"></script>
     <script src="js/winodds.js?v=1"></script>
@@ -528,6 +530,7 @@ const readOdds = () => { try { return JSON.parse(localStorage.getItem('catan.set
 const [spotOdds, setSpotOdds] = useState(readOdds);
 const toggleOdds = () => { const on = !spotOdds; setSpotOdds(on); writeSetting('spotOdds', on); };
 useEffect(() => { const f = () => { setOddsAll(readOddsAll()); setAdvisor(readAdvisor()); setSpotOdds(readOdds()); }; window.addEventListener('storage', f); window.addEventListener('focus', f); return () => { window.removeEventListener('storage', f); window.removeEventListener('focus', f); }; }, []);
+const [, lookChanged] = useState(0); useEffect(() => window.CatanLooks.on(() => lookChanged(n => n + 1)), []); // another theme: draw again
 const [selectedHex, setSelectedHex] = useState(null);
 const [settlements, setSettlements] = useState(saved ? saved.settlements : []);
 const [roads, setRoads] = useState(saved ? saved.roads : []);
