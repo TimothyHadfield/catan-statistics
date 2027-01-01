@@ -3,6 +3,7 @@
 //   part = { id, kind: 'leak', seed, games, jobs, minutes, worlds, scale } (with player: 'own@NAME' = the map of that player's own decisions, tools/own/c1.js) or { id, kind: 'games', a: 'own@NAME', b: 'own@plain', seed, games, jobs, minutes, step }
 //     or { id, kind: 'peek', a: 'own@NAME', seed, games } (tools/own/peek.js), or { id, kind: 'leader', a, b, seed, games, jobs, minutes } (leader.js). b = 'gs' or 'v42' too: GS's weights are fetched by the workflow
 //     or { id, kind: 'yard', ... } (yard.js, the Benchmark's yardstick)
+//   kind 'games' may have a table of its own: table: { players: 3, rules: { friendly: true } } (games.js)
 //   sealed: true = the log says which games were played, not how they went (a test with its own reader, master.js)
 //   a and b may also be bots ('tests/bots/trade-spammer.js:hard'). A player may name another network than `net`: players: { lookA: { net: 'A', ... } } with
 //   nets: { A: { run, artifact, sha256 } }; it is fetched by --fetch and must have exactly that sum
@@ -11,7 +12,7 @@
 const fs = require('fs'), path = require('path'); const CORES = require('os').cpus().length, CFG = '.github/deep-run.json';
 const say = s => { console.log(s); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + '\n'); };
 function split(parts) {
-  return parts.flatMap(p => { const J = p.jobs || 1, per = Math.ceil(p.games / 4 / J) * 4; return Array.from({ length: J }, (_, j) => ({ ...p, id: J > 1 ? `${p.id}-${j}` : p.id, of: p.id, range: [Math.min(p.games, j * per), Math.min(p.games, (j + 1) * per)] })).filter(q => q.range[1] > q.range[0]).map(q => ({ ...q, range: q.range.map(x => x + (p.from || 0)) })); }); // from = first game: one map or test in several runs
+  return parts.flatMap(p => { const J = p.jobs || 1, seats = (p.table && p.table.players) || 4, per = Math.ceil(p.games / seats / J) * seats; /* whole boards */ return Array.from({ length: J }, (_, j) => ({ ...p, id: J > 1 ? `${p.id}-${j}` : p.id, of: p.id, range: [Math.min(p.games, j * per), Math.min(p.games, (j + 1) * per)] })).filter(q => q.range[1] > q.range[0]).map(q => ({ ...q, range: q.range.map(x => x + (p.from || 0)) })); }); // from = first game: one map or test in several runs
 }
 function plan() {
   const c = JSON.parse(fs.readFileSync(CFG, 'utf8')), l = split(c.parts); if (l.length > 16) throw new Error('at most 16 jobs');
@@ -48,8 +49,8 @@ function merge(dirs) { // the parts of one run, or of several runs of the same m
   for (const id of Object.keys(by)) if (by[id][0].kind === 'yard') { const r = by[id].flatMap(x => x.rows); say(`**${id}: ${r.length} games of ${by[id][0].level}**, seat wins ${(100 * r.reduce((a, y) => a + y[1], 0) / Math.max(1, r.length)).toFixed(1)}%, read by tools/own/yard.js`); delete by[id]; }
   for (const id of Object.keys(by)) if (by[id][0].kind === 'leader') { say(require('./leader.js').text(by[id])); delete by[id]; }
   if (fs.existsSync(CFG) && JSON.parse(fs.readFileSync(CFG, 'utf8')).sealed) return say(require('./master.js').count(Object.values(by).flat())); // read by master.js, once, when all games are there
-  for (const id of Object.keys(by).sort()) { const l = by[id], rows = l.flatMap(y => y.rows), x = l[0]; if (new Set(rows.map(y => y[0])).size !== rows.length) throw new Error('games twice'); const r = G.sum(rows); say(`**${id}: one ${short(x.a)} against three ${short(x.b)}, seed ${x.seed}: ${r.winRate}% (${r.low} to ${r.high}; by board ${(r.winRate - r.marginByBoard).toFixed(2)} to ${(r.winRate + r.marginByBoard).toFixed(2)}), ${r.games} games**\n\n\`${JSON.stringify(r)}\`\n`); }
-  const all = Object.values(by); for (const l of all) if (l[0].a.startsWith('own@') && !l[0].a.startsWith('own@plain')) { const p = all.find(y => y[0].a.startsWith('own@plain') && y[0].b === l[0].b && y[0].seed === l[0].seed && y !== l); if (p) { const r = G.paired(l.flatMap(y => y.rows), p.flatMap(y => y.rows)); say(`**${short(l[0].a)} minus ${short(p[0].a)} against three ${short(l[0].b)}, same boards and seats, seed ${l[0].seed}: ${r.difference} win points (${r.low} to ${r.high}), ${r.games} games**\n`); } }
+  for (const id of Object.keys(by).sort()) { const l = by[id], rows = l.flatMap(y => y.rows), x = l[0]; if (new Set(rows.map(y => y[0])).size !== rows.length) throw new Error('games twice'); const r = G.sum(rows, G.seatsOf(x)); say(`**${id}: one ${short(x.a)} against ${G.seatsOf(x) === 3 ? 'two' : 'three'} ${short(x.b)}, seed ${x.seed}: ${r.winRate}% (${r.low} to ${r.high}; by board ${(r.winRate - r.marginByBoard).toFixed(2)} to ${(r.winRate + r.marginByBoard).toFixed(2)}), ${r.games} games**\n\n\`${JSON.stringify(r)}\`\n`); }
+  const all = Object.values(by); for (const l of all) if (l[0].a.startsWith('own@') && !l[0].a.startsWith('own@plain')) { const p = all.find(y => y[0].a.startsWith('own@plain') && y[0].b === l[0].b && y[0].seed === l[0].seed && y !== l); if (p) { const r = G.paired(l.flatMap(y => y.rows), p.flatMap(y => y.rows), G.seatsOf(l[0])); say(`**${short(l[0].a)} minus ${short(p[0].a)} against ${G.seatsOf(l[0]) === 3 ? 'two' : 'three'} ${short(l[0].b)}, same boards and seats, seed ${l[0].seed}: ${r.difference} win points (${r.low} to ${r.high}), ${r.games} games**\n`); } }
 }
 module.exports = { split, playerName };
 if (require.main !== module) { /* a test */ } else if (process.argv[2] === '--plan') plan(); else if (process.argv[2] === '--fetch') fetch(); else if (process.argv[2] === '--merge') merge(process.argv.slice(3)); else part().catch(e => { console.error(e); process.exit(1); });

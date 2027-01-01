@@ -8,13 +8,13 @@ const { mulberry } = require('../../tests/arena.js'), M = require('../match/map.
 const BAR = 1e-4;
 
 // positions from games played by random answers and by Hard, so that every kind of question comes up
-function make(count, seed) {
-  const X = [], kinds = {}, rng = mulberry(seed || 7), Hard = require('../../js/ai.js');
+function make(count, seed, players = 4) {
+  const seats = [0, 1, 2, 3].slice(0, players), X = [], kinds = {}, rng = mulberry(seed || 7), Hard = require('../../js/ai.js');
   const wild = Player.make({ everyOffer: true, ask: vw => ({ logits: Float32Array.from({ length: N.idsOf(vw).count }, () => rng()), value: 0 }) });
   for (let g = 0; X.length < count; g++) {
-    let st = E.newGame([0, 1, 2, 3].map(i => ({ name: 'P' + i, kind: 'cpu', level: 'hard' })), {}, 900 + g); if (g % 2) st.ports = st.ports.map((x, i) => ({ e: M.ports[i], type: x.type }));
-    const ctx = [0, 1, 2, 3].map(() => ({ memory: new Map(), trace: t => { if (rng() < 0.2) { X.push(N.encode(t.vw, t.me, t.sit, t.notes)); const k = require('./data.js').phaseOf(t); kinds[k] = (kinds[k] || 0) + 1; } } }));
-    for (let i = 0; st.phase !== 'over' && i < 700; i++) { const p = E.actors(st)[0], a = rng() < 0.4 || st.phase === 'setup' ? wild.choose(st, p, rng, ctx[p]) : Hard.choose(st, p, rng); st = E.apply(st, p, a); for (let q = 0; q < 4; q++) wild.observe(st, q, ctx[q]); }
+    let st = E.newGame(seats.map(i => ({ name: 'P' + i, kind: 'cpu', level: 'hard' })), {}, 900 + g); if (g % 2) st.ports = st.ports.map((x, i) => ({ e: M.ports[i], type: x.type }));
+    const ctx = seats.map(() =>({ memory: new Map(), trace: t => { if (rng() < 0.2) { X.push(N.encode(t.vw, t.me, t.sit, t.notes)); const k = require('./data.js').phaseOf(t); kinds[k] = (kinds[k] || 0) + 1; } } }));
+    for (let i = 0; st.phase !== 'over' && i < 700; i++) { const p = E.actors(st)[0], a = rng() < 0.4 || st.phase === 'setup' ? wild.choose(st, p, rng, ctx[p]) : Hard.choose(st, p, rng); st = E.apply(st, p, a); for (const q of seats) wild.observe(st, q, ctx[q]); }
   }
   return { X: X.slice(0, count), kinds };
 }

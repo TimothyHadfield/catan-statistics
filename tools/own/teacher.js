@@ -61,9 +61,10 @@ function actor(st) {
   return l[0];
 }
 const searchSeed = (seed, i) => (seed ^ 0x5bd1e995) * 31 + i * 7919 + 5; // the players' own random numbers
-// one game: seats = four players; each has its own store, so nobody reads another seat's notes.  ctx(q) = more for seat q's ctx
-function table(seats, seed, ports, extra, each) {
-  let st = E.newGame(seats.map((p, i) => ({ name: 'P' + i, kind: 'cpu', level: p.level })), {}, seed);
+// one game: seats = three or four players; each has its own store, so nobody reads another seat's notes.  ctx(q) = more for seat q's ctx;
+// rules = house rules, as the site hands them to the engine
+function table(seats, seed, ports, extra, each, rules) {
+  let st = E.newGame(seats.map((p, i) => ({ name: 'P' + i, kind: 'cpu', level: p.level })), { ...rules }, seed);
   if (ports === 'theirs') st.ports = st.ports.map((x, i) => ({ e: M.ports[i], type: x.type }));
   const rng = seats.map((_, i) => mulberry(searchSeed(seed, i))), ctx = seats.map((_, q) => ({ memory: new Map(), key: 'g', ...(extra ? extra(q) : {}) }));
   for (let i = 0; st.phase !== 'over'; i++) {

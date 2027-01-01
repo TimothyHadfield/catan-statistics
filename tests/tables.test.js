@@ -1,0 +1,53 @@
+// A6 of docs/master-plan.md: games at tables of three and with house rules, and the reader of its bar.
+//   node --test tests/tables.test.js     (FAULT=seat|rules|board|table|four: each must fail)
+'use strict';
+const test = require('node:test'), assert = require('node:assert'), T = require('../tools/own/teacher.js'), G = require('../tools/own/games.js'), M = require('../tools/own/master.js'), D = require('../tools/own/deep-part.js'), E = require('../js/engine.js'), N = require('../js/own/own-encode.js'), Deep = require('../js/own/own-deep.js'), { entries } = require('../tools/own/entries.js'), { mulberry } = require('./arena.js'), EASY = 'js/ai.js:easy', FAULT = process.env.FAULT;
+
+// every table of a play() call: who sat where, on which board, by which rules
+function watch(m) {
+  const table = T.table, got = []; T.table = (seats, seed, ports, extra, each, rules) => { got.push({ seats: seats.map(s => s.level), seed, rules }); return table(seats, seed, ports, extra, each, rules); };
+  try { return { rows: G.play(m), got }; } finally { T.table = table; }
+}
+test('three players: a board three times, the new player once in every seat, and the games end', () => {
+  const { rows, got } = watch({ a: 'hard', b: EASY, ports: 'ours', seed: 5129, table: { players: FAULT === 'seat' ? 4 : 3 }, from: 0, to: 6 });
+  assert.deepStrictEqual(got.slice(0, 3).map(x => x.seats), [['hard', 'easy', 'easy'], ['easy', 'hard', 'easy'], ['easy', 'easy', 'hard']]);
+  assert.strictEqual(new Set(got.slice(0, 3).map(x => x.seed)).size, 1); assert.notStrictEqual(got[0].seed, got[3].seed); assert.strictEqual(rows.length, 6);
+  for (const r of rows) { assert.ok(r[2] >= 0 && r[2] < 3 && r[4] > 10); assert.strictEqual(r[1], r[2] === r[0] % 3 ? 1 : 0); }
+});
+test('without a table: four seats and no rules, as before', () => {
+  const { got } = watch({ a: 'hard', b: EASY, ports: 'ours', seed: 5129, from: 0, to: 4 }); assert.deepStrictEqual(got.map(x => [x.seats.indexOf('hard'), x.seats.length, x.seed, x.rules]), [0, 1, 2, 3].map(q => [q, 4, (5129 * 100003) >>> 0, undefined]));
+});
+test('house rules reach the game; one this engine does not know is refused', () => {
+  const newGame = E.newGame, seen = []; E.newGame = (...a) => { const st = newGame(...a); seen.push(st.rules); return st; };
+  try { for (const rules of [{ friendly: true }, { board: 'beginner' }, { balanced: true }, { spread: true }]) { seen.length = 0; G.play({ a: EASY, b: EASY, ports: 'ours', seed: 5129, table: { players: 4, rules: FAULT === 'rules' ? {} : rules }, from: 0, to: 1 }); for (const k in rules) assert.strictEqual(seen[0][k], rules[k]); } } finally { E.newGame = newGame; }
+  if (!E.asking) assert.throws(() => G.play({ a: EASY, b: EASY, ports: 'ours', seed: 5129, table: M.A6.open.table, from: 0, to: 1 }), /does not know/);
+});
+// a stand-in network, as in own-deep.test.js: answers from a hash of the whole input
+const quick = () => ({ run: (x, g, n) => { let h = 7; for (let i = 0; i < x.length; i++) h = Math.imul(h ^ x[i], 16777619) + i | 0; const r = mulberry(h), A = N.idsOf({ n }), l = Float32Array.from({ length: A.count }, () => r() * 2); for (let a = 0; a < A.road; a++) l[a] += 3; l[A.buy] += 1; l[A.end] += 1; return { logits: l, value: r() }; } });
+test('the look-ahead plays whole games of three, and with the friendly robber it never breaks the rule', () => {
+  for (const table of [M.A6.three.table, M.A6.friendly.table]) {
+    const ai = { ...Deep.make(quick(), { limits: [2, 99], everyone: [2, 99], looks: 1, plans: { all: { top: 2, min: 0, sure: 1.1, worlds: 1, rounds: 1, c: 0.01 } } }), level: 'expert' };
+    const st = T.table(Array(table.players).fill(ai), 5129, 'ours', null, null, table.rules); assert.strictEqual(st.players.length, table.players); assert.strictEqual(st.phase, 'over'); assert.ok(ai.stats.looked > 20);
+  }
+});
+
+// the games of an entry as its jobs would save them; win(master?, game) = 0 or 1
+function made(name, win) {
+  const [e] = entries('3918707', 'a6-' + name); assert.ok(e.jobs <= 4 && e.config.sealed);
+  return D.split(e.config.parts).map(p => ({ kind: 'games', a: p.a.startsWith('own@') ? p.a + ':x' : p.a, b: p.b.startsWith('own@') ? p.b + ':x' : p.b, seed: p.seed, table: FAULT === 'table' ? { players: 4 } : p.table, rows: Array.from({ length: p.range[1] - p.range[0] }, (_, i) => p.range[0] + i).map(g => [g, win(p.a === 'own@look16', g), 0, 0, 0, 0, 0, 0, 0]) }));
+}
+test('jobs get whole boards of three; an entry plays exactly the games its reader wants', () => {
+  const l = made('three', () => 0); for (const x of l) { assert.strictEqual(x.rows[0][0] % 3, 0); assert.strictEqual(x.rows.length % 3, 0); }
+  for (const name of Object.keys(M.A6).filter(k => k !== 'open')) { const r = M.a6(made(name, () => 0), name); assert.strictEqual(r.games, name === 'three' ? 2001 : 2000); assert.ok(!r.pass && r.gain.difference === 0); }
+  assert.throws(() => entries('3918707', 'a6-open'), /does not know/); assert.strictEqual(new Set(Object.values(M.A6).map(s => s.seed)).size, 6);
+  const seeds = Object.values(M.A6).map(s => s.seed); assert.ok(seeds.every(s => s >= 5123 && s <= 5128)); // 5129 = rehearsals
+});
+test('the bar: the three games of a board are one draw; passed only above 0 for sure', () => {
+  // whole boards won or lost together: 667 boards, the margin must be that of boards, not of games
+  const rng = mulberry(5), w = Array.from({ length: 667 }, () => (rng() < 0.3 ? 1 : 0)), l = made('three', (m, g) => (m ? w[FAULT === 'board' ? g % 667 : Math.floor(g / 3)] : 0)), r = M.a6(l, 'three'), p = w.reduce((a, b) => a + b, 0) / 667, se = Math.sqrt(p * (1 - p) / 667);
+  assert.ok(Math.abs(r.gain.high - r.gain.low - 100 * 2 * 1.96 * se) < 0.03, JSON.stringify(r.gain)); assert.ok(r.pass); assert.deepStrictEqual(r.master.bySeat.length, 3);
+  const even = M.a6(made('three', (m, g) => (m ? (g % 2) : ((g + 1) % 2))), 'three'); assert.ok(!even.pass);
+  const hole = made('three', () => 0); hole[0].rows.pop(); assert.throws(() => M.a6(hole, 'three'), /not complete/);
+  const other = made('three', () => 0); other[1].table = FAULT === 'four' ? M.A6.three.table : { players: 4 }; assert.throws(() => M.a6(other, 'three'), /another table/);
+});
+test('the log of a sealed run of three says every board is there', () => assert.match(M.count(made('three', () => 1)), /look16 vs plain, seed 5123: 2001 games, 0 to 2000, first missing boards \(first game of each\): none/));
