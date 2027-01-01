@@ -1,6 +1,6 @@
 { "parts": [
-  { "id": "t1", "do": "tests", "ref": "e711ddf8b79cd33b49f1f7d766d26b214e2530dd", "shard": "1/2" },
-  { "id": "t2", "do": "tests", "ref": "e711ddf8b79cd33b49f1f7d766d26b214e2530dd", "shard": "2/2" },
-  { "id": "p1", "do": "pages", "ref": "e711ddf8b79cd33b49f1f7d766d26b214e2530dd", "args": "tests/ui.bench-master.mjs" },
-  { "id": "p2", "do": "pages", "ref": "e711ddf8b79cd33b49f1f7d766d26b214e2530dd", "args": "tests/ui.bench.mjs tests/ui.bench-versions.mjs tests/ui.bench-yard.mjs tests/ui.look.mjs tests/ui.master.mjs" }
+  { "id": "t1", "do": "tests", "ref": "5a868773b8eec29031b35b0b0a2740c3191990c0", "shard": "1/2" },
+  { "id": "t2", "do": "tests", "ref": "5a868773b8eec29031b35b0b0a2740c3191990c0", "shard": "2/2" },
+  { "id": "p1", "do": "pages", "ref": "5a868773b8eec29031b35b0b0a2740c3191990c0", "args": "tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench-master.mjs" },
+  { "id": "p2", "do": "pages", "ref": "23610037dd5c9baff2eff12dcd83c91836896e50", "args": "tests/ui.tmp-faults.mjs tests/ui.tmp-clock.mjs" }
 ] }
