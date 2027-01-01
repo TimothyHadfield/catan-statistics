@@ -1,0 +1,84 @@
+# Work kept off the laptop (docs/master-plan.md): the unit tests of any commit, and the offline screens of the leak maps.
+# Started by a push to aside-run/** with .github/aside-run.json:
+#   { "parts": [ { "id": "t1", "do": "tests", "ref": "<commit>", "shard": "1/3" },
+#                { "id": "s1", "do": "screen", "maps": "52773404450 52773439149", "args": "tools/own/screen.js --sets tools/own/sets/a.json" },
+#                { "id": "p1", "do": "pages", "ref": "<commit>", "args": "tests/ui.master.mjs tests/ui.look.mjs" } ] }     (screenshots come with the result)
+name: aside
+on:
+  push:
+    branches: ['aside-run/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "parts=$(node -p 'const l=JSON.parse(require("fs").readFileSync(".github/aside-run.json","utf8")).parts;if(l.length>4)throw new Error("at most 4 jobs");JSON.stringify(l)')" >> "$GITHUB_OUTPUT"
+  part:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.setup.outputs.parts) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REF: ${{ matrix.part.ref || github.sha }}
+      SHARD: ${{ matrix.part.shard }}
+      MAPS: ${{ matrix.part.maps }}
+      ARGS: ${{ matrix.part.args }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.part.ref || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - if: matrix.part.do == 'tests'
+        run: |
+          set -o pipefail
+          echo "commit $(git rev-parse HEAD), shard $SHARD" | tee out.txt
+          node --test --test-concurrency=2 --test-shard="$SHARD" tests/*.test.* | tee -a out.txt
+      - if: matrix.part.do == 'screen'
+        run: |
+          set -o pipefail
+          for r in $MAPS; do gh run download "$r" -R "$GITHUB_REPOSITORY" -D "maps/$r"; done
+          find maps -name '*.jsonl' -exec sha256sum {} +
+          node $ARGS $(for r in $MAPS; do echo "maps/$r"; done) | tee out.txt
+      - if: matrix.part.do == 'pages'
+        run: |
+          set -o pipefail
+          mkdir -p ~/.claude/tools shots && npm i --prefix ~/.claude/tools playwright && (cd ~/.claude/tools && npx playwright install --with-deps chromium webkit)
+          sudo apt-get install -y fonts-inter > /dev/null && mkdir -p ~/.config/fontconfig && echo '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><match target="pattern"><edit name="family" mode="prepend" binding="strong"><string>Inter</string></edit></match></fontconfig>' > ~/.config/fontconfig/fonts.conf && fc-cache -f && fc-match system-ui:bold | tee font.txt && grep -qi inter font.txt
+          echo "commit $(git rev-parse HEAD)" | tee out.txt
+          python3 -m http.server 8099 --bind 127.0.0.1 > /dev/null 2>&1 &
+          sleep 2; bad=0
+          for t in $ARGS; do echo "== $t" | tee -a out.txt; node "$t" http://127.0.0.1:8099/ shots | tee -a out.txt || bad=1; done
+          exit $bad
+      # does tools/gs-web/weights.sh give byte for byte the files an earlier run played with? Only the sums are kept.
+      - if: matrix.part.do == 'gs-sum'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: matrix.part.do == 'gs-sum'
+        run: |
+          set -euo pipefail
+          gh run download "$MAPS" -R "$GITHUB_REPOSITORY" -n gs-flat -D "$RUNNER_TEMP/old"
+          time bash tools/gs-web/weights.sh "$RUNNER_TEMP/new" | tee out.txt
+          diff -r "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" && echo "the same files as in run $MAPS" | tee -a out.txt
+          (cd "$RUNNER_TEMP/old" && sha256sum *) | tee -a out.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aside-${{ matrix.part.id }}
+          path: |
+            out.txt
+            shots
+          retention-days: 90
