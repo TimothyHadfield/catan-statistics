@@ -9,8 +9,9 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const E = require('../js/engine.js'), AI = require('../js/ai.js'), CG = require('../js/adapter.js');
 const FILE = path.join(__dirname, 'x-base-fixture.json');
-// st.stats[p].spent (card efficiency, 2026-12-28) is newer than the recording: left out here, all the rest must be the same
-const J = x => JSON.stringify(x, (k, v) => (k === 'spent' ? undefined : v));
+// st.stats[p].spent (card efficiency, 2026-12-28) and st.rec (the record for the Stats sheet, 2026-12-31) are newer than the
+// recording: left out here, all the rest must be the same
+const J = x => JSON.stringify(x, (k, v) => (k === 'spent' || k === 'rec' ? undefined : v));
 
 const hash = (s, n = 6) => crypto.createHash('sha1').update(s).digest('hex').slice(0, n);
 function mulberry(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
