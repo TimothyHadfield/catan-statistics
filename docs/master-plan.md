@@ -3,7 +3,7 @@
 For the next Claude. Owner: builder `look`. Governing file: `Board and Card Games/docs/48h-plan.md` (the lead edits it). How the look-ahead came to be: `docs/look-live-plan.md`; how it works: `docs/own-deep-plan.md`.
 
 ## Current state (keep this block true)
-- **12-31 13:00: A5 passed (all three trick bots). A5b: three of its four runs complete, v51b playing. A2 playing or queued. Nothing of either is read.** Bars below were written before the first game. A5b is read once when all four are there, A2 once when every today-* and new-* run is; then an auditor looks.
+- **12-31 17:05: A5 passed (all three trick bots). A5b passed: against three Masters GS wins 14.9%, v5.1 16.3%. A2 is not read: today-v51b, new-v51a and new-v51b are playing, new-old1 is queued, the rest is complete.** Bars below were written before the first game. A2 is read once, when every today-* and new-* run is complete; then an auditor looks.
 - **Prepared for after A2, not queued:** A4's entries for both outcomes, C1's tool and entries (sections A4 and C1; `tools/own/entries.js` on branch `master-next`). C2 is a plan only.
 - **Order (the lead, 12-31), after A2 and A5b are read and the auditor has answered; each only when the lead says so:** track B's extra round if A2 passed (21 job-hours, `own-deep`'s builder), then C1 (30), then A4 (120). C1 goes first because it is short and can change what A4's successor should fix.
 - Expert v5.2 (net A) is live since 12-31. Master stays on v5.0's network until A2 says otherwise: `MASTER.weights` and `.tag` in `js/own/look-client.js`.
@@ -40,6 +40,16 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 ## A5b: the table a person faces
 - One GS (seed 5116) and one v5.1 (seed 5117) against three look16, 2,000 each. The same GS on the same boards against three v5.1 (5116, 2,000). One v5.1 against three v5.1 needs no games: it is 25% by symmetry (in 2,000 games it would come out between 23 and 27).
 - **Bar: upper bound under 25%, each challenger.** Reported as the distance to Tim's goal: how often a strong challenger still wins against three Masters, and how much that is below what it wins against three v5.1.
+- **Read 12-31 17:03, all four runs together, once: PASS, both.** 2,000 games each, the wider of the two 95% intervals.
+
+| One of these against three | wins | (95%) | below an equal seat's 25% |
+|---|---|---|---|
+| GS against three Masters | 14.85% | 13.3 to 16.5 | 10.2 points |
+| v5.1 against three Masters | 16.25% | 14.7 to 17.9 | 8.8 points |
+| GS against three v5.1 (same boards as the first row) | 22.1% | 20.3 to 24.0 | 2.9 points |
+
+- **GS wins 7.25 points less (4.95 to 9.55) against three Masters than against three v5.1.** A third of its wins are gone. v5.1 loses about 8.8 points against the 25% it has among its own kind (by symmetry, not played).
+- **Distance to Tim's goal:** a strong computer still wins about one game in six or seven against three Masters. That is a computer's number; people are not measured. Master here is `look16` (v5.0's network, a fixed 16 worlds), not the site's clock.
 
 ## A3 and A4: fewer questions, better settings
 - **A3 (no new games):** from the stored looks and the leak maps. Start = 8 worlds at all looks. A choosy rule or picked worlds must beat it at equal questions.
@@ -76,13 +86,15 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 
 | Player | Seeds and games | Runs, jobs | Job-hours |
 |---|---|---|---|
-| Master, on the network A2 leaves | 5150: 172, 5151: 172 (the two halves) | 2 runs of 4 | about 24, reckoned |
-| v5.2 | 5152: 120 | 1 run of 2 | about 6, reckoned |
+| Master, on the network A2 leaves | 5150: 128, 5151: 128 (the two halves) | 2 runs of 4 | about 25 |
+| v5.2 | 5152: 80 | 1 run of 2 | about 6.5 |
 
-- **Read once a player, when its games are complete:** `node tools/own/c1.js --read own@look16 5150:172 5151:172 DIRS` (or `own@lookA`) and `--confirm "offer cards,build,town1,bank,town2" own@v52 5152:120 DIRS`; both refuse a hole. `--count` shows only which games are there; the run's own summary prints no result either.
-- **What it can't see:** the tables are played on by the same network, so an error it makes everywhere looks like no error. Reckoned from the older maps' errors, Master's games show a leak from about 1 point a seat and game (openings), 1.5 to 2 (bank, tile, end, dev) or 3 (building, offers) up; smaller ones stay "not shown".
+- **Sizes cut 12-31 17:05, before any of these games:** the trial on seed 5199 (53027346352, 53028233547; 8 games each, only the time was looked at) took 21 and 19 process-minutes a game, more than reckoned. The first sizes (344 and 120 games) would have cost 43 job-hours, over the 20 to 30 of the 48-hour plan. Intervals get about a sixth to a fifth wider.
+
+- **Read once a player, when its games are complete:** `node tools/own/c1.js --read own@look16 5150:128 5151:128 DIRS` (or `own@lookA`) and `--confirm "offer cards,build,town1,bank,town2" own@v52 5152:80 DIRS`; both refuse a hole. `--count` shows only which games are there; the run's own summary prints no result either.
+- **What it can't see:** the tables are played on by the same network, so an error it makes everywhere looks like no error. Reckoned from the older maps' errors, Master's games show a leak from about 1 point a seat and game (openings), 2 (bank, tile, end, dev) or 3.5 (building, offers) up; smaller ones stay "not shown".
 - **Tool:** `tests/c1.test.js` (4 tests; 5 planted faults each fail it): the map plays the very same game as the strength tests' table, a planted leak is found, one in a single half is not, none where there is none.
-- **Entries, ready and not queued:** `node tools/own/entries.js 7cf7b10 c1 old|new` on `master-next`. Being tried on seed 5199 with real networks: runs 53027346352 (`lookA`) and 53028233547 (v5.1), 8 games each, for the true cost only.
+- **Entries, ready and not queued:** `node tools/own/entries.js 450ec80 c1 old|new` on `master-next`.
 
 ## C2: Master as a level in the Benchmark (plan only, no page code yet)
 - **What Tim gets:** "Master" beside the other levels: the same 20 deals, his points against three Masters, its own score line. Laptop only, like the look-ahead itself.
@@ -121,14 +133,14 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 | aside-run/master-screen1 | offline screens mixed and light | 2 | 52950791723 | read, see A4 |
 | deep-run/master-replay | 48 stored games each of 5091 to 5093 | 3 | 52950850918 | read: 144 of 144 games the same in every recorded number, so today's old side counts |
 | deep-run/master-tricks | A5: spammer, hater | 4 | 52953504846 | read |
-| deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | 52953538472 | hoarder read; GS part complete, read it with A5b |
-| deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | 52960777360, 53004644682 | complete, not read |
-| deep-run/master-face-v51a, -v51b | A5b: v5.1 against three look16 | 4 + 4 | 52965424355, 53011909189 | v51a complete, v51b playing, not read |
-| deep-run/master-today-v51a, -v51b | A2, today's side, seed 5110 | 4 + 4 | 53020441112, - | v51a playing, v51b queued |
-| deep-run/master-today-gs, -v42 | A2, today's side, seeds 5111 and 5112 | 3 + 3 | 52970934371, 52972460639 | playing |
-| deep-run/master-new-v51a, -v51b | A2, the candidate (net A), seed 5110 | 4 + 4 | | queued |
-| deep-run/master-new-gs, -v42 | A2, the candidate, seeds 5111 and 5112 | 3 + 3 | | queued |
-| deep-run/master-new-old1, -old2 | A2, the candidate, seeds 5091 + 5092, and 5093 | 4 + 3 | | queued |
+| deep-run/master-hoard | A5: hoarder; A5b: GS against three v5.1 | 3 | 52953538472 | read |
+| deep-run/master-face-gs1, -gs2 | A5b: GS against three look16 | 4 + 4 | 52960777360, 53004644682 | read |
+| deep-run/master-face-v51a, -v51b | A5b: v5.1 against three look16 | 4 + 4 | 52965424355, 53011909189 | read |
+| deep-run/master-today-v51a, -v51b | A2, today's side, seed 5110 | 4 + 4 | 53020441112, 53058788744 | v51a complete, v51b playing |
+| deep-run/master-today-gs, -v42 | A2, today's side, seeds 5111 and 5112 | 3 + 3 | 52970934371, 52972460639 | complete, not read |
+| deep-run/master-new-v51a, -v51b | A2, the candidate (net A), seed 5110 | 4 + 4 | 53058798740, 53058807654 | playing |
+| deep-run/master-new-gs, -v42 | A2, the candidate, seeds 5111 and 5112 | 3 + 3 | 52980934942, 52995766724 | complete, not read |
+| deep-run/master-new-old1, -old2 | A2, the candidate, seeds 5091 + 5092, and 5093 | 4 + 3 | -, 52998779583 | old1 queued, old2 complete, not read |
 
 ## Not verified, and things to know
 - The list of games in My stats says Master from the build tag (`shownFoe` in gamelog.js; the page rewords the kit's list, saved records untouched). It can't tell: a game left early (no tag saved), and which seat was Master at a mixed table with two or more Expert seats. A table of Expert seats of which only some were Master counts as Master. The kit's "Level" filter and its Levels tab still put Master under Expert.
