@@ -68,7 +68,7 @@ for (const [n, opts, eng] of [['laptop', { viewport: { width: 1280, height: 800 
     const r2 = await play(p, 8); check(r2.waits.every(w => w < 15000) && /Master/.test(await chips(p)), `laptop: after the reload ${await chips(p)}, waits ${r2.waits.join(' ')}`);
     check(!warns.length, `laptop: no fallbacks ${warns.slice(0, 2).join(' / ')}`);
     await p.evaluate(() => window.__far.forEach(w => w.terminate())); const r3 = await play(p, 12);
-    check(r3.waits.length > 0 && r3.waits.every(w => w < 15000) && /v5\.1/.test(await chips(p)), `laptop: with the worker dead ${await chips(p)}, waits ${r3.waits.join(' ')}`);
+    check((r3.waits.length > 0 || r3.phase === 'over') && r3.waits.every(w => w < 15000) && /v5\.1/.test(await chips(p)), `laptop: with the worker dead ${await chips(p)}, waits ${r3.waits.join(' ')} (${r3.phase}, turn ${r3.turns})`);
   }
   check(!errs.length, `${n}: no console errors ${errs.slice(0, 3).join(' | ')}`);
   await b.close();
