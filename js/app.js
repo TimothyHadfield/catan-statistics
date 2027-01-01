@@ -73,13 +73,17 @@ function ownFollow(st) {
   store.set('catan.own', (st.phase === 'over' ? [] : [{ key, seats }]).concat(all.filter(q => q.key !== key)).slice(0, 4));
 }
 // is this device fast enough for the look-ahead? Asked once, when a new game for 4 is set up on a computer with a mouse; the answer is kept
-let farAsked = false; const FAR = 'catan.ahead', farRules = () => xNext(4) === XO.VERSION && !gameRules().trade, // Standard trading only: it wasn't tested at an Open table
+let farAsked = false, farSlow = false; const FAR = 'catan.ahead', farMouse = () => matchMedia('(hover: hover) and (pointer: fine)').matches, farRules = () => xNext(4) === XO.VERSION && !gameRules().trade, // Standard trading only: it wasn't tested at an Open table
   farCan = () => !!XA && store.get(FAR, 0) === 1 && XA.ok();
 function farFit() {
-  if (!XA || farAsked || farCan() || seatsN() !== 4 || xPicked().length || !farRules() || !matchMedia('(hover: hover) and (pointer: fine)').matches) return; farAsked = true;
-  const show = () => { if (document.activeElement && document.activeElement.tagName === 'SELECT') { setTimeout(show, 1000); return; } if (app.setup || !app.st) render(); }; // never under an open list
-  setTimeout(() => XA.fit().then(ok => { if (!hasAhead(app.st)) XA.close(); if (ok) { store.set(FAR, 1); show(); } }), 800);
+  if (!XA || farAsked || farCan() || seatsN() !== 4 || xPicked().length || !farRules() || !farMouse()) return; farAsked = true;
+  const show = () => { if (document.activeElement && document.activeElement.tagName === 'SELECT') { farOptions(); setTimeout(show, 1000); return; } if (app.setup || !app.st) render(); }; // never under an open list
+  setTimeout(() => XA.fit().then(ok => { if (!hasAhead(app.st)) XA.close(); farSlow = !ok; if (ok) store.set(FAR, 1); else setTimeout(() => { farAsked = false; }, 30000); show(); }), 800); // too slow: perhaps only busy just now, so the next look at this screen asks again
 }
+// why Master can't be picked for the next game ('' = it can). The seat list says so: Tim couldn't find Master when it was just left out (1-1)
+const farWhy = () => { const R = gameRules(); return farHere() ? '' : !farMouse() ? 'computer only' : seatsN() !== 4 ? '4 players only' : R.vp !== 10 ? '10 points only' : R.trade ? 'Standard trading only' : R.friendly ? 'no friendly robber' : !farRules() ? 'not with these rules' : farSlow || !XA.ok() ? 'computer too slow or busy' : 'checking speed'; };
+const farName = () => { const y = farWhy(); return 'Computer · Master' + (y ? ` (${y})` : ''); };
+const farOptions = () => document.querySelectorAll('[data-seat] option[value="ahead"]').forEach(o => { o.disabled = !!farWhy(); o.textContent = farName(); }); // also while a seat's list has the focus
 const farHere = () => farCan() && seatsN() === 4 && !xPicked().length && farRules(), hasAhead = st => !!st && st.players.some(P => P.ahead);
 const hasExpert = st => st.players.some(P => P.kind === 'cpu' && P.level === 'expert');
 const challenge = () => !!PF && PF.isChallenge(slot());
@@ -1677,7 +1681,7 @@ function seatChoice(i) {
     <option value="easy" ${v === 'easy' ? 'selected' : ''}>Computer · Easy</option>
     <option value="medium" ${v === 'medium' ? 'selected' : ''}>Computer · Medium</option>
     <option value="hard" ${v === 'hard' ? 'selected' : ''}>Computer · Hard</option>
-    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert ${xNext(seatsN())}</option>` : ''}${farHere() ? `<option value="ahead" ${v === 'ahead' ? 'selected' : ''}>Computer · Master</option>` : ''}</select>`;
+    ${XP && !xPicked().length ? `<option value="expert" ${v === 'expert' ? 'selected' : ''}>Computer · Expert ${xNext(seatsN())}</option>` : ''}${XA && !xPicked().length ? `<option value="ahead" ${v === 'ahead' ? 'selected' : ''} ${farWhy() ? 'disabled' : ''}>${farName()}</option>` : ''}</select>`;
 }
 const houseLine = () => [S.friendly && !xOff('friendly') && 'friendly robber', S.balanced && !xOff('balanced') && 'balanced board', S.spread && !xOff('spread') && 'spread resources', tradeNow()[0] !== 'standard' && !xOff('trade') && tradeNow()[1].toLowerCase(), S.vp !== 10 && xVp() == null && S.vp + ' points'].filter(Boolean).join(' · ');
 // The board of an expansion's map: the button says what another deal really changes on it, for these players, or that
