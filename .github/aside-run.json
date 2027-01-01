@@ -1,5 +1,6 @@
 { "parts": [
-  { "id": "look", "do": "pages", "ref": "3111b3f9a3118d8a9e69c79c3dbae6a7748e095d", "args": "tests/ui.look-notice.mjs tests/ui.bench-master.mjs tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench.mjs tests/ui.maps.mjs tests/ui.bench-versions.mjs tests/ui.menu.mjs tests/ui.newgame.mjs tests/ui.notice.mjs tests/ui.stats.mjs" },
-  { "id": "mix", "do": "pages", "ref": "3111b3f9a3118d8a9e69c79c3dbae6a7748e095d", "args": "tests/x-mix-ui.mjs" },
-  { "id": "unit", "do": "tests", "ref": "3111b3f9a3118d8a9e69c79c3dbae6a7748e095d", "shard": "1/1" }
+  { "id": "look", "do": "pages", "ref": "b7460fa3af5a19a9823220d6881783246f785821", "args": "tests/ui.bench-list.mjs tests/ui.look-notice.mjs tests/ui.bench-master.mjs tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench.mjs" },
+  { "id": "look2", "do": "pages", "ref": "b7460fa3af5a19a9823220d6881783246f785821", "args": "tests/ui.maps.mjs tests/ui.bench-versions.mjs tests/ui.menu.mjs tests/ui.newgame.mjs tests/ui.notice.mjs tests/ui.stats.mjs" },
+  { "id": "mix", "do": "pages", "ref": "b7460fa3af5a19a9823220d6881783246f785821", "args": "tests/x-mix-ui.mjs tests/ui.own-expert.mjs" },
+  { "id": "unit", "do": "tests", "ref": "b7460fa3af5a19a9823220d6881783246f785821", "shard": "1/1" }
 ] }
