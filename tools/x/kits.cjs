@@ -99,4 +99,49 @@ const ep = {
     }
   },
 };
-module.exports = { kits: { ck, sea, ep }, MAPS, mapsFor, SCEN, scensFor };
+const TB = ['none', 'fish', 'rivers', 'caravans', 'attack', 'traders'];
+const tb = {
+  key: 'tb', ai: 'js/x/tb-ai.js', old: 'tests/tb-ai-old.js', direct: true,
+  // a scenario with each small variant half of the time; 'none' has at least one of them; two players always play the game for two
+  rules(scenario, n, r) { const o = { scenario }; for (const k of ['harbour', 'events', 'friendly']) if (r() < 0.5) o[k] = true; if (scenario === 'none' && !o.harbour && !o.events && !o.friendly) o[['harbour', 'events', 'friendly'][Math.floor(r() * 3)]] = true; if (n === 2) o.two = true; return { vp: E.X.mods.tb.goal(o), x: { tb: o } }; },
+  game(o) { const scenario = o.scen || TB[o.g % 6], r = mulberry(o.g * 7717 + o.seed * 31 + 5), rules = tb.rules(scenario, o.n, r); return { name: scenario, rules, first: Math.floor(r() * o.n) }; },
+  deal(rng, i, n) { return { n, rules: tb.rules(TB[Math.floor(rng() * 6)], n, rng) }; },
+  tables: [4, 4, 4, 3, 3, 4, 2, 5, 4, 3, 2, 6],
+  note(e, up) {
+    if (e.setup || e.p === undefined) return;
+    if (e.k === 'roll' || e.k === 'gain') { if (e.gain) e.gain.forEach((x, q) => up(q, 'got', E.sum(x))); }
+    else if (e.k === 'play') up(e.p, 'play.' + e.card);
+    else if (e.k === 'tb.fish') up(e.p, 'fish.' + e.what);
+    else if (e.k === 'tb.arrive') { if (e.sold) up(e.p, 'sold'); if (e.took) up(e.p, 'took'); up(e.p, 'soldGold', e.gold); }
+    else if (e.k === 'tb.victory') (e.got || []).forEach((x, q) => up(q, 'caught', typeof x === 'number' ? x : 0));
+    else if (e.k.startsWith('tb.') || ['settle', 'city', 'road', 'buy', 'bank', 'offer'].includes(e.k)) up(e.p, e.k);
+  },
+  final(st, p, c) { const n = l => st.vOwner.filter((o, v) => o === p && st.vLevel[v] === l).length, s = st.x.tb; c.points = E.vp(st, p); c.pTown = n(1); c.pCity = 2 * n(2); c.pRoad = st.longest.p === p ? 2 : 0; c.pArmy = st.army.p === p ? 2 : 0; c.pCards = st.players[p].vpCards; for (const r of E.pointRows(st, p)) if (typeof r[1] === 'number') c['p' + r[0]] = r[1]; c.leftHand = E.sum(st.players[p].res); if (s.gold) c.leftGold = s.gold[p]; },
+  luck(st, rng) {
+    const F = E.X.mods.tb.fn, any = L => L[Math.floor(rng() * L.length)], n = st.players.filter(P => P.kind !== 'none').length, p = Math.floor(rng() * n), s = st.x.tb, P = st.players[p], res = P.res, low = E.vp(st, p) < st.rules.vp - 3, L = [];
+    L.push('cards', 'cards', 'road', 'town', 'level'); if (!s.attack) L.push('dev'); if (st.robber >= 0) L.push('robber'); if (s.gold) L.push('gold', 'gold'); if (s.two && !s.fish) L.push('tokens'); if (s.fish) L.push('fish', 'fish'); if (s.rivers) L.push('bridge'); if (s.caravans) L.push('wagon', 'wagon'); if (s.attack) L.push('barb', 'barb', 'knight', 'knight', 'prisoner'); if (s.traders) L.push('place', 'place', 'load', 'col', 'sold', 'path');
+    switch (any(L)) {
+      case 'cards': cards(st, res, rng); break;
+      case 'road': { const Q = E.roadsLeft(st, p) > 0 ? E.legalRoads(st, p) : []; if (Q.length) st.eOwner[any(Q)] = p; break; }
+      case 'town': { const Q = low && E.settlesLeft(st, p) > 0 ? E.geo(st).V.map((_, v) => v).filter(v => E.farEnough(st, v) && !(s.attack && E.geo(st).V[v].hexes.some(h => s.attack.barb[h] > 0)) && (rng() < 0.3 || E.legalSettles(st, p).includes(v))) : []; if (Q.length) { const v = any(Q); st.vOwner[v] = p; st.vLevel[v] = 1; } break; }
+      case 'level': { const up = rng() < 0.7, Q = []; st.vOwner.forEach((o, v) => { if (o === p && st.vLevel[v] === (up ? 1 : 2)) Q.push(v); }); if (Q.length && (up ? low && E.citiesLeft(st, p) > 0 : E.settlesLeft(st, p) > 0)) st.vLevel[any(Q)] = up ? 2 : 1; break; }
+      case 'dev': if (st.deck.length) { const c = st.deck.pop(); P.dev.push(c); if (c === 'V') P.vpCards++; } break;
+      case 'robber': { const Q = E.robberHexes(st, p); if (Q.length) st.robber = any(Q); break; }
+      case 'gold': s.gold[p] = Math.max(0, s.gold[p] + any([-3, -2, -1, 1, 2, 3, 4])); break;
+      case 'tokens': { const k = Math.max(-s.two.tokens[p], Math.min(s.two.stock, any([-3, -2, -1, 1, 2, 3]))); s.two.tokens[p] += k; s.two.stock -= k; break; }
+      case 'fish': { const H = s.fish.have[p], t = H[0] + H[1] + H[2]; if (t && rng() < 0.4) { const i = any([0, 1, 2].filter(k => H[k])); H[i]--; s.fish.used[i]++; } else { const i = s.fish.pile.findIndex(x => x !== 'boot'); if (i >= 0 && t < 7) H[s.fish.pile.splice(i, 1)[0] - 1]++; } break; }
+      case 'bridge': { const Q = F.sites(st).filter(e => st.eOwner[e] < 0 && E.geo(st).E[e].v.some(v => st.vOwner[v] === p || E.geo(st).V[v].edges.some(f => st.eOwner[f] === p))); if (Q.length && s.rivers.bridges.filter(e => st.eOwner[e] === p).length < 3) { const e = any(Q); st.eOwner[e] = p; s.rivers.bridges.push(e); } break; }
+      case 'wagon': { const C = s.caravans, Q = C.left > 0 ? F.places(st) : []; if (Q.length) { const w = any(Q); C.wagons.push({ e: w.e, from: w.from, to: w.to }); C.left--; } break; }
+      case 'barb': { const A = s.attack, B = E.X.mods.tb.data.ATTACK[st.rules.big ? 1 : 0].coast, more = rng() < 0.5, Q = B.filter(h => (more ? A.barb[h] < 3 : A.barb[h] > 0)); if (Q.length && (!more || A.stock > 0)) { A.barb[any(Q)] += more ? 1 : -1; A.stock -= more ? 1 : -1; } break; }
+      case 'knight': { const A = s.attack, mine = A.knights.filter(k => k.p === p), on = new Set(A.knights.map(k => k.e)), B = E.X.mods.tb.data.ATTACK[st.rules.big ? 1 : 0].coast, Q = [].concat(F.castleEdges(st), ...B.map(h => [0, 1, 2, 3, 4, 5].map(i => E.edgeOf(E.geo(st), h, i)))).filter(e => !on.has(e)); if (!Q.length) break; if (mine.length && rng() < 0.6) any(mine).e = any(Q); else if (mine.length < 6) A.knights.push({ p, e: any(Q) }); break; }
+      case 'prisoner': s.attack.pris[p] = Math.max(0, s.attack.pris[p] + (low && rng() < 0.6 && s.attack.stock > 0 ? 1 : -1)); break;
+      case 'place': { const N = F.net(st); s.traders.wagon[p] = Math.floor(rng() * (N.nV + N.T.tiles.length)); break; } // the wagon somewhere else
+      case 'load': { const Q = [null, 'sand', 'glass', 'marble', 'tools']; s.traders.load[p] = any(Q); break; }
+      case 'col': { const T = s.traders; if (low && T.col[p] < 5 && rng() < 0.7) T.col[p]++; else if (T.col[p] > 1) T.col[p]--; break; }
+      case 'sold': if (low) s.traders.done[p]++; break;
+      case 'path': { const Q = F.innerPaths(st, p); if (Q.length && E.roadsLeft(st, p) > 0) { const x = any(Q); s.traders.inner[6 * x.c + x.i] = p; } break; }
+    }
+    F.countHarbours(st); E.updateLongest(st);
+  },
+};
+module.exports = { kits: { ck, sea, ep, tb }, MAPS, mapsFor, SCEN, scensFor, TB };
