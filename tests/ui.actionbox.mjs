@@ -15,7 +15,7 @@ function midGame(n, x, seed) {
   const r = rng(seed); let st = E.newGame(NAMES.slice(0, n).map(name => ({ name, kind: 'cpu', level: 'easy' })), { x: x ? JSON.parse(JSON.stringify(x)) : undefined, vp: x ? 18 : 13 }, seed);
   for (let i = 0; i < 20000 && !(st.phase === 'main' && st.turn === 0 && st.turns >= 2 * n); i++) { const p = E.actors(st)[0]; st = E.apply(st, p, CG.game.bot({ state: st }, p, r)); }
   // the hand: as it came, with two kinds of development cards more, with every kind (out of the deck)
-  const kinds = { 92: 2, 93: 5 }[seed - n] || 0, deck = st.deck; if (deck && !(st.x && st.x.ck)) for (const k of [...new Set(deck)].slice(0, kinds)) { deck.splice(deck.indexOf(k), 1); st.players[0].dev.push(k); }
+  const kinds = { 92: 2, 93: 5 }[seed - n] || 0, deck = st.deck; if (deck && !(st.x && st.x.ck)) for (const k of [...new Set(deck)].slice(0, kinds)) { deck.splice(deck.indexOf(k), 1); st.players[0].dev.push(k); if (kinds === 5) st.players[0].fresh = [k]; } // the last one bought this turn: its "next turn" tag makes the hand higher
   st.players[0].kind = 'human'; st.gid = 'box' + seed; st.v = 1; return st;
 }
 const WATCH = () => {

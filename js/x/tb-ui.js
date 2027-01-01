@@ -60,7 +60,7 @@
     /* a short phone: the board leaves the box under it its whole height with development cards in the hand too: one size for the whole game, so nothing jumps.
        tb-none: the barbarian attack keeps no cards in the hand; tb-two: the lines under the names and the hand can take a second row. + 54 with the card count, as in style.css */
     @media (max-width: 899px) and (min-height: 501px) and (orientation: portrait) {
-      body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) { --tb-low: 304px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-none) { --tb-low: 284px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-two) { --tb-low: 328px; }
+      body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) { --tb-low: 310px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-none) { --tb-low: 284px; } body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-two) { --tb-low: 340px; }
       body.at-table:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - var(--tb-low)); }
       body.at-table.cc-on:not(.game-over):not([data-tab="review"]) .play:has(.mine .tb-line) .board-wrap { max-height: calc(100dvh - var(--head) - var(--tabh) - var(--tb-low) - 54px); }
       /* a trade offer is taller than that: it lies over the foot of the board while it's there, as it lies over the table on a laptop */
