@@ -100,7 +100,7 @@
         row('<span class="devc">Knight</span>', 'Play one', 'They sit beside your cards. Tap one to play it.'),
         row('<span class="devc gd-dim">Knight <small>next turn</small></span>', 'Just bought', 'It lights up on your next turn.'),
       ])],
-      ['settings', 'Settings that matter', `<p class="gd-t">The gear at the top. You can change these during a game.</p>${rows([
+      ['settings', 'Settings that matter', `<p class="gd-t">The gear on the menu. Your game waits while you change them.</p>${rows([
         row('', 'Computer speed', 'Normal or Fast.'), row('', 'Wait for me', 'Stops for an OK so you don\'t miss things. Not online.'),
         row('', 'Help', 'Spot odds, Advisor and Card counting. The last two are for the base game only.'),
         row('<span class="et-btn gd-et">⇄</span><span class="et-btn gd-et">4:1</span>', 'Easy trade', 'Trade by tapping your own cards. These buttons sit beside your hand.'),

@@ -1,7 +1,7 @@
 // The guide (js/guide.js): opens from every game's menu and from the table, in the basic game and every expansion, always
 // leads back to Basics, fits, and closing it leaves the page and the game exactly as they were. Headless: WebKit 393, Chromium 1280.
 //   node tests/ui.guide.mjs <baseUrl> [outDir]      (serve the folder first)
-//   ONLY=menu|table|online   one part.   BREAK=<name in BREAKS>   spoils the page on purpose: the checks must then fail
+//   ONLY=menu|table|corner|online   one part.   BREAK=<name in BREAKS>   spoils the page on purpose: the checks must then fail
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
@@ -18,6 +18,7 @@ const BREAKS = {
   leaves: [/js\/app\.js/, s => s.replace('function guideSheet() {', 'function guideSheet() { goTab("home");')],                                        // opening it leaves the table
   basics: [/js\/guide\.js/, s => s.replace("${tab('', 'Basics')}", '')],                                                                                   // no way to the basic guide
   wide: [/css\/guide\.css/, s => s + '.gd-k { width: 560px; }'],
+  corner: [/css\/guide\.css/, s => s.replace('bottom: 2px; width: 40px', 'bottom: 90px; width: 40px')],                                                 // the phone's button lies on the map
   small: [/css\/guide\.css/, s => s + '.gd-s > summary { min-height: 20px !important; }'],
   live: [/js\/guide\.js/, s => s.replace('const inert = h =>', 'const inert = h => String(h || ""); const inert0 = h =>')],                            // pictures that can be tapped
 };
@@ -82,7 +83,7 @@ async function part(size, b, opts) {
   }
   if (!ONLY || ONLY === 'table') for (const [k, x] of GAMES) {
     const st = position(x), o = await open(b, opts, { set: settings(x), game: st, at: '#play' }), { p } = o, tag = `${size} ${k || 'base'} table`; await p.waitForFunction(() => window.__catan.current() && window.__catan.current().g.phase === 'main' && document.querySelector('#panel').innerText.trim()); await p.waitForTimeout(900);
-    const g = p.locator('.gd-btn'), r = await g.boundingBox(); check(r && r.width >= 40 && r.height >= 40 && r.x + r.width <= v.width && r.y >= 0 && await p.evaluate(() => { const q = document.querySelector('.gd-btn').getBoundingClientRect(), a = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return !!a.closest('.gd-btn') && document.documentElement.scrollWidth <= innerWidth + 1; }), `${tag}: the button ${r && Math.round(r.width) + 'x' + Math.round(r.height)} is in sight`);
+    const g = p.locator('.gd-btn:visible'), r = await g.boundingBox(); check(r && r.width >= 40 && r.height >= 40 && r.x + r.width <= v.width && r.y >= 0 && await p.evaluate(() => { const q = [...document.querySelectorAll('.gd-btn')].find(e => e.offsetWidth).getBoundingClientRect(), a = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return !!a.closest('.gd-btn') && document.documentElement.scrollWidth <= innerWidth + 1; }), `${tag}: the button ${r && Math.round(r.width) + 'x' + Math.round(r.height)} is in sight`);
     if (out) await p.screenshot({ path: path.join(out, `table-${k.replace('+', '-') || 'base'}-${size}.png`) });
     const was = await snap(p), w = JSON.parse(was); check(w.phase === 'main' && w.log > 10, `${tag}: a real turn (log ${w.log})`);
     await g.click(); await guideOpen(p); await readIt(p, v, size, k); if (k === 'tb') check(await p.$eval('#sheet [data-gd="fish"]', q => q.open), `${tag}: the scenario on the table is open`); await p.click('#sheet [data-close]'); await closed(p);
@@ -93,6 +94,18 @@ async function part(size, b, opts) {
     check(!o.errs.length, `${tag}: no page errors ${o.errs.slice(0, 2).join(' | ')}`); await o.ctx.close();
   }
 }
+const SEA = E.X.mods.sea.tools;
+async function corner(b, opts) { // a phone: the button in the board's corner lies on no tile, corner or harbour, on any board
+  const B = [['base 4', {}, 4], ['base 6', {}, 6], ['fish 4', { tb: { scenario: 'fish' } }, 4], ['rivers 4', { tb: { scenario: 'rivers' } }, 4], ['traders 6', { tb: { scenario: 'traders' } }, 6], ['ep 4', { ep: { scenario: 's5' } }, 4], ['ep 6', { ep: { scenario: 's5' } }, 6], ...Object.keys(SEA.SC).flatMap(k => [3, 4, 6].map(n => [k + ' ' + n, { sea: { scenario: k } }, n]))];
+  for (const [name, x, n] of B) {
+    let st; try { st = E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: i ? 'cpu' : 'human', level: 'medium' })), { board: 'random', x: Object.keys(x).length ? x : undefined, first: 0 }, 7); } catch (e) { console.log('     ' + name + ': not with this many players'); continue; } st.gid = 'c'; st.v = 1;
+    const o = await open(b, opts, { set: settings(x, { n }), game: st, at: '#play' }), { p } = o; await p.waitForFunction(() => window.__catan.current() && [...document.querySelectorAll('.gd-btn')].some(q => q.offsetWidth)); await p.waitForTimeout(500);
+    const m = await p.evaluate(() => { const s = window.__catan.app.st, G = window.CatanEngine.geo(s), M = document.querySelector('#live').getScreenCTM(), at = q => { const d = new DOMPoint(q.x * 40, q.y * 40).matrixTransform(M); return [d.x, d.y]; }, u = 40 * M.a, r = [...document.querySelectorAll('.gd-btn')].find(q => q.offsetWidth).getBoundingClientRect();
+      const P = []; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) P.push([r.left + r.width * i / 4, r.top + r.height * j / 4]); const near = (c, d) => P.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < d);
+      return { tiles: G.HEXES.filter((h, i) => s.hexRes[i] !== -2 && near(at(h), u * .87)).length, corners: G.V.filter((v, i) => v.hexes.some(h => s.hexRes[h] !== -2) && near(at(v), 12)).length, in: r.right <= innerWidth && r.bottom <= document.querySelector('#panel').getBoundingClientRect().top + 1 }; });
+    check(!m.tiles && !m.corners && m.in, `phone corner, ${name}: the button is on no tile or corner ${JSON.stringify(m)}`); if (out && (m.tiles || m.corners || /base 6|ep 4|world 4|fish/.test(name))) await p.screenshot({ path: path.join(out, `corner-${name.replace(' ', '-')}.png`) }); await o.ctx.close();
+  }
+}
 async function online(b, opts) { // the real free room server, the same as tests/ui.online.mjs
   const set = nm => settings({}, { seats: ['human', 'online', 'medium'], netName: nm }), h = await open(b, opts, { set: set('Ann'), net: 1, at: '#online' }), f = await open(b, opts, { set: set('Sam'), net: 1, at: '#online' });
   for (const o of [h, f]) await o.p.waitForFunction(() => !!window.CatanNet);
@@ -100,12 +113,12 @@ async function online(b, opts) { // the real free room server, the same as tests
   await h.p.waitForFunction(() => window.__catan.app.net && window.__catan.app.net.seats.filter(s => s.kind === 'human').length === 2); await h.p.click('#netStart');
   for (const o of [h, f]) await o.p.waitForFunction(() => { const c = window.__catan.current(); return c && c.online && document.querySelector('.gd-btn'); });
   const room = p => p.evaluate(() => { const n = window.__catan.app.net, c = window.__catan.current(); return JSON.stringify([n.status, n.code, n.mySeat, n.seats.map(s => [s.kind, s.name]), c.g.phase, c.g.log.length, location.hash]); }); await h.p.waitForTimeout(2500);
-  for (const [who, o] of [['host', h], ['friend', f]]) for (const how of ['Close', 'Back']) { const was = await room(o.p); await o.p.click('.gd-btn'); await guideOpen(o.p); await o.p.waitForTimeout(1500); if (how === 'Close') await o.p.click('#sheet [data-close]'); else await o.p.goBack(); await closed(o.p); const now = await room(o.p); check(was === now, `online ${who}: ${how}: same room, seat, log and phase ${now}`); }
+  for (const [who, o] of [['host', h], ['friend', f]]) for (const how of ['Close', 'Back']) { const was = await room(o.p); await o.p.click('.gd-btn:visible'); await guideOpen(o.p); await o.p.waitForTimeout(1500); if (how === 'Close') await o.p.click('#sheet [data-close]'); else await o.p.goBack(); await closed(o.p); const now = await room(o.p); check(was === now, `online ${who}: ${how}: same room, seat, log and phase ${now}`); }
   check(JSON.parse(await room(h.p))[3].filter(s => s[0] === 'human').length === 2, 'online: both people still have their seats'); check(![...h.errs, ...f.errs].length, `online: no page errors ${[...h.errs, ...f.errs].slice(0, 3).join(' | ')}`);
   await f.p.click('#leaveBtn').catch(() => {}); await h.p.click('#leaveBtn').catch(() => {}); await h.p.waitForTimeout(1500); await h.ctx.close(); await f.ctx.close();
 }
 for (const [size, [kind, opts]] of Object.entries(SIZES)) {
   if (process.env.SIZE && process.env.SIZE !== size) continue;
-  const b = await kind.launch({ headless: true }); try { await part(size, b, opts); if (size === 'phone' && (!ONLY || ONLY === 'online')) await online(b, opts); } catch (e) { check(false, `${size}: ${String(e.stack).slice(0, 600)}`); } finally { await b.close(); }
+  const b = await kind.launch({ headless: true }); try { await part(size, b, opts); if (size === 'phone' && (!ONLY || ONLY === 'corner')) await corner(b, opts); if (size === 'phone' && (!ONLY || ONLY === 'online')) await online(b, opts); } catch (e) { check(false, `${size}: ${String(e.stack).slice(0, 600)}`); } finally { await b.close(); }
 }
 console.log(bad ? bad + ' FAILED' : 'all passed'); process.exit(bad ? 1 : 0);

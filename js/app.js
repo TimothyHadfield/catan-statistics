@@ -2722,7 +2722,7 @@ function renderMain() {
   if (bar) $('#panel').insertAdjacentHTML('beforeend', `<div class="row netbar small muted"><span class="grow">${bar}</span></div>`);
   livePlace(); // again: that line lifts the opponents' boxes on the laptop
   fitLast(); if (!ending) keepPanel(c); fitDice();
-  if (!over) $('#statsSlot').innerHTML = '<button class="btn sm ghost" id="statsBtn">Stats</button><button class="btn sm ghost gd-btn" data-why="guide" aria-label="Guide"><span class="gd-q">?</span><span class="gd-w">Guide</span></button>';
+  if (!over) $('#statsSlot').innerHTML = '<button class="btn sm ghost" id="statsBtn">Stats</button><button class="btn sm ghost gd-btn gd-lap" data-why="guide">Guide</button>';
   $('#quitSlot').innerHTML = c.online && !ending ? '<button class="btn sm ghost" id="leaveBtn">Leave</button>' : over ? '' : '<button class="btn sm ghost" id="quitBtn">Quit<span class="q-game">&nbsp;game</span></button>';
   document.querySelectorAll('#dice .tbl-die').forEach(d => TABLE.die(d, +d.dataset.v));
   bindPanel();

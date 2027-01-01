@@ -42,8 +42,9 @@
 .gd-bar { margin-bottom: 10px; } .gd-tr { display: inline-flex; } .gd-ri { width: 18px; height: 18px; } .gd-bars { width: 32px; display: block; }
 .gd .gd-die { --die-size: 34px; } .gd .gd-ev { pointer-events: none; }
 .gd .gd-hull { min-height: 40px; }
-/* in the header during a game: one letter on a phone, the word on a laptop */
-#statsSlot { gap: 6px; } .gd-btn.btn.sm { min-width: 40px; } .gd-btn .gd-w { display: none; }
-@media (min-width: 900px) { .gd-btn .gd-w { display: inline; } .gd-btn .gd-q { display: none; } .gd-r { grid-template-columns: 112px minmax(0, 1fr); } .gd-r p { font-size: 14px; } }
+/* during a game: on a phone in the board's free corner (the header's room belongs to the live graph), on a laptop beside Stats */
+.gd-ph { position: absolute; right: 2px; bottom: 2px; width: 40px; height: 40px; font: 700 18px/1 system-ui, sans-serif; display: none; }
+@media (max-width: 899px) { body.at-table:not([data-tab="review"]) .gd-ph { display: grid; } .btn.gd-lap { display: none; } }
+@media (min-width: 900px) { #statsSlot { gap: 6px; } .gd-r { grid-template-columns: 112px minmax(0, 1fr); } .gd-r p { font-size: 14px; } }
 /* five tiles in the base game's menu */
 @media (max-width: 899px) { .mn-row:has(> :nth-child(5)) { gap: 6px; } .mn-row:has(> :nth-child(5)) .mn-tile { padding: 8px 2px; } .mn-row:has(> :nth-child(5)) .mn-l { font-size: 13px; } }
