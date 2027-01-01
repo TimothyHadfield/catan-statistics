@@ -1,6 +1,6 @@
 # Seafarers + Cities & Knights together: a Hard with a net of its own (branch `pair-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 10:25 local): candidate B picked, the main bar is started (`ck-run/pair-main`)
+## WHERE THIS STANDS (2027-01-01, 11:50 local): main bar PASSED (B = net p2), release bars running (`ck-run/pair-r1` to `pair-r5`, one after the other)
 
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-pair`, branch `pair-ai`, from main 0165fca. Method as in `tb-ai-log.md`. Main is never pushed from here; the lead reviews and publishes.
 - Next: `ck-run/pair-g0` (games, two trainings, the picking arena), then the main bar as a run of its own. **A miss of the main bar ends this: written down, reported, no second try.**
@@ -30,7 +30,7 @@ One new Hard, the other seats today's Hard; 95% intervals (Wilson); each read on
 | Bar | Seed, games | Result |
 |---|---|---|
 | Picking: A, B, C at 4 players | 842, 1,440 each | run 53148687063: A 37.4% (35.0–40.0), **B 37.9% (35.4–40.5)**, C 36.1% (33.7–38.6); 0 refused. **B is picked** (the three are not proven apart; the rule was the highest share) |
-| **MAIN: the picked one, 4 players, all five maps: lower bound above 25%, and no map proven under 25%** | 843, 4,000 | |
+| **MAIN: the picked one, 4 players, all five maps: lower bound above 25%, and no map proven under 25%** | 843, 4,000 | **PASSED**, run 53172718047, read once 01-01 11:47: **37.1% (35.7–38.7)**, 1,486 of 4,000; shores 38.9 (35.6–42.3), desert 43.9 (40.5–47.3), four 36.3 (33.0–39.6), world 34.4 (31.2–37.7), fog 32.4 (29.2–35.7); 0 refused |
 
 If it misses: stop. No second try, no more games, no other bar.
 
@@ -50,6 +50,9 @@ Seeds: 841 to 865 were in no config, log or `ck-run` branch before (searched 01-
 
 ## Runs
 - `ck-run/pair-g0`, 53148687063 (commit 4078f0c): 12,000 games, 1,260,946 positions, 0 broken, 0 refused; nets p1, p2; the picking arena. About 8.5 job-hours. Nets and games are kept there until 01-31.
+
+- `ck-run/pair-main`, 53172718047 (commit adc00ca): the main bar, about 2.7 job-hours.
+- The release bars are `tools/x/pair-gate.json`, sent in five runs of at most 4 jobs by `tools/x/pair-gate.cjs`. They need about 20 job-hours, more than the 15 planned for everything: the plan had not counted them properly. The bars stay as fixed. "gold" has no meaning of its own here (no gold cards in this game): that bot makes card offers like "spam", so it is a second sample of spam.
 
 ## Rehearsals (small, never counted as strength)
 - Laptop, seed 899, 20 games each, no training yet: today's against itself 5 of 20, the padded net with the new search 10 of 20, 0 refused, 19 ms a move, longest 0.4 s. The code runs; 20 games say nothing about strength.
