@@ -20,7 +20,8 @@ function entries(base, what, net) {
     const T = require('./master.js').A6, name = what.slice(3), file = b => (b === 'plain' ? 'own@plain' : b), pair = (id, s, seed, games, j1, j2) => [{ ...G('master-' + id, 'look16', file(s.base), seed, games, 0, j1), table: s.table }, { ...G('now-' + id, 'plain', file(s.base), seed, games, 0, j2), a: file(s.base), table: s.table }];
     if (name === 'try') return [E('a6-try', ...pair('three', T.three, 5129, 6, 1, 1), ...pair('friendly', { ...T.friendly }, 5129, 4, 1, 1))];
     if (name === 'open-try') return [E('a6-open-try', ...pair('open', T.open, 5129, 8, 1, 1))];
-    if (!T[name]) throw new Error('see the top of this file'); if (name === 'open' && !require('../../js/engine.js').asking) throw new Error('this branch\'s engine does not know the rule "Trading"');
+    if (name === 'two-try') return [E('a6-two-try', ...pair('points13', T.points13, 5129, 8, 1, 1), ...pair('notrades', T.notrades, 5129, 8, 1, 1))];
+    if (!T[name]) throw new Error('see the top of this file'); if ((T[name].table.rules || {}).trade && !require('../../js/engine.js').asking) throw new Error('this branch\'s engine does not know the rule "Trading"');
     return [E(what, ...pair(name, T[name], T[name].seed, T[name].games, 3, 1))];
   }
   if (what === 'c1-try') return [E('c1-try', map('try-master', M, 5199, 8, 1)), E('c1-try2', map('try-v51', 'plain', 5199, 4, 1))];

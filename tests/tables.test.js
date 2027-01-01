@@ -24,12 +24,15 @@ test('house rules reach the game; one this engine does not know is refused', () 
 });
 // a stand-in network, as in own-deep.test.js: answers from a hash of the whole input
 const quick = () => ({ run: (x, g, n) => { let h = 7; for (let i = 0; i < x.length; i++) h = Math.imul(h ^ x[i], 16777619) + i | 0; const r = mulberry(h), A = N.idsOf({ n }), l = Float32Array.from({ length: A.count }, () => r() * 2); for (let a = 0; a < A.road; a++) l[a] += 3; l[A.buy] += 1; l[A.end] += 1; return { logits: l, value: r() }; } });
-test('the look-ahead plays whole games of three, and with the friendly robber it never breaks the rule', () => {
-  for (const table of [M.A6.three.table, M.A6.friendly.table]) {
+for (const name of ['three', 'friendly', 'points13', ...(E.asking ? ['notrades'] : [])]) {
+  test(`the look-ahead plays whole games and keeps the rule: ${name}`, () => {
+    const table = M.A6[name].table;
     const ai = { ...Deep.make(quick(), { limits: [2, 99], everyone: [2, 99], looks: 1, plans: { all: { top: 2, min: 0, sure: 1.1, worlds: 1, rounds: 1, c: 0.01 } } }), level: 'expert' };
     const st = T.table(Array(table.players).fill(ai), 5129, 'ours', null, null, table.rules); assert.strictEqual(st.players.length, table.players); assert.strictEqual(st.phase, 'over'); assert.ok(ai.stats.looked > 20);
-  }
-});
+    if ((table.rules || {}).vp) assert.strictEqual(st.rules.vp, FAULT === 'points' ? 10 : 13);
+    if ((table.rules || {}).trade) assert.ok(!st.log.some(e => e.k === (FAULT === 'deals' ? 'win' : 'deal')));
+  });
+}
 
 // branch master-open only (an engine that knows the rule Trading)
 test('an open table: network players ask, name prices and trade by the layer every computer has on the page; an ask never reaches the network', { skip: !E.asking }, () => {
@@ -46,9 +49,9 @@ function made(name, win) {
 }
 test('jobs get whole boards of three; an entry plays exactly the games its reader wants', () => {
   const l = made('three', () => 0); for (const x of l) { assert.strictEqual(x.rows[0][0] % 3, 0); assert.strictEqual(x.rows.length % 3, 0); }
-  for (const name of Object.keys(M.A6).filter(k => k !== 'open' || E.asking)) { const r = M.a6(made(name, () => 0), name); assert.strictEqual(r.games, name === 'three' ? 2001 : 2000); assert.ok(!r.pass && r.gain.difference === 0); }
-  if (!E.asking) assert.throws(() => entries('3918707', 'a6-open'), /does not know/); assert.strictEqual(new Set(Object.values(M.A6).map(s => s.seed)).size, 6);
-  const seeds = Object.values(M.A6).map(s => s.seed); assert.ok(seeds.every(s => s >= 5123 && s <= 5128)); // 5129 = rehearsals
+  for (const name of Object.keys(M.A6).filter(k => !(M.A6[k].table.rules || {}).trade || E.asking)) { const r = M.a6(made(name, () => 0), name); assert.strictEqual(r.games, name === 'three' ? 2001 : 2000); assert.ok(!r.pass && r.gain.difference === 0); }
+  if (!E.asking) assert.throws(() => entries('3918707', 'a6-open'), /does not know/); assert.strictEqual(new Set(Object.values(M.A6).map(s => s.seed)).size, 8);
+  const seeds = Object.values(M.A6).map(s => s.seed); assert.ok(seeds.every(s => (s >= 5123 && s <= 5128) || s === 5133 || s === 5134)); // 5129 = rehearsals
 });
 test('the bar: the three games of a board are one draw; passed only above 0 for sure', () => {
   // whole boards won or lost together: 667 boards, the margin must be that of boards, not of games

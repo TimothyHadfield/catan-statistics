@@ -112,11 +112,11 @@
   const affords = h => (E.canPay(h, E.COST.road) ? 1 : 0) + (E.canPay(h, E.COST.settle) ? 2 : 0) + (E.canPay(h, E.COST.city) ? 4 : 0) + (E.canPay(h, E.COST.dev) ? 8 : 0);
   const sigOf = d => d.give.join() + '>' + d.want.join();
   // an Open table (house rule Trading) has no limit of 3 offers a turn; the network learned with one, so it never reads more than 2 used
-  const isOpen = vw => !!vw.rules && vw.rules.trade === 'open', usedOf = vw => (isOpen(vw) ? Math.min(OFFERS, vw.offers || 0) : vw.offers || 0);
+  const isOpen = vw => !!vw.rules && vw.rules.trade === 'open', noTrades = vw => !!vw.rules && vw.rules.trade === 'none', usedOf = vw => (noTrades(vw) ? OFFERS : isOpen(vw) ? Math.min(OFFERS, vw.offers || 0) : vw.offers || 0);
   // may this draft be put on the table now? Two offers a turn, nobody else at 8 points, the same offer not again within 4 turns.
   // m.limits = [offers a turn, points at which somebody stops them]: another version's limits (own-expert.js)
   function openOk(vw, me, m) {
-    const [most, near] = m.limits || [OFFERS, NEAR]; if (m.made >= most) return false;
+    const [most, near] = m.limits || [OFFERS, NEAR]; if (noTrades(vw) || m.made >= most) return false;
     for (let q = 0; q < vw.n; q++) if (q !== me && E.publicVP(vw, q) >= near) return false;
     const last = m.sig[sigOf(m.draft)]; return !(last !== undefined && vw.turns - last <= REPEAT);
   }
