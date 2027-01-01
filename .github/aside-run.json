@@ -1,6 +1,28 @@
-{ "parts": [
-  { "id": "mainfont", "do": "pages", "ref": "3450dcf154c6a9b4d509400b26d687e6f36b3d9f", "args": "tests/x-ep-ui.mjs tests/ui.stats.mjs" },
-  { "id": "oldfont", "do": "pages", "ref": "f9a7092cbe75da715aeb39c67900d8606fcde9dd", "args": "tests/x-ep-ui.mjs" },
-  { "id": "look", "do": "pages", "ref": "0d373fa5db2576fb76e287d6cbc7e55eb7fa7dda", "args": "tests/ui.look-notice.mjs tests/ui.bench-master.mjs tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench.mjs tests/ui.maps.mjs tests/ui.bench-versions.mjs tests/ui.menu.mjs tests/ui.newgame.mjs tests/ui.notice.mjs tests/ui.stats.mjs" },
-  { "id": "unit", "do": "tests", "ref": "0d373fa5db2576fb76e287d6cbc7e55eb7fa7dda", "shard": "1/1" }
-] }
+{
+  "parts": [
+    {
+      "id": "table",
+      "do": "pages",
+      "ref": "521a5c84fc1db7e3ccbe4f65892f8ce183728360",
+      "args": "tests/ui.steady.mjs tests/ui.side.mjs tests/ui.cycle.mjs tests/ui.livechart.mjs tests/ui.stats.mjs"
+    },
+    {
+      "id": "look",
+      "do": "pages",
+      "ref": "521a5c84fc1db7e3ccbe4f65892f8ce183728360",
+      "args": "tests/ui.look.mjs tests/ui.table-mix.mjs tests/ui.notice.mjs"
+    },
+    {
+      "id": "menu",
+      "do": "pages",
+      "ref": "521a5c84fc1db7e3ccbe4f65892f8ce183728360",
+      "args": "tests/ui.menu.mjs tests/ui.master.mjs tests/x-mix-ui.mjs tests/x-ck-ui.mjs"
+    },
+    {
+      "id": "unit",
+      "do": "tests",
+      "ref": "521a5c84fc1db7e3ccbe4f65892f8ce183728360",
+      "shard": "1/1"
+    }
+  ]
+}
