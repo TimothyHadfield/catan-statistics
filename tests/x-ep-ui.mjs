@@ -144,6 +144,11 @@ for (const [n, opts] of [['phone', { ...pw.devices['iPhone 15'], viewport: { wid
         if (out) { await p.evaluate(st => window.__load(st), st); await p.waitForTimeout(60); await shot(p, `${sc}${i ? '-' + seats : ''}-${n}-${k.replace(/[^\w.]/g, '-')}`); }
       }
     }
+    // the longest line under every name: much gold and every track at its end
+    if (doing('moves')) for (const [i, [seats, want]] of PARTS[sc].entries()) {
+      const F = found[sc + i], k = want.find(q => F[q].length), st = JSON.parse(JSON.stringify(F[k][0])), D = st.x.ep; D.gold = D.gold.map(() => 28); Object.keys(D.track).forEach(q => { D.track[q].pos = D.track[q].pos.map(() => E.X.mods.ep.api.TRACK[q].length - 1); });
+      const w = await p.evaluate(async st => { await window.__load(st); await new Promise(q => setTimeout(q, 60)); return window.__see(); }, st); note(w, 'much gold'); check(!w.length, `${n} ${sc} ${seats}: much gold and full tracks fit ${JSON.stringify(w)}`); await shot(p, `${sc}-${seats}-${n}-gold`);
+    }
     // 3. sailing a way of several steps, and room for a finger when zoomed in
     if (doing('moves')) {
       const S = found[sc + 'w'] || (found[sc + 'w'] = find(sc, 4, ['ep.step'])['ep.step'][0]);
