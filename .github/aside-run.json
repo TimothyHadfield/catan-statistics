@@ -1,0 +1,16 @@
+{
+  "parts": [
+    {
+      "id": "clock24",
+      "do": "screen",
+      "maps": "52773404450 52773439149",
+      "args": "tools/own/screen.js --sets tools/own/sets/clock24.json"
+    },
+    {
+      "id": "clock32",
+      "do": "screen",
+      "maps": "52773404450 52773439149",
+      "args": "tools/own/screen.js --sets tools/own/sets/clock32.json"
+    }
+  ]
+}
