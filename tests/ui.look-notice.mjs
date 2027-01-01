@@ -22,7 +22,7 @@ function find(want, seed) {
   throw new Error('no such game');
 }
 const robbed = (st, L) => L.some(e => e.k === 'robber' && e.from === 0 && e.r >= 0) && E.actors(st)[0] === 1;
-const seven = (st, L) => st.phase === 'discard' && L.some(e => e.k === 'roll') && st.discard[0] > 0 && st.discard.filter(x => x > 0).length === 1;
+const seven = (st, L) => st.phase === 'discard' && L.some(e => e.k === 'roll') && st.discard[0] > 0 && Object.keys(st.discard).length === 1;
 const A = find(robbed, 1), B = find(robbed, A.seed + 1), C7 = find(seven, 1);
 const b = await pw.chromium.launch({ headless: true });
 // how: 'held' = OK after 20 s; 'answer' = your answer (and with it the notice) after 20 s; 'quick' = your answer at once, which leaves the notice open, OK after 20 s; 'free' = nobody waits

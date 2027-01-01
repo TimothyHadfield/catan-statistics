@@ -89,6 +89,13 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 
 - **The site's clock by kind: built, switched off** (`5a86877`). `MASTER.form` in `js/own/look-client.js`: `today` (unchanged, checked by a fixed sum over its numbers) or `more` (= `lookD`). To switch on: `form` to `more` **and** a new `tag`. One whole game each on a GitHub computer (run 53095537977), `more`: openings and building median 32 worlds, longest round 11.3 s, none over 15; `today`: 32 and 28, longest 13.0 s. **That is not the laptop.** The three games that decide stage 2, on the lead's word, with slot1.lock and 4 GB free: `node tools/look/bench.mjs --runs "site/0:7001/all,site/0:7002/all,site/0:7003/all" --form more` (prints `openings`, `build`, `both`, `longest`, `over15`).
 
+- **Laptop, `more`, 12-31 late, merged version (`ec1a160`):** every game with the battery's state (Win32_Battery BatteryStatus: 1 = on battery, 2 = plugged in). Bar: middle of 24 worlds for openings and building, no round over 15 s. A pass on battery counts; a fail on battery decides nothing and is repeated plugged in (the lead).
+
+  | Game | Power | Laptop busy before the game | Openings | Building | Longest round | |
+  |---|---|---|---|---|---|---|
+  | 7001 | battery, 54% | **98%** (other builders' work) | 8 | 23 | 12.7 s | misses on worlds; decides nothing |
+  | 7002, 7003 | | | | | | waiting for the browser lock |
+
 ## A6: Master at other tables (bar written 12-31, before any of its games)
 - **Question:** does today's Master (`look16`) win more there than what the site seats there today (the base)? One table at a time, `three` first.
 - **Games:** one Master against a table of the base, and one base in the same seats on the same boards. 2,000 a side (2,001 with three players: 667 boards, each played from all three seats). Read once, when complete.
@@ -101,7 +108,7 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 | `spread`: spread resources | 5125 | v5.1 | ready; offered already, untested |
 | `beginner`: beginner board | 5126 | v5.1 | ready; offered already, untested |
 | `friendly`: friendly robber | 5127 | v4.2 | ready; v4.2 is what plays there, v5.1 doesn't cover this rule and its input can't show it |
-| `open`: Open table | 5128 | v5.1 | **not playable:** master-next's `js/engine.js` is older than the rule "Trading". It needs main's engine.js, ai.js, expert.js, adapter.js and own-*.js there; engine.js is off limits for `look`, so the lead decides. The tool refuses instead of ignoring the rule |
+| `open`: Open table | 5128 | v5.1 | **only on branch `master-open`** (from master-next `366ee63`, with main's engine.js, ai.js, adapter.js, expert.js, own-encode.js, own-player.js and own-deep.js, unchanged). Entry `docs/entries/a6-open.txt` there, not queued. The network never learned asks, so both sides play through the page's trading layer (`traded` in teacher.js). master-next still refuses this table |
 | rehearsals | 5129 | | |
 
 - **Tools** (master-next `5e1a0bb`): `table: { players, rules }` in a games part, the C++ network also for three, `node tools/own/master.js --a6 TABLE DIRS`, `node tools/own/entries.js BASE a6-TABLE`. Runs are `sealed`. `tests/tables.test.js`, 7 tests, 5 planted faults each fail.
@@ -131,6 +138,7 @@ For the next Claude. Owner: builder `look`. Governing file: `Board and Card Game
 
 ## C2: Master as a level in the Benchmark (built 12-31, `e711ddf`, test fix `d24713e`; not merged)
 - **Checked on GitHub, phone 393 px and laptop width** (runs 53094601394 and 53095537977): all unit tests, `tests/ui.bench-master.mjs` with screenshots, and three planted faults (shown on a phone, other worlds, lost moves) each make it fail. Waits between turns at 16 worlds on the runner: 1.9 to 6.6 s. **Not measured on Tim's laptop** (the browser lock was taken); above 15 s there it becomes 8 worlds (`WORLDS` in js/bench.js) and the yardstick below is the wrong one.
+- **Laptop, 16 worlds, one whole game, 12-31 23:01, `ec1a160`** (`node tools/look/bench-page.mjs`): on battery (BatteryStatus 1, 58 to 55%), how busy the laptop was is not known (98% a minute later). 15 rounds, **longest 28.2 s, three over 15 s**, middle 9.7 s; Master made every move itself, 133 looks of 16 worlds, none cut short. **A fail on battery decides nothing** (the lead): repeat plugged in, on a quiet laptop. If it fails again: `WORLDS` = 8 and a new yard entry. `yard.txt` waits. The same game on a GitHub computer: 18 rounds, longest 13.2 s, middle 6.3 s (run 53097756190).
 - **New on the page:** opening the Benchmark on a laptop now also times it for Master once (about 1.5 s, loads v5.0's weights), as the New game page does.
 - **Yardstick:** tool `tools/own/yard.js`, entry `docs/entries/yard.txt` (master-next): 1 run, 4 jobs, about 13 to 14 job-hours. Rehearsed (run 53095002173): 10 games in 8 minutes on 4 cores, and their stored moves rebuild all 10 games on the site's engine. When read: `node tools/own/yard.js --file js/bench-data-master-v5.1.js master-v5.1 expert@v5.1-ahead/s30m/w16 10 100 DIRS`, then the script line in index.html. Until then the level says "Yardstick pending".
 - Below is the plan as it was written.
@@ -183,6 +191,9 @@ Costs are from walls measured on 12-30: 2,000 games of one look16 seat = 6.6 (v5
 | deep-run/yard-try-v5.1 | C2's yardstick, 10 games | 1 | 53095002173 | read, all 10 rebuilt |
 | aside-run/bench-versions1 | the fixed test, and the old one on main | 2 | 53096720982 | both pass, both widths |
 | deep-run/a6-try | A6's rehearsal, seed 5129, three players and friendly robber | 4 | 53096749621 | runs, no game missing, results not looked at; C++ and JS networks agree with three players (0.00003), the planted fault fails |
+| aside-run/look-merge1, menu1 | master-look with main c429e65: unit tests, nine page tests | 4 + 2 | 53097756190, 53099432811 | pass; `ui.menu`'s list of levels was out of date (fails on main too), corrected in `167b59b` |
+| aside-run/ep-fit1 | branch `ep-fit`: Explorers' action box on a phone, before and after | 4 | 53097967906 | before 13 failures, after none |
+| deep-run/a6-open-try | the open table's rehearsal, seed 5129 | 2 | 53098702575 | runs, no game missing, results not looked at |
 
 ## Not verified, and things to know
 - The list of games in My stats says Master from the build tag (`shownFoe` in gamelog.js; the page rewords the kit's list, saved records untouched). It can't tell: a game left early (no tag saved), and which seat was Master at a mixed table with two or more Expert seats. A table of Expert seats of which only some were Master counts as Master. The kit's "Level" filter and its Levels tab still put Master under Expert.
