@@ -1,5 +1,6 @@
 { "parts": [
-  { "id": "live", "do": "pages", "ref": "5026cfaa665eca5cd2909eb60fad2bb3ac339244", "args": "tests/ui.look-notice.mjs" },
-  { "id": "look", "do": "pages", "ref": "311872c1a93f399b16aed3cc068f522bd892418a", "args": "tests/ui.look-notice.mjs" },
-  { "id": "lost", "do": "pages", "ref": "b7ca5cc67db822410bd92db30634dec195e2e6d1", "args": "tests/ui.look-notice.mjs" }
+  { "id": "live", "do": "pages", "ref": "7d114cbf25edaad71dbd77361189ae8015698eb9", "args": "tests/ui.look-notice.mjs" },
+  { "id": "look", "do": "pages", "ref": "25e569dc5ed01897398b41c0171f38cc186eca57", "args": "tests/ui.look-notice.mjs" },
+  { "id": "lost", "do": "pages", "ref": "deb750cc0b62aa061ca741c0b40291361765772a", "args": "tests/ui.look-notice.mjs" },
+  { "id": "pages", "do": "pages", "ref": "25e569dc5ed01897398b41c0171f38cc186eca57", "args": "tests/ui.bench-master.mjs tests/ui.look.mjs tests/ui.master.mjs tests/ui.bench.mjs tests/ui.maps.mjs tests/ui.bench-versions.mjs tests/ui.menu.mjs tests/ui.newgame.mjs tests/ui.notice.mjs tests/ui.stats.mjs" }
 ] }
