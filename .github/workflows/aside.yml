@@ -56,6 +56,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p ~/.claude/tools shots && npm i --prefix ~/.claude/tools playwright && (cd ~/.claude/tools && npx playwright install --with-deps chromium webkit)
+          sudo apt-get install -y fonts-inter > /dev/null && mkdir -p ~/.config/fontconfig && echo '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><match target="pattern"><edit name="family" mode="prepend" binding="strong"><string>Inter</string></edit></match></fontconfig>' > ~/.config/fontconfig/fonts.conf && fc-cache -f && fc-match system-ui:bold | tee font.txt && grep -qi inter font.txt
           echo "commit $(git rev-parse HEAD)" | tee out.txt
           python3 -m http.server 8099 --bind 127.0.0.1 > /dev/null 2>&1 &
           sleep 2; bad=0
