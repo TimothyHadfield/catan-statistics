@@ -1,9 +1,9 @@
 # Traders & Barbarians Hard: net + whole-turn search (branch `tb-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is merged for release (d591a8f); round 1 is training
+## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is published (main 0165fca); round 1 is training
 
-- **Release commit d591a8f** = main 5ea7fdf + g0b, tb 7, `list.js` 20. The lead publishes it. No page or style file differs from main.
-- **Phone page test at 393 px is red, on main too**: "action box cut by 5 to 17 px" (the action box runs under the hand when a card row stands below it). GitHub, same test: this branch 5 scenarios (run 53141768622), main before the guides (4803e3f) 5 and main with them (5ea7fdf) 6 (run 53142586598). So not from g0b. Not checked: whether a real iPhone shows it. The layout is the lead's.
+- **Published by the lead: 0165fca** = main 5ea7fdf + g0b, tb 7, `list.js` 20.
+- **Phone page test at 393 px is red, on main too**: "action box cut by 5 to 17 px" (the action box runs under the hand when a card row stands below it). GitHub, same test: this branch 5 scenarios (run 53141768622), main before the guides (4803e3f) 5 and main with them (5ea7fdf) 6 (run 53142586598). So not from g0b. Not checked: whether a real iPhone shows it. Another builder fixes it.
 - Round 1: `tb-g1d` done (20,000 games, 1,390,466 positions, 0 refused); `tb-g1` (run 53138515141) has its games and trains g1a, g1b, g1c since 13:02 UTC. Next `tb-g1p`, then `tb-g1o`, both from the tree at 4913620.
 - Older notes, still true where they don't speak of g0b's bars as open:
 
@@ -42,6 +42,8 @@ g0b against itself, 40,000 games (seeds 701 and 702), learned together with roun
 - **g1a**: from g0b, 128,32, td 0.7 (g0b's own recipe, carried on).
 - **g1b**: wider 192,48, from nothing, td 0.3 (the recipe that won Explorers' round 1).
 - **g1c**: wider 256,64, from nothing, td 0.7.
+
+**g0b is live (main 0165fca), so it is the one to beat.** The bar below stays as fixed at 04:22; checked 01-01 while the nets were still training, before any of its games: the opponent in `tb-g1p.json` is g0b exactly as shipped (`js/x/tb-ai.js` at 4913620 is the shipped file, and all 39,617 numbers of `g0b.json` equal the packed ones). Read once, when all three are complete.
 
 | Bar | Seed, games | Result |
 |---|---|---|
