@@ -6,6 +6,9 @@
 **1. The table a person faces (written before any game of it; a measurement, NOT a ship bar).** One GS against three v5.2 (net A) and one GS against three v5.1, same boards and seats, **seed 5140, 8,000 games each** (`round2/gs-faces.json`,
 `copy-run/gs-faces`, 4 jobs). GS is the strongest player we have that isn't ours, so it stands in for a strong person: 25% is an even share, the further below, the nearer to Tim's goal. Read once, when all 16,000 games are there:
 `node tools/own/ship.js --faces gs A old --games 8000 DIR`. GS plays on GitHub runners only.
+**RESULT (run 53058776528, read once 12-31 after all 16,000 games were in, 2.7 job-hours): one GS wins 21.36% (20.51 to 22.21) against three v5.2 and 23.35% (22.49 to 24.21) against three v5.1; difference -1.99 (-3.19 to -0.79).**
+So GS is under its even share of 25% at both tables, and v5.2 took 2 points more from it. Still more than one game in five: a player as good as GS loses in the long run, but not "nearly impossible to beat". People were not measured.
+Yardstick and skill-level numbers of v5.2: branch `v5.2-numbers`, 7a33c44, handed to the coordinator to merge.
 
 **2. Track B from here**
 - **No more recipes, and no more labels from the v5.0 network.** The offline judge (points a look, points a game) is no longer a gate: it errs both ways (A-half minus B: +0.86 promised, +2.63 played; R2 cleared its bar offline and missed in games).
