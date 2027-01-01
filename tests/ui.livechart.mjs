@@ -196,7 +196,7 @@ for (const [nm, opts, n, full] of runs) {
     const sv = await p.evaluate(geom);
     check(!sv.el && sv.brand && sv.ver, `${tag}: Settings shows the normal logo and title, no chart`);
     const set = await p.evaluate(() => { const s = document.querySelector('#lcSel'); s.scrollIntoView({ block: 'center' }); return { v: s.value, opts: s.options.length, all: window.CatanStats.MEASURES.length }; });
-    check(set.v === 'vp' && set.opts === set.all + 1 && set.opts >= 15, `${tag}: Settings "Live chart" picker (${set.v}, ${set.opts} choices)`);
+    check(set.v === 'vp' && set.opts === set.all + 2 && /* Off and Cycle */ set.opts >= 15, `${tag}: Settings "Live chart" picker (${set.v}, ${set.opts} choices)`);
     if (out) await p.screenshot({ path: path.join(out, `setting-${tag}.png`) });
     await p.selectOption('#lcSel', 'got'); await p.evaluate(() => window.__catan.goTab('play')); await p.waitForTimeout(300);
     check(await p.evaluate(() => (document.querySelector('#liveChart .lc-k') || {}).textContent) === 'Collected', `${tag}: picking Collected shows Collected`);

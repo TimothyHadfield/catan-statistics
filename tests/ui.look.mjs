@@ -19,6 +19,7 @@ const play = (p, turns) => p.evaluate(n => new Promise(res => {
   const C = window.__catan, t0 = performance.now(), g0 = C.current().g.turns, waits = []; let wait = 0, last = t0, was = true, first = true;
   const iv = setInterval(() => {
     const now = performance.now(), c = C.current(), dt = now - last; last = now;
+    const ok = document.querySelector('#notice [data-nt="ok"]'); if (ok) ok.click(); // "Blue robbed you": the computers wait for OK (2026-12-31)
     if (!c || c.g.phase === 'over' || c.g.turns >= g0 + n || now - t0 > 560000) { clearInterval(iv); res({ phase: c && c.g.phase, turns: c && c.g.turns, waits }); return; }
     const mine = (c.g.phase === 'setup' ? c.g.order[c.g.step] : c.g.turn) === c.seat; // the placing of the first towns has turns too
     if (mine) { if (!was) { if (!first) waits.push(Math.round(wait)); first = false; } wait = 0; } was = mine;
@@ -65,7 +66,7 @@ for (const [n, opts, eng] of [['laptop', { viewport: { width: 1280, height: 800 
     const n0 = await p.evaluate(() => __catan.app.st.logN);
     await p.reload(); await p.waitForTimeout(1000); await p.evaluate(() => __catan.goTab('play')); await p.waitForTimeout(400);
     const n1 = await p.evaluate(() => [__catan.app.st.logN, __catan.app.st.players.filter(P => P.ahead).length]); check(n1[0] >= n0 && n1[1] === 3, `laptop: a reload goes on (log ${n0} -> ${n1[0]})`);
-    const r2 = await play(p, 8); check(r2.waits.every(w => w < 15000) && /Master/.test(await chips(p)), `laptop: after the reload ${await chips(p)}, waits ${r2.waits.join(' ')}`);
+    const r2 = await play(p, 8); check((r2.waits.length > 0 || r2.phase === 'over') && r2.waits.every(w => w < 15000) && /Master/.test(await chips(p)), `laptop: after the reload ${await chips(p)}, waits ${r2.waits.join(' ')} (${r2.phase}, turn ${r2.turns})`);
     check(!warns.length, `laptop: no fallbacks ${warns.slice(0, 2).join(' / ')}`);
     await p.evaluate(() => window.__far.forEach(w => w.terminate())); const r3 = await play(p, 12);
     check((r3.waits.length > 0 || r3.phase === 'over') && r3.waits.every(w => w < 15000) && /v5\.1/.test(await chips(p)), `laptop: with the worker dead ${await chips(p)}, waits ${r3.waits.join(' ')} (${r3.phase}, turn ${r3.turns})`);
