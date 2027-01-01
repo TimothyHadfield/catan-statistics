@@ -1,6 +1,35 @@
-# Explorers Hard: net + whole-turn search (branch `ep-ai`)
+# Explorers & Pirates Hard: net + whole-turn search (branch `ep-ai`)
 
-## WHERE THIS STANDS (2026-12-31, 00:55 UTC): g1c IS LIVE, round 2 is training
+## WHERE THIS STANDS (2026-12-31, 22:40 local): g2a passed every strength and speed bar, release branch `ep-ship`
+
+- **All runs read 12-31 22:10, 0 refused moves, 0 timeouts.** Release = branch `ep-ship` (main 7a33c44 + this branch, `ep` v 8, `list.js?v=15`; 7 and 14 are taken by `catan-next`): unit tests and Explorers page tests on GitHub, auditor, then main. Auditor 12-31: GO (all 14 results recomputed from the raw files, net identical). Explorers training pauses here as a choice of priority: the gain over the parent fell from 18 points to 5, and Traders & Barbarians needs the computers more. It can go on later, round 0's games are kept.
+
+- **Round 2 done (run 52867916739, `ck-run/ep-g2`, 13,500 games, 0 broken, 0 refused): all three nets beat g1c.** g2a 29.4% (27.1-31.8) against three g1c, g2b 28.2% (25.9-30.6), g2c 27.9% (25.7-30.3); 25% = equal. Picked: **g2a**, the best against the parent. A small step (round 1 was +18 points over its parent), so the training is nearly used up.
+- **g2a's gates: the table "g2a's gates" below, seeds written before the first game.** Because g2a was the best of three, it must also beat g1c once more on a new seed.
+- Runs `ck-run/ep2-gate-1` to `-4` (settings `tools/x/ep2-gate.json`, base branch `ep-base/gate-g2a`) through `../keep-busy/queue.json`. Read: `node tools/x/ck-run.cjs get ep2-gate-1`.
+- All pass = prepare the merge and report to the lead, who ships. One missed = g1c stays.
+- Round 0's games (246 MB) are safe until 2027-03-01: "Kept games" below.
+
+### g2a's gates (bars and seeds fixed 12-31 10:00 UTC, before the first game)
+One g2a against old Hards (`tests/ep-ai-old.js`), as for g1c, and against g1c (`nets/g1c.json`). 95% intervals.
+| Bar | Seed, games | Result |
+|---|---|---|
+| **4 players against three g1c: lower bound above 25%** | 616, 4,000 | **passed: 30.3% (28.9-31.7)**, lowest scenario s4 28.4% (run 53069708458) |
+| 4 players against three old: lower bound above 35%, no scenario proven under an even share | 611, 4,000 | **passed**: 77.1% (75.8-78.4), lowest s1 64.1% (same run) |
+| 2 players (share 50%): lower bound above it | 612, 3,000 | **passed**: 80.4% (79.0-81.8) (same run) |
+| 3 players (33.3%) | 613, 3,000 | **passed**: 86.7% (85.4-87.9) (same run) |
+| 5 players (20%) | 614, 3,000 | **passed**: 66.9% (65.2-68.5) (run 53074286640) |
+| 6 players (16.7%) | 615, 3,000 | **passed**: 59.0% (57.3-60.8) (same run) |
+| trick bots one against three g2a: no lower bound above 25% | spam 621, hater 622, hoard 623, gold 624, 3,000 each | spam **passed**: 23.9% (22.4-25.5), hater **passed**: 24.9% (23.4-26.5) (run 53074286640); hoard **passed**: 0.4% (0.2-0.7); gold **passed**: 25.6% (24.1-27.2) (run 52950936726) |
+| 2, 3, 5 and 6 players against g1c: not proven worse (upper bound not under the even share) | 632, 633, 635, 636, 3,000 each | **passed**, all four better: 58.1% (56.3-59.9), 39.9% (38.2-41.7), 23.7% (22.2-25.2), 19.5% (18.1-20.9) (run 53077484244) |
+| WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | **passed**: p95 53 ms with 4 (4,294 moves, longest 134) and 53 ms with 6 (5,274, longest 256); refused 0, page errors 0 |
+| headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | **passed**: p95 582 ms with 4 (4,129 moves, longest 1,173) and 411 ms with 6 (5,282, longest 1,049); a seat's whole turn p95 3.7 s and 2.3 s, longest 6.4 s |
+| Easy and Medium the same move for move; refused moves 0; base game and the other expansions unchanged; nothing hidden read | tests | tests on `ui-run/ep2-1`; "nothing hidden read" is by code reading only (same code as g1c, Hard gets a filtered view), no test changes the secrets and compares the moves yet |
+
+### Kept games
+Round 0's games (artifact `data-0`, 246,261,121 bytes) were copied on 12-31 to run **52943849771** (`ep-keep/g0`), same name and same size, kept until **2027-03-01**. A new training round puts that id in `reuse` in place of 52503290796, whose own copy goes on 01-05.
+
+## Before that (12-31, 00:55 UTC): g1c went live, round 2 was training
 
 - **Released: net g1c is the live Hard**, merge c0779ec on main (`ep` v 5, `list.js?v=10`; `app.js?v=86` not touched). All bars below passed. Before the merge: 453/453 unit tests on the merged code; Explorers page tests 236 passed, 0 failed (run before main's v5.1 came in, not again after). After it: the live files are the same as the repo's, and 1,509 moves on the live site in WebKit at 393 px had p95 124 ms, 0 refused, 0 page errors. Not checked: a real iPhone.
 - **Next: round 2 (run 52867916739, started 12-31 00:09 UTC).** Its nets have to beat g1c, the live one: lower bound against three g1c above 25%, then all the bars again on new seeds. `tests/ep-ai-old.js` is still the first Hard, not g1c.
