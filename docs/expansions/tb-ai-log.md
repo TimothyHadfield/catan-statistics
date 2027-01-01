@@ -1,6 +1,11 @@
 # Traders & Barbarians Hard: net + whole-turn search (branch `tb-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 04:25 local): round 0 is in, g0b is at its release bars, round 1's games are being played
+## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is merged for release (d591a8f); round 1 is training
+
+- **Release commit d591a8f** = main 5ea7fdf + g0b, tb 7, `list.js` 20. The lead publishes it. No page or style file differs from main.
+- **Phone page test at 393 px is red, on main too**: "action box cut by 5 to 17 px" (the action box runs under the hand when a card row stands below it). GitHub, same test: this branch 5 scenarios (run 53141768622), main before the guides (4803e3f) 5 and main with them (5ea7fdf) 6 (run 53142586598). So not from g0b. Not checked: whether a real iPhone shows it. The layout is the lead's.
+- Round 1: `tb-g1d` done (20,000 games, 1,390,466 positions, 0 refused); `tb-g1` (run 53138515141) has its games and trains g1a, g1b, g1c since 13:02 UTC. Next `tb-g1p`, then `tb-g1o`, both from the tree at 4913620.
+- Older notes, still true where they don't speak of g0b's bars as open:
 
 - **Round 0 done (run 53120614094): g0b 64.3% (62.5-66.0), g0a 62.6% (60.8-64.3) against three old Hards**, 0 refused, 0 timeouts. Picked by that arena: **g0b**. It is embedded in `js/x/tb-ai.js` on this branch only; main has it only once every bar below has passed.
 - g0b's release bars: `ck-run/tb-gate` (settings `tools/x/tb-gate.json`), read once, when it is complete: `node tools/x/ck-run.cjs wait tb-gate`. Then the laptop bars and the tests.
@@ -28,7 +33,7 @@ One new Hard against old Hards (`tests/tb-ai-old.js`), all six boards in turn (n
 | trick bots one against three new: no lower bound above 25% | spam 731, hater 732, hoard 733, gold 734, 3,000 each | **passed**: spam 23.8% (22.3-25.3), hater 22.9% (21.5-24.5), hoard 5.4% (4.6-6.3), gold 23.3% (21.9-24.9) |
 | WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | **passed** (01-01): p95 62 ms with 4 (4,122 moves, longest 721) and 62 ms with 6 (4,436, longest 379); refused 0, page errors 0 |
 | headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | **passed** (01-01): p95 401 ms with 4 (4,026 moves, longest 3,145) and 285 ms with 6 (4,436, longest 1,908); a seat's whole turn p95 1.7 s and 0.9 s, longest 12.7 s (attack, 4 players) |
-| Easy and Medium the same move for move; refused moves 0; the base game and the other expansions unchanged; nothing hidden read | tests | |
+| Easy and Medium the same move for move; refused moves 0; the base game and the other expansions unchanged; nothing hidden read | tests | **passed** (01-01): unit tests 668 of 668 on the merge with main 4803e3f (not run again after 5ea7fdf); `x-tb-ai.test.js` 11,236 moves the same, 3,282 answers unchanged with hidden things changed; 36 Hard games (19,087 moves) the same before and after the merge; 18 games of other modes (8,559 moves) the same as main. Pages: guide and 1280 px all passed, 393 px red as on main (top) |
 
 The four bars from 721 on are for the net that is picked, never for choosing it. Learning games: seed 700 (round 0), 701 and 702 (round 1). Rehearsals: 790 to 799, never counted.
 
@@ -56,7 +61,7 @@ Release bars for the picked net, never for choosing it. A net that misses one is
 If no net passes the first row, training stops here and g0b is the last one.
 
 ### Kept games
-Round 0's games (data-0 to data-3 of run 53120614094, deleted 01-08) are copied by `ck-run/tb-keep`. New games of this branch stay 30 days.
+Round 0's games (data-0 to data-3 of run 53120614094, deleted 01-08) are copied by `ck-run/tb-keep` (run 53138319793, 450 MB, kept until 2027-03-02). New games of this branch stay 30 days.
 
 ## Rehearsals (small, never counted as strength)
 - Laptop, 360 games to learn from, all of data, training and arena: runs through, 0 refused moves. The net is far too weak to play (5 of 72 and 3 of 40 wins against three old Hards), though its prices make sense (town +2.1, city +1.9, a card about +0.05 in log-odds; roads too dear).
