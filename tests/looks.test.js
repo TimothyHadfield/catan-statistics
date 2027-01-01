@@ -66,5 +66,5 @@ test('Realistic: a metropolis has the roof of its own track (science green, trad
 });
 test('both pages load it right after the board art, and Settings has the choice', () => {
   for (const f of ['index.html', 'tracker.html']) assert.match(read(f), /board-art\.js\?v=\d+"><\/script>\s*(<!--.*?-->\s*)?<script src="js\/looks\.js\?v=\d+"/, f);
-  assert.match(read('js/app.js'), /seg\('look', /);
+  assert.match(read('js/app.js'), /setSeg\('look', LOOK\.LIST\)[^]*setSeg\('look', LOOK\.LIST\)/);
 });
