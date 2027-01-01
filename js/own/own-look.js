@@ -67,7 +67,7 @@
     return { choose, observe: (st, me, ctx) => { D.follow(st, me, ctx); }, stats };
   }
   // The look-ahead as the site plays it, with a number of worlds that fits the time. It is told only what the seat can see:
-  //   q = { view, seat, notes (own-expert.js observe with pub), tracker (expert.js card counting), budget (look-clock.js), seed }
+  //   q = { view, seat, notes (own-expert.js observe with pub), tracker (expert.js card counting), budget (look-clock.js; or { worlds } = always so many), seed }
   // own = { limits, worlds(kind, answers): a fixed number in place of the time (tests, tools/look/peek.js) }
   const SET = { top: 4, min: 0.02, sure: 0.9, worlds: 32, rounds: 2, c: 0.01, z: 0, halve: true, least: 4 };
   const mulberry = a => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -85,7 +85,7 @@
         if (mine !== no) return { gone: true };
         const seat = q.seat, notes = q.notes, pub = notes.pub, memory = new Map([['own:' + seat, notes]]), looks = []; delete notes.pub; if (pub) memory.set('own-pub:' + seat, pub); if (q.tracker) memory.set('own-cards:' + seat, q.tracker);
         const a = await ai.choose(q.view, seat, mulberry(q.seed), { memory, plan: (kind, C) => {
-          if (own.worlds) return { worlds: own.worlds(kind, C) }; if (mine !== no) return null;
+          if (own.worlds) return { worlds: own.worlds(kind, C) }; if (mine !== no) return null; if (q.budget.worlds) return { worlds: q.budget.worlds }; // a fixed number, no clock: the Benchmark
           const y = K.plan(q.budget, kind, C, me.rate, per[kind] || 28, now() - t0); if (!y) { me.rate *= 1.02; looks.push([kind, 0, C]); } return y; // skipped: next time it may be tried again
         }, look: x => {
           const ms = x.ms, w = x.q[x.best === x.C[0].a ? 0 : x.C.findIndex(c => c.a === x.best)].length; looks.push([x.kind, w, x.C.length, Math.round(ms), x.calls, x.late ? 1 : 0]);

@@ -50,7 +50,7 @@ const BN = window.CatanBench, RV = window.CatanReview || null;
 const YARD = Object.assign({}, window.CatanBenchYard || {}, window.CatanBenchData ? { hard: window.CatanBenchData } : {});
 const yardOf = lv => YARD[lv] || null;
 const AIV = ((document.querySelector('script[src*="js/ai.js"]') || {}).src || '').match(/[?&]v=(\d+)/);
-const benchBuild = lv => (XO && XO.has(BN.version(lv)) ? XO.tag(BN.version(lv)) : BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
+const benchBuild = lv => (BN.master(lv) ? BN.masterTag(MASTER.tag) : XO && XO.has(BN.version(lv)) ? XO.tag(BN.version(lv)) : BN.version(lv) && window.CatanExpert ? window.CatanExpert.tag(((BN.KEPT[BN.version(lv)] || []).includes('v3')) ? { budget: 32 } : {}).replace('@' + window.CatanExpert.VERSION + '/', '@' + BN.version(lv) + '/') : lv + '@' + (AIV ? AIV[1] : '?'));
 // Expert computer (js/expert.js, plan phase 1): thinks in a Web Worker; Hard plays the move if it fails or is too slow.
 // The worker loads the same scripts; keep these versions in step with index.html (ai 5.2 = ai.js with Hard's parts exported, 5.3 = expansion games).
 // Expert v5.2 (js/own/own-expert.js, our own network) plays the games it covers, v4.2 (js/expert.js) all the others.
@@ -59,7 +59,7 @@ const XP = window.CatanExpert, XO = (XP && window.CatanOwnExpert) || null, XP_WO
 // People see it as "Master" (Tim 2026-12-31; "Grandmaster" is kept for the final version). Everything stored still says "ahead".
 // Only on a computer that a short timing found fast enough (farFit); all computers' turns between two of yours share one clock.
 // Its network is named in look-client.js (MASTER), so a new Expert doesn't change it.
-const MASTER = (window.CatanLookClient || {}).MASTER, XA = XO && MASTER && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look1'), weights: MASTER.weights, limits: MASTER.limits, cores: navigator.hardwareConcurrency || 0 }) : null;
+const MASTER = (window.CatanLookClient || {}).MASTER, XA = XO && MASTER && window.CatanLookClock ? window.CatanLookClient.make({ worker: () => new Worker('js/own/look-lead.js?v=look2'), weights: MASTER.weights, limits: MASTER.limits, cores: navigator.hardwareConcurrency || 0 }) : null;
 const XPC = XP && window.CatanExpertClient ? window.CatanExpertClient.make({ Expert: XP, Own: XO, Ahead: XA, AI, E, worker: () => new Worker(XP_WORKER), timeoutMs: 6000, capMs: 2500, key: s => s.gid || 'g' }) : null;
 const xmem = new Map(); // Expert's card-counting notes, per game (key = game id) and seat
 // which Expert plays this game (ver = the one a benchmark names); xPlayed = the one that made a seat's last move, if it wasn't that one
@@ -75,9 +75,9 @@ function ownFollow(st) {
 // is this device fast enough for the look-ahead? Asked once, when a new game for 4 is set up on a computer with a mouse; the answer is kept
 let farAsked = false; const FAR = 'catan.ahead', farRules = () => xNext(4) === XO.VERSION && !gameRules().trade, // Standard trading only: it wasn't tested at an Open table
   farCan = () => !!XA && store.get(FAR, 0) === 1 && XA.ok();
-function farFit() {
-  if (!XA || farAsked || farCan() || seatsN() !== 4 || xPicked().length || !farRules() || !matchMedia('(hover: hover) and (pointer: fine)').matches) return; farAsked = true;
-  const show = () => { if (document.activeElement && document.activeElement.tagName === 'SELECT') { setTimeout(show, 1000); return; } if (app.setup || !app.st) render(); }; // never under an open list
+function farFit(bench) { // bench: asked on the Benchmark page, whose games don't follow the settings
+  if (!XA || farAsked || farCan() || (!bench && (seatsN() !== 4 || xPicked().length || !farRules())) || !matchMedia('(hover: hover) and (pointer: fine)').matches) return; farAsked = true;
+  const show = () => { if (document.activeElement && document.activeElement.tagName === 'SELECT') { setTimeout(show, 1000); return; } if (app.setup || !app.st || app.tab === 'bench') render(); }; // never under an open list
   setTimeout(() => XA.fit().then(ok => { if (!hasAhead(app.st)) XA.close(); if (ok) { store.set(FAR, 1); show(); } }), 800);
 }
 const farHere = () => farCan() && seatsN() === 4 && !xPicked().length && farRules(), hasAhead = st => !!st && st.players.some(P => P.ahead);
@@ -946,7 +946,7 @@ function changed() {
   if (XP && hasExpert(st)) st.players.forEach((P, i) => { if (P.kind === 'cpu' && P.level === 'expert') XP.observe(st, i, { memory: xmem, key: st.gid || 'g' }); }); // card counting follows every move
   if (XO && hasExpert(st)) ownFollow(st);
   if (!app.bench) humans(st).forEach(i => ccLook(CG.seatView(st, i), i, st.gid)); // the "Card counting" aid too, even while off, so it can be switched on mid-game
-  if (app.bench) store.set(BN.gameKey(app.bench.level), { deal: app.bench.deal, level: app.bench.level, build: app.bench.build, st, actions: app.rec });
+  if (app.bench) store.set(BN.gameKey(app.bench.level), { deal: app.bench.deal, level: app.bench.level, build: app.bench.build, st, actions: app.rec, fell: app.bench.fell });
   else store.set('catan.game', st);
   if (st.phase === 'over') { if (app.bench) benchDone(false); logEnd(null); }
   const hs = humans(st), act = E.actors(st).filter(i => st.players[i].kind === 'human');
@@ -970,11 +970,12 @@ function scheduleBots() {
   let delay = S.speed === 'test' ? 1 : fast ? 260 + (lastRoll ? 350 : 0) // 'test' = headless soak runs only
     : Math.max(lastE ? PACE[lastE.k] || xPace(st, lastE.k) || 900 : 900, (app.fxUntil || 0) - Date.now() + 250);
   // the look-ahead thinks from now on, during the pause (one question at a time: a redraw doesn't ask again)
-  const far = !app.bench && bots.some(b => XPC && XPC.aheads(st, b)); let job = null;
+  // in the Benchmark it always plays out the same number of tables, whatever the clock says: games of different days are compared
+  const far = bots.some(b => XPC && XPC.aheads(st, b)), budget = (s, b, pause, now) => (app.bench ? { free: pause, left: 20000, ahead: 0, worlds: BN.WORLDS } : app.clock.budget(s, b, pause, now)); let job = null;
   if (far) {
     const now = performance.now(), ck = app.clock || (app.clock = window.CatanLookClock.make(S.speed === 'test' ? { limit: 1500 } : {})); ck.go(st, now);
     const short = ck.pause(260 + (lastRoll ? 350 : 0), now); if (fast) delay = short;
-    if (!app.farJob || app.farJob.st !== st) { if (S.speed === 'normal') ck.longer(delay - short); app.farJob = { st, p: XPC.aheads(st, bots[0]) ? XPC.move(st, bots[0], xmem, undefined, undefined, ck.budget(st, bots[0], delay, now)) : null }; } job = app.farJob;
+    if (!app.farJob || app.farJob.st !== st) { if (S.speed === 'normal') ck.longer(delay - short); app.farJob = { st, p: XPC.aheads(st, bots[0]) ? XPC.move(st, bots[0], xmem, undefined, undefined, budget(st, bots[0], delay, now)) : null }; } job = app.farJob;
   }
   app.botTimer = setTimeout(async () => {
     if (app.st !== st || app.net) return;
@@ -984,10 +985,11 @@ function scheduleBots() {
         let a;
         if (s.x) a = CG.game.bot({ state: s }, b, Math.random); // the expansions' computers, then the base one
         else if (s.players[b].level === 'expert') { // async: the worker thinks; Hard's move if it can't
-          let r = job && job.p && s === st && b === bots[0] ? await job.p : far && XPC.aheads(s, b) ? await XPC.move(s, b, xmem, undefined, undefined, app.clock.budget(s, b, 0, performance.now())) : null;
+          let r = job && job.p && s === st && b === bots[0] ? await job.p : far && XPC.aheads(s, b) ? await XPC.move(s, b, xmem, undefined, undefined, budget(s, b, 0, performance.now())) : null;
           if (r && r.gone) r = null; if (app.st !== st || app.net) return;
           if (!r) r = XPC ? await XPC.move(s, b, xmem, app.bench ? BN.expertKnobs(app.bench.level) || undefined : undefined) : null; // a benchmark game: its own Expert version
           if (app.st !== st || app.net) return; // the game changed while it thought (undo, new game, quit): drop this move
+          if (app.bench && s.players[b].ahead && !(r && r.ahead)) app.bench.fell = (app.bench.fell || 0) + 1; // a move Master didn't make itself: kept with the game
           a = r && r.a; if (r) xPlayed.set((s.gid || 'g') + ':' + b, r.by !== 'expert' ? 'H' : r.ahead ? 'Master' : 'E ' + r.ver);
           try { E.apply(JSON.parse(JSON.stringify(s)), b, a); } catch (e) { if (r) console.warn('Expert move refused, Hard plays it', e.message, r.error || ''); a = XPC ? XPC.hard(s, b) : AI.choose(Object.assign({}, s, { players: s.players.map((P, i) => (i === b ? Object.assign({}, P, { level: 'hard' }) : P)) }), b, Math.random); }
           if (r && r.by !== 'expert') console.warn('Expert fell back to Hard:', r.error);
@@ -1289,7 +1291,7 @@ function ccSheet(i) {
 }
 
 // ------------------------------------------------------------ seats + hand
-const verChip = (g, i) => { const rv = app.tab === 'review' && app.rv, k = app.st && !rv ? (app.st.gid || 'g') + ':' + i : ''; return (k && xPlayed.get(k)) || (!rv && g.players[i].ahead ? 'Master' : '') || 'E ' + xVer(g, rv ? BN.version(rv.lv) : app.bench ? BN.version(app.bench.level) : null); };
+const verChip = (g, i) => { const rv = app.tab === 'review' && app.rv, k = app.st && !rv ? (app.st.gid || 'g') + ':' + i : ''; return (k && xPlayed.get(k)) || (g.players[i].ahead ? 'Master' : '') || 'E ' + xVer(g, rv ? BN.version(rv.lv) : app.bench ? BN.version(app.bench.level) : null); };
 function seatsHTML(c) {
   const { g, seat } = c;
   const off = g.x ? xList(g, 'seatOff') : [], cols = off.length ? ` style="grid-template-columns:repeat(${5 - ['dev', 'knights', 'road'].filter(k => off.includes(k)).length},minmax(0,1fr))"` : '';
@@ -1661,13 +1663,15 @@ function startGame() {
 // Both Experts on the site can always be picked (Tim 2026-12-30: "I want to benchmark it and see if I can tell a difference").
 const XP_IDS = BN && XP ? [XP.VERSION].concat(XO ? [XO.VERSION] : []).map(BN.expertId) : [];
 const oldOpen = () => (BN && XP ? expertIdsHere().reverse().filter(id => !XP_IDS.includes(id) && canPlay(id) && !!BN.open(BN.load(store, id))) : []);
-const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_IDS);
+// Master (the look-ahead): only on a computer that is fast enough for it. A series belongs to its version too; its saved games replay anywhere.
+const MA_ID = BN && MASTER ? BN.masterId(MASTER.tag) : null, masterHere = () => !!MA_ID && farCan();
+const benchLevels = () => ['easy', 'medium', 'hard'].concat(oldOpen(), XP_IDS, masterHere() ? [MA_ID] : []);
 const benchPick = () => { const p = store.get('catan.bench.pick', null); return benchLevels().includes(p) ? p : 'hard'; };
-const canPlay = lv => !!BN && BN.valid(lv) && (XP_IDS.includes(lv) || (!!XO && XO.has(BN.version(lv))) || BN.playable(lv, XP ? XP.VERSION : null)) && (!BN.version(lv) || !!XP);
+const canPlay = lv => !!BN && BN.valid(lv) && (BN.master(lv) ? lv === MA_ID && masterHere() : XP_IDS.includes(lv) || (!!XO && XO.has(BN.version(lv))) || BN.playable(lv, XP ? XP.VERSION : null)) && (!BN.version(lv) || !!XP);
 // every Expert version with a series on this device, plus the one on the site (newest first)
-function expertIdsHere() {
+function expertIdsHere(master) { // master: the same for Master's versions
   const keys = []; try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { /* private mode */ }
-  const ids = BN.expertIds(keys); XP_IDS.forEach(id => { if (!ids.includes(id)) ids.push(id); });
+  const ids = master ? BN.masterIds(keys) : BN.expertIds(keys); (master ? (MA_ID ? [MA_ID] : []) : XP_IDS).forEach(id => { if (!ids.includes(id)) ids.push(id); });
   return ids.reverse();
 }
 // a series / review arg: "expert-v3.2:1" or a bare number (the level picked)
@@ -1680,7 +1684,7 @@ function openBench(st, b, actions) {
   clearTimeout(app.botTimer);
   app.wants = {}; app.wantPick = false; app.blocked = {};
   app.bench = b; app.rec = actions || []; app.st = st; app.setup = false;
-  store.set('catan.bench.active', b.level);
+  store.set('catan.bench.active', b.level); if (hasAhead(st) && XA) XA.open();
   app.viewer = 0; app.coverFor = -1; app.mode = null; app.robHex = -1; app.finale = null;
   view.sig = ''; useGeo(st); setVB(Object.assign({}, FIT));
   logBegin(null);
@@ -1700,7 +1704,7 @@ function resumeBench(level) {
   if (!canPlay(level)) return false; // an older Expert that isn't kept: its game can't go on
   const sv = store.get(BN.gameKey(level), null);
   if (!sv || !sv.st || sv.st.phase === 'over') return false;
-  openBench(sv.st, { level, deal: sv.deal, build: sv.build }, sv.actions);
+  openBench(sv.st, { level, deal: sv.deal, build: sv.build, fell: sv.fell }, sv.actions);
   app.logN = sv.st.logN || 0;
   return true;
 }
@@ -1708,7 +1712,7 @@ function resumeBench(level) {
 function benchDone(quit) {
   const b = app.bench; if (!b || b.done) return;
   b.done = true;
-  BN.finish(store, b.level, { E, st: app.st, deal: b.deal, build: b.build, actions: app.rec, det: quit ? null : CL.details(app.st, 0, app.st.lk), quit, t: Date.now() });
+  BN.finish(store, b.level, { E, st: app.st, deal: b.deal, build: b.build, actions: app.rec, fell: b.fell, det: quit ? null : CL.details(app.st, 0, app.st.lk), quit, t: Date.now() });
   store.del('catan.bench.active');
 }
 function leaveBench(later) { // later: the game stays saved for the Resume button
@@ -1921,10 +1925,10 @@ function onMenu(b) {
 function benchPageHTML() {
   const b = benchState(), lv = b.lv; app.yLv = lv;
   // Expert: this version's series, then older versions' under their own label (an unfinished one there is incomplete)
-  const ids = BN.version(lv) ? expertIdsHere() : [lv];
+  const ids = BN.version(lv) ? expertIdsHere() : BN.master(lv) ? expertIdsHere(true) : [lv];
   const rows = ids.map(id => BN.load(store, id).series.slice().reverse().filter(s => s.games.length).map(s => {
     const rv = RV.seriesReview(s, yardOf(id), id), d = rv.wins - vsBase(rv);
-    const name = id === lv ? `Series ${s.n}` : `${BN.version(id)} · Series ${s.n}`;
+    const name = id === lv ? `Series ${s.n}` : `${BN.version(id) || BN.master(id)} · Series ${s.n}`;
     return `<button class="ser-row" data-series="${bArg(id, s.n)}"><b>${name}</b><span class="small muted num">${rv.final ? 'done' : canPlay(id) ? `${rv.played}/${BN.N}` : 'incomplete'}</span><span class="grow"></span><span class="num">${plural(rv.wins, 'win')}</span><span class="num sr-d ${toneOf(d)}" title="vs ${rv.hard.wins != null ? BN.label(id) + ' in your seat' : 'even'}">${signed(d)}</span><span class="more" aria-hidden="true">›</span></button>`;
   }).join('')).join('');
   const seg = `<div class="seg bench-seg" id="benchSeg" aria-label="Level">${benchLevels().map(id => `<button data-blv="${id}" aria-pressed="${id === lv}">${BN.label(id)}</button>`).join('')}</div>`;
@@ -1968,7 +1972,7 @@ function statsPageHTML() {
 function renderPage() {
   const pg = $('#pageView');
   pg.innerHTML = app.tab === 'home' ? homeHTML() : app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
-  pg.scrollTop = 0;
+  pg.scrollTop = 0; if (app.tab === 'bench') farFit(true);
   const on = (sel, f) => pg.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
   on('[data-menu]', onMenu);
   on('[data-xgame]', b => { pickGame(b.dataset.xgame); goTab('menu'); });
@@ -2654,7 +2658,7 @@ if (PF) {
 const saved = store.get('catan.game', null);
 // a benchmark game that was on screen comes back first; one set aside ("Finish later") waits for Resume
 // (per level; an older Expert's game can't go on, so its open log entry is settled as given up)
-if (PF && BN) [...new Set(benchLevels().concat(expertIdsHere()))].forEach(lv => { const sv = store.get(BN.gameKey(lv), null); PF.settle(canPlay(lv) && !!(sv && sv.st && sv.st.phase !== 'over'), benchSlot(lv)); });
+if (PF && BN) [...new Set(benchLevels().concat(expertIdsHere(), expertIdsHere(true)))].forEach(lv => { const sv = store.get(BN.gameKey(lv), null); PF.settle(canPlay(lv) && !!(sv && sv.st && sv.st.phase !== 'over'), benchSlot(lv)); });
 // the same for the games vs computer: one whose save is gone was given up, a kept one still waits
 if (PF) { const mine = [savedLocal()].concat(keptGames().map(q => q.st)).filter(Boolean).map(st => st.sl || 'g'); for (let i = 1; i <= 40; i++) { const s = 'g' + (i > 1 ? i : ''); if (PF.openGame(s) && !mine.includes(s)) PF.settle(false, s); } }
 const benchActive = BN ? store.get('catan.bench.active', null) : null;

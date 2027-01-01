@@ -25,9 +25,9 @@
       return (opening = ask({ open: { weights: o.weights, limits: o.limits, workers: Math.max(2, Math.min(6, Math.floor(o.cores / 2))) } }, OPEN).then(d => { if (!d.ok) stop(d.error || 'did not start'); me.form = d.form; return (me.rate = d.ok ? d.rate : 0); }));
     }
     async function move(q) {
-      if (broken) return { error: broken }; if (!me.rate) { // the game began before it had started: wait a little, out of the same budget
-        const t = Date.now(); let timer; await Promise.race([open(), new Promise(f => { timer = setTimeout(f, 6000); })]); clearTimeout(timer); if (!me.rate) return { error: broken || 'not started yet' };
-        q = Object.assign({}, q, { budget: Object.assign({}, q.budget, { left: Math.max(0, q.budget.left - (Date.now() - t)) }) });
+      if (broken) return { error: broken }; if (!me.rate) { // the game began before it had started: wait a little, out of the same budget (a fixed number of worlds: until it is there)
+        const t = Date.now(); let timer; await Promise.race([open(), new Promise(f => { timer = setTimeout(f, q.budget.worlds ? OPEN : 6000); })]); clearTimeout(timer); if (!me.rate) return { error: broken || 'not started yet' };
+        if (!q.budget.worlds) q = Object.assign({}, q, { budget: Object.assign({}, q.budget, { left: Math.max(0, q.budget.left - (Date.now() - t)) }) });
       }
       const d = await ask(q, q.budget.free + q.budget.left + (o.slack || SLACK));
       if (d.a) { late = 0; me.moves++; me.rate = d.rate; for (const l of d.looks) me.looks.push(l); if (me.looks.length > 4000) me.looks.splice(0, 1000); return d; }
