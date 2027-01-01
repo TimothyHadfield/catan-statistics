@@ -2,17 +2,16 @@
 //   node tools/x/slow.mjs ep 4 [6] [moves a game, 0 = whole games]      one game of n Hards per scenario; prints the times of a move and of a seat's whole turn
 import { createRequire } from 'node:module'; import path from 'node:path'; import os from 'node:os'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url), pw = require(path.join(os.homedir(), '.claude/tools/node_modules/playwright')), ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const [key = 'ep', n = '4', rate = '6', most = '0'] = process.argv.slice(2), { kits, scensFor, mapsFor } = require('./kits.cjs');
-const names = key === 'ep' ? scensFor(+n) : key === 'sea' ? mapsFor(+n) : [''];
+const [key = 'ep', n = '4', rate = '6', most = '0'] = process.argv.slice(2), { kits, speed } = require('./kits.cjs');
 const b = await pw.chromium.launch(), page = await b.newPage(); await page.goto('about:blank');
 for (const f of ['js/engine.js', 'js/ai.js', 'js/adapter.js', `js/x/${key}.js`, kits[key].ai]) await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, f), 'utf8') });
 const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +rate });
 const all = [], turns = [], q = (L, x) => (L.length ? L.sort((a, c) => a - c)[Math.min(L.length - 1, Math.floor(L.length * x))].toFixed(0) : '-');
-for (const id of names) {
-  await page.evaluate(({ key, id, n }) => {
-    const E = window.CatanEngine, x = key === 'ep' ? { ep: { scenario: id } } : key === 'sea' ? { sea: { scenario: id } } : { ck: {} };
-    window.T = { st: E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: 'hard' })), { x }, 4711), k: 0, ms: [], turns: {} };
-  }, { key, id, n: +n });
+for (const { id, rules } of speed(key, +n)) {
+  await page.evaluate(({ rules, n }) => {
+    const E = window.CatanEngine;
+    window.T = { st: E.newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, kind: 'cpu', level: 'hard' })), rules, 4711), k: 0, ms: [], turns: {} };
+  }, { rules, n: +n });
   for (let done = false, c = 0; !done && (!+most || c < +most); c += 40) {
     done = await page.evaluate(() => {
       const E = window.CatanEngine, CG = window.CatanGame, T = window.T;

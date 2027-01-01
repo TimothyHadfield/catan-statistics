@@ -1,0 +1,10 @@
+{
+ "what": "round 1's bar: each net against three g0b (nets/g1a, g1b, g1c, g0b.json go along as extra files)",
+ "x": "tb",
+ "par": 3,
+ "arena": [
+  { "name": "g1a-parent", "args": "--seed 740 --stats --ap net=nets/g1a.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 2880, "jobs": 1 },
+  { "name": "g1b-parent", "args": "--seed 740 --stats --ap net=nets/g1b.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 2880, "jobs": 1 },
+  { "name": "g1c-parent", "args": "--seed 740 --stats --ap net=nets/g1c.json --b js/x/tb-ai.js --bp net=nets/g0b.json", "games": 2880, "jobs": 1 }
+ ]
+}

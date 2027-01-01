@@ -1,6 +1,6 @@
 # Cities and Knights on GitHub Actions: games to learn from, training, arena. Lives here, not in .github/workflows: the
 # temporary branches ck-run/<name> (made by tools/x/ck-run.cjs) carry it as their only workflow, with their settings in ck-run.json:
-# { data: { jobs, games, args }, reuse: [run ids whose data is added], train: [{ name, args }], arena: [{ name, args, games, jobs }] }
+# { data: { jobs, games, args }, reuse: [run ids whose data is added], train: [{ name, args }], arena: [{ name, args, games, jobs }], par: most jobs at once (8) }
 name: ck-run
 on:
   push:
@@ -15,10 +15,22 @@ jobs:
       data: ${{ steps.p.outputs.data }}
       train: ${{ steps.p.outputs.train }}
       arena: ${{ steps.p.outputs.arena }}
+      par: ${{ steps.p.outputs.par }}
+      keep: ${{ steps.p.outputs.keep }}
     steps:
       - uses: actions/checkout@v4
       - id: p
         run: node tools/x/ck-run.cjs plan >> "$GITHUB_OUTPUT"
+  keep: # { "keep": run id }: copies that run's games, so they stay 60 more days
+    needs: plan
+    if: needs.plan.outputs.keep != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download ${{ needs.plan.outputs.keep }} -R "$GITHUB_REPOSITORY" -p 'data-*' -D all && mkdir kept && mv all/*/* kept/ && ls -l kept
+      - uses: actions/upload-artifact@v4
+        with: { name: 'data-0', path: kept/, retention-days: 60, compression-level: 4, if-no-files-found: error }
   data:
     needs: plan
     if: needs.plan.outputs.data != '[]'
@@ -26,7 +38,7 @@ jobs:
     timeout-minutes: 200
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ fromJSON(needs.plan.outputs.par) }}
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.data) }}
     steps:
@@ -35,7 +47,7 @@ jobs:
         with: { node-version: '24' }
       - run: node tools/x/ck-run.cjs data ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
-        with: { name: 'data-${{ matrix.part }}', path: out/, retention-days: 7, compression-level: 4 }
+        with: { name: 'data-${{ matrix.part }}', path: out/, retention-days: 30, compression-level: 4 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'note-${{ matrix.part }}', path: 'out/*.json', retention-days: 30 }
@@ -46,6 +58,7 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(needs.plan.outputs.par) }}
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.train) }}
     steps:
@@ -65,7 +78,7 @@ jobs:
     timeout-minutes: 200
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ fromJSON(needs.plan.outputs.par) }}
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.arena) }}
     steps:

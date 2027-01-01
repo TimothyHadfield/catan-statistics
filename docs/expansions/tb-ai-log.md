@@ -1,0 +1,78 @@
+# Traders & Barbarians Hard: net + whole-turn search (branch `tb-ai`)
+
+## WHERE THIS STANDS (2027-01-01, 06:15 local): g0b passed every strength and speed bar and is merged for release (d591a8f); round 1 is training
+
+- **Release commit d591a8f** = main 5ea7fdf + g0b, tb 7, `list.js` 20. The lead publishes it. No page or style file differs from main.
+- **Phone page test at 393 px is red, on main too**: "action box cut by 5 to 17 px" (the action box runs under the hand when a card row stands below it). GitHub, same test: this branch 5 scenarios (run 53141768622), main before the guides (4803e3f) 5 and main with them (5ea7fdf) 6 (run 53142586598). So not from g0b. Not checked: whether a real iPhone shows it. The layout is the lead's.
+- Round 1: `tb-g1d` done (20,000 games, 1,390,466 positions, 0 refused); `tb-g1` (run 53138515141) has its games and trains g1a, g1b, g1c since 13:02 UTC. Next `tb-g1p`, then `tb-g1o`, both from the tree at 4913620.
+- Older notes, still true where they don't speak of g0b's bars as open:
+
+- **Round 0 done (run 53120614094): g0b 64.3% (62.5-66.0), g0a 62.6% (60.8-64.3) against three old Hards**, 0 refused, 0 timeouts. Picked by that arena: **g0b**. It is embedded in `js/x/tb-ai.js` on this branch only; main has it only once every bar below has passed.
+- g0b's release bars: `ck-run/tb-gate` (settings `tools/x/tb-gate.json`), read once, when it is complete: `node tools/x/ck-run.cjs wait tb-gate`. Then the laptop bars and the tests.
+- Round 1: "Round 1" below. Its games: `ck-run/tb-g1d` (first half), then `ck-run/tb-g1` (second half, training).
+- Round 0's games (run 53120614094, 450 MB) would be deleted 01-08; `ck-run/tb-keep` copies them for 60 days ("Kept games").
+- **At most 4 open jobs of this branch at once, waiting ones included** (20 open jobs block every site's publishing). `par` only limits the running ones: the rest of a run still stand in GitHub's line. So no run with more than 4 jobs in a step, one run at a time, and the next one only when the last is finished. (`tb-gate` and `tb-g1d` broke this: 25 open jobs together.)
+- Order: `tb-gate` and `tb-g1d` finish, then `tb-keep`, `tb-g1` (games and training), `tb-g1p` (round 1's bar), `tb-g1o` (a look).
+- **One engine for rounds 0 and 1 and g0b's bars: the code of `ep-base/tb-g0` = 28844844 (don't push that base again), the same as this branch's 4913620, with g0b in it.** Main (4803e3f) was merged after that for the release, so **round 1's runs are started from a tree at 4913620**: `git worktree add --detach C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-g1 4913620`. Main moves to f9a7092 (engine 18, adapter 8, tb 6, list 17; new games carry `st.rec`). Merge main only when a release is prepared, with tb 7 and `list.js` above 18, and leave `st.rec` out when whole end states are compared.
+- Tests 12-31: 57 of 57 (all `x-tb*`, `x-ep-ai`, `x-sea-ai`). Five planted faults (two hidden-card peeks, wrong points, a refused move, a changed Medium) each made `x-tb-ai.test.js` fail.
+
+- Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-ai`, branch `tb-ai`. Same method as `ep-ai-log.md`.
+- Built: the new Hard in `js/x/tb-ai.js` (276 numbers in, plays only once `TRAINED` holds a net), frozen `tests/tb-ai-old.js`, the `tb` kit in `tools/x/kits.cjs`, trick bots in `tools/x/ck-trick.cjs`, settings `tools/x/tb-g0.json`.
+
+## The first Hard, measured 12-31 (laptop, all seats Hard, 6 games per setting)
+All five scenarios and the plain board, 2 to 6 players, without and with harbourmaster + events + friendly robber: **every game finished, 0 timeouts, 0 refused moves.** Median 0.4 to 0.9 ms a move, slowest 29 ms. Median turns: 2 players 20 to 41, 3 players 40 to 85, 4 players 47 to 98, 5 and 6 players 49 to 92 (traders shortest, attack and caravans longest).
+
+## Bars (fixed 12-31, before the first game)
+One new Hard against old Hards (`tests/tb-ai-old.js`), all six boards in turn (none, fish, rivers, caravans, attack, traders), each small variant in half of the games; 95% intervals.
+| Bar | Seed, games | Result |
+|---|---|---|
+| Round 0, 4 players, each net: which one is better, and is it worth a second round (aim 60%+) | 710, 2,880 | **g0b 64.3% (62.5-66.0)**: none 43.5, fish 69.8, rivers 71.9, caravans 51.5, attack 74.6, traders 74.6; g0a 62.6% (60.8-64.3). Yes, a second round |
+| Round 0, net g0a at 2 and 6 players, a first look | 711, 713, 1,440 each | 2 players 76.8% (74.6-78.9), 6 players 50.1% (47.6-52.7) |
+| 4 players: lower bound above 35%, no scenario proven under an even share | 721, 4,000 | **passed: 63.0% (61.5-64.5)**, none 44.9, fish 61.8, rivers 74.9, caravans 50.3, attack 73.9, traders 72.4 (run 53131427727, all of these) |
+| 2 players (share 50%), 3 (33.3%), 5 (20%), 6 (16.7%): lower bound above the share | 722, 723, 725, 726, 3,000 each | **passed**, all four: 76.2% (74.6-77.7), 67.7% (66.0-69.4), 51.6% (49.8-53.4), 48.6% (46.8-50.4); the lowest board is always none: 62.0, 50.5, 39.4, 34.3 |
+| trick bots one against three new: no lower bound above 25% | spam 731, hater 732, hoard 733, gold 734, 3,000 each | **passed**: spam 23.8% (22.3-25.3), hater 22.9% (21.5-24.5), hoard 5.4% (4.6-6.3), gold 23.3% (21.9-24.9) |
+| WebKit 393 px, 4 and 6 players: p95 of a move under 1 s aimed for, 1.5 s at most | laptop | **passed** (01-01): p95 62 ms with 4 (4,122 moves, longest 721) and 62 ms with 6 (4,436, longest 379); refused 0, page errors 0 |
+| headless Chromium slowed 6 times, 4 and 6 players: p95 under 1.5 s | laptop | **passed** (01-01): p95 401 ms with 4 (4,026 moves, longest 3,145) and 285 ms with 6 (4,436, longest 1,908); a seat's whole turn p95 1.7 s and 0.9 s, longest 12.7 s (attack, 4 players) |
+| Easy and Medium the same move for move; refused moves 0; the base game and the other expansions unchanged; nothing hidden read | tests | **passed** (01-01): unit tests 668 of 668 on the merge with main 4803e3f (not run again after 5ea7fdf); `x-tb-ai.test.js` 11,236 moves the same, 3,282 answers unchanged with hidden things changed; 36 Hard games (19,087 moves) the same before and after the merge; 18 games of other modes (8,559 moves) the same as main. Pages: guide and 1280 px all passed, 393 px red as on main (top) |
+
+The four bars from 721 on are for the net that is picked, never for choosing it. Learning games: seed 700 (round 0), 701 and 702 (round 1). Rehearsals: 790 to 799, never counted.
+
+## Round 1 (bars and seeds fixed 2027-01-01 04:22 local, commit da5f612, before its first game)
+g0b against itself, 40,000 games (seeds 701 and 702), learned together with round 0's 120,000. `tools/x/tb-g1d.json`, `tools/x/tb-g1.json`. Three nets, all on all games:
+- **g1a**: from g0b, 128,32, td 0.7 (g0b's own recipe, carried on).
+- **g1b**: wider 192,48, from nothing, td 0.3 (the recipe that won Explorers' round 1).
+- **g1c**: wider 256,64, from nothing, td 0.7.
+
+| Bar | Seed, games | Result |
+|---|---|---|
+| **The round counts only if** a net against three g0b at 4 players has its lower bound above 25%. The net with the highest share here is the one picked; no other number picks it | 740, 2,880 each | |
+| the same nets against three old Hards, a look only | 741, 1,440 each | |
+
+Release bars for the picked net, never for choosing it. A net that misses one is not shipped and g0b stays:
+| Bar | Seed, games | Result |
+|---|---|---|
+| 4 players against three g0b, once more (it was the best of three): lower bound above 25% | 756, 4,000 | |
+| 4 players against three old: lower bound above 35%, no scenario proven under an even share | 751, 4,000 | |
+| 2, 3, 5, 6 players against old: lower bound above the even share | 752, 753, 754, 755, 3,000 each | |
+| trick bots one against three of it: no lower bound above 25% | spam 761, hater 762, hoard 763, gold 764, 3,000 each | |
+| 2, 3, 5, 6 players against g0b: not proven worse (upper bound not under the even share) | 772, 773, 775, 776, 3,000 each | |
+| WebKit 393 px, slowed Chromium, tests | as for g0b | |
+
+If no net passes the first row, training stops here and g0b is the last one.
+
+### Kept games
+Round 0's games (data-0 to data-3 of run 53120614094, deleted 01-08) are copied by `ck-run/tb-keep` (run 53138319793, 450 MB, kept until 2027-03-02). New games of this branch stay 30 days.
+
+## Rehearsals (small, never counted as strength)
+- Laptop, 360 games to learn from, all of data, training and arena: runs through, 0 refused moves. The net is far too weak to play (5 of 72 and 3 of 40 wins against three old Hards), though its prices make sense (town +2.1, city +1.9, a card about +0.05 in log-odds; roads too dear).
+- It caught two faults: in the learning games the computer got no base answer and only ended its turns (211 turns a game in place of 58, now `next` in the `tb` kit), and the trainer loaded the computer without the rules.
+- `ck-run/tb-reh` (`tools/x/tb-reh.json`): 10,000 games, one job, 480 arena games on seed 795. **If its net does not clearly beat the laptop one, look for a fault in the search or the numbers before believing round 0.**
+
+## Round 0
+`tools/x/tb-g0.json`: 120,000 games of the old Hard with random gifts (4 jobs, about 2 h each), nets g0a (learns mostly from later positions, td 0.3) and g0b (more from who won, td 0.7), then the arena games of the first two rows above. About 16 job-hours, 5 to 6 h from its start.
+
+## How it works (where it differs from Explorers)
+- `lookH` is the seat's own view plus its own cards and fish. Dice, draws and stolen cards are means over what the seat can tell (`drawn`, `cardOf`, `stealGain`, `attacked`, `fought`), never the real deck.
+- After the plan for the turn, the best three positions are judged once more with the wagon's journey or the knights' march behind them (`finished`).
+- Bids, votes, wagons, barbarians, gifts and neutral pieces are answered by trying each answer on a copy. Offers that were already answered are still handled by the first version's code.
+- Two players always play the game for two (two throws, neutral seats, tokens).

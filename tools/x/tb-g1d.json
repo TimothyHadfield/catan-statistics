@@ -1,0 +1,6 @@
+{
+ "what": "round 1, first half of the games to learn from: g0b against itself",
+ "x": "tb",
+ "par": 2,
+ "data": { "jobs": 4, "games": 20000, "args": "--mix 0.15 --keep 0.35 --eps 0.05 --gift 0.05 --seed 701 --ap net=nets/g0b.json" }
+}
