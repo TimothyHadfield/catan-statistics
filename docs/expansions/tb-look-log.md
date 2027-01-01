@@ -1,7 +1,8 @@
 # Traders & Barbarians: Hard with Master's look-ahead on top (a TEST, branch `tb-look`)
 
-## WHERE THIS STANDS (2027-01-01, evening; the first builder stopped here because the lead chat was reset)
-- **Done:** step 1 (plan, seeds, bars). Step 2 measured (below). Step 3 is built; its tests are NOT all green yet.
+## WHERE THIS STANDS (2027-01-01, afternoon; second builder)
+- **Done:** steps 1 and 2 of "Next steps" below. All 4 tests pass (*measured*, 194 s together: 10, 70, 100, 13 s; the planted peek caught); the first test was only slow before because Hard with its net led the walks. 24 games without `--look`, seed 913, are the same here and at main 8dcbefe: wins, turns, and every count of `--stats` equal (*measured*).
+- **Open:** step 3, the cost of each form, then 4 to 6.
 - **No counted game has been played. No GitHub run was started** (0 job-hours used). Seeds 900 and 901 are untouched.
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
@@ -13,16 +14,10 @@
 | `tools/x/ck-arena.cjs --look "mover=old,worlds=32"` | side A = Hard + look-ahead; the results file is written after every game; the report shows looks, changed moves, seconds per own turn | used in one rehearsal of 2 games. The slices, `--merge` and the saving with `--look` are untested |
 | `tools/x/ck-run.yml` | arena jobs: limit 290 minutes (was 200), and the artifact is uploaded also when a job is cut | untested, shared file: on this branch only |
 | `tools/x/tb-look-time.cjs` | the timing below | used |
-| `tests/x-tb-look.test.js` | 4 tests | see next table |
+| `tests/x-tb-look.test.js` | 4 tests: a made-up table is possible and looks the same to the seat; nothing hidden is used (a planted `peek: 1` is caught); whole games, no refused moves, same seed same game; plain Hard unchanged, no page knows it | all pass |
 
-| Test | State |
-|---|---|
-| a made-up table is possible and looks the same to the seat | **never passed.** First version failed because the view has `x.tb.me.last` (a note for the page about my last card), which `lookH` leaves out; the test now skips that field. That version was stopped after more than 5 minutes without finishing this first test: a busy laptop, or too much work (18 games, 2/4/6 players), or something stuck. Find out which before anything else |
-| nothing hidden is used | passed in the first version, and a planted peek (`peek: 1`, plays on the real table) was caught. Since then the test got a quicker walker and fewer positions: that version has not been run to the end |
-| whole games: no refused moves, same seed same game, no refused moves in the made-up games | passed in the first version; now only 2 of the 6 games are played twice, not run since |
-| plain Hard unchanged beside it, no page knows it | passed in the first version, not run since |
-
-Not checked: that the arena without `--look` gives the same games as on main (compare one small run on both), and the full unit suite (675 on main plus 4).
+The first test skips `x.tb.me.last` (a note for the page about my last card), which `lookH` leaves out.
+Not checked yet: the full unit suite (675 on main plus 4).
 
 ### Measured cost (laptop ON BATTERY, one core, other agents working)
 One made-up round = from a seat's turn to the start of its next turn. Milliseconds a round, load 18% at the start, 32% between the tables' halves, 81% at the end (so the 6-player numbers are the worst). Script: `node tools/x/tb-look-time.cjs`, seed 910. Broken moves in all of them: 0. All *measured*.
