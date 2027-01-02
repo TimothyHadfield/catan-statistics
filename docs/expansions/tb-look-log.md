@@ -1,6 +1,7 @@
 # Traders & Barbarians: Hard with Master's look-ahead on top (a TEST, branch `tb-look`)
 
-## WHERE THIS STANDS (2027-01-01, 19:15): FINISHED, all six steps done; nothing is running
+## WHERE THIS STANDS (2027-01-02, 00:05): steps 1 to 7 done; nothing is running; the next step is the lead's
+- **Step 7: the bar is MISSED on both boards.** Longest wait with 6 workers 52.2 s on traders and 23.6 s on attack (limit 15). Numbers and doubts under "STEP 7, result".
 - **Result: the look-ahead (form B) passed.** 33.4% (30.5-36.5) = 321 of 960 against three g1c, even share 25%, no board proven under 25%, 0 refused moves. By the bars: "worth going on". See Results.
 - **Speed is the open problem** (Results): on one core of the laptop three such computers need about 14 s plus 4 to 6 s of pauses, a bit over the 15 s. Nothing was built for that here; the next step is the lead's to decide.
 - Steps 1 and 2 of "Next steps" below: All 4 tests pass (*measured*, 194 s together: 10, 70, 100, 13 s; the planted peek caught); the first test was only slow before because Hard with its net led the walks. 24 games without `--look`, seed 913, are the same here and at main 8dcbefe: wins, turns, and every count of `--stats` equal (*measured*).
@@ -38,6 +39,24 @@ How a wait is counted, fixed now:
 - Rehearsal of the timing tool (caravans, seed 916, 6 workers, others' load 6%, **on battery, so it does not count**): longest wait 16.3 s = 8.5 thinking + 7.8 pauses over 26 moves.
 
 How the work is divided: as Master does (`js/own/own-look.js` `pool`, that very code): the leader makes the tables and candidates, each worker gets one table + first moves at a time, two waiting, the least busy one next; the leader adds up after each halving. New in `tools/x`: `tb-look-worker.cjs`, `tb-look-crew.cjs`, `tb-look-wait.cjs`.
+
+### STEP 7, result: MISSED (measured 2027-01-01 23:14 to 23:58, on mains)
+Seconds. "Bar" = thinking during the pause as the page's Master; "sum" = pause + thinking. Mean and 95% leave out waits cut off by the end of the game (none of those was the longest).
+
+| Board, workers | Bar: longest / mean / 95% | Sum: longest / mean / 95% | Longest per game 917, 918, 919 (bar) | Waits of 15 s or more (bar) |
+|---|---|---|---|---|
+| traders, **6** | **52.2** / 18.0 / 39.4 | 57.6 / 21.4 / 44.6 | 22.9, 39.4, 52.2 | 19 of 38 |
+| attack, **6** | **23.6** / 10.8 / 20.5 | 29.1 / 13.8 / 24.3 | 23.6, 22.7, 18.9 | 9 of 43 |
+| traders, 4 | 36.9 / 18.3 / 36.8 | 42.1 / 21.7 / 41.4 | 36.8, 36.9, 36.1 | 21 of 38 |
+| attack, 4 | 23.9 / 9.8 / 16.9 | 29.4 / 12.8 / 20.5 | 23.9, 18.0, 15.2 | 5 of 43 |
+
+- All 12 counted games miss 15 s, the best one (attack 919, 4 workers) by 0.2 s. 0 refused moves. The same seed gave the same number of turns, moves, looks and pauses in every wait at 4 and 6 workers.
+- **Where the time goes:** the made-up rounds in the workers are 85 to 93% of the thinking per game, the leader's own work the rest. **The pauses alone reach 14.1 s in one wait on traders and 12.5 s on attack** (34 to 52 computer moves in the longest waits), so even thinking that took no time would leave about 1 s there.
+- **The processor ran slow, so the thinking is probably shown too long.** Found during the third try of traders 919: 36 to 51% of its base clock under load. Recorded from 23:36 on, mean per game: attack with 6 workers 78, 66, 69% of base; 4 workers 81 to 94%. For the three traders games with 6 workers it was not recorded through the game. Not part of the repeat rule, so nothing was thrown out for it. The 6-worker games also had more load from others (14 to 28%) than the 4-worker ones (8 to 11%): **do not read from this table that 6 workers are no faster than 4.**
+- Would a full-speed laptop pass? *Reasoned*, not measured: traders 919 with 4 workers ran at 94% of base and had 28.6 s of thinking in its longest wait; 1.6 times the speed leaves about 18 s, still over.
+- **Thrown out, all for load from others over 30% (never mains), with their longest wait on the bar's count:** traders 917 tries 1 to 4 (others 47, 62, 38, 42%; 34.4, 77.2, 31.3, 37.9 s), traders 919 tries 1 and 2 (50, 31%; 69.4, 59.7 s), attack 917 tries 1 and 2 (45, 31%; 54.4, 28.4 s). All eight missed 15 s too. Traders 917 try 3 (53%) and 919 try 2 (34%) were also over the limit just before the game. No 4-worker game was repeated.
+- The start gate of the script was first 20%, changed to the logged 30% at 22:52, before any game had been played.
+- **NOT verified:** the 16-world same-moves run against one core (`FULL=1`); anything in a browser; the wait with the page's shortened pauses and time budget.
 
 ### Built
 | File | What | State |
