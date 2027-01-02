@@ -2,7 +2,8 @@
 
 ## WHERE THIS STANDS
 - 2027-01-02: the tool, its worker and clock wiring and its tests are written; two candidate forms (A, B below). Nothing counted yet, no GitHub run started.
-- **Next, when `quiet.lock` is gone:** run `tests/x-ep-look.test.js` (its clock test has never run), `tests/x-ep-look-crew.test.js` (never finished), `tests/x-ep-look-leak.test.js` with `EP_LOOKS=40`, and T&B's `x-tb-look`, `x-tb-look-crew` and `x-look-tables` after the merge. Then the timing, when the lead says the laptop is quiet.
+- **STOPPED by the rule in "Pauses first" (2027-01-02): on s5 the middle look gets 4 tables, not 8; on s4 31.7% of looks get none.** Nothing more is run until the lead decides. The arena seat that draws tables is being made by T&B's builder on `tb-look`.
+- Only if the lead goes on: run `tests/x-ep-look.test.js` (its clock test has never run), `tests/x-ep-look-crew.test.js` (never finished), `tests/x-ep-look-leak.test.js` with `EP_LOOKS=40`, and T&B's `x-tb-look`, `x-tb-look-crew` and `x-look-tables` after the merge. Then the timing, when the lead says the laptop is quiet.
 - Still to build before a ranking: the arena has no `ctx` yet that draws 8, 4 or 0 tables from the timed shares (`tb-look-log.md`, step 8, how-to 5).
 - **Nothing here goes on the site.** No change to `index.html`, `js/x/list.js`, `js/x/ep.js`, `js/x/ep-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-ep-look`, branch `ep-look`, made from `tb-look`. `js/x/ep.js`, `js/x/ep-ai.js`, `tests/ep-ai-old.js` and the `ep` part of `tools/x/kits.cjs` are the same as origin/main's (checked 2027-01-01 with `git diff`).
@@ -92,6 +93,33 @@ All: `top=4,rounds=1`, 8 tables a look or more. Rough cost, *measured* 2027-01-0
 How the tables are counted: the real clock (`look-tables.cjs`) runs on a made-up time. A made-up round of form A costs a quarter of its one-core time (35.3 ms on s4, 47.6 on s5, so 8.8 and 11.9 ms), twice that in the start. Hard's own thinking is taken as nothing, which favours the form. The same count with Hard's own thinking (508 and 721 ms a turn on one core, over 6 looks) is reported beside it and decides nothing; if only that one fails, the lead decides.
 
 Script: `node tools/x/ep-look-pauses.cjs --scen s4,s5 --games 10 --seed 934 --out <file>`, and with `--own 1`.
+
+### Result (2027-01-02): STOP on both scenarios
+Moves and pauses are *counted* from whole games of plain Hard, 0 refused. The tables are *reasoned*: the real clock fed with the costs above. Middle and 95% are of the waits between two turns (116 on s4, 125 on s5); the longest includes the start.
+
+| | s4 middle / 95% / longest | s5 middle / 95% / longest |
+|---|---|---|
+| Pauses whole, s | 17.2 / 22.1 / 23.9 | 17.4 / 22.1 / 24.9 |
+| Pauses shortened, s | 13.9 / 14.2 / 14.4 | 14.0 / 14.2 / 14.4 |
+| Left of the clock's 12.8 s, s | -1.1 / -1.4 / - | -1.2 / -1.4 / - |
+| Thinking, all but a little of it during the pauses, s | 3.5 / 4.8 / 5.3 | 3.3 / 4.7 / 5.4 |
+| Moves | 66 / 86 / 95 | 68 / 87 / 95 |
+| of them ship steps | 30 / 44 / 52 | 29 / 43 / 50 |
+| Looks | 26 / 39 / 45 | 28 / 38 / 44 |
+
+| Looks with | s4, 3,209 looks | s5, 3,577 looks |
+|---|---|---|
+| 8 tables | 62.5% | 22.4% |
+| 4 tables | 5.7% | 40.8% |
+| none | **31.7%** (limit 25) | **36.8%** (limit 25) |
+| middle look | 8 | **4** (needs 8) |
+
+- **Plain Hard as it is live, with no look-ahead, is over 15 s in pauses alone in 74% (s4) and 76% (s5) of the waits at Fast.** The page shortens pauses only for the base game's Master.
+- **s4's stop hangs on how looks are counted, s5's doesn't** (looked at after the result, decides nothing). A refused sailing look is asked again at the next step of the ship. With every such run counted once, no tables is 12.0% on s4 and 17.5% on s5, and the middle look stays at 8 on s4 and at 4 on s5. So s4 would pass and s5 would still stop the line.
+- Nearly all tables come from thinking during a look's own pause of 260 ms or less. A look with four answers needs 23.5 made-up games: 207 ms on s4 fits, 280 ms on s5 doesn't.
+- The count with Hard's own thinking (`--own 1`) was stopped unfinished: it can only leave less time, and the favourable count had already failed.
+- Corrected: "Candidate forms" above says many looks get little because the pauses eat the limit; right, but it put the pauses at 18 to 24 s in general. Counted, 17 s is the middle and 22 s the 95% wait.
+- NOT checked: s1 to s3 (one uncounted game on s2: pauses 12.0 s in the middle wait, 99.5% of looks with 8 tables); other player counts; the real speed with 6 workers; a pass for a cheaper form (fewer answers).
 
 ## The clock here (2027-01-02, written, not run yet)
 `look-tables.cjs` came from `tb-look` 85aee3b by a merge. `ep-look.cjs` takes `ctx` as `tb-look.cjs` does; no time = Hard's own move. Two things the clock can't know are handed in by `ep-look.cjs`:
