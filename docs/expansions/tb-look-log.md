@@ -1,7 +1,8 @@
 # Traders & Barbarians: Hard with Master's look-ahead on top (a TEST, branch `tb-look`)
 
-## WHERE THIS STANDS (2027-01-02): step 9, the strength run, is rehearsed, audited (GO) and STARTED (`ck-run/tb-look-strength`)
-- **Next:** read it once when all 960 games are in. Bars and the read command under "STEP 9".
+## WHERE THIS STANDS (2027-01-02): step 9, the strength run of the clocked form, PASSED all four bars: 33.9% (30.9-36.9), 325 of 960
+- **Read once, run 53275036001, 2.4 job-hours.** Details under "STEP 9, result". Nothing is running.
+- **Next, the lead's to order (nothing started):** whether this form goes on the site is a decision about the site, so not taken here. Before that: a page test on the site itself, and the open doubts under "What this run can't show".
 - Step 8 (the page's clock) passed its timing on all six boards.
 - **Step 7: the bar is MISSED on both boards.** Longest wait with 6 workers 52.2 s on traders and 23.6 s on attack (limit 15). Numbers and doubts under "STEP 7, result".
 - **Result: the look-ahead (form B) passed.** 33.4% (30.5-36.5) = 321 of 960 against three g1c, even share 25%, no board proven under 25%, 0 refused moves. By the bars: "worth going on". See Results.
@@ -15,7 +16,7 @@
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
 
-## STEP 9 (ordered by the lead, 2027-01-02): the strength run of the clocked form. Built; NOT started
+## STEP 9 (ordered by the lead, 2027-01-02): the strength run of the clocked form. PLAYED and PASSED (result below)
 **Written and pushed before anything counted. Read once, when complete. No second form, whatever it says.**
 
 **The seat.** `mover=light,worlds=8,top=4,rounds=1`, one of it against three g1c (`js/x/tb-ai.js`). No clock runs: each of its looks draws 8, 4 or 0 tables from its board's shares in step 8, by a generator of its own, seeded from the run's seed and the game's number. 0 = Hard's own move. Counts of looks with 8/4/0 tables, as timed:
@@ -40,6 +41,27 @@ Counted only with all 960 games in and none broken. A job that is cut or fails: 
 - **The random skips are kinder than the real ones.** On the real clock a skip comes when the time of a wait runs out, so skips bunch late in long waits (*reasoned*) and come in rows: on traders a look after a skipped one was skipped too in 57 of 77 cases, on attack in 14 of 21, against 21.6% and 4.7% of all looks (*measured*, step 8's games). Here every look draws for itself. So a whole late turn without any look, usual on the clock, is rare here, and the real form may be weaker than this run says, mostly on traders.
 - The shares are from a quiet laptop with 6 workers, 1 to 3 games a board. A slower or busy computer gets fewer tables. Traders' three games had 40, 7 and 21% of looks without tables.
 - In the timed games three seats of the form sat at the table, here one.
+
+### STEP 9, result: PASSED (*measured*, run 53275036001, seed 902, read once 2027-01-02, all 960 games in)
+| Bar | Needed | Got |
+|---|---|---|
+| 1. Wins | 267 | **325** |
+| 2. Share | 288 wins (30%) | **33.9% (30.9-36.9)**; above 303, so outside the auditor's zone of doubt about the skips |
+| 3. No board proven under 25% | 30 wins of 160 on each | lowest 47 (the plain board) |
+| 4. Refused moves | 0 | 0, and 0 timeouts |
+
+| Board | Share | Wins of 160 | Looks with 8 / 4 / 0 tables as drawn, % |
+|---|---|---|---|
+| none | 29.4% (22.9-36.8) | 47 | 98.8 / 1.2 / 0 |
+| fish | 30.0% (23.4-37.5) | 48 | 95.8 / 4.2 / 0 |
+| rivers | 38.1% (31.0-45.8) | 61 | 97.9 / 1.4 / 0.7 |
+| caravans | 41.3% (33.9-49.0) | 66 | 95.0 / 4.5 / 0.5 |
+| attack | 31.3% (24.6-38.8) | 50 | 86.2 / 9.1 / 4.7 |
+| traders | 33.1% (26.3-40.7) | 53 | 60.8 / 17.5 / 21.7 |
+
+- By themselves only rivers, caravans and traders are proven above 25%; a board was only asked not to be proven under it.
+- One broken move in 924,750 made-up rounds, none in a real game. 52 looks a game. 2.4 job-hours.
+- The limits written before the run still hold: skips were drawn one by one, on the real clock they come in rows, so traders may be weaker than shown.
 
 ### Checks (*measured* 2027-01-02, laptop busy)
 - `tests/x-look-shares.test.js`, 3 of 3, each seen to fail (`FAULT=share`, `seed`, `hard`): the drawn shares match the setting on every board (80,000 draws a board); the same seed gives the same games move by move; shares 0/0/1 play 24 games on all six boards move by move like plain Hard. The first plant for the last one (a skipped look takes a number from the generator all seats share) was not noticed, because Hard never uses that generator, only Easy and Medium do: harmless, replaced.
