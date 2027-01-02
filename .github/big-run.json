@@ -1,8 +1,15 @@
 {
   "start": { "run": 52555582770, "artifact": "net-52555582770-3", "sha256": "1a8ef284cb42d804148dbfac8f3734bb5c8e4ab0d9e0068dccd2a2827d582704" },
-  "data": [53291574507],
-  "most": 1,
+  "players": {
+    "look6": { "limits": [2, 99], "looks": 12, "share": 0.85, "plans": { "all": { "top": 4, "min": 0.02, "sure": 0.9, "worlds": 8, "rounds": 1, "c": 0.01, "halve": true } } },
+    "look5": { "limits": [2, 99], "looks": 12, "share": 0.89, "plans": { "all": { "top": 4, "min": 0.02, "sure": 0.9, "worlds": 8, "rounds": 2, "c": 0.01, "halve": true } } }
+  },
+  "sealed": true,
+  "most": 7,
   "parts": [
-    { "id": "R", "kind": "train", "moves": "own", "total": 6000000, "minutes": 220, "cut": 270 }
+    { "id": "look6", "kind": "games", "a": "big@look6:wide", "players": 6, "seed": 5248, "games": 1200, "jobs": 3, "minutes": 155, "cut": 162 },
+    { "id": "look5", "kind": "games", "a": "big@look5:wide", "players": 5, "seed": 5249, "games": 1000, "jobs": 3, "minutes": 155, "cut": 162 },
+    { "id": "plain6", "kind": "games", "a": "big:wide", "players": 6, "seed": 5248, "games": 1200, "minutes": 125, "cut": 132 },
+    { "id": "plain5", "kind": "games", "a": "big:wide", "players": 5, "seed": 5249, "games": 1000, "minutes": 90, "cut": 97 }
   ]
 }
