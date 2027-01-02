@@ -85,7 +85,7 @@ Start = v5.0, because the live Master runs on it and v5.2 under the look-ahead g
 | P0 | Rehearsal of all parts, tiny; read for "does it run", speed, hidden cards. Nothing of it is kept | 5129, boards from 40,900,000 | 10 | 1 | 1.5 |
 | B | **First: untrained v5.0 (widened), no looking ahead, one against br2b in all other seats, 600 games a size** | 5240 (6), 5241 (5) | 2 | 2 | 2.5 |
 | P1a | br2b's own moves, about 2 million choices, 8 jobs x 37 min | 40,000,000 + 20,000 a job | 8 | 5.2 | 6 |
-| P1b | Results in bulk: 400,000 fast games aimed at (Hard in every seat, in 30% one v4.2 with few lines), about 5 turn starts a game, 10 jobs x 17 min | 41,000,000 + 20,000 a job | 10 | 3.1 | 4 |
+| P1b | Results in bulk: 400,000 fast games aimed at (Hard in every seat; the v4.2 seat in 30% of them, as first written, costs 6 times all the rest and was dropped before the first run), about 5 turn starts a game, 10 jobs x 17 min | 41,000,000 + 40,000 a job | 10 | 3.1 | 4 |
 | P1c | The network's own games, 8 jobs x 12 min: results, and a sample of its questions with its own shares | 42,000,000 + 20,000 a job | 8 | 2 | 2.5 |
 | P2 | Two trainings from widened v5.0, 6 million rows each, half moves, half results, rate 0.0005. **Net C**: br2b's moves. **Net R**: results only, its moves held to v5.0's own shares | | 2 | 7.5 | 9 |
 | P3 | C and R without looking ahead, **the same boards and seats as B**, 600 games a size each | 5240, 5241 | 4 | 4 | 4.5 |

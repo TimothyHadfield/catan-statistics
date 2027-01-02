@@ -35,11 +35,11 @@ function play(b, n, knobs) {
 const moveOf = a => JSON.stringify([a.t, a.v, a.e, a.h, a.t === 'robber' && a.from < 0 ? -1 : a.from, a.cards, a.yes === undefined ? null : !!a.yes, a.with, a.give, a.get, a.card, ...(a.card === 'P' ? [a.r1, a.r2].sort() : [a.r1])]);
 function main() {
   const o = { players: 6, from: 40000000, step: 1, games: 1e9, minutes: 330, out: 'out/big' }, v = process.argv.slice(2); for (let i = 0; i < v.length; i++) { const k = v[i].slice(2); o[k] = /^[\d.]+$/.test(v[i + 1]) ? +v[++i] : v[++i]; }
-  const w = new D.Writer(o.out), t0 = Date.now(), skipped = {}; let b = o.from, moves = 0;
-  for (; w.games < o.games && Date.now() - t0 < o.minutes * 60000; b += o.step) { const g = play(b, o.players); w.game(b, g); for (const k in g.skipped) skipped[k] = (skipped[k] || 0) + g.skipped[k]; moves += g.st.turns; }
+  const w = new D.Writer(o.out), t0 = Date.now(), skipped = {}; let b = o.from, moves = 0, led = 0;
+  for (; w.games < o.games && Date.now() - t0 < o.minutes * 60000; b += o.step) { const g = play(b, o.players); w.game(b, g); for (const k in g.skipped) skipped[k] = (skipped[k] || 0) + g.skipped[k]; moves += g.st.turns; led += g.led; }
   const s = (Date.now() - t0) / 1000; w.close({ from: o.from, step: o.step, next: b, seconds: s, players: o.players, skipped });
   const head = JSON.parse(fs.readFileSync(o.out + '.json', 'utf8')); head.info = { ...info(o.players), meta: head.info.meta }; fs.writeFileSync(o.out + '.json', JSON.stringify(head)); // the writer puts in the 4-player board's
-  console.log(JSON.stringify({ players: o.players, games: w.games, turns: +(moves / w.games).toFixed(1), questions: w.n, choices: w.choices, choicesAGame: Math.round(w.choices / w.games), seconds: Math.round(s), secondsAGame: +(s / w.games).toFixed(1), leftOut: skipped, next: b }));
+  console.log(JSON.stringify({ players: o.players, games: w.games, turns: +(moves / w.games).toFixed(1), questions: w.n, choices: w.choices, choicesAGame: Math.round(w.choices / w.games), seconds: Math.round(s), secondsAGame: +(s / w.games).toFixed(1), led, leftOut: skipped, next: b }));
 }
 module.exports = { play, input, moveOf };
 if (require.main === module) main();

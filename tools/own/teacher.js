@@ -51,6 +51,7 @@ function player(name) {
   if (made[name]) return made[name];
   let p;
   if (name === 'gs' || name === 'gs-wiped') p = { ...Player.make(teacher(gs(), name === 'gs-wiped')), level: 'expert' };
+  else if (/^big[@:]/.test(name)) p = require('./big-player.js').player(name); // tables of 5 and 6
   else if (name.startsWith('own@')) p = deep(name);
   else if (name.startsWith('own:')) p = { ...Player.make(Player.brain(own(name.slice(4)))), level: 'expert' };
   else { const s = spec(name === 'v42' ? 'js/expert.js:expert:b180' : name === 'hard' ? 'js/ai.js:hard' : name); p = { choose: s.ai.choose, observe: s.ai.observe, level: s.level }; }

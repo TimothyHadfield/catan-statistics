@@ -15,7 +15,7 @@ function play(m) {
   const T = require('./teacher.js'), E = require('../../js/engine.js'), a = T.player(m.a), b = T.player(m.b), rows = [], was = a.stats && JSON.parse(JSON.stringify(a.stats)), t0 = Date.now();
   const n = seatsOf(m), rules = (m.table || {}).rules; if (rules && rules.trade && !E.asking) throw new Error('this branch\'s engine does not know the rule "Trading"'); // it would be ignored in silence
   for (let g = m.from; g < m.to; g++) {
-    const seat = g % n, looks = [], all = a.options && a.options.plans && a.options.plans.all, hater = /robber-hater/.test(m.a), extra = all ? q => (q === seat ? { look: x => looks.push(note(x, all.c)) } : {}) : hater ? q => (q === seat ? { target: (seat + 1) % n } : {}) : null; // it goes for the seat after its own, as arena.js --target 1
+    const seat = g % n, looks = [], all = a.options && a.options.plans && a.options.plans.all, hater = /robber-hater/.test(m.a), extra = all ? q => (q === seat ? { look: x => looks.push(note(x, all.c)), ...(a.want ? { want: a.want(m.seed * 1000003 + g) } : {}) } : {}) : hater ? q => (q === seat ? { target: (seat + 1) % n } : {}) : null; // it goes for the seat after its own, as arena.js --target 1
     const st = T.table(Array.from({ length: n }, (_, q) => (q === seat ? a : b)), (m.seed * 100003 + Math.floor(g / n)) >>> 0, m.ports, extra, null, rules), s = st.stats[seat];
     rows.push([g, st.winner === seat ? 1 : 0, st.winner, E.vp(st, seat), st.turns, s.deal, s.offer, E.sum(s.got), s.spent]); if (all) rows[rows.length - 1][10] = looks; // [9] = the piece's counts (below), [10] = every look (look-kinds.js)
   }

@@ -1,0 +1,112 @@
+# Master at tables of 5 and 6 (docs/big-seats-plan.md). Push a branch big-run/<name> whose .github/big-run.json says what to do (tools/own/big-part.js).
+# Only our own code and weights. No secrets; the read-only token only fetches this repo's own networks and games. Every job stops by itself.
+name: big
+run-name: ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ['big-run/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      most: ${{ steps.plan.outputs.most }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: plan
+        run: node tools/own/big-part.js --plan
+
+  part:
+    needs: setup
+    name: ${{ matrix.part.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.part.cut }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.setup.outputs.most) }}
+      matrix:
+        part: ${{ fromJSON(needs.setup.outputs.parts) }}
+    env:
+      PART: ${{ toJSON(matrix.part) }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: PyTorch
+        if: matrix.part.kind != 'data' || matrix.part.who == 'own'
+        run: python3 -m pip install -q --break-system-packages numpy torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - name: The networks
+        if: matrix.part.kind != 'data' || matrix.part.who == 'own'
+        run: node tools/own/big-part.js --fetch
+      - name: The C++ version, and does it give the same numbers on the big board
+        if: matrix.part.kind == 'games' || matrix.part.kind == 'peek' || matrix.part.who == 'own'
+        run: |
+          bash tools/own/native/build.sh
+          for f in nets/*.bin; do node tools/own/native/native.js --check "$f" --positions 300 --big; done
+          echo OWN_NATIVE=1 >> "$GITHUB_ENV"
+      - name: Run
+        run: node --max-old-space-size=6000 tools/own/big-part.js
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.part.kind == 'data' }}
+        with:
+          name: data-${{ matrix.part.id }}
+          path: out/
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.part.kind == 'data' }}
+        with:
+          name: part-${{ matrix.part.id }}
+          path: out/say.json
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.part.kind == 'train' }}
+        with:
+          name: net-${{ matrix.part.id }}
+          path: out/
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.part.kind == 'train' }}
+        with:
+          name: part-${{ matrix.part.id }}
+          path: out/net.json
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && (matrix.part.kind == 'games' || matrix.part.kind == 'peek') }}
+        with:
+          name: part-${{ matrix.part.id }}
+          path: out/
+          retention-days: 90
+
+  merge:
+    needs: part
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+      - run: node tools/own/big-part.js --merge parts
