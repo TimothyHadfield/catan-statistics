@@ -28,6 +28,7 @@ How a wait is counted, fixed now:
   - NOT credited: the page also shortens Master's pauses once a round is long (line 1055, `look-clock.js` `pause`) and gives Master a time budget. Here pauses stay whole and form B has no budget. The page's drawing time is not in any number.
 - Workers: the page's rule is half the logical cores, 2 to 6 (`js/own/look-client.js` line 25), which is **6 on this laptop: that is the number the bar is read from**. 4 workers is given beside it.
 - A game counts only if the load from others is at most about 30% before and during it, plugged in, at least 4 GB commit memory free. Otherwise it is repeated.
+- Made exact 2027-01-01 22:35, before the first counted game: a game is thrown out and repeated if, and only if, the CPU load in the 4 s before it is over 30%, others' load over the whole game is over 30%, or mains power is off before or after it. A script decides this without looking at the waits, and every thrown-out game is listed.
 - A miss: no tuning, no other form; how far off and which part costs the time.
 
 **Checks of the code (measured 2027-01-01, before the timing):**
