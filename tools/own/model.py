@@ -29,8 +29,8 @@ def lookup(fields):  # a fixed table: value of a byte -> the numbers it stands f
     return torch.from_numpy(tab), torch.tensor(start)
 
 
-def place_tables():
-    pips = lambda n: 6 - abs(7 - n) if n else 0
+def place_tables(S):  # S = the schema; v 2 = js/own/big-encode.js, tables of 5 and 6: new columns come after the old ones
+    big = S.get('v', 1) == 2; pips = lambda n: 6 - abs(7 - n) if n else 0
     tile = np.zeros((78, 6 + 13 + 1 + 5), np.float32)
     for c in range(78):
         r, n = divmod(c, 13); tile[c, r] = 1; tile[c, 6 + n] = 1; tile[c, 19] = pips(n) / 5
@@ -39,9 +39,13 @@ def place_tables():
     for c in range(250):
         w, m, o = c // 25, c // 5 % 5, c % 5; corner[c, w] = 1; corner[c, 10 + m] = 1; corner[c, 15 + o] = 1
         if w == 0: corner[c, 20 + min(m, 3)] = 1  # an open corner so many roads away
-    road = np.zeros((35, 12 + 5), np.float32)
-    for c in range(35):
-        w, p = divmod(c, 7); road[c, w] = 1; road[c, 5 + p] = 1
+    road = np.zeros((S['road'], 12 + 5 + 2 * big), np.float32)
+    for c in range(S['road']):
+        w, p = divmod(c, 7); road[c, w if w < 5 else 12 + w] = 1; road[c, 5 + p] = 1
+    if big:  # towns and cities of the seats 4 and 5 after me: codes (3 + k) * 25 + roads * 5 + 1; everything else about them as for another seat's
+        corner = np.concatenate([corner, np.zeros((250, 4), np.float32)], 1)
+        for k in range(4):
+            for m in range(5): c = (3 + k) * 25 + m * 5 + 1; corner[c] = 0; corner[c, 24 + k] = 1; corner[c, 10 + m] = 1; corner[c, 15] = 1
     return [torch.from_numpy(x) for x in (tile, corner, road)]
 
 
@@ -73,7 +77,7 @@ class Net(nn.Module):
         super().__init__(); self.cfg, self.info = cfg, info; S = info['schema']; d, e, ge, w = cfg['d'], cfg['e'], cfg['ge'], cfg['w']
         tab, off = lookup(S['table']); self.table = Table(tab, ge); self.register_buffer('off_t', off, persistent=False)
         tab, off = lookup(S['seat']); self.seat = Table(tab, e); self.register_buffer('off_s', off, persistent=False)
-        tile, corner, road = place_tables()
+        tile, corner, road = place_tables(S)
         self.tile, self.corner_tile, self.corner, self.tile_corner, self.road_corner, self.road = Table(tile, e), Table(corner, e), Table(corner, e), Table(tile, e), Table(road, e), Table(road, d)
         self.rob, self.rob_corner = nn.Parameter(torch.zeros(1, e)), nn.Parameter(torch.zeros(1, e))
         for k, n in (('table', ge), ('seat', e), ('tile', e), ('corner', e), ('road', d)): setattr(self, 'b_' + k, nn.Parameter(torch.zeros(n)))
@@ -91,9 +95,14 @@ class Net(nn.Module):
         for k, l in enumerate(ends): ev[k, l] = 1
         self.register_buffer('hv', hv, persistent=False); self.register_buffer('vh', hv.t().contiguous(), persistent=False); self.register_buffer('ev', ev, persistent=False); self.register_buffer('ve', ev.t().contiguous(), persistent=False)
         self.register_buffer('ends', torch.tensor(ends), persistent=False); self.register_buffer('pair', torch.from_numpy(pair_kinds(nV, ends, hexv, self.n)), persistent=False)
+        self.pairs = {self.n: self.pair}  # one a number of seats: a batch may hold another number than info says (all its rows the same one)
+
+    def pair_of(self, n):
+        if n not in self.pairs: self.pairs[n] = torch.from_numpy(pair_kinds(self.nV, self.info['ends'], self.info['hexVerts'], n))
+        return self.pairs[n]
 
     def forward(self, x):  # x: bytes [B, length] -> logits [B, moves], logit of winning [B]
-        x = x.long(); B = x.shape[0]; nT, nS, n, nV, nH, nE = len(self.off_t), len(self.off_s), self.n, self.nV, self.nH, self.nE; d = self.cfg['d']
+        x = x.long(); B = x.shape[0]; nT, nS, nV, nH, nE = len(self.off_t), len(self.off_s), self.nV, self.nH, self.nE; d = self.cfg['d']; n = (x.shape[1] - nT - 1 - nH - nV - nE) // nS
         a = nT + n * nS; rob, tiles, corners, roads = x[:, a], x[:, a + 1:a + 1 + nH], x[:, a + 1 + nH:a + 1 + nH + nV], x[:, a + 1 + nH + nV:]
         g = Fn.relu(Fn.embedding_bag(x[:, :nT] + self.off_t, self.table.rows(), mode='sum') + self.b_table)
         seat = Fn.relu(Fn.embedding_bag((x[:, nT:a].reshape(B * n, nS) + self.off_s), self.seat.rows(), mode='sum') + self.b_seat).view(B, n, -1)
@@ -102,7 +111,7 @@ class Net(nn.Module):
         corner = Fn.relu(self.b_corner + Fn.embedding(corners, self.corner.rows()) + self.vh @ (Fn.embedding(tiles, self.tile_corner.rows()) + isrob * self.rob_corner) + self.ve @ Fn.embedding(roads, self.road_corner.rows()))
         tc = self.in_corner(corner); road = Fn.relu(self.b_road + Fn.embedding(roads, self.road.rows()) + self.ev @ self.road_a(tc)); tc = tc + self.road_b(self.ve @ road)
         t = torch.cat([tc, self.in_tile(tile), self.in_seat(seat), self.in_table(g).unsqueeze(1)], 1)
-        for l in self.layers: t = l(t, self.pair)
+        for l in self.layers: t = l(t, self.pair_of(n))
         t = self.out_norm(t); c, h, s, gg = t[:, :nV], t[:, nV:nV + nH], t[:, nV + nH:nV + nH + n], t[:, -1]
         z = Fn.relu(self.trunk1(torch.cat([gg, s[:, 0], c.mean(1), h.mean(1), s[:, 1:].mean(1), g], 1))); z = z + Fn.relu(self.trunk2(z))
         q = self.query(z).view(B, 7, d, 1) / math.sqrt(d); at = lambda t, k: (t @ q[:, k]).squeeze(2)
