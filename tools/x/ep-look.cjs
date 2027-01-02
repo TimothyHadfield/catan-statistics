@@ -5,7 +5,7 @@
 // Everything starts from Hard's own view of the table (lookH): made-up hands, tiles, numbers and dice, never the real ones.
 'use strict';
 const fs = require('fs'), path = require('path'), Module = require('module'), ROOT = path.join(__dirname, '../..'), E = require(path.join(ROOT, 'js/engine.js')), R = require(path.join(ROOT, 'js/x/ep.js'));
-const AI = require(path.join(ROOT, 'js/ai.js')), { mulberry } = require(path.join(ROOT, 'tests/x-base-kit.cjs'));
+const AI = require(path.join(ROOT, 'js/ai.js')), { mulberry } = require(path.join(ROOT, 'tests/x-base-kit.cjs')), { rank } = require('./look-tables.cjs');
 const sig = z => 1 / (1 + Math.exp(-z)), copy = x => JSON.parse(JSON.stringify(x)), X = g => g.x.ep, { HIDDEN, SEA } = E.TILE, { FIELD, SHOAL, VILLAGE } = R;
 // The live file itself, as a copy of its own, with a few of its inner functions handed out too (the file on the site is not touched):
 // SEEN = what Hard's last choice from a list was made of: [answer, its worth]; forget() = no plan from before is followed.
@@ -22,7 +22,15 @@ const MOVERS = { full: {}, mid: { W: 2, D: 4, MAX: 8, K: 1, MAXOFF: 0, S1: 4, SW
 // peek: planted faults for the leak test: 1 = plays on the real table, 2 = made-up tables with the real random seeds, 3 = with the real unexplored tiles
 const BASE = { ai: 'js/x/ep-ai.js', worlds: 16, top: 4, rounds: 1, mover: 'light', k: 8, gap: 0.08, wide: 6, halve: 1, setup: 1, pirate: 1, turn: 1, sail: 1, whole: 1, peek: 0 }; // whole: a chosen sailing plan is followed up to its first turned tile; 0 = a new look at every leg (s5: about 39 looks an own turn, too slow)
 // the candidate forms (docs/expansions/ep-look-log.md), for the leak test
-const FORMS = { A: { mover: 'old', worlds: 8, top: 4, rounds: 1 }, B: { mover: 'light+old', worlds: 8, top: 4, rounds: 1 }, C: { mover: 'old', worlds: 16, top: 4, rounds: 1 } };
+const FORMS = { A: { mover: 'old', worlds: 8, top: 4, rounds: 1 }, B: { mover: 'light+old', worlds: 8, top: 4, rounds: 1 } };
+/** For the clock (look-tables.cjs, which knows a start only as phase 'setup' with order and step): the table as the page's time sees it, me = the person.
+ *  Explorers' starting steps are [seat, what]; only towns and ports are looks, the road or ship after one is its "town" part. */
+function clockView(s, me) {
+  const v = Object.assign({}, s, { players: s.players.map((_, i) => ({ kind: i === me ? 'human' : 'cpu' })) }); if (s.phase !== 'ep.setup') return v;
+  const d = E.phaseData(s), look = x => x[1] === 'port' || x[1] === 'town', cur = d.steps[d.i], rest = d.steps.slice(d.i + 1).filter(look); return Object.assign(v, { phase: 'setup', order: [s.turn, cur[0], ...rest.map(x => x[0])], step: 1, sub: look(cur) ? 'settle' : 'road' });
+}
+// where the clock starts from, 4 players: ms of 6 workers for one made-up game, looks and ms of usual pauses in one computer's turn (the log says from where)
+const COST = (scen, mover) => ({ round: { s1: 6, s2: 6.5, s3: 7, s4: 9, s5: 12 }[scen] * (/light/.test(mover) ? 1.5 : 1), looks: 6, pause: 6000, weight: { setup: 3, pirate: 0.7 }, times: { setup: 2 } });
 
 // ------------------------------------------------------------ made-up tables
 const shuffle = (a, rng) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -99,35 +107,37 @@ function make(options) {
 
   // ------------------------------------------------------------ the choice
   const REST = new Map(), stamp = (g, p) => [p, g.turns, g.logN, g.phase, g.players[p].res, X(g).gold, X(g).cur].join('/') + JSON.stringify(X(g).ships); // the rest of a chosen answer: followed without another look
-  const choose = (next, st, p, rng) => { const it = think(next, st, p, rng); let s = it.next(); while (!s.done) s = it.next(s.value.map(g => playout(g.w, p, g.forced, g.rounds, g.seed))); return s.value; };
+  // ctx (look-tables.cjs timer().look, as in tb-look.cjs): a look gets 8 or 4 tables or none and a hard deadline
+  const choose = (next, st, p, rng, ctx) => { const it = think(next, st, p, rng, ctx); let s = it.next(); while (!s.done) s = it.next(s.value.map(g => playout(g.w, p, g.forced, g.rounds, g.seed))); return s.value; };
   /** crew = js/own/own-look.js pool, through tb-look-crew.cjs: as the base game's Master divides its work */
-  async function chooseWith(crew, next, st, p, rng) { const it = think(next, st, p, rng); let s = it.next(); while (!s.done) { const got = await crew.run({ me: p, notes: null, vw: { phase: st.phase } }, s.value); stats.playouts += got.length; stats.broken += got.calls; s = it.next(Array.from(got)); } return s.value; }
+  async function chooseWith(crew, next, st, p, rng, ctx) { const it = think(next, st, p, rng, ctx); let s = it.next(); while (!s.done) { const got = await crew.run({ me: p, notes: null, vw: { phase: st.phase } }, s.value, s.value.until); stats.playouts += got.length; stats.broken += got.calls; s = it.next(Array.from(got)); } return s.value; }
   function kindOf(st) {
     if (st.phase === 'main' || st.phase === 'build') return o.turn ? 'turn' : null; if (st.phase === 'ep.pirate') return o.pirate ? 'pirate' : null;
     if (st.phase === 'ep.move') { const D = X(st), c = D.cur === null ? null : D.ships.find(s => s.id === D.cur); return o.sail && !(c && R.shipsAt(st, c.e) > 2) ? 'sail' : null; } // a ship that has to get off a full edge: Hard's
     if (st.phase === 'ep.setup') { const d = E.phaseData(st), w = d.steps[d.i][1]; return o.setup && (w === 'port' || w === 'town') ? 'setup' : null; } return null;
   }
   // hands out the made-up tables of one halving at a time and gets back how they went, in order (so that workers can share them, tb-look-crew.cjs)
-  function* think(next, st, p, rng) {
+  function* think(next, st, p, rng, ctx) {
     if ((st.players[p].level || 'medium') !== 'hard') return hard.choose(next, st, p, rng);
     const g = hard.look(st, p), at = REST.size ? stamp(g, p) : ''; if (REST.has(at)) { stats.rest++; return REST.get(at); } if (REST.size) stats.left++; REST.clear();
     T.SEEN.length = 0; const m0 = hard.choose(next, st, p, rng), kind = kindOf(g); if (!m0 || !kind || m0.t === 'ep.nets' || m0.t === 'ep.chase') return m0;
     const t0 = process.hrtime.bigint(); let C = kind === 'turn' ? turnMoves(g, p, m0) : kind === 'sail' ? sailMoves(g, p, m0) : listMoves(m0), i0 = C ? C.findIndex(c => c.own) : -1; if (kind === 'setup' && !C.length) return m0; if (i0 < 0) { stats.skipped++; stats.skip = `${kind} ${JSON.stringify(m0)}`; return m0; }
     const own = C.splice(i0, 1)[0], best = Math.max(own.q, ...C.map(c => c.q)); own.q = best; C = [own].concat(C.filter(c => c.q > best - o.gap).sort((a, b) => b.q - a.q).slice(0, o.top - 1)); // Hard's answer is at least as good as the others in its own eyes
     const follow = c => { if (c.leg < 2) return; const s = T.clone(g); if (g.build) s.build = copy(g.build); try { for (let i = 0; i + 1 < c.leg; i++) { E.apply(s, p, c.L[i]); if (kind === 'sail' && s.phase !== 'ep.move') break; REST.set(stamp(s, p), c.L[i + 1]); } } catch (e) { stats.cut = (stats.cut || 0) + 1; } }; // as Hard follows its own plan: if it can't go on, it is thought about again
-    if (C.length < 2) { if (kind === 'sail') follow(own); return m0; }
+    if (C.length < 2) { if (kind === 'sail') follow(own); return m0; } const y = ctx && ctx.plan(kind, C.length); if (ctx && !y) { stats.none = (stats.none || 0) + 1; return m0; } // no time: Hard's own move, and Hard goes on with its own plan
     stats.looks++; const wr = mulberry(Math.floor(rng() * 4294967296)), W = [], seeds = [], n = o.worlds, q = C.map(() => []), rounds = kind === 'setup' ? Math.max(2, o.rounds) : o.rounds; let alive = C.map((_, i) => i);
-    const mean = i => (total(q[i]) + o.k * C[i].q) / (q[i].length + o.k);
-    for (const m of o.halve ? [n >> 2, n >> 1, n] : [n]) {
+    const mean = i => (total(q[i]) + o.k * C[i].q) / (q[i].length + o.k); let b = -1;
+    if (y) { const r = yield* rank(C.length, y, k => { W[k] = world(g, p, wr); seeds[k] = Math.floor(wr() * 4294967296); }, (k, i) => ({ w: W[k], forced: C[i].L, rounds, seed: seeds[k] }), (i, v) => (total(v) + o.k * C[i].q) / (v.length + o.k)); ctx.done(kind, C.length, r); b = r.best; r.q.forEach((v, i) => { q[i] = v; }); }
+    else for (const m of o.halve ? [n >> 2, n >> 1, n] : [n]) {
       const games = [], who = []; for (let k = q[0].length; k < m; k++) { W[k] = o.peek === 1 ? copy(st) : world(g, p, wr); if (o.peek === 2) { W[k].seed = st.seed; W[k].dseed = st.dseed; } if (o.peek === 3) X(W[k]).secret = copy(X(st).secret); seeds[k] = Math.floor(wr() * 4294967296); for (const i of alive) { games.push({ w: W[k], forced: C[i].L, rounds, seed: seeds[k] }); who.push(i); } }
       const got = yield games; got.forEach((v, j) => q[who[j]].push(v));
       alive.sort((i, j) => mean(j) - mean(i)); if (m === n) break; const keep = new Set(alive.slice(0, Math.max(2, Math.ceil(alive.length / 2)))); keep.add(0); alive = alive.filter(i => keep.has(i)).sort((i, j) => i - j);
     }
-    const b = alive[0], ms = Number(process.hrtime.bigint() - t0) / 1e6, K = stats.kinds[kind] || (stats.kinds[kind] = { looks: 0, ms: 0, changed: 0 }); stats.ms += ms; K.looks++; K.ms += ms; if (b) { stats.changed++; K.changed++; }
+    if (b < 0) b = alive[0]; const ms = Number(process.hrtime.bigint() - t0) / 1e6, K = stats.kinds[kind] || (stats.kinds[kind] = { looks: 0, ms: 0, changed: 0 }); stats.ms += ms; K.looks++; K.ms += ms; if (b) { stats.changed++; K.changed++; }
     if (o.onLook) o.onLook({ kind, C, q, b, st, p, W }); if (b || kind === 'sail') follow(C[b]); return b ? C[b].L[0] : m0;
   }
   /** nothing of an earlier position is remembered (for the tests, which ask about one position twice) */
   const forget = () => { REST.clear(); for (const a of [hard, mover, old]) if (a) a.test.forget(); };
   return { choose, chooseWith, stats, options: o, playout, chance, world, mover, hard, forget };
 }
-module.exports = { make, world, box, MOVERS, BASE, FORMS };
+module.exports = { make, world, box, MOVERS, BASE, FORMS, clockView, COST };

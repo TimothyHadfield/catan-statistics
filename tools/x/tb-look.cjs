@@ -6,6 +6,7 @@
 'use strict';
 const path = require('path'), ROOT = path.join(__dirname, '../..'), E = require(path.join(ROOT, 'js/engine.js')); require(path.join(ROOT, 'js/x/tb.js'));
 const AI = require(path.join(ROOT, 'js/ai.js')), { fn: F, data: D } = E.X.mods.tb, { mulberry } = require(path.join(ROOT, 'tests/x-base-kit.cjs'));
+const { rank } = require('./look-tables.cjs');
 const sig = z => 1 / (1 + Math.exp(-z)), copy = x => JSON.parse(JSON.stringify(x)), S = g => g.x.tb, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fresh = file => { const f = require.resolve(path.resolve(ROOT, file)), old = require.cache[f]; delete require.cache[f]; const m = require(f); if (old) require.cache[f] = old; else delete require.cache[f]; return m; };
 // how the made-up games are played on: g1c always judges, only how far a seat searches its turn differs
@@ -96,10 +97,11 @@ function make(options) {
   const REST = new Map(), stamp = (g, p) => [p, g.turns, g.logN, g.phase, g.players[p].res, g.players[p].dev, S(g).gold].join('/'); // swaps of a chosen plan: what they pay for follows without another look
   // the same thinking for one core (choose) and for a crew of workers (chooseWith): think() hands out the made-up tables of one halving
   // at a time and gets back how they went, in order
-  const choose = (next, st, p, rng) => { const it = think(next, st, p, rng); let s = it.next(); while (!s.done) s = it.next(s.value.map(g => playout(g.w, p, g.forced, g.rounds, g.seed))); return s.value; };
+  // ctx (look-tables.cjs timer().look): a look gets 8 or 4 tables or none and a hard deadline
+  const choose = (next, st, p, rng, ctx) => { const it = think(next, st, p, rng, ctx); let s = it.next(); while (!s.done) s = it.next(s.value.map(g => playout(g.w, p, g.forced, g.rounds, g.seed))); return s.value; };
   /** crew = js/own/own-look.js pool: as the base game's Master divides its work */
-  async function chooseWith(crew, next, st, p, rng) { const it = think(next, st, p, rng); let s = it.next(); while (!s.done) { const got = await crew.run({ me: p, notes: null, vw: { phase: st.phase } }, s.value); stats.playouts += got.length; stats.broken += got.calls; s = it.next(Array.from(got)); } return s.value; }
-  function* think(next, st, p, rng) {
+  async function chooseWith(crew, next, st, p, rng, ctx) { const it = think(next, st, p, rng, ctx); let s = it.next(); while (!s.done) { const got = await crew.run({ me: p, notes: null, vw: { phase: st.phase } }, s.value, s.value.until); stats.playouts += got.length; stats.broken += got.calls; s = it.next(Array.from(got)); } return s.value; }
+  function* think(next, st, p, rng, ctx) {
     if ((st.players[p].level || 'medium') !== 'hard') return hard.choose(next, st, p, rng);
     const g = o.peek ? Object.assign(hard.look(st, p), { peek: st }) : hard.look(st, p), at = REST.size ? stamp(g, p) : ''; if (REST.has(at)) { stats.rest++; return REST.get(at); } if (REST.size) stats.left++; REST.clear();
     const m0 = hard.choose(next, st, p, rng), kind = (st.phase === 'main' || st.phase === 'build') && o.turn ? 'turn' : st.phase === 'robber' && o.robber ? 'robber' : st.phase === 'setup' && st.sub === 'settle' && o.setup ? 'setup' : null; if (!m0 || !kind) return m0;
@@ -108,15 +110,18 @@ function make(options) {
     const key0 = m0.t === 'offer' ? 'offer' : JSON.stringify(kind === 'robber' ? { t: 'robber', h: m0.h, from: m0.from } : m0), i0 = C.findIndex(c => c.key === key0); if (i0 < 0) { stats.skipped++; return m0; }
     const own = C.splice(i0, 1)[0], best = Math.max(own.q, ...C.map(c => c.q)); own.q = best; C = [own].concat(C.filter(c => c.q > best - o.gap).sort((a, b) => b.q - a.q).slice(0, o.top - 1)); // Hard's pick is at least as good as the others in its own eyes
     const done = m => { const ms = Number(process.hrtime.bigint() - t0) / 1e6; stats.ms += ms; const k = stats.kinds[kind] || (stats.kinds[kind] = { looks: 0, ms: 0, changed: 0 }); k.looks++; k.ms += ms; if (m) { stats.changed++; k.changed++; } };
-    if (C.length < 2) return m0;
+    if (C.length < 2) return m0; const y = ctx && ctx.plan(kind, C.length); if (ctx && !y) { stats.none = (stats.none || 0) + 1; return m0; }
     stats.looks++; const wr = mulberry(Math.floor(rng() * 4294967296)), W = [], seeds = [], n = o.worlds, q = C.map(() => []), rounds = kind === 'setup' ? Math.max(2, o.rounds) : o.rounds; let alive = C.map((_, i) => i);
-    const mean = i => (total(q[i]) + o.k * C[i].q) / (q[i].length + o.k);
+    const mean = i => (total(q[i]) + o.k * C[i].q) / (q[i].length + o.k); let b = -1;
+    if (y) { const r = yield* rank(C.length, y, k => { W[k] = world(g, p, wr); seeds[k] = Math.floor(wr() * 4294967296); }, (k, i) => ({ w: W[k], forced: C[i].L, rounds, seed: seeds[k] }), (i, v) => (total(v) + o.k * C[i].q) / (v.length + o.k)); ctx.done(kind, C.length, r); b = r.best; r.q.forEach((v, i) => { q[i] = v; }); }
+    else {
     for (const m of o.halve ? [n >> 2, n >> 1, n] : [n]) {
       const games = [], who = []; for (let k = q[0].length; k < m; k++) { W[k] = o.peek === 1 ? copy(real) : world(g, p, wr); if (o.peek === 2) { W[k].seed = real.seed; W[k].dseed = real.dseed; } seeds[k] = Math.floor(wr() * 4294967296); for (const i of alive) { games.push({ w: W[k], forced: C[i].L, rounds, seed: seeds[k] }); who.push(i); } }
       const got = yield games; got.forEach((v, j) => q[who[j]].push(v));
       alive.sort((i, j) => mean(j) - mean(i)); if (m === n) break; const keep = new Set(alive.slice(0, Math.max(2, Math.ceil(alive.length / 2)))); keep.add(0); alive = alive.filter(i => keep.has(i)).sort((i, j) => i - j);
     }
-    const b = alive[0]; done(b); if (o.onLook) o.onLook({ kind, C, q, b, st, p, W }); if (!b) return m0;
+    b = alive[0]; }
+    done(b); if (o.onLook) o.onLook({ kind, C, q, b, st, p, W }); if (!b) return m0;
     const L = C[b].L; if (L.length > 1) { const c = T.clone(g); if (g.build) c.build = copy(g.build); for (let i = 0; i + 1 < L.length; i++) { E.apply(c, p, L[i]); REST.set(stamp(c, p), L[i + 1]); } } return L[0];
   }
   return { choose, chooseWith, stats, options: o, playout, world, mover, hard };

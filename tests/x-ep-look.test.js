@@ -27,6 +27,17 @@ test('the copy inside plays as the live Hard, move for move; using it changes no
   const root = path.join(__dirname, '..'); for (const file of ['index.html', 'js/app.js', 'js/x/list.js', 'js/x/ep-ai.js', 'js/x/ep-ui.js', 'sw.js']) if (fs.existsSync(path.join(root, file))) assert.ok(!fs.readFileSync(path.join(root, file), 'utf8').includes('ep-look'), file);
 });
 
+test('on the clock: no look = plain Hard\'s own move, 8 tables = the form with 8 tables; the clock sees the start as what is left of it', () => {
+  const { FORMS, clockView } = require('../tools/x/ep-look.cjs'), F = { ...FORMS.A }, never = make(F), eight = make(F), plain = make(F), done = [], FAULT = process.env.FAULT || ''; for (const a of [never, eight, plain]) a.hard.tune({ MS: 1e12 });
+  const no = { plan: () => (FAULT === 'hard' ? { worlds: 8 } : null), done() {} }, yes = { plan: () => ({ worlds: FAULT === 'four' ? 4 : 8 }), done: (k, C, r) => done.push(r.tables) }, on = (ai, ctx) => ({ forget: ai.forget, choose: (next, st, p, rng) => ai.choose(next, st, p, rng, ctx) }); let n = 0, other = 0, starts = 0;
+  for (const scen of ['s2', 's5']) walk(scen, 4, 105, 9, (st, p, k) => {
+    never.hard.test.forget(); const h = ask({ choose: never.hard.choose, forget: never.hard.test.forget }, st, p, k); assert.deepStrictEqual(ask(on(never, no), st, p, k), h, `${scen} ${st.phase} turn ${st.turns}`); n++;
+    if (k % 2) { const a = ask(on(eight, yes), st, p, k); assert.deepStrictEqual(a, ask(plain, st, p, k)); if (JSON.stringify(a) !== JSON.stringify(h)) other++; }
+  });
+  let st = start('s2', 4, 106); const rng = mulberry(3); while (st.phase === 'ep.setup') { const p = E.actors(st)[0], d = E.phaseData(st), v = clockView(st, 2); assert.strictEqual(v.order[v.step], p); assert.strictEqual(v.order[0], d.steps[0][0]); assert.strictEqual(v.order.length - 2, d.steps.slice(d.i + 1).filter(x => /^(port|town)$/.test(x[1])).length); assert.deepStrictEqual(v.players.map(P => P.kind), ['cpu', 'cpu', 'human', 'cpu']); starts++; st = E.apply(st, p, ask(QUICK, st, p, Math.floor(rng() * 1e9))); }
+  assert.ok(n > 30 && never.stats.none > 15 && never.stats.looks === 0 && other > 1 && done.length > 8 && done.every(t => t === 8) && starts === 16, JSON.stringify({ n, none: never.stats.none, other, done: done.length, starts }));
+});
+
 test('my next turn is judged as the net was trained: one roll away', () => {
   const L = make(SMALL), sig = z => 1 / (1 + Math.exp(-z)); let n = 0, other = 0; for (const [scen, seats] of [['s5', 4], ['s2', 2]]) { const rng = mulberry(7); let st = start(scen, seats, 103); while (st.phase !== 'over') {
     const p = E.actors(st)[0]; if (st.phase === 'roll') { // as tools/x/ck-data.cjs writes a position down before a roll

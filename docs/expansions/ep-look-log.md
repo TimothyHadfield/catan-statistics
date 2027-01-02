@@ -1,7 +1,9 @@
 # Explorers & Pirates: Hard with a look-ahead on top (a TEST, branch `ep-look`)
 
 ## WHERE THIS STANDS
-- Written 2027-01-01, before any game: method, bars, seeds. Nothing counted yet, no GitHub run started.
+- 2027-01-02: the tool, its worker and clock wiring and its tests are written; two candidate forms (A, B below). Nothing counted yet, no GitHub run started.
+- **Next, when `quiet.lock` is gone:** run `tests/x-ep-look.test.js` (its clock test has never run), `tests/x-ep-look-crew.test.js` (never finished), `tests/x-ep-look-leak.test.js` with `EP_LOOKS=40`, and T&B's `x-tb-look`, `x-tb-look-crew` and `x-look-tables` after the merge. Then the timing, when the lead says the laptop is quiet.
+- Still to build before a ranking: the arena has no `ctx` yet that draws 8, 4 or 0 tables from the timed shares (`tb-look-log.md`, step 8, how-to 5).
 - **Nothing here goes on the site.** No change to `index.html`, `js/x/list.js`, `js/x/ep.js`, `js/x/ep-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-ep-look`, branch `ep-look`, made from `tb-look`. `js/x/ep.js`, `js/x/ep-ai.js`, `tests/ep-ai-old.js` and the `ep` part of `tools/x/kits.cjs` are the same as origin/main's (checked 2027-01-01 with `git diff`).
 
@@ -68,13 +70,28 @@ All: `top=4,rounds=1`, 8 tables a look or more. Rough cost, *measured* 2027-01-0
 |---|---|---|---|---|
 | A | `mover=old,worlds=8,top=4,rounds=1` | 4.9 / 5.6 | 1.9 / 2.4 s | 6.1 / 5.9 |
 | B | `mover=light+old,worlds=8,top=4,rounds=1` | 6.0 / 6.1 | 2.6 / 2.6 s | 7.5 / 7.2 |
-| C | `mover=old,worlds=16,top=4,rounds=1` | 4.3 / 5.1 | 1.9 / 1.8 s | 5.5 / 6.1 |
+| C, dropped | `mover=old,worlds=16,top=4,rounds=1` | 4.3 / 5.1 | 1.9 / 1.8 s | 5.5 / 6.1 |
 | dropped | `mover=light,worlds=8,top=4,rounds=1` | 20.9 / 22.0 | 7.6 / 11.6 s | 6.3 / 6.5 |
 
 `old` = the first version's Hard, without a net, plays the made-up games on; g2a still judges. `light+old` = a short g2a search for me, `old` for the others.
 - **`light` in every seat is dropped before timing** (*reasoned* from the measured cost): about 4 times what T&B's form cost on one core (4.7 s an own turn), and that one missed.
-- **The longest wait of A, B and C is not known.** *Reasoned*: three computers at 4 to 6 s on one core, shared by 6 workers that do the work of about 4 cores, is 3 to 5 s of thinking in a middle round, and a long round is several times that, before the pauses. T&B's form with the same one-core cost missed, so without a clock these could miss too; with it they have a chance, which the timing decides.
+- **C is dropped too:** the clock gives a look at most 8 tables, so on it C is A.
+- **The longest wait of A and B is not known, and the pauses are the danger, not the thinking** (*reasoned* from the same games). A computer made about 21 to 29 moves per own turn there (seconds an own turn divided by ms a move; answers to offers and the start are in it), because every step of a ship is a move. At Fast that is about 6 to 8 s of whole pauses a computer, 18 to 24 s for three, more than the whole 15 s before any thinking. T&B's traders had 7.6 to 12.7 s of pauses in its rehearsals and then 92% of its looks got no tables. The clock shortens the pauses but counts them whole when it looks ahead, so on s4 and s5 many looks may get only what fits in their own 260 ms pause: 18 to 20 made-up games, at about 12 ms each with 6 workers about 230 ms (A), at about 18 ms about 350 ms (B).
+- So plain Hard itself may already pass 15 s at Fast on s4 and s5. Not timed. Shorter pauses for the steps of one ship would change that, but it is the page's look and not this test's to decide.
 - Slowest scenarios: s5, then s4 (*measured* 2027-01-01, a made-up round with `old`: 23, 25, 28, 35, 48 ms in s1 to s5).
+
+## The clock here (2027-01-02, written, not run yet)
+`look-tables.cjs` came from `tb-look` 85aee3b by a merge. `ep-look.cjs` takes `ctx` as `tb-look.cjs` does; no time = Hard's own move. Two things the clock can't know are handed in by `ep-look.cjs`:
+- `clockView`: Explorers' starting steps in the form the clock reads. Ports and towns are looks; the roads and ships at the end of the start (a pause each) are not counted.
+- `COST`: 6 looks and 6 s of whole pauses a computer's turn (from the games above); ms of 6 workers for a made-up game 6, 6.5, 7, 9, 12 in s1 to s5 for A (*reasoned*: one core's time divided by 4), half more for B. Only a start, the clock follows what it sees.
+
+One game: `node tools/x/tb-look-wait.cjs --x ep --clock --look "mover=old,worlds=8,top=4,rounds=1" --scen s5 --seed 933 --me 0 --workers 6 --out <file>`; B with `mover=light+old`.
+
+## Checks (*measured* 2027-01-02, laptop, other builders' work running)
+- `x-ep-look.test.js`, 4 of 4, before the clock came in: 1,814 made-up tables possible and equal to the seat's view; 8 whole games in s1 to s5 with 2, 3, 4 and 6 players, 0 refused, 0 broken, 0 left out; same seed, same game; the copy inside = the live Hard.
+- Faults it noticed: number tokens not taken out of the box, a seat that sees one gold more, a plan's last move first, a copy that searches less, judging a round away, tables dealt by chance. **One was not noticed:** the mover's own seed by chance. At Hard level the mover hardly ever draws from it (the dice come from the made-up table's seed), so it changes next to nothing.
+- `x-ep-look-leak.test.js` for A, B and C: 0 of 120 looks differ when the other hands, tiles, tokens and both seeds are changed (every number compared); each of the three planted peeks caught in every scenario. No pirate look was among them.
+- Arena, seeds 931 and 932, 13 games with this version: 0 refused, 0 broken, 0 left out.
 
 ## Results
 None.

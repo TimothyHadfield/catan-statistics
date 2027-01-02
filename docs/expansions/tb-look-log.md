@@ -1,6 +1,8 @@
 # Traders & Barbarians: Hard with Master's look-ahead on top (a TEST, branch `tb-look`)
 
-## WHERE THIS STANDS (2027-01-01, 19:15): FINISHED, all six steps done; nothing is running
+## WHERE THIS STANDS (2027-01-02, 00:40): step 8 (the page's clock) is built and tested; its counted games are NOT played yet
+- **Next: wait for the lead's word that the laptop is quiet (`quiet.lock`), then play the counted games with the one command under "STEP 8".** No GitHub runs.
+- **Step 7: the bar is MISSED on both boards.** Longest wait with 6 workers 52.2 s on traders and 23.6 s on attack (limit 15). Numbers and doubts under "STEP 7, result".
 - **Result: the look-ahead (form B) passed.** 33.4% (30.5-36.5) = 321 of 960 against three g1c, even share 25%, no board proven under 25%, 0 refused moves. By the bars: "worth going on". See Results.
 - **Speed is the open problem** (Results): on one core of the laptop three such computers need about 14 s plus 4 to 6 s of pauses, a bit over the 15 s. Nothing was built for that here; the next step is the lead's to decide.
 - Steps 1 and 2 of "Next steps" below: All 4 tests pass (*measured*, 194 s together: 10, 70, 100, 13 s; the planted peek caught); the first test was only slow before because Hard with its net led the walks. 24 games without `--look`, seed 913, are the same here and at main 8dcbefe: wins, turns, and every count of `--stats` equal (*measured*).
@@ -11,6 +13,54 @@
 - Job-hours used: 7.8 of 40 (3.33 before the confirming run, 4.44 for it).
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
+
+## STEP 8 (ordered by the lead, 2027-01-02, after the auditor): the one last form, B's mover with the page's own clock. 0 job-hours
+**Form (final):** `mover=light,worlds=8,top=4,rounds=1`. A look gets 8 made-up tables, else 4, else none = Hard's own move. Every look has a hard deadline and decides only from 8 or 4 whole tables.
+
+**Counted games, written and pushed before the first one.** 4 players, one seat = the person (plain g1c), three of the form, 6 workers. Seeds 903 to 908 (no other use found in docs, tools and tests of main, tb-look, ep-look, ep-ai, ep-fit):
+| Board | Seeds (the person's seat) |
+|---|---|
+| traders | 903 (0), 904 (1), 905 (2) |
+| attack | 906 (0), 907 (1), 908 (2) |
+| fish | 903 (0), 904 (1), 905 (2) |
+| none / rivers / caravans | 906 (0) / 907 (1) / 908 (2) |
+
+**Bars, all three needed:**
+1. The longest wait is under 15 s in every game. Counted as in step 7 (the first computer of a batch thinks during the pause, the others after it), now with the pauses the page's clock really gives. The plain sum is reported too.
+2. The middle look has 8 tables on every board (all looks of the board's games in a row by tables, the lower one of two middle ones).
+3. At most 25% of the looks have no tables, on any board.
+
+A look = a question with at least two answers worth comparing (town, robber, turn), also those the clock refuses. A miss = T&B stops (the lead's rule).
+
+**Repeat rule.** Decided by the script, never by a person:
+- Thrown out and played again, as often as needed: CPU load over 30% in the 4 s before, others' load over 30% over the game, mains off before or after it. Each is kept and listed.
+- The processor's speed is logged every 5 s through every game (share of the base clock). A pass counts at any speed.
+- A miss at an average speed under 80% is replayed once, and the second result stands. Which games that means: for bar 1 the game that missed; for bars 2 and 3, which belong to a board, all of that board's games that ran under 80%. No game is replayed twice.
+
+**To play them** (only on a quiet laptop, on mains; about 20 to 30 minutes, *reasoned*): `node tools/x/tb-look-clock-run.cjs --out <folder> --until HH:MM`. It can be stopped and started again with the same folder; `--judge` only reads the results.
+
+### How to use the clock with another expansion (`tools/x/look-tables.cjs`, knows no board)
+1. In the look-ahead's `think`: take `ctx` as a last argument; once the answers C are there, `const y = ctx && ctx.plan(kind, C.length)`; no y = return Hard's own move. Then `const r = yield* rank(C.length, y, deal, game, mean); ctx.done(kind, C.length, r);` and answer `r.best` is the choice (0 = Hard's own, which must be first in C). `chooseWith` hands `s.value.until` to `crew.run` as third argument. See `tb-look.cjs`, 6 changed lines, and `tb-look-crew.cjs`, 2.
+2. In the timing tool: `const T = timer(COST)`. Before each batch of computer moves `T.go(st, now); d = T.pause(usual, now)`; each move gets `ctx = T.look(st, seat, d or 0, now)`; when only the person can move, `T.stop(st, now)`. `st.players[i].kind` must be `human` for the person. See `tb-look-wait.cjs --clock`.
+3. COST: `round` = ms the whole crew needs for one made-up game, `looks` and `pause` = looks and ms of usual pauses in one computer's turn, `weight` and `times` = by kind of question, its share of the time and how much longer its games are. Only a start: the clock follows what it sees.
+4. `T.seen` = `[kind, answers, tables, ms, cut short]` of every look: the shares of 8, 4 and 0.
+5. For an arena: a `ctx` whose `plan` draws 8, 4 or 0 from the shares (`{ worlds, until: undefined }` or null) and an empty `done`. Works with the one-core `choose` too.
+
+What is used from the page's clock: `go`, `stop`, `pause`, `spent`, its 12.8 s, and `budget` while the person is on turn. What is still to come (`ahead`) is the same count with this game's looks and pauses in place of the base game's fixed 2.5 looks and 1,350 ms a turn; a test shows it gives exactly `look-clock.js`'s numbers when fed those.
+
+### Checks (*measured* 2027-01-02, laptop busy)
+- `tests/x-look-tables.test.js`, 5 of 5, and the plants seen to fail (`FAULT=late`, `half`, `hard`, `limit`): the deadline holds with a game of 1.5 s in the way; a look cut short gives 4 whole tables or none; no look = plain Hard's own move, and 8 tables on the clock = the form with 8 tables; rounds on a clock of numbers stay under 15 s, also at a sixth of the speed it believes in.
+- The older tests pass on the changed code: `x-tb-look` 4 of 4 (among them "changes nothing in plain Hard"), 4 workers = one core, the leak test of form B, and the page's own `look-clock` tests. The leak test runs without the clock; the clock uses the same made-up tables, so nothing new can leak (*reasoned*).
+- The script for the counted games was rehearsed on seed 916 with rules that force a miss: speed logged, replayed once, second result kept, stopped.
+- Rehearsals, **uncounted**, others' load 28 to 60%, seeds 910 to 916, one game a board (caravans also on 916):
+
+| | none | fish | rivers | caravans | attack | traders |
+|---|---|---|---|---|---|---|
+| Longest wait, s | 9.2 | 11.0 | 12.1 | 9.7 | 12.3 | 13.9 |
+| Looks with 8 / 4 / 0 tables, % | 95 / 5 / 0 | 87 / 13 / 1 | 94 / 5 / 2 | 95 / 5 / 0 | 65 / 24 / 11 | **3 / 5 / 92** |
+
+- **Traders is the one in danger.** Its whole pauses alone were 7.6 to 12.7 s in the waits between turns (26 to 50 moves), out of the 12.8 s, and with this load a made-up game took 30 ms and more. Step 7 measured 19 to 32 ms with 6 workers. Whether a quiet laptop is enough is what the counted games say; nothing was tuned for it.
+- COST after that: from these rehearsals (looks, pauses) and step 7 (attack, traders). Final.
 
 ## STEP 7 (ordered by the lead, 2027-01-01 19:20; 0 job-hours, laptop only, done by 00:30): does form B fit Tim's limit with workers?
 Tim's limit: at most 15 s between his own turns in fast play. Written and pushed before any timing.
@@ -28,6 +78,7 @@ How a wait is counted, fixed now:
   - NOT credited: the page also shortens Master's pauses once a round is long (line 1055, `look-clock.js` `pause`) and gives Master a time budget. Here pauses stay whole and form B has no budget. The page's drawing time is not in any number.
 - Workers: the page's rule is half the logical cores, 2 to 6 (`js/own/look-client.js` line 25), which is **6 on this laptop: that is the number the bar is read from**. 4 workers is given beside it.
 - A game counts only if the load from others is at most about 30% before and during it, plugged in, at least 4 GB commit memory free. Otherwise it is repeated.
+- Made exact 2027-01-01 22:35, before the first counted game: a game is thrown out and repeated if, and only if, the CPU load in the 4 s before it is over 30%, others' load over the whole game is over 30%, or mains power is off before or after it. A script decides this without looking at the waits, and every thrown-out game is listed.
 - A miss: no tuning, no other form; how far off and which part costs the time.
 
 **Checks of the code (measured 2027-01-01, before the timing):**
@@ -37,6 +88,24 @@ How a wait is counted, fixed now:
 - Rehearsal of the timing tool (caravans, seed 916, 6 workers, others' load 6%, **on battery, so it does not count**): longest wait 16.3 s = 8.5 thinking + 7.8 pauses over 26 moves.
 
 How the work is divided: as Master does (`js/own/own-look.js` `pool`, that very code): the leader makes the tables and candidates, each worker gets one table + first moves at a time, two waiting, the least busy one next; the leader adds up after each halving. New in `tools/x`: `tb-look-worker.cjs`, `tb-look-crew.cjs`, `tb-look-wait.cjs`.
+
+### STEP 7, result: MISSED (measured 2027-01-01 23:14 to 23:58, on mains)
+Seconds. "Bar" = thinking during the pause as the page's Master; "sum" = pause + thinking. Mean and 95% leave out waits cut off by the end of the game (none of those was the longest).
+
+| Board, workers | Bar: longest / mean / 95% | Sum: longest / mean / 95% | Longest per game 917, 918, 919 (bar) | Waits of 15 s or more (bar) |
+|---|---|---|---|---|
+| traders, **6** | **52.2** / 18.0 / 39.4 | 57.6 / 21.4 / 44.6 | 22.9, 39.4, 52.2 | 19 of 38 |
+| attack, **6** | **23.6** / 10.8 / 20.5 | 29.1 / 13.8 / 24.3 | 23.6, 22.7, 18.9 | 9 of 43 |
+| traders, 4 | 36.9 / 18.3 / 36.8 | 42.1 / 21.7 / 41.4 | 36.8, 36.9, 36.1 | 21 of 38 |
+| attack, 4 | 23.9 / 9.8 / 16.9 | 29.4 / 12.8 / 20.5 | 23.9, 18.0, 15.2 | 5 of 43 |
+
+- All 12 counted games miss 15 s, the best one (attack 919, 4 workers) by 0.2 s. 0 refused moves. The same seed gave the same number of turns, moves, looks and pauses in every wait at 4 and 6 workers.
+- **Where the time goes:** the made-up rounds in the workers are 85 to 93% of the thinking per game, the leader's own work the rest. **The pauses alone reach 14.1 s in one wait on traders and 12.5 s on attack** (34 to 52 computer moves in the longest waits), so with WHOLE pauses, as counted here, even thinking that took no time would leave about 1 s there. Corrected 2027-01-02: that is not the page's own way. Its clock (`js/own/look-clock.js`) gives no more thinking time from 12.8 s on and shortens the pauses towards 14.2 s, so a long round doesn't have to break the limit; what it costs is looks (step 8).
+- **The processor ran slow, so the thinking is probably shown too long.** Found during the third try of traders 919: 36 to 51% of its base clock under load. Recorded from 23:36 on, mean per game: attack with 6 workers 78, 66, 69% of base; 4 workers 81 to 94%. For the three traders games with 6 workers it was not recorded through the game. Not part of the repeat rule, so nothing was thrown out for it. The 6-worker games also had more load from others (14 to 28%) than the 4-worker ones (8 to 11%): **do not read from this table that 6 workers are no faster than 4.**
+- Would a full-speed laptop pass? *Reasoned*, not measured: traders 919 with 4 workers ran at 94% of base and had 28.6 s of thinking in its longest wait; 1.6 times the speed leaves about 18 s, still over.
+- **Thrown out, all for load from others over 30% (never mains), with their longest wait on the bar's count:** traders 917 tries 1 to 4 (others 47, 62, 38, 42%; 34.4, 77.2, 31.3, 37.9 s), traders 919 tries 1 and 2 (50, 31%; 69.4, 59.7 s), attack 917 tries 1 and 2 (45, 31%; 54.4, 28.4 s). All eight missed 15 s too. Traders 917 try 3 (53%) and 919 try 2 (34%) were also over the limit just before the game. No 4-worker game was repeated.
+- The start gate of the script was first 20%, changed to the logged 30% at 22:52, before any game had been played.
+- **NOT verified:** the 16-world same-moves run against one core (`FULL=1`); anything in a browser; the wait with the page's shortened pauses and time budget.
 
 ### Built
 | File | What | State |
@@ -137,7 +206,7 @@ Same method as `js/own/own-deep.js` / `own-look.js`, with what T&B has instead:
 Code: `tools/x/tb-look.cjs`, loaded only by the arena (`ck-arena.cjs --look`). Tests: `tests/x-tb-look.test.js`.
 
 ## Seeds
-900 to 919 are this test's (checked 01-01: no T&B or pair setting or log uses them; 900 and 901 occur in old base-game notes only, other games). 900 = ranking, 901 = the confirming run, 910 to 919 = laptop timing and rehearsals, never counted.
+900 to 919 are this test's (checked 01-01: no T&B or pair setting or log uses them; 900 and 901 occur in old base-game notes only, other games). 900 = ranking, 901 = the confirming run, 902 = kept for a strength run of step 8's form, 903 to 908 = step 8's counted timing, 910 to 919 = laptop timing and rehearsals, never counted.
 
 ## Bars (fixed 2027-01-01, before the first counted game)
 One look-ahead seat against three g1c exactly as on main, 4 players, the six boards in turn, small variants as in every T&B arena; even share 25%; 95% Wilson intervals.
