@@ -1,9 +1,9 @@
 {
   "start": { "run": 52555582770, "artifact": "net-52555582770-3", "sha256": "1a8ef284cb42d804148dbfac8f3734bb5c8e4ab0d9e0068dccd2a2827d582704" },
-  "sealed": true,
-  "most": 2,
+  "most": 10,
   "parts": [
-    { "id": "wide6", "kind": "games", "a": "big:wide", "players": 6, "seed": 5240, "games": 600, "minutes": 85, "cut": 90 },
-    { "id": "wide5", "kind": "games", "a": "big:wide", "players": 5, "seed": 5241, "games": 600, "minutes": 55, "cut": 60 }
+    { "id": "hard", "kind": "data", "who": "hard", "from": 41000000, "jobs": 10, "minutes": 17, "cut": 24 },
+    { "id": "own", "kind": "data", "who": "own", "from": 42000000, "jobs": 8, "minutes": 12, "cut": 18 },
+    { "id": "v42", "kind": "data", "who": "v42", "from": 40000000, "jobs": 8, "minutes": 37, "cut": 45 }
   ]
 }
