@@ -25,6 +25,12 @@ How a wait is counted, fixed now:
 - A game counts only if the load from others is at most about 30% before and during it, plugged in, at least 4 GB commit memory free. Otherwise it is repeated.
 - A miss: no tuning, no other form; how far off and which part costs the time.
 
+**Checks of the code (measured 2027-01-01, before the timing):**
+- Same moves: 494 decisions on all six boards (4 and 2 players), 427 with a look, 4 workers against one core, 4 worlds: every move and every number behind it the same. Two answers swapped on purpose: noticed. `tests/x-tb-look-crew.test.js` (about 5 minutes; `FULL=1` = form B's own 16 worlds).
+- Hidden information, form B exactly, other hands, piles and both random seeds changed: 20 looks a board, 120 in all, every number the same. Planted peeks caught on all six boards, 3 of 3 each: the real table, and a made-up table with only the real seeds. `tests/x-tb-look-leak.test.js` (8 looks a board in 78 s; `FULL=1` = the 20, 3 minutes).
+- The four older tests still pass.
+- Rehearsal of the timing tool (caravans, seed 916, 6 workers, others' load 6%, **on battery, so it does not count**): longest wait 16.3 s = 8.5 thinking + 7.8 pauses over 26 moves.
+
 How the work is divided: as Master does (`js/own/own-look.js` `pool`, that very code): the leader makes the tables and candidates, each worker gets one table + first moves at a time, two waiting, the least busy one next; the leader adds up after each halving. New in `tools/x`: `tb-look-worker.cjs`, `tb-look-crew.cjs`, `tb-look-wait.cjs`.
 
 ### Built

@@ -12,7 +12,8 @@ const fresh = file => { const f = require.resolve(path.resolve(ROOT, file)), old
 const MOVERS = { full: {}, mid: { W: 2, D: 4, MAX: 8, K: 2, MAXOFF: 0, S1: 4 }, light: { W: 1, D: 3, MAX: 3, K: 0, MAXOFF: 0, S1: 3, MW: 1, FMAX: 6 }, step: { W: 1, D: 1, MAX: 1, K: 0, MAXOFF: 0, S1: 3, MW: 1, FMAX: 4 } };
 // 'old' = the first version's Hard (no net) in every seat; 'light+old' = light for me, old for the others
 // worlds of a look, the candidates, turns ahead; k: Hard's own judgement counts like k more worlds; gap: no candidate that Hard thinks
-// this much worse (chance to win); wide: first moves whose plan is worked out
+// this much worse (chance to win); wide: first moves whose plan is worked out;
+// peek: planted faults for the leak test: 1 = plays on the real table, 2 = a made-up table with the real random seeds
 const BASE = { ai: 'js/x/tb-ai.js', worlds: 16, top: 4, rounds: 1, mover: 'light', k: 8, gap: 0.08, wide: 6, halve: 1, setup: 1, robber: 1, turn: 1, peek: 0 };
 
 // ------------------------------------------------------------ made-up tables
@@ -93,7 +94,12 @@ function make(options) {
 
   // ------------------------------------------------------------ the choice
   const REST = new Map(), stamp = (g, p) => [p, g.turns, g.logN, g.phase, g.players[p].res, g.players[p].dev, S(g).gold].join('/'); // swaps of a chosen plan: what they pay for follows without another look
-  function choose(next, st, p, rng) {
+  // the same thinking for one core (choose) and for a crew of workers (chooseWith): think() hands out the made-up tables of one halving
+  // at a time and gets back how they went, in order
+  const choose = (next, st, p, rng) => { const it = think(next, st, p, rng); let s = it.next(); while (!s.done) s = it.next(s.value.map(g => playout(g.w, p, g.forced, g.rounds, g.seed))); return s.value; };
+  /** crew = js/own/own-look.js pool: as the base game's Master divides its work */
+  async function chooseWith(crew, next, st, p, rng) { const it = think(next, st, p, rng); let s = it.next(); while (!s.done) { const got = await crew.run({ me: p, notes: null, vw: { phase: st.phase } }, s.value); stats.playouts += got.length; stats.broken += got.calls; s = it.next(Array.from(got)); } return s.value; }
+  function* think(next, st, p, rng) {
     if ((st.players[p].level || 'medium') !== 'hard') return hard.choose(next, st, p, rng);
     const g = o.peek ? Object.assign(hard.look(st, p), { peek: st }) : hard.look(st, p), at = REST.size ? stamp(g, p) : ''; if (REST.has(at)) { stats.rest++; return REST.get(at); } if (REST.size) stats.left++; REST.clear();
     const m0 = hard.choose(next, st, p, rng), kind = (st.phase === 'main' || st.phase === 'build') && o.turn ? 'turn' : st.phase === 'robber' && o.robber ? 'robber' : st.phase === 'setup' && st.sub === 'settle' && o.setup ? 'setup' : null; if (!m0 || !kind) return m0;
@@ -106,12 +112,13 @@ function make(options) {
     stats.looks++; const wr = mulberry(Math.floor(rng() * 4294967296)), W = [], seeds = [], n = o.worlds, q = C.map(() => []), rounds = kind === 'setup' ? Math.max(2, o.rounds) : o.rounds; let alive = C.map((_, i) => i);
     const mean = i => (total(q[i]) + o.k * C[i].q) / (q[i].length + o.k);
     for (const m of o.halve ? [n >> 2, n >> 1, n] : [n]) {
-      for (let k = q[0].length; k < m; k++) { if (!W[k]) { W[k] = real ? copy(real) : world(g, p, wr); seeds[k] = Math.floor(wr() * 4294967296); } for (const i of alive) q[i].push(playout(W[k], p, C[i].L, rounds, seeds[k])); }
+      const games = [], who = []; for (let k = q[0].length; k < m; k++) { W[k] = o.peek === 1 ? copy(real) : world(g, p, wr); if (o.peek === 2) { W[k].seed = real.seed; W[k].dseed = real.dseed; } seeds[k] = Math.floor(wr() * 4294967296); for (const i of alive) { games.push({ w: W[k], forced: C[i].L, rounds, seed: seeds[k] }); who.push(i); } }
+      const got = yield games; got.forEach((v, j) => q[who[j]].push(v));
       alive.sort((i, j) => mean(j) - mean(i)); if (m === n) break; const keep = new Set(alive.slice(0, Math.max(2, Math.ceil(alive.length / 2)))); keep.add(0); alive = alive.filter(i => keep.has(i)).sort((i, j) => i - j);
     }
     const b = alive[0]; done(b); if (o.onLook) o.onLook({ kind, C, q, b, st, p, W }); if (!b) return m0;
     const L = C[b].L; if (L.length > 1) { const c = T.clone(g); if (g.build) c.build = copy(g.build); for (let i = 0; i + 1 < L.length; i++) { E.apply(c, p, L[i]); REST.set(stamp(c, p), L[i + 1]); } } return L[0];
   }
-  return { choose, stats, options: o, playout, world, mover, hard };
+  return { choose, chooseWith, stats, options: o, playout, world, mover, hard };
 }
 module.exports = { make, world, MOVERS, BASE };
