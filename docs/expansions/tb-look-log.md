@@ -2,7 +2,8 @@
 
 ## WHERE THIS STANDS (2027-01-02): step 9, the strength run of the clocked form, PASSED all four bars: 33.9% (30.9-36.9), 325 of 960
 - **Read once, run 53275036001, 2.4 job-hours.** Details under "STEP 9, result". Nothing is running.
-- **Next, the lead's to order (nothing started):** whether this form goes on the site is a decision about the site, so not taken here. Before that: a page test on the site itself, and the open doubts under "What this run can't show".
+- **Next: step 10, the timing in a headless browser, is PREPARED, not played.** Bars and command under "STEP 10". It needs a quiet laptop on mains: the lead sets `quiet.lock` and says go. After it an auditor; no page work before that.
+- Whether this form goes on the site is not decided here.
 - Step 8 (the page's clock) passed its timing on all six boards.
 - **Step 7: the bar is MISSED on both boards.** Longest wait with 6 workers 52.2 s on traders and 23.6 s on attack (limit 15). Numbers and doubts under "STEP 7, result".
 - **Result: the look-ahead (form B) passed.** 33.4% (30.5-36.5) = 321 of 960 against three g1c, even share 25%, no board proven under 25%, 0 refused moves. By the bars: "worth going on". See Results.
@@ -15,6 +16,39 @@
 - Job-hours used: 7.8 of 40 (3.33 before the confirming run, 4.44 for it).
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
+
+## STEP 10 (ordered by the lead, 2027-01-02): the clocked form timed in a headless browser. Prepared; NOT played. 0 job-hours
+**Written and pushed before the first counted game.** The question step 8 left open: it was timed in Node. Does the same form keep Tim's 15 s in a real browser?
+
+**What is played.** Headless Chromium, an empty page of its own (no page of the site is loaded or changed), the same files as in Node (`tb-look.cjs`, `look-tables.cjs`, g1c), 6 Web Workers, form and clock as in step 8. The pauses are really waited for, and the first computer of a batch thinks during them, as the page's Master does. A wait is the browser's own clock from the end of the person's turn to the start of his next: pauses, thinking, timers, all of it. The person's seat is plain Hard; its thinking isn't counted.
+
+**Games, 12, the boards as in step 8, new seeds** (920 to 926 are not used as seeds on any branch, searched 2027-01-02):
+| Board | Seeds (the person's seat) |
+|---|---|
+| traders / fish | 920 (0), 921 (1), 922 (2) |
+| attack | 923 (0), 924 (1), 925 (2) |
+| none / rivers / caravans | 923 (0) / 924 (1) / 925 (2) |
+
+**Bars, all four, step 8's and one more:**
+1. The longest wait is under 15 s in every game.
+2. The middle look has 8 tables on every board.
+3. At most 25% of the looks have no tables, on any board.
+4. No refused move and no page error.
+
+**Repeat rule:** step 8's, word for word, decided by the same script (load of others over 30%, mains off: thrown out; a miss under 80% processor speed: replayed once, the second stands). A miss = the line stops; no tuning.
+
+**What decides beyond the bars:** nothing. Also written down: how long the page ever stood still (on the site the leader would sit in a worker, here it thinks on the page), and the shares of 8 / 4 / 0 tables. If on any board the share of looks without tables is more than 5 points above the share step 9 played with (traders 21.6%, attack 4.7%, the others 0 to 0.8%), step 9's strength stands for a kinder form than the browser gives: then the auditor is told so first.
+
+**To play it** (quiet laptop, mains, about 20 to 35 minutes, *reasoned* from step 8):
+`node tools/x/tb-look-clock-run.cjs --page --out C:/Users/timha/AppData/Local/Temp/claude/wt/a6-res/tb-page --until HH:MM`
+It can be stopped and started again with the same folder; `--page --judge` only reads.
+
+**Checks (*measured* 2027-01-02, laptop at 100% load):**
+- `tests/x-tb-look-page.test.mjs`: browser against Node, 8 tables and no clock, 24 decisions on all six boards, 22 with a look: same moves, same answers compared, numbers equal to a billionth (the last digit differs, the browser rounds `exp` otherwise). Two answers swapped on purpose: 20 of 24 differ, fails.
+- Rehearsal, **uncounted**, seed 926, caravans, others' load 84%: longest wait 12.7 s, looks 52 / 31 / 16% with 8 / 4 / 0 tables, 0 refused, 0 page errors, the page stood still 0.75 s at most.
+- `--judge` notices a planted page error.
+
+**What it can't show:** the site's own drawing and sounds beside it, Tim's Chrome with his tabs, Safari, a phone, a slower laptop.
 
 ## STEP 9 (ordered by the lead, 2027-01-02): the strength run of the clocked form. PLAYED and PASSED (result below)
 **Written and pushed before anything counted. Read once, when complete. No second form, whatever it says.**
