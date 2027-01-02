@@ -1,6 +1,7 @@
 // A fixed set of games of Seafarers + Cities & Knights together, all Hard with the embedded net, as one fingerprint: the same before and after a merge means move for move the same.
 //   node tools/x/pair-replay.cjs [folder of another checkout] [net.json: is the embedded net exactly this one?]
 'use strict';
+const T0 = Date.now(); Date.now = () => T0; // the computer has a clock per move: on a busy laptop it cut searches short and changed the fingerprint (01-01-2027)
 const path = require('path'), fs = require('fs'), crypto = require('crypto'), R = path.resolve(process.argv[2] || path.join(__dirname, '../..')), q = f => require(path.join(R, f));
 const E = q('js/engine.js'); q('js/ai.js'); const CG = q('js/adapter.js'); for (const f of ['sea', 'ck', 'sea-ai', 'ck-ai']) q(`js/x/${f}.js`);
 const rng = a => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
