@@ -29,8 +29,8 @@ function load(file, params) {
   if (params) { if (!m.tune) throw new Error(file + ' has no tuning numbers'); m.tune(settings(params)); }
   return m;
 }
-// --look worlds=16,top=4,... : A = today's computer with the look-ahead of tb-look.cjs (a test, only --x tb)
-const LOOK = arg('look') ? require('./tb-look.cjs').make(Object.assign({ ai: arg('a', KIT.ai) }, settings(arg('look')))) : null, A = LOOK || load(arg('a', KIT.ai), arg('ap')), B = load(arg('b', KIT.old), arg('bp'));
+// --look worlds=16,top=4,... : A = today's computer with the look-ahead of tb-look.cjs or ep-look.cjs (tests, only --x tb and --x ep)
+const LOOK = arg('look') ? require(`./${KIT.key}-look.cjs`).make(Object.assign({ ai: arg('a', KIT.ai) }, settings(arg('look')))) : null, A = LOOK || load(arg('a', KIT.ai), arg('ap')), B = load(arg('b', KIT.old), arg('bp'));
 let seatA = 0; E.X.ai(KIT.key, { choose: (next, st, p, rng) => (p === seatA ? A : B).choose(next, st, p, rng) });
 const timed = f => { const s = process.hrtime.bigint(), m = f(); return [m, Number(process.hrtime.bigint() - s) / 1e6]; };
 
@@ -46,10 +46,11 @@ for (let i = from; i < to; i++) try { play(i); } catch (e) { R.bad = (R.bad || 0
 function play(i) {
   seatA = i % n; const g = Math.floor(i / n), rng = mulberry((seed * 100003 + i) * 7919), seats = Array.from({ length: n }, (_, k) => ({ name: 'P' + k, kind: 'cpu', level: 'hard' })), G = KIT.game({ g, n, seed, scen: arg('scen') });
   let st = E.newGame(seats, Object.assign({ first: G.first }, G.rules), (seed * 1000003 + g * 97) >>> 0); st.stats = null;
-  const C = seats.map(() => ({})), up = (p, k, c) => { if (C[p]) C[p][k] = (C[p][k] || 0) + (c === undefined ? 1 : c); }; let seen = 0, k = 0; const r0 = CG.refused.n;
+  let own = 0; const C = seats.map(() => ({})), up = (p, k, c) => { if (C[p]) C[p][k] = (C[p][k] || 0) + (c === undefined ? 1 : c); }; let seen = 0, k = 0; const r0 = CG.refused.n;
   while (st.phase !== 'over') {
     const L = E.actors(st), p = L[k++ % L.length], [m, ms] = timed(() => CG.game.bot({ state: st }, p, rng));
     if (p === seatA) { R.msA += ms; R.movesA++; if (ms > R.maxA) R.maxA = ms; if (ms > 300) { R.slow++; if (arg('slow') && slow.length < 40) slow.push({ st: JSON.parse(JSON.stringify(Object.assign({}, st, { log: [], hist: undefined, histVp: undefined }))), p, ms, scen: G.name }); } } else { R.msB += ms; R.movesB++; }
+    if (p === seatA && (m.t === 'end' || m.t === 'ep.done')) own++; // Explorers: a turn with ships ends with the sailing
     if (m.t === 'end') { const h = E.sum(st.players[p].res); up(p, 'endCards', h); if (h > E.handLimit(st, p)) up(p, 'endOver'); up(p, 'ends'); }
     st = E.apply(st, p, m);
     for (const e of st.log) if (e.n > seen) {
@@ -64,7 +65,7 @@ function play(i) {
   R.games++; R.turns += st.turns; R.wins += won; if (st.winner >= 0) { const o = 'win+' + (st.winner - seatA + n) % n; R.from[o] = (R.from[o] || 0) + 1; } R.refused += CG.refused.n - r0; R.timeout += late;
   if (G.name) add((R.maps = R.maps || {})[G.name] = R.maps[G.name] || {}, { games: 1, wins: won, turns: st.turns, timeout: late });
   if (CG.refused.n > r0) console.log('refused', G.name || '', JSON.stringify(CG.refused.last));
-  if (LOOK) { R.ownTurns = (R.ownTurns || 0) + (C[seatA].ends || 0); R.look = LOOK.stats; if (arg('out')) save(); } // a look-ahead game takes minutes: what is done is kept
+  if (LOOK) { R.ownTurns = (R.ownTurns || 0) + own; R.look = LOOK.stats; if (arg('out')) save(); } // a look-ahead game takes minutes: what is done is kept
   if (process.argv.includes('--v') || R.games % 100 === 0) console.log(R.games, line(R), ((Date.now() - t0) / 1000).toFixed(0) + ' s');
 }
 function save() { fs.mkdirSync(path.dirname(arg('out')), { recursive: true }); fs.writeFileSync(arg('out'), JSON.stringify(R)); }

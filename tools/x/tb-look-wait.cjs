@@ -6,21 +6,21 @@
 'use strict';
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '../..'), os = require('os');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
-const E = require(path.join(ROOT, 'js/engine.js')), CG = require(path.join(ROOT, 'js/adapter.js')); require(path.join(ROOT, 'js/x/tb.js'));
-const KIT = require('./kits.cjs').kits.tb, { mulberry } = require(path.join(ROOT, 'tests/x-base-kit.cjs')), { crew } = require('./tb-look-crew.cjs');
-const FORM = { mover: 'light', worlds: 16, top: 4, rounds: 1 }, scen = arg('scen'), seed = +arg('seed'), me = +arg('me', 0), N = +arg('workers', 6);
+const E = require(path.join(ROOT, 'js/engine.js')), CG = require(path.join(ROOT, 'js/adapter.js')), x = arg('x', 'tb'); require(path.join(ROOT, `js/x/${x}.js`)); // --x ep --look "mover=...,worlds=..." = Explorers with that form
+const KIT = require('./kits.cjs').kits[x], { mulberry } = require(path.join(ROOT, 'tests/x-base-kit.cjs')), { crew } = require('./tb-look-crew.cjs');
+const FORM = Object.assign({ x }, arg('look') ? Object.fromEntries(arg('look').split(',').map(s => { const [k, v] = s.split('='); return [k, isNaN(+v) ? v : +v]; })) : { mover: 'light', worlds: 16, top: 4, rounds: 1 }), scen = arg('scen'), seed = +arg('seed'), me = +arg('me', 0), N = +arg('workers', 6);
 const cpu = () => os.cpus().reduce((a, c) => { const t = c.times; a.all += t.user + t.nice + t.sys + t.idle + t.irq; a.idle += t.idle; return a; }, { all: 0, idle: 0 });
 const load = (a, b) => 1 - (b.idle - a.idle) / (b.all - a.all), nap = ms => new Promise(k => setTimeout(k, ms));
 async function main() {
-  const C = await crew(N, FORM), HARD = require(path.join(ROOT, 'js/x/tb-ai.js')); E.X.ai('tb', HARD);
+  const C = await crew(N, FORM), HARD = require(path.join(ROOT, KIT.ai)); E.X.ai(x, HARD);
   // no warm-up: the first looks of a fresh process are a bit slower, and they count
   await nap(1500); const q0 = cpu(); await nap(4000); const before = load(q0, cpu());
   const G = KIT.game({ g: seed, n: 4, seed, scen }), rng = mulberry(seed * 7919); let st = E.newGame([0, 1, 2, 3].map(k => ({ name: 'P' + k, kind: 'cpu', level: 'hard' })), Object.assign({ first: G.first }, G.rules), seed * 1000003 >>> 0); st.stats = null;
   const fresh = () => ({ sum: 0, over: 0, think: 0, crew: 0, pause: 0, moves: 0, rolls: 0, looks: 0, seats: {}, steps: [], longest: 0 }), W = [], R = { scen, seed, me, workers: N, refused: 0, before }; let w = fresh(), mine = false;
   const close = kind => { w.kind = kind; w.turns = st.turns; W.push(w); w = fresh(); }, c0 = cpu(), p0 = process.cpuUsage(), t0 = performance.now(), ownCpu = () => { const u = process.cpuUsage(p0); return (u.user + u.system) / 1000; };
-  const onTurn = () => (st.phase === 'setup' ? st.order[st.step] : st.turn) === me;
+  const setup = () => st.phase === 'setup' || st.phase === 'ep.setup', onTurn = () => (setup() ? E.actors(st)[0] : st.turn) === me;
   while (st.phase !== 'over') {
-    if (onTurn() && !mine && (st.phase === 'setup' || st.phase === 'roll')) { mine = true; if (w.moves) close(st.phase === 'setup' ? 'setup' : 'turn'); else w = fresh(); } // his turn begins
+    if (onTurn() && !mine && (setup() || st.phase === 'roll')) { mine = true; if (w.moves) close(setup() ? 'setup' : 'turn'); else w = fresh(); } // his turn begins
     const act = E.actors(st), bots = act.filter(p => p !== me), person = !bots.length;
     if (!person) { const e = st.log.length ? st.log[st.log.length - 1] : null, d = 260 + (e && e.k === 'roll' ? 350 : 0); let ms = 0, first = null;
       for (const p of bots) if (E.actors(st).includes(p)) {

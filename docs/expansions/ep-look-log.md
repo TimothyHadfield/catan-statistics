@@ -56,6 +56,11 @@ Budget: at most 40 job-hours on GitHub, at most 15 before the confirming run; at
 
 **Speed is reported with every form**: seconds an own turn and the longest single move. T&B's winner was too slow for one core (about 4.7 s an own turn), so cheap forms are ranked too.
 
+**Order of the two runs (the lead, from the auditor, 2027-01-01, before any counted game).**
+- The ranking run may go out on its own: at most 15 job-hours, after the report to the lead.
+- **The confirming run is held until the chosen form has been timed with 6 workers on the laptop** (as `tools/x/tb-look-crew.cjs` and `tb-look-wait.cjs` do for T&B). Limit: the longest wait between a person's own turns under 15 s, pauses included.
+- So `tools/x/ep-look.cjs` is built so that those worker tools can use it.
+
 ## Forms to rank
 Not chosen yet: after the timing, here, with a commit, before the first counted game.
 
