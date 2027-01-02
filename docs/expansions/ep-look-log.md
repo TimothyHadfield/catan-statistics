@@ -16,7 +16,7 @@ As `tools/x/tb-look.cjs`. At a decision, Hard's best few different answers are p
 | Decision | Answers compared |
 |---|---|
 | trade and build | the best different first moves of Hard's own turn search; "go sailing" always among them |
-| sailing | the best different sailing plans, each starting with another leg (a ship to a place, or something a ship does where it is), up to the first tile turned over; "stop sailing" always among them. Plans with the same moves in another order count once. One look a leg, not one a step |
+| sailing | the best different sailing plans, each starting with another leg (a ship to a place, or something a ship does where it is), up to the first tile turned over; "stop sailing" always among them. Plans with the same moves in another order count once. The chosen plan is then followed up to its first turned tile without another look (`whole=1`, set 2027-01-01 before any counted game: with a new look at every leg, s5 took about 39 looks an own turn, *measured* on one unfinished game) |
 | where the pirate goes, and whom he robs | Hard's own list and judgement |
 | the two starting towns (not s1, whose start is fixed) | Hard's own list and judgement; played on to my second turn |
 | everything else (catch roll, chasing the pirate, which of two tiles, discards, answers to offers, starting road and ship) | stays Hard's |

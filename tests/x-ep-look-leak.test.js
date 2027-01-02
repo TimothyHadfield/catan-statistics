@@ -7,7 +7,7 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 if (!isMainThread) {
   const { mulberry, make, nextOf, walk, hide } = require('./x-ep-look-kit.cjs'), { scen, form, fair, peeks } = workerData, out = {};
   for (const [peek, most, step] of [[0, fair, 11], [1, peeks, 23], [2, peeks, 23], [3, peeks, 23]]) {
-    let last = null; const L = make({ ...form, peek, onLook: x => { last = [x.kind, x.C.map(c => [c.key, c.q]), x.q, x.b]; } }), R = out[peek] = { looks: 0, off: 0, moves: 0, kinds: {} };
+    let last = null; const L = make({ ...form, peek, onLook: x => { last = [x.kind, x.C.map(c => [c.key, c.q]), x.q, x.b]; } }), R = out[peek] = { looks: 0, off: 0, moves: 0, kinds: {} }; L.hard.tune({ MS: 1e12 }); // the same form, only never stopped by the clock
     const ask = (s, p, k) => { last = null; L.forget(); const r = mulberry(k), m = L.choose(nextOf(s, p, r), s, p, r); return [m, last]; };
     for (let seed = 60; R.looks < most; seed++) walk(scen, 4, seed, step, (st, p, k) => {
       const a = ask(st, p, k), b = ask(hide(st, p, k), p, k); if (a[1]) { R.looks++; R.kinds[a[1][0]] = (R.kinds[a[1][0]] || 0) + 1; }

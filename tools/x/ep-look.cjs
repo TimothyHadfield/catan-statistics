@@ -20,7 +20,7 @@ const MOVERS = { full: {}, mid: { W: 2, D: 4, MAX: 8, K: 1, MAXOFF: 0, S1: 4, SW
 // worlds of a look, the answers, turns ahead; k: Hard's own judgement counts like k more worlds; gap: no answer that Hard thinks
 // this much worse (chance to win); wide: answers whose plan is worked out;
 // peek: planted faults for the leak test: 1 = plays on the real table, 2 = made-up tables with the real random seeds, 3 = with the real unexplored tiles
-const BASE = { ai: 'js/x/ep-ai.js', worlds: 16, top: 4, rounds: 1, mover: 'light', k: 8, gap: 0.08, wide: 6, halve: 1, setup: 1, pirate: 1, turn: 1, sail: 1, peek: 0 };
+const BASE = { ai: 'js/x/ep-ai.js', worlds: 16, top: 4, rounds: 1, mover: 'light', k: 8, gap: 0.08, wide: 6, halve: 1, setup: 1, pirate: 1, turn: 1, sail: 1, whole: 1, peek: 0 }; // whole: a chosen sailing plan is followed up to its first turned tile; 0 = a new look at every leg (s5: about 39 looks an own turn, too slow)
 // the forms that are ranked (docs/expansions/ep-look-log.md), for the leak test
 const FORMS = { A: { mover: 'old', worlds: 32, top: 4, rounds: 1 }, B: { mover: 'light+old', worlds: 16, top: 4, rounds: 1 }, C: { mover: 'light', worlds: 12, top: 4, rounds: 1 } };
 
@@ -61,7 +61,7 @@ function make(options) {
 
   // one made-up table played on: my moves of the answer, then the mover in every seat, until my rounds-th next turn begins
   function playout(w, me, forced, rounds, seed) {
-    const s = copy(w), rng = mulberry(seed), t0 = s.turns, first = s.phase === 'ep.setup'; let seen = -1, mine = 0; stats.playouts++; mover.test.forget(); // no plan of another made-up table
+    const s = copy(w), rng = mulberry(seed), t0 = s.turns, first = s.phase === 'ep.setup'; let seen = -1, mine = 0; stats.playouts++; mover.test.forget(); if (old) old.test.forget(); // no plan of another made-up table
     for (const m of forced) { if (s.phase === 'over') break; try { E.apply(s, me, m); } catch (e) { stats.broken++; stats.why = `${s.phase} ${JSON.stringify(m)}: ${e.message}`; break; } }
     for (let i = 0; s.phase !== 'over'; i++) {
       if (i > 3000) throw new Error('a made-up game is stuck in ' + s.phase);
@@ -91,7 +91,7 @@ function make(options) {
     if (m0.t !== 'ep.done') { // Hard's leg: the longest one its plan starts with; or, still on a plan made earlier, the best one with that first step
       const P = b.L.map(m => JSON.stringify(m)), at = k => k.x.L.every((m, i) => JSON.stringify(m) === P[i]); own = P[0] === first ? kids.filter(at).sort((a, c) => c.x.L.length - a.x.L.length)[0] : kids.find(k => k.t === first); if (!own) return null; if (!take.includes(own)) take.push(own);
     }
-    for (const k of take) { const r = hard.planSail(k.x.s, p, H.SW, H.SMAX >> 1, now()), whole = k === own && b.L[0] && JSON.stringify(b.L[0]) === first; const L = whole ? b.L.slice(0, b.cut) : k.x.h ? k.x.L : k.x.L.concat(r.L.slice(0, r.cut)); out.push({ L, leg: k.x.L.length, key: planKey(L), q: sig(whole ? b.v : r.v + k.plus), own: k === own }); }
+    for (const k of take) { const r = hard.planSail(k.x.s, p, H.SW, H.SMAX >> 1, now()), whole = k === own && b.L[0] && JSON.stringify(b.L[0]) === first; const L = whole ? b.L.slice(0, b.cut) : k.x.h ? k.x.L : k.x.L.concat(r.L.slice(0, r.cut)); out.push({ L, leg: o.whole ? L.length : k.x.L.length, key: planKey(L), q: sig(whole ? b.v : r.v + k.plus), own: k === own }); }
     out.push({ L: [{ t: 'ep.done' }], leg: 1, key: 'done', q: sig(v0), own: m0.t === 'ep.done' });
     out.sort((a, c) => c.own - a.own || c.q - a.q); const seen = new Set(); return out.filter(c => !seen.has(c.key) && seen.add(c.key)); // the same moves in another order are the same plan
   }
@@ -114,7 +114,7 @@ function make(options) {
     T.SEEN.length = 0; const m0 = hard.choose(next, st, p, rng), kind = kindOf(g); if (!m0 || !kind || m0.t === 'ep.nets' || m0.t === 'ep.chase') return m0;
     const t0 = process.hrtime.bigint(); let C = kind === 'turn' ? turnMoves(g, p, m0) : kind === 'sail' ? sailMoves(g, p, m0) : listMoves(m0), i0 = C ? C.findIndex(c => c.own) : -1; if (kind === 'setup' && !C.length) return m0; if (i0 < 0) { stats.skipped++; stats.skip = `${kind} ${JSON.stringify(m0)}`; return m0; }
     const own = C.splice(i0, 1)[0], best = Math.max(own.q, ...C.map(c => c.q)); own.q = best; C = [own].concat(C.filter(c => c.q > best - o.gap).sort((a, b) => b.q - a.q).slice(0, o.top - 1)); // Hard's answer is at least as good as the others in its own eyes
-    const follow = c => { if (c.leg < 2) return; const s = T.clone(g); if (g.build) s.build = copy(g.build); for (let i = 0; i + 1 < c.leg; i++) { E.apply(s, p, c.L[i]); REST.set(stamp(s, p), c.L[i + 1]); } };
+    const follow = c => { if (c.leg < 2) return; const s = T.clone(g); if (g.build) s.build = copy(g.build); try { for (let i = 0; i + 1 < c.leg; i++) { E.apply(s, p, c.L[i]); if (kind === 'sail' && s.phase !== 'ep.move') break; REST.set(stamp(s, p), c.L[i + 1]); } } catch (e) { stats.cut = (stats.cut || 0) + 1; } }; // as Hard follows its own plan: if it can't go on, it is thought about again
     if (C.length < 2) { if (kind === 'sail') follow(own); return m0; }
     stats.looks++; const wr = mulberry(Math.floor(rng() * 4294967296)), W = [], seeds = [], n = o.worlds, q = C.map(() => []), rounds = kind === 'setup' ? Math.max(2, o.rounds) : o.rounds; let alive = C.map((_, i) => i);
     const mean = i => (total(q[i]) + o.k * C[i].q) / (q[i].length + o.k);
@@ -127,7 +127,7 @@ function make(options) {
     if (o.onLook) o.onLook({ kind, C, q, b, st, p, W }); if (b || kind === 'sail') follow(C[b]); return b ? C[b].L[0] : m0;
   }
   /** nothing of an earlier position is remembered (for the tests, which ask about one position twice) */
-  const forget = () => { REST.clear(); for (const a of [hard, mover]) a.test.forget(); };
+  const forget = () => { REST.clear(); for (const a of [hard, mover, old]) if (a) a.test.forget(); };
   return { choose, chooseWith, stats, options: o, playout, chance, world, mover, hard, forget };
 }
 module.exports = { make, world, box, MOVERS, BASE, FORMS };

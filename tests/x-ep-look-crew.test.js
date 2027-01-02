@@ -4,7 +4,7 @@ const test = require('node:test'), assert = require('node:assert');
 const { E, mulberry, make, K, start, nextOf, looksAt, QUICK } = require('./x-ep-look-kit.cjs'), { crew } = require('../tools/x/tb-look-crew.cjs'), FORM = { x: 'ep', mover: 'light+old', worlds: 4, top: 4, rounds: 1 };
 const pack = (looks, at) => x => { looks[at] = [x.kind, x.C.map(c => c.key), x.q, x.b]; };
 async function compare(fault, step, most) {
-  const looks = {}, one = make({ ...FORM, onLook: pack(looks, 'one') }), C = await crew(4, FORM, fault), R = { n: 0, off: 0, kinds: {} }; C.ai.options.onLook = pack(looks, 'two');
+  const looks = {}, one = make({ ...FORM, onLook: pack(looks, 'one') }), C = await crew(4, FORM, fault), R = { n: 0, off: 0, kinds: {} }; C.ai.options.onLook = pack(looks, 'two'); for (const a of [one, C.ai]) a.hard.tune({ MS: 1e12 }); // never by the clock
   try {
     for (const scen of K.SCEN) for (const n of [4, 2]) {
       const rng = mulberry(71 + n); let st = start(scen, n, 71), k = 0;
