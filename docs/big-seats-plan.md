@@ -115,6 +115,10 @@ Read with `tools/own/big-read.js` (`--count` shows no result; it refuses a set t
 |---|---|---|---|
 | big-run/p0-1, 53289499474 | P0: games, look-ahead, data, hidden cards | 0.8 | Everything runs. Hidden cards clean at 5 and 6, both planted peeks caught. C++ equals JavaScript on the big board (largest difference 0.00004). Speeds of a job: 63 fast games a second, 11.5 own games a second, 150 of br2b's choices a second (3.5% of its moves left out); 600 games without looking about 45 to 50 min, P4 about 10 job-hours in all |
 | big-run/p0-2, 53290563868 | P0: the two trainings on p0-1's games | 0.2 | Both run, PyTorch equals JavaScript. 380 and 748 rows a second on two runners, so in 220 minutes 5 to 6 million rows. Nets thrown away. Prices together about 34: go |
+| big-run/base-1, 53291550601 | B, sealed: read once with `big-read.js --base` when both jobs are done | | playing |
+| big-run/data-1, 53291574507 | P1a, P1b, P1c | | playing |
+
+**Next, in this order:** (1) P1's numbers from the merge job against "After P1". (2) P2: `.github/big-run.json` with `"data": [53291574507]` and two parts `{ "id": "C", "kind": "train", "moves": "v42", "total": 6000000, "minutes": 220, "cut": 270 }` and the same with `"R"`, `"own"`; push as big-run/train-1; read the table against "After P2". (3) P3: `"nets": { "C": { "run": N, "artifact": "net-C" }, "R": ... }`, four parts as in base-1 with `big:C` and `big:R`, same seeds, cut so that the sum stays under 4.5; read once with `big-read.js --p3` on base-1's and P3's parts. (4) Stop and report.
 
 ## Step 2: the counted bars (only after a go, each size by itself, own review first: over 40 job-hours)
 0. **Time, on the laptop, no job-hours:** whole games by the page's clock with its limits for 5-6 players (about 20.3 s thinking, 21.7 s hard end), three games a size, every other seat a Master, plugged in, quiet. Longest wait under 22.5 s, the middle look has 8 tables, at most 25% of looks have none. The strength games then draw 8, 4 or 0 tables from the shares seen there (as the Traders & Barbarians test did), not always 8. Seeds 5250 to 5255.
