@@ -1,6 +1,12 @@
 # Seafarers + Cities & Knights together: a Hard with a net of its own (branch `pair-ai`)
 
-## WHERE THIS STANDS (2027-01-01, 14:45 local): main bar and ALL release bars PASSED (B = net p2, embedded; last read 16:43); waits for the auditor; not released
+## WHERE THIS STANDS (2027-01-01, 17:23 local): RELEASED. Main = 6ef8b13, five files seen live equal to the commit (B = net p2, embedded). Nothing left to do here
+
+- **Auditor: GO, no conditions** (01-01, about 17:10). Re-added all part files: main bar 37.2% by their count (35.7-38.7), no map proven under its share. Four of the five trick bots come out at 24-25%: "not proven better", not "beaten". Say "stronger than the last Hard", not "proven against people".
+- Before release, on exactly 6ef8b13: units 678 of 678, page tests of Seafarers, C&K and the pair passed (`aside-run/pair3`, 53218845642).
+- **Replay after the merge:** first gave 13ed8aeb33df3d85 (8,201 moves) on a laptop at 100% load. With `Date.now` frozen: 20b1bef43efa8ec5, 8,486 moves, 0 refused, as before. So the 0.9 s clock per move (`H.MS`) had cut searches short; rules and computer are unchanged. The tool now freezes the clock itself.
+- **Not tested:** a real iPhone, people, strength under house rules (the auditor's 5 games with them: 3,699 moves, 0 refused), strength when the clock cuts on a slow phone (optional: 1,000 games with `MS=150`, about 0.7 job-hours). The hidden-card test skips an answered offer and the Guild and Spy cards.
+- Everything below is the history up to the release.
 
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-pair`, branch `pair-ai`, merged with main 8dcbefe. Main is never pushed from here; the lead reviews and publishes. The builder that wrote this has stopped, and so has its sender (`pair-gate.cjs`): **don't start that again, r3 to r5 go through keep-busy.**
 - **Read and passed:** picking, main bar, speed, nothing hidden read, unchanged games, units 678 of 678, page tests, and the release bars for 3, 4, 5 and 6 players and all five trick bots.
