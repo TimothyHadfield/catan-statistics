@@ -80,6 +80,19 @@ All: `top=4,rounds=1`, 8 tables a look or more. Rough cost, *measured* 2027-01-0
 - So plain Hard itself may already pass 15 s at Fast on s4 and s5. Not timed. Shorter pauses for the steps of one ship would change that, but it is the page's look and not this test's to decide.
 - Slowest scenarios: s5, then s4 (*measured* 2027-01-01, a made-up round with `old`: 23, 25, 28, 35, 48 ms in s1 to s5).
 
+## Pauses first (ordered by the lead 2027-01-02, written and committed before the first game of it)
+**Question:** how much of a person's wait is only the page's pauses, with plain Hard in every seat? 10 games each on s4 and s5, 4 players, seed 934, the person in seats 0 to 3 in turn. Counting, not timing.
+
+**The pauses, read from `js/app.js` on origin/main 0e9a7fd (`scheduleBots`, lines 1040 to 1082):** at Fast every batch of computer moves waits 260 ms, 350 ms more when the last entry of the log is a roll. A ship's step gets the same 260 ms: the 330 ms for `ep.step` in `ep-ui.js` is used at Normal only. Waiting for an OK on a notice is not counted. The clock shortens a pause as `look-clock.js` `pause` does, which the page does today only for the base game's Master.
+
+**Rule: this line stops if, on s4 or on s5,**
+1. the middle look (all looks of the scenario's games in a row by tables, the lower of two middle ones) gets fewer than 8 tables from the clock, or
+2. more than 25% of the looks get no tables.
+
+How the tables are counted: the real clock (`look-tables.cjs`) runs on a made-up time. A made-up round of form A costs a quarter of its one-core time (35.3 ms on s4, 47.6 on s5, so 8.8 and 11.9 ms), twice that in the start. Hard's own thinking is taken as nothing, which favours the form. The same count with Hard's own thinking (508 and 721 ms a turn on one core, over 6 looks) is reported beside it and decides nothing; if only that one fails, the lead decides.
+
+Script: `node tools/x/ep-look-pauses.cjs --scen s4,s5 --games 10 --seed 934 --out <file>`, and with `--own 1`.
+
 ## The clock here (2027-01-02, written, not run yet)
 `look-tables.cjs` came from `tb-look` 85aee3b by a merge. `ep-look.cjs` takes `ctx` as `tb-look.cjs` does; no time = Hard's own move. Two things the clock can't know are handed in by `ep-look.cjs`:
 - `clockView`: Explorers' starting steps in the form the clock reads. Ports and towns are looks; the roads and ships at the end of the start (a pause each) are not counted.
