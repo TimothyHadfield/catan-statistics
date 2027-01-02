@@ -43,6 +43,12 @@ test('owned pieces show their player\'s colour, in all six colours; a loaded shi
     const H = [[], ['fish'], ['spice'], ['crew'], ['settler'], ['crew', 'spice'], ['crew', 'crew']].map(h => L.art('hull', '#d8433b', 40, h)); assert.strictEqual(new Set(H).size, H.length, T.name);
     assert.strictEqual(H[3].split('#d8433b').length, H[0].split('#d8433b').length + 1, T.name + ': the crew on board wears it too'); });
 });
+test('the picture rules show the theme\'s pieces too', () => {
+  const X = require('../js/explain.js'), html = () => ['fish', 'rivers', 'caravans', 'attack', 'traders'].map(s => ['tb', s]).concat([['ep', 's5']]).map(([k, scenario]) => X.html(E, [k], () => ({ scenario }))).join(''), all = html();
+  const old = { fish: 'fill="#a9d8ea"', river: '#5fb0d6', wagon: 'fill="#9a6a3c"', barbarian: 'fill="#8e2f23"', knight: 'fill="#c9d3df"', gold: 'fill="#e9bd48"', boot: 'fill="#c98a4b"', marble: 'fill="#eceff3"', sand: 'fill="#ecd08a"', settler: 'stroke="#b3402c"', crew: 'fill="#f2cfa6"', spice: 'fill="#e07b28"', hideout: 'fill="#6b5a50"', boat: 'stroke-width=".055"' };
+  for (const k in old) assert.ok(all.includes(old[k]), 'Classic draws its ' + k);
+  for (const T of THEMES) { const s = withLook(T.id, html); for (const k in old) assert.ok(!s.includes(old[k]), `${T.name}: Classic's ${k}`); assert.ok(!/NaN|undefined/.test(s), T.id); }
+});
 test('a tap tells both names', () => {
   for (const T of THEMES) withLook(T.id, () => { for (const w of ['settler', 'crew', 'pirate hideout', 'trade island', 'gold field', 'spice', 'bridge', 'wagon']) assert.match(L.title(w), new RegExp(`^.+ \\(${w}\\)$`), T.name + ' ' + w); });
 });
