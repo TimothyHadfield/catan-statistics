@@ -182,6 +182,7 @@ function xGames() {
   return out;
 }
 const xGameName = keys => (keys.length ? keys.map(k => XL[k].name).join(' + ') : 'Base game');
+const xGameSub = keys => (!keys.length ? 'Towns, trades and the robber' : keys.length > 1 ? 'Both at once' : XL[keys[0]].sub); // in one line, behind the card's ?
 // the one kind of on/off button (Tim 2026-12-31: "buttons that either lighten or are crossed off"): lit = on, crossed off = off
 const tog = (at, label, on) => `<label class="tog"><input type="checkbox" ${at} ${on ? 'checked' : ''}><span>${label}</span></label>`;
 const togRow = (at, label, on, sub) => `<div class="set-row">${tog(at, label, on)}<span class="grow">${sub ? `<span class="sub">${sub}</span>` : ''}</span></div>`; // with a line that says what it does
@@ -225,7 +226,7 @@ function rulesSheet(key) {
   needX(keys).then(ok => {
     if (!ok) { xSorry(keys); return; }
     const news = keys.length && window.CatanExplain ? window.CatanExplain.html(E, keys, k => xOptsOf(k, null, keys)) : '', [a, z] = news ? [`${news}<details class="ex-full"><summary>Full rules</summary>`, '</details>'] : ['', ''];
-    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div>${a}${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}${z}`);
+    openSheet(`<div class="sheet-h"><span class="h">${esc(keys.length ? xGameName(keys) : 'How to play')}</span><button class="btn sm ghost" data-close>Close</button></div><div class="small muted ed-sub">${esc(xGameSub(keys))}</div>${a}${keys.map((k, i) => `${i || keys.length > 1 ? `<div class="cap" style="margin-top:12px">${esc(xNames([k]))}</div>` : ''}<div class="why">${xOwn(k, 'rules', keys) || ''}</div>`).join('')}${keys.length ? '<p class="why">No Expert, Advisor or Card counting in expansion games.</p><div class="cap" style="margin-top:12px">Base game</div>' : ''}<p class="why">${WHY.game[1]}</p>${rulesExtra()}${z}`);
   });
 }
 // how to use this site (js/guide.js), for the game on screen: a sheet, so closing it leaves the table as it was
@@ -2026,8 +2027,7 @@ function homeHTML() {
   const r = resumeInfo(), G = xGames(), turn = q => cap(q.sub.split(' · ').pop());
   const card = g => {
     const key = g.join('+'), q = resumables().find(z => z.x === key), wide = !g.length || g.length > 1;
-    const sub = !g.length ? 'Towns, trades and the robber' : g.length > 1 ? 'Both at once' : XL[key].sub;
-    return `<div class="ed${wide ? ' wide' : ''}${g.length ? '' : ' first'}${g.length > 1 ? ' pair' : ''}"><button class="ed-go" data-xgame="${key}">${window.CatanScene(key)}<span class="ed-tx"><b>${esc(xGameName(g))}</b><small>${esc(sub)}</small></span>${q ? `<span class="ed-on">${esc(turn(q))}</span>` : ''}</button><button class="q" data-why="ed:${key}" aria-label="Rules: ${esc(xGameName(g))}"><span>?</span></button></div>`;
+    return `<div class="ed${wide ? ' wide' : ''}${g.length ? '' : ' first'}${g.length > 1 ? ' pair' : ''}"><button class="ed-go" data-xgame="${key}">${window.CatanScene(key)}${g.length ? '' : window.CatanScene(key, 'tall') /* the laptop's tall card; css/editions.css shows one of the two */}<span class="ed-tx"><b>${esc(xGameName(g))}</b></span>${q ? `<span class="ed-on">${esc(turn(q))}</span>` : ''}</button><button class="q" data-why="ed:${key}" aria-label="Rules: ${esc(xGameName(g))}"><span>?</span></button></div>`;
   };
   return `<div class="home"><div class="ed-grid">${G.map(card).join('')}</div>${lookBtn('home-look')}${r ? `<button class="mn-go ed-cont" ${goAttr(r)}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">Continue</span><span class="mn-gs">${esc(r.sub)}</span></span></button>` : ''}</div>`;
 }
@@ -2172,10 +2172,13 @@ function statsPageHTML() {
     <div class="row" style="margin-top:12px">${BN ? `<button class="btn grow" data-menu="bench">Benchmark${benchState().prog ? ` <span class="small muted num">${benchState().prog}</span>` : ''}</button>` : ''}${PF ? '<button class="btn grow" id="pfOpen">Game log</button>' : ''}</div>
   </div>${window.CatanSkill ? `<div class="phase"><div class="head"><span class="h">By skill level ${why('skill')}</span></div><div id="skillBox"><div class="small muted">Loading…</div></div></div>` : ''}</div>`;
 }
+let homeWas = '';
 function renderPage() {
   const pg = $('#pageView');
   if (app.tab === 'maps' && !hasMaps()) { goTab('menu', 'replace'); return; } // a link to it while another game is picked
-  if (app.tab === 'maps') mapsPage(pg); else pg.innerHTML = app.tab === 'home' ? homeHTML() : app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
+  const home = app.tab === 'home' ? homeHTML() : ''; if (home && home === homeWas && pg.querySelector('.home')) return; // a computer's move in the game left behind: nothing new here, and a tap must not fall on a card being replaced
+  homeWas = home;
+  if (app.tab === 'maps') mapsPage(pg); else pg.innerHTML = home ? home : app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
   pg.scrollTop = 0;
   const on = (sel, f) => pg.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
   on('[data-menu]', onMenu); on('[data-looks]', lookSheet);
