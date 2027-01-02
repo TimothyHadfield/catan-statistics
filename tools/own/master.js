@@ -50,6 +50,11 @@ const A6 = {
   friendlyhard: { seed: 5137, games: 2000, base: 'v42', against: 'hard', table: { players: 4, rules: { friendly: true } } }, // friendly and notrades passed: now against Hards
   notradeshard: { seed: 5138, games: 2000, base: 'v42', against: 'hard', table: { players: 4, rules: { trade: 'none' } } },
   points13hard: { seed: 5139, games: 2000, base: 'v42', against: 'hard', jobs: 8, table: { players: 4, rules: { vp: 13 } } }, // points13 passed: now against Hards. jobs: with 3 two of them ran into GitHub's 6 hours
+  // docs/big-look-plan.md: boards no real game would have (odd-boards.js), and the shortest game the site offers
+  noports: { seed: 5160, games: 2000, base: 'plain', table: { players: 4, rules: { odd: 'noports' } } }, // the site's v5.1 plays any base board at 10 points
+  sheepports: { seed: 5161, games: 2000, base: 'plain', table: { players: 4, rules: { odd: 'sheepports' } } },
+  rocks: { seed: 5162, games: 2000, base: 'plain', table: { players: 4, rules: { odd: 'rocks' } } },
+  points8: { seed: 5163, games: 2000, base: 'v42', table: { players: 4, rules: { vp: 8 } } }, // v4.2 is what plays it on the site
   notrades: { seed: 5134, games: 2000, base: 'v42', table: { players: 4, rules: { trade: 'none' } } }, // as open: branch master-open only
 };
 const sameTable = (x, y) => { try { require('assert').deepStrictEqual(x, y); return true; } catch (e) { return false; } };

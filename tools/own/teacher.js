@@ -7,7 +7,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const E = require('../../js/engine.js'), GN = require('../../js/gs/gs-encode.js'), GB = require('../../js/gs/gs-board.js'), GNet = require('../../js/gs/gs-net.js');
-const N = require('../../js/own/own-encode.js'), Net = require('../../js/own/own-net.js'), Player = require('../../js/own/own-player.js'), M = require('../match/map.js');
+const N = require('../../js/own/own-encode.js'), Net = require('../../js/own/own-net.js'), Player = require('../../js/own/own-player.js'), M = require('../match/map.js'), Odd = require('./odd-boards.js');
 const { mulberry, spec } = require('../../tests/arena.js');
 
 const bytes = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -67,7 +67,7 @@ const searchSeed = (seed, i) => (seed ^ 0x5bd1e995) * 31 + i * 7919 + 5; // the 
 // one game: seats = three or four players; each has its own store, so nobody reads another seat's notes.  ctx(q) = more for seat q's ctx;
 // rules = house rules, as the site hands them to the engine
 function table(seats, seed, ports, extra, each, rules) {
-  let st = E.newGame(seats.map((p, i) => ({ name: 'P' + i, kind: 'cpu', level: p.level })), { ...rules }, seed);
+  const d = Odd.deal(rules, seed); let st = d.after(E.newGame(seats.map((p, i) => ({ name: 'P' + i, kind: 'cpu', level: p.level })), d.rules, seed)); // rules.odd = one of odd-boards.js, never seen by the engine
   if (ports === 'theirs') st.ports = st.ports.map((x, i) => ({ e: M.ports[i], type: x.type }));
   const rng = seats.map((_, i) => mulberry(searchSeed(seed, i))), ctx = seats.map((_, q) => ({ memory: new Map(), key: 'g', ...(extra ? extra(q) : {}) }));
   for (let i = 0; st.phase !== 'over'; i++) {

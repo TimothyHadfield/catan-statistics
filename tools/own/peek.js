@@ -55,7 +55,7 @@ function play(m) {
     },
     observe(st, p, ctx) { ai.observe(st, p, ctx); ai.observe(changed(st, p, null), p, { memory: shadow(ctx) }); },
   };
-  T.table([0, 1, 2, 3].map(q => (q === seat ? guarded : plain)), (m.seed * 100003 + Math.floor(m.g / 4)) >>> 0, 'ours'); return r;
+  T.table([0, 1, 2, 3].map(q => (q === seat ? guarded : plain)), (m.seed * 100003 + Math.floor(m.g / 4)) >>> 0, 'ours', null, null, (m.table || {}).rules); return r;
 }
 const over = l => { const n = l.length, a = l.reduce((x, y) => x + y, 0) / Math.max(1, n), s = Math.sqrt(l.reduce((x, y) => x + (y - a) ** 2, 0) / Math.max(1, n - 1) / Math.max(1, n)); return { points: +(100 * a).toFixed(2), z: +(s ? a / s : 0).toFixed(1) }; }; // more often than by chance
 function sum(l) {
@@ -66,7 +66,7 @@ const clean = s => s.looks > 0 && s.movesDifferent === 0 && s.seedsNear === 0 &&
 // the search numbers of the arena's own players against the numbers of their boards: boards on which one runs into the other within a game
 function arena(seeds, games) { const { searchSeed } = require('./teacher.js'); let near = 0, n = 0, closest = 2 ** 31; for (const s of seeds) for (let b = 0; b < games / 4; b++) for (let q = 0; q < 4; q++) { const seed = (s * 100003 + b) >>> 0, d = Math.abs(steps(seed, searchSeed(seed, q))); n++; closest = Math.min(closest, d); if (d < 1e6) near++; } return { boards: n / 4, players: n, withinAMillion: near, closest }; }
 async function main(o) {
-  const go = async (fault, games) => sum(await pool.run(__filename, Array.from({ length: games }, (_, g) => ({ name: o.name, seed: o.seed, g, fault })), o.procs, {}));
+  const go = async (fault, games) => sum(await pool.run(__filename, Array.from({ length: games }, (_, g) => ({ name: o.name, seed: o.seed, table: o.table, g, fault })), o.procs, {})); if (o.table && o.table.players !== 4) throw new Error('this check seats four');
   const out = { kind: 'peek', id: o.id || 'peek', name: o.name.replace(/:.*/, ''), seed: o.seed, real: await go('', o.games), peek: await go('peek', o.faults || 2), seedFault: await go('seed', o.faults || 2), arena: arena(o.check || [5050, 5051], 2000) };
   out.pass = clean(out.real); out.caught = out.peek.movesDifferent > 0 && out.seedFault.seedsNear > 0 && out.seedFault.diceAboveChance.z > 4;
   if (o.json) { fs.mkdirSync(path.dirname(path.resolve(o.json)), { recursive: true }); fs.writeFileSync(o.json, JSON.stringify(out)); } console.log(text(out)); if (!out.pass || !out.caught) throw new Error('the hidden-information check failed'); return out;

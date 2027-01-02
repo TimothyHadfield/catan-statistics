@@ -21,6 +21,9 @@ function entries(base, what, net) {
     if (name === 'try') return [E('a6-try', ...pair('three', T.three, 5129, 6, 1, 1), ...pair('friendly', { ...T.friendly }, 5129, 4, 1, 1))];
     if (name === 'open-try') return [E('a6-open-try', ...pair('open', T.open, 5129, 8, 1, 1))];
     if (name === 'two-try') return [E('a6-two-try', ...pair('points13', T.points13, 5129, 8, 1, 1), ...pair('notrades', T.notrades, 5129, 8, 1, 1))];
+    const odd = ['noports', 'sheepports', 'rocks', 'points8']; // docs/big-look-plan.md: a rehearsal of 4 games a side, and the hidden-card check at these tables
+    if (name === 'odd-try') return [E('a6-odd-try', ...odd.flatMap(k => pair(k, T[k], 5129, 4, 1, 1)))];
+    if (name === 'odd-peek') return [E('a6-odd-peek', ...odd.map(k => ({ id: 'peek-' + k, kind: 'peek', a: 'own@look16', seed: 5129, games: 8, jobs: 1, minutes: 320, table: T[k].table })))];
     if (!T[name]) throw new Error('see the top of this file'); if ((T[name].table.rules || {}).trade && !require('../../js/engine.js').asking) throw new Error('this branch\'s engine does not know the rule "Trading"');
     return [E(what, ...pair(name, T[name], T[name].seed, T[name].games, T[name].jobs || 3, 1))];
   }
