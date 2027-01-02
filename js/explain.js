@@ -19,6 +19,7 @@
   const icon = (x, y, w, art) => put(x - w / 2, y - w / 2, w / 20, art); // art drawn in a 20 x 20 box
   const word = (x, y, t, size, col, more) => `<text x="${f1(x)}" y="${f1(y)}" class="ex-w" style="font-size:${size || 12}px${col ? `;fill:${col}` : ''}" ${more || ''}>${t}</text>`;
   const dark = (x, y, t, size) => `<text x="${f1(x)}" y="${f1(y)}" class="ex-d" style="font-size:${size || 12}px">${t}</text>`;
+  const look = (...a) => { const L = root.CatanLooks; return L && !L.real() ? L.art(...a) : ''; }, at = (x, y, s) => s && `<g transform="translate(${f1(x)} ${f1(y)})">${s}</g>`; // a drawn theme's own piece (js/themes.js), else ''
   const kit = (ox, oy, U) => {
     const c = (q, r) => [ox + Math.sqrt(3) * U * (q + r / 2), oy + 1.5 * U * r], pt = (q, r, i, k) => { const [x, y] = c(q, r), a = Math.PI / 3 * i - Math.PI / 2; return [x + Math.cos(a) * U * (k || 1), y + Math.sin(a) * U * (k || 1)]; };
     const poly = (q, r, k) => [0, 1, 2, 3, 4, 5].map(i => pt(q, r, i, k).map(f1).join()).join(' '), mid = (q, r, i) => { const a = pt(q, r, i), b = pt(q, r, i + 1); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
@@ -27,17 +28,17 @@
       hex: (q, r, fill, n) => `<polygon points="${poly(q, r, .985)}" fill="${typeof fill === 'number' ? `url(#pt${fill})` : fill}"/><polygon points="${poly(q, r, .985)}" fill="url(#tileShade)" class="ex-hedge"/>${n ? K.num(q, r, n) : ''}`,
       ring: (q, r, col, dash) => `<polygon points="${poly(q, r, .86)}" fill="none" stroke="${col}" stroke-width="2.6"${dash ? ' stroke-dasharray="4 3"' : ''}/>`,
       num: (q, r, n) => { const [x, y] = c(q, r); return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(U * .4)}" class="ex-tok"/><text x="${f1(x)}" y="${f1(y + U * .19)}" class="ex-num${n === 6 || n === 8 ? ' red' : ''}" style="font-size:${f1(U * .52)}px">${n}</text>`; },
-      line: (a, b, col) => { const q = (m, n, t) => f1(m + (n - m) * t), L = `x1="${q(a[0], b[0], .17)}" y1="${q(a[1], b[1], .17)}" x2="${q(a[0], b[0], .83)}" y2="${q(a[1], b[1], .83)}" stroke-linecap="round"`, w = U / 40; return `<line ${L} stroke="${INK}" stroke-width="${f1(10 * w)}"/><line ${L} stroke="${col}" stroke-width="${f1(6.5 * w)}"/>`; },
+      line: (a, b, col) => { const own = look('road', ...a, ...b, col, U); if (own) return own; const q = (m, n, t) => f1(m + (n - m) * t), L = `x1="${q(a[0], b[0], .17)}" y1="${q(a[1], b[1], .17)}" x2="${q(a[0], b[0], .83)}" y2="${q(a[1], b[1], .83)}" stroke-linecap="round"`, w = U / 40; return `<line ${L} stroke="${INK}" stroke-width="${f1(10 * w)}"/><line ${L} stroke="${col}" stroke-width="${f1(6.5 * w)}"/>`; },
       road: (q, r, i, col) => K.line(pt(q, r, i), pt(q, r, i + 1), col || ME),
-      town: (q, r, i, col) => { const [x, y] = pt(q, r, i); return `<path d="${Art().houseD(x, y, .3 * U)}" fill="${col || ME}" class="ex-b"/>`; },
-      city: (q, r, i, col) => { const [x, y] = pt(q, r, i); return `<path d="${Art().cityD(x, y, .38 * U)}" fill="${col || ME}" class="ex-b"/>`; },
-      ship: (q, r, i, col, s) => { const [x, y] = mid(q, r, i); return put(x, y - 1, U * (s || 1.05), boat(col || ME)); },
+      town: (q, r, i, col) => { const [x, y] = pt(q, r, i); return look('town', x, y, col || ME, U) || `<path d="${Art().houseD(x, y, .3 * U)}" fill="${col || ME}" class="ex-b"/>`; },
+      city: (q, r, i, col) => { const [x, y] = pt(q, r, i); return look('city', x, y, col || ME, U) || `<path d="${Art().cityD(x, y, .38 * U)}" fill="${col || ME}" class="ex-b"/>`; },
+      ship: (q, r, i, col, s) => { const [x, y] = mid(q, r, i); return at(x, y - 1, look('ship', col || ME, U * (s || 1.05) * .95)) || put(x, y - 1, U * (s || 1.05), boat(col || ME)); },
     };
     return K;
   };
   const boat = (col, sail, line) => `<g stroke="${line || INK}" stroke-width=".055" stroke-linejoin="round"><path d="M-.06 .1V-.3L-.26 .04H-.06Z" fill="${sail || '#fff8e6'}"/><path d="M0 .08V-.42Q.3 -.2 .3 .04H0Z" fill="${sail || col}"/><path d="M-.38 .1H.38Q.32 .34 .18 .34H-.18Q-.32 .34 -.38 .1Z" fill="${col}"/></g>`;
-  const pirate = (x, y, U) => put(x, y, U * 1.45, boat('#2a2730', '#2a2730') + '<path d="M.07 -.21l.14 .14m0 -.14l-.14 .14" stroke="#fff" stroke-width=".06" stroke-linecap="round"/>');
-  const robber = (x, y, U, o) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(U)})"${o ? ` opacity="${o}"` : ''}><path d="M-.17 .36Q-.2 .02 -.09 -.1A.12 .12 0 1 1 .09 -.1Q.2 .02 .17 .36Z" fill="#3b3640" stroke="#d5d9e2" stroke-width=".05"/></g>`;
+  const pirate = (x, y, U) => at(x, y, look('pirate', U * 1.1)) || put(x, y, U * 1.45, boat('#2a2730', '#2a2730') + '<path d="M.07 -.21l.14 .14m0 -.14l-.14 .14" stroke="#fff" stroke-width=".06" stroke-linecap="round"/>');
+  const robber = (x, y, U, o) => (o ? '' : at(x, y, look('robber', U))) || `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(U)})"${o ? ` opacity="${o}"` : ''}><path d="M-.17 .36Q-.2 .02 -.09 -.1A.12 .12 0 1 1 .09 -.1Q.2 .02 .17 .36Z" fill="#3b3640" stroke="#d5d9e2" stroke-width=".05"/></g>`;
   const card = (x, y, art, w, back) => { const h = (w = w || 19) * 1.36; return `<rect x="${f1(x - w / 2)}" y="${f1(y - h / 2)}" width="${w}" height="${f1(h)}" rx="2.6" fill="${back || PAPER}" stroke="${INK}" stroke-width="1.3"/>${icon(x, y, w * .8, art)}`; };
   const res = (x, y, r, w) => card(x, y, Art().RES_ICON[r], w);
   const any = (x, y, w) => card(x, y, `<text x="10" y="16" text-anchor="middle" style="font:800 17px Georgia,serif;fill:${INK}">?</text>`, w);

@@ -32,10 +32,11 @@ await p.evaluate(() => { const a = [...document.querySelectorAll('button')].find
 if (!(await game(p))) { await p.evaluate(() => { location.hash = 'menu'; }); await p.waitForTimeout(800); await p.evaluate(() => document.querySelector('#startBtn') && document.querySelector('#startBtn').click()); await p.waitForTimeout(1800); }
 ok(await game(p), 'a game is on'); ok(art.length === 0, 'Classic fetches no picture'); ok(await count(p, '#static .rl') === 0, 'Classic draws none');
 for (let i = 0; i < 4 && (await game(p)).includes('"setup') && await count(p, '#live .hl-v, #live .hit-edge'); i++) { if (i === 1) break; await tap(p); await yes(p); }
+for (let i = 0, was = ''; i < 20; i++) { const s = await game(p); if (s === was) break; was = s; await p.waitForTimeout(1500); } // it waits for me
 const g0 = await game(p), html0 = await p.evaluate(() => document.querySelector('#static').innerHTML);
 await go(p, 'settings'); await pick(p, 'real'); await p.waitForTimeout(1500);
 ok(await p.evaluate(() => JSON.parse(localStorage.getItem('catan.settings')).look) === 'real', 'the choice is saved on this device');
-await go(p, 'play'); ok(await game(p) === g0, 'the game is the same after the switch');
+await go(p, 'play'); { const g1 = await game(p); ok(g1 === g0, 'the game is the same after the switch' + (g1 === g0 ? '' : ` ${g0} >>> ${g1}`)); }
 await p.waitForFunction(() => document.querySelectorAll('#static .hex .rl').length === 19 && !document.querySelector('#live .bld, #live .road'), null, { timeout: 15000 }).catch(() => {}); // a busy computer takes longer over the pictures
 ok(await count(p, '#static .hex .rl') === 19, 'all 19 tiles are pictures'); ok(await count(p, '#static .tok .rl') === 18, 'all 18 numbers'); ok(await count(p, '#live .bld, #live .road') === 0 && await count(p, '#live .rl') > 0, 'every piece is a picture');
 ok(await count(p, '#live .adv-r') > 0, 'advice rings'); ok(await count(p, '#live .hl-c') > 0, 'odds badges');
@@ -82,6 +83,24 @@ ok(!errs.length, 'no errors ' + errs.join(' | ')); await ctx.close();
     if (shots) await p.screenshot({ path: path.join(shots, `looks-${id}.png`) });
   }
   ok(!art.length && !errs.length, 'drawn themes: nothing fetched, no errors ' + errs.join(' | ')); await ctx.close(); }
+
+// Seafarers with Cities & Knights: every piece of both on the table, and in a drawn theme not one line of Classic's pieces is left
+{ const require = createRequire(import.meta.url), E = require('../js/engine.js'), CG = require('../js/adapter.js'); for (const f of ['sea', 'ck', 'sea-ai', 'ck-ai']) require(`../js/x/${f}.js`);
+  let st = E.newGame(['You', 'Bart', 'Max', 'Chris'].map(name => ({ name, kind: 'cpu', level: 'easy' })), { x: { sea: { scenario: 'shores' }, ck: {} }, first: 0 }, 5), r = 77; const rng = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 6000 && !(st.phase === 'main' && st.turn === 0 && st.turns > 14); i++) { const q = E.actors(st)[0]; st = E.apply(st, q, CG.game.bot({ state: st }, q, rng)); }
+  const G = E.geo(st); let ships = 0; G.E.forEach((e, i) => { if (ships < 4 && st.eOwner[i] < 0 && st.x.sea.ship[i] < 0 && e.v.every(v => st.vOwner[v] < 0) && e.hexes.length > 1 && e.hexes.every(h => E.isSea(st, h))) st.x.sea.ship[i] = ships++; });
+  const D = st.x.ck, V = G.V, own = V.map((_, v) => v).filter(v => st.vOwner[v] >= 0), free = V.map((_, v) => v).filter(v => st.vOwner[v] < 0 && V[v].hexes.some(h => st.hexNum[h] > 0)); own.slice(0, 5).forEach(v => { st.vLevel[v] = 2; });
+  D.kn = [1, 0].flatMap((on, j) => [1, 2, 3].map((s, i) => ({ p: i, v: free[(j * 3 + i) * 3], s, on, rest: 0, up: 0 }))); D.metro = [0, 1, 2].map(k => ({ p: st.vOwner[own[k]], v: own[k] })); D.walls = own.slice(3, 5); D.attacks = 0; D.ship = 4; D.merch = { h: st.hexNum.findIndex(n => n > 0), p: 1 };
+  st.players.forEach((q, i) => { q.kind = i ? 'cpu' : 'human'; }); st.players[0].res = [1, 1, 1, 1, 1, 1, 1, 1]; st.gid = 'themes'; st.v = 1;
+  const { ctx, p, errs, art } = await open({ x: { on: { sea: true, ck: true }, opt: {} }, advisor: false }); await p.evaluate(s => localStorage.setItem('catan.game', s), JSON.stringify(st)); await p.goto(base + '?x=all#play'); await p.reload(); await p.waitForFunction(() => window.__catan.app.st && document.querySelector('#live .ck-kn'));
+  const LINES = '.sea-ship path, .sea-pirate path, .ck-kn path, .ck-stall path, .ck-metro path, .ck-wall, .ck-track svg path, .way g path, .rc .ri path, #static .port svg path, #static .ptok';
+  const lines = all => p.evaluate(q => [...document.querySelectorAll(q)].map(e => (e.tagName === 'circle' ? 'round harbour' : e.getAttribute('d'))), all ? '#static path, #live path, .way path, .rc path, #static .ptok' : LINES);
+  const old = new Set(await lines()), there = (await Promise.all(['.sea-ship', '.sea-pirate', '.ck-kn', '.ck-metro', '.ck-wall', '.ck-stall'].map(q => count(p, q)))).join(); ok(old.size > 40 && /^[1-9]\d*,1,6,3,2,1$/.test(there), `Classic: ships, pirate, knights, metropolises, walls and the merchant are on the table (${there}; ${old.size} lines)`);
+  for (const id of await p.evaluate(() => window.CatanThemes.map(t => t.id))) { await p.evaluate(k => window.CatanLooks.set(k), id); await p.waitForTimeout(400); const left = (await lines(1)).filter(d => old.has(d));
+    ok(!left.length && await count(p, '.ck-kn') === 6 && await count(p, '.ck-stall') === 1 && await count(p, '#mine .rc') >= 8, `${id}: no Classic piece is left` + (left.length ? ` (${left.length}: ${left[0]})` : ''));
+    if (shots) await p.screenshot({ path: path.join(shots, `looks-x-${id}.png`) }); }
+  await p.evaluate(() => window.CatanLooks.set('classic')); await p.waitForTimeout(400); const back = new Set(await lines()); ok(back.size === old.size && [...back].every(d => old.has(d)), 'Classic again: its own pieces');
+  ok(!art.length && !errs.length, 'expansions in the drawn themes: nothing fetched, no errors ' + errs.join(' | ')); await ctx.close(); }
 
 // no connection to the pictures: the drawings
 { const q = await open({ look: 'real' }, /art\/real/); ok(await count(q.p, '.hex, .mn-board, .ed') > 0 && !q.errs.length, 'pictures unreachable: the page works'); ok(await q.p.evaluate(() => !window.CatanLooks.real() && !document.querySelector('.rl')), 'and draws as always'); await q.ctx.close(); }
