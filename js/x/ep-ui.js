@@ -17,9 +17,10 @@
   actions.epDo = (c, T, a) => { const m = JSON.parse(a), sh = document.querySelector('#sheet'); T.S.aim = null; if (sh && !sh.hidden) T.closeSheet(() => T.act(m)); else T.act(m); };
   const sheetHead = t => `<div class="sheet-h"><span class="h">${t}</span><button class="btn sm ghost" data-close>Close</button></div>`;
 
-  // pictures, 20 x 20
+  // pictures, 20 x 20. The drawn themes (js/themes-ep.js): th(what, ...) = that theme's own piece, or '' and the caller draws Classic. I = the pictures of the look that is on, I0 = Classic's
+  const look = (...a) => (root.CatanLooks ? root.CatanLooks.art(...a) : ''), th = (...a) => (look('plateInk') ? look(...a) : '');
   const P = (d, fill, line, w) => `<path d="${d}" fill="${fill || 'none'}" stroke="${line || '#22170f'}" stroke-width="${w || 1.3}" stroke-linejoin="round" stroke-linecap="round"/>`;
-  const I = {
+  const I0 = {
     gold: '<circle cx="10" cy="10" r="7.4" fill="#e9bd48" stroke="#7a5512" stroke-width="1.5"/><circle cx="10" cy="10" r="4.2" fill="none" stroke="#a87a1f" stroke-width="1.3"/>',
     settler: P('M4 18V9.5L10 3l6 6.5V18z', '#fff6df') + P('M2 10.5L10 2l8 8.5', '', '#b3402c', 2.6) + P('M8 18v-5h4v5z', '#7a4a26'),
     crew: P('M3.5 18q0-7.5 6.5-7.5t6.5 7.5z', '#3f7fc4') + '<circle cx="10" cy="6.8" r="3.8" fill="#f2cfa6" stroke="#22170f" stroke-width="1.2"/>' + P('M5.8 6q0-4.2 4.2-4.2T14.200 6z', '#c8432f'),
@@ -35,7 +36,9 @@
     ship: P('M1.500 13h17q-1.500 5-5 5H6.500q-3.500 0-5-5z', '#a8733f') + P('M10 13V2') + P('M10.500 3q6 3 0 8.500z', '#fffaf0'),
     bin: P('M5 6l1 12h8l1-12zM3 6h14M8 6V3h4v3', '#8b93a3', '#1a1e2b', 1.3),
   };
-  const ico = (k, s) => `<svg viewBox="0 0 20 20" width="${s || 15}" height="${s || 15}" class="ep-i" aria-hidden="true">${I[k]}</svg>`;
+  const I = new Proxy(I0, { get: (o, k) => th('ico', k === 'gold' ? 'coin' : k) || o[k] });
+  let hue = ''; // the player at this screen: in a drawn theme the crews on the buttons wear that colour
+  const ico = (k, s) => `<svg viewBox="0 0 20 20" width="${s || 15}" height="${s || 15}" class="ep-i" aria-hidden="true">${(hue && k === 'crew' && th('crew', 10, 10, 20, hue)) || I[k]}</svg>`;
   const at = (k, x, y, s) => `<g transform="translate(${r1(x - s / 2)} ${r1(y - s / 2)}) scale(${r1(s / 20 * 100) / 100})" pointer-events="none">${I[k] || k}</g>`;
   const NAME = { settler: 'settler', crew: 'crew', fish: 'fish', spice: 'spice' }, MARK = { lair: 'lair', fish: 'fish', spice: 'spice' };
   const names = L => L.map(k => NAME[k]).join(' + ') || 'empty';
@@ -78,30 +81,31 @@
   // ============================================================ the board
   const hexPath = (x, y, U, k) => { let d = ''; for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; d += (i ? 'L' : 'M') + r1(x + Math.cos(a) * U * k) + ',' + r1(y + Math.sin(a) * U * k); } return d + 'Z'; };
   // unexplored: the west is blue mist, the east plum mist
-  const fog = (x, y, U) => { const w = x < 0, n = w ? 'W' : 'E'; return `<path d="${hexPath(x, y, U, 1)}" fill="url(#epFog${n})" stroke="${w ? '#93aeda' : '#d2a0c8'}" stroke-width="1.6"/><path d="${hexPath(x, y, U, .86)}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.2" stroke-dasharray="4 4"/><text x="${x}" y="${r1(y + .2 * U)}" text-anchor="middle" style="font:800 ${r1(.6 * U)}px Georgia,serif;fill:${w ? '#dbe7ff' : '#ffe1f5'};opacity:.85">?</text>`; };
+  const fog = (x, y, U) => { const w = x < 0, n = w ? 'W' : 'E', C = th('epFog', w ? 0 : 1); if (C) return `<path d="${hexPath(x, y, U, 1)}" fill="${th('epTile', n)}" stroke="${C[1]}" stroke-width="2"/><text x="${x}" y="${r1(y + .2 * U)}" text-anchor="middle" style="font:800 ${r1(.6 * U)}px Georgia,serif;fill:${C[2]}">?</text>`; return `<path d="${hexPath(x, y, U, 1)}" fill="url(#epFog${n})" stroke="${w ? '#93aeda' : '#d2a0c8'}" stroke-width="1.6"/><path d="${hexPath(x, y, U, .86)}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.2" stroke-dasharray="4 4"/><text x="${x}" y="${r1(y + .2 * U)}" text-anchor="middle" style="font:800 ${r1(.6 * U)}px Georgia,serif;fill:${w ? '#dbe7ff' : '#ffe1f5'};opacity:.85">?</text>`; };
   const DEFS = ['W:#2c4270:#3d5890', 'E:#5a2f57:#784678'].map(s => { const [n, a, b] = s.split(':'); return `<pattern id="epFog${n}" width="26" height="18" patternUnits="userSpaceOnUse"><rect width="26" height="18" fill="${a}"/><path d="${n === 'W' ? 'M0 6q6.500-6 13 0t13 0M-6 15q6.500-6 13 0t13 0 13 0' : 'M0 18L13 0l13 18M-6 9l6-9M26 0l6 9'}" fill="none" stroke="${b}" stroke-width="3"/></pattern>`; }).join('')
     + '<pattern id="epVil" width="22" height="18" patternUnits="userSpaceOnUse"><rect width="22" height="18" fill="#b9683a"/><path d="M2 5h5M12 9h6M5 14h5" stroke="#d98b57" stroke-width="2" stroke-linecap="round"/></pattern><pattern id="epRock" width="24" height="20" patternUnits="userSpaceOnUse"><rect width="24" height="20" fill="#d6a531"/><path d="M0 14l6-7 5 5 6-8 7 9" fill="none" stroke="#a87817" stroke-width="1.6"/><circle cx="6" cy="16" r="1.700" fill="#fff0ad"/><circle cx="18" cy="15" r="1.500" fill="#fff0ad"/></pattern>';
-  const badge = (x, y, t, r, red) => `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}" fill="#f3e7c9" stroke="#6b4a2b" stroke-width="1.4"/><text x="${r1(x)}" y="${r1(y + r * .37)}" text-anchor="middle" style="font:800 ${r1(r * 1.2)}px Georgia,serif;fill:${red ? '#b8321f' : '#22190f'}">${t}</text>`;
-  const die = (x, y, n, s) => `<rect x="${r1(x - s / 2)}" y="${r1(y - s / 2)}" width="${r1(s)}" height="${r1(s)}" rx="${r1(s * .2)}" fill="#fff" stroke="#1d3c50" stroke-width="1.5"/><text x="${r1(x)}" y="${r1(y + s * .31)}" text-anchor="middle" style="font:800 ${r1(s * .88)}px system-ui,sans-serif;fill:#16303f">${n}</text>`;
+  const badge = (x, y, t, r, red) => `${th('plate', x, y, r) || `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}" fill="#f3e7c9" stroke="#6b4a2b" stroke-width="1.4"/>`}<text x="${r1(x)}" y="${r1(y + r * .37)}" text-anchor="middle" style="font:800 ${r1(r * 1.2)}px Georgia,serif;fill:${red ? '#b8321f' : th('plateInk') || '#22190f'}">${t}</text>`;
+  const die = (x, y, n, s) => `<rect x="${r1(x - s / 2)}" y="${r1(y - s / 2)}" width="${r1(s)}" height="${r1(s)}" rx="${r1(s * .2)}" fill="${th('plateCol', 0) || '#fff'}" stroke="${th('plateCol', 1) || '#1d3c50'}" stroke-width="1.5"/><text x="${r1(x)}" y="${r1(y + s * .31)}" text-anchor="middle" style="font:800 ${r1(s * .88)}px system-ui,sans-serif;fill:${th('plateInk') || '#16303f'}">${n}</text>`;
   const tiles = {
     '-3': { svg: fog }, [A.FIELD]: { fill: 'url(#epRock)' }, [A.VILLAGE]: { fill: 'url(#epVil)' },
-    [A.SHOAL]: { svg: (x, y, U) => `<path d="${hexPath(x, y, U, .94)}" fill="#8fe0ec" fill-opacity=".5" stroke="#dffaff" stroke-width="1.5" stroke-dasharray="5 4"/>` },
+    [A.SHOAL]: { svg: (x, y, U) => `<path d="${hexPath(x, y, U, .94)}" fill="${th('fishery', 0) || '#8fe0ec'}" fill-opacity="${th('fishery', 0) ? '.7' : '.5'}" stroke="${th('fishery', 1) || '#dffaff'}" stroke-width="1.5" stroke-dasharray="5 4"/>` },
     [A.GUILD]: { svg: (x, y, U) => `<path d="${hexPath(x, y, U, .98)}" fill="#e3c98d" stroke="#8a6a35" stroke-width="2"/><path d="${hexPath(x, y, U, .74)}" fill="#7fa052"/><path d="M${r1(x - .42 * U)},${r1(y + .38 * U)}v${r1(-.42 * U)}l${r1(.42 * U)},${r1(-.34 * U)}l${r1(.42 * U)},${r1(.34 * U)}v${r1(.42 * U)}z" fill="#f6ead0" stroke="#3a2614" stroke-width="1.8" stroke-linejoin="round"/><path d="M${r1(x - .13 * U)},${r1(y + .38 * U)}v${r1(-.3 * U)}h${r1(.26 * U)}v${r1(.3 * U)}z" fill="#8a5a30" stroke="#3a2614" stroke-width="1.2"/><path d="M${x},${r1(y - .38 * U)}v${r1(-.24 * U)}h${r1(.24 * U)}v${r1(.13 * U)}h${r1(-.24 * U)}" fill="#e9bd48" stroke="#3a2614" stroke-width="1.3"/>` },
   };
+  [A.FIELD, A.VILLAGE, A.GUILD].forEach(k => { const q = tiles[k], own = () => th('epTile', -k); tiles[k] = { get fill() { return own() || q.fill; }, get svg() { return own() ? undefined : q.svg; } }; });
   const spread = (n, gap) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap);
-  const person = (x, y, s, col) => `<path d="M${r1(x - s * .42)},${r1(y + s * .5)}q0,${r1(-s * .55)} ${r1(s * .42)},${r1(-s * .55)}t${r1(s * .42)},${r1(s * .55)}z" fill="${col}" stroke="#15110d" stroke-width="1.3"/><circle cx="${r1(x)}" cy="${r1(y - s * .24)}" r="${r1(s * .26)}" fill="${col}" stroke="#15110d" stroke-width="1.3"/>`;
+  const person = (x, y, s, col) => th('crew', x, y, s * 1.25, col) || `<path d="M${r1(x - s * .42)},${r1(y + s * .5)}q0,${r1(-s * .55)} ${r1(s * .42)},${r1(-s * .55)}t${r1(s * .42)},${r1(s * .55)}z" fill="${col}" stroke="#15110d" stroke-width="1.3"/><circle cx="${r1(x)}" cy="${r1(y - s * .24)}" r="${r1(s * .26)}" fill="${col}" stroke="#15110d" stroke-width="1.3"/>`;
   const mid = (T, e) => { const [[ax, ay], [bx, by]] = T.edgeAt(e); return [(ax + bx) / 2, (ay + by) / 2, bx - ax, by - ay]; };
 
   // a ship: the hull in its player's colour; what it carries stands on deck, an empty one shows its sail
   function shipArt(x, y, w, col, hold, on, dim) {
-    const h = w * .3, top = y + w * .12, n = hold.length, big = n === 1 && !['crew', 'spice'].includes(hold[0]), s = w * (big ? .74 : n === 1 ? .66 : .56);
+    const h = w * .3, top = y + w * .12, n = hold.length, big = n === 1 && !['crew', 'spice'].includes(hold[0]), s = w * (big ? .74 : n === 1 ? .66 : .56), own = n ? th('hull', col, w * 1.08, hold) : th('ship', col, w * 1.08);
     return `<g pointer-events="none"${dim ? ' opacity=".6"' : ''}>${on ? `<ellipse cx="${r1(x)}" cy="${r1(y + w * .02)}" rx="${r1(w * .72)}" ry="${r1(w * .62)}" fill="#fff3b8" fill-opacity=".35" stroke="#ffe27a" stroke-width="2.600"/>` : ''}
-      ${n ? hold.map((k, i) => at(k, x + spread(n, w * .47)[i], top - s * .4, s)).join('') : `<path d="M${r1(x)},${r1(top)}V${r1(y - w * .52)}" stroke="#15110d" stroke-width="2"/><path d="M${r1(x + 1)},${r1(y - w * .5)}q${r1(w * .5)},${r1(w * .3)} 0,${r1(w * .54)}zM${r1(x - 1.500)},${r1(y - w * .38)}q${r1(-w * .3)},${r1(w * .26)} 0,${r1(w * .42)}z" fill="#fffaf0" stroke="#15110d" stroke-width="1.300" stroke-linejoin="round"/>`}
-      <path d="M${r1(x - w * .55)},${r1(top)}h${r1(w * 1.1)}q${r1(-w * .08)},${r1(h)} ${r1(-w * .32)},${r1(h)}h${r1(-w * .46)}q${r1(-w * .24)},0 ${r1(-w * .32)},${r1(-h)}z" fill="${col}" stroke="#15110d" stroke-width="1.800" stroke-linejoin="round"/></g>`;
+      ${own ? `<g transform="translate(${r1(x)} ${r1(y + (n ? w * .14 : w * .04))})">${own}</g></g>` : `${n ? hold.map((k, i) => at(k, x + spread(n, w * .47)[i], top - s * .4, s)).join('') : `<path d="M${r1(x)},${r1(top)}V${r1(y - w * .52)}" stroke="#15110d" stroke-width="2"/><path d="M${r1(x + 1)},${r1(y - w * .5)}q${r1(w * .5)},${r1(w * .3)} 0,${r1(w * .54)}zM${r1(x - 1.500)},${r1(y - w * .38)}q${r1(-w * .3)},${r1(w * .26)} 0,${r1(w * .42)}z" fill="#fffaf0" stroke="#15110d" stroke-width="1.300" stroke-linejoin="round"/>`}
+      <path d="M${r1(x - w * .55)},${r1(top)}h${r1(w * 1.1)}q${r1(-w * .08)},${r1(h)} ${r1(-w * .32)},${r1(h)}h${r1(-w * .46)}q${r1(-w * .24)},0 ${r1(-w * .32)},${r1(-h)}z" fill="${col}" stroke="#15110d" stroke-width="1.800" stroke-linejoin="round"/></g>`}`;
   }
   function under(c, T) {
     const g = c.g, D = X(g), U = T.U; let h = '';
-    for (const v of D.docks) { const [x, y] = T.pt(v), [gx, gy] = T.hexAt(D.guild), dx = (x - gx) / U, dy = (y - gy) / U; h += `<path d="M${r1(x - dx * .3 * U)},${r1(y - dy * .3 * U)}L${r1(x + dx * .3 * U)},${r1(y + dy * .3 * U)}" stroke="#3a2614" stroke-width="13"/><path d="M${r1(x - dx * .28 * U)},${r1(y - dy * .28 * U)}L${r1(x + dx * .28 * U)},${r1(y + dy * .28 * U)}" stroke="#d9b57e" stroke-width="9" stroke-dasharray="4 1.500"/>`; }
+    for (const v of D.docks) { const [x, y] = T.pt(v), [gx, gy] = T.hexAt(D.guild), dx = (x - gx) / U, dy = (y - gy) / U; h += `<path d="M${r1(x - dx * .3 * U)},${r1(y - dy * .3 * U)}L${r1(x + dx * .3 * U)},${r1(y + dy * .3 * U)}" stroke="${th('plateInk') || '#3a2614'}" stroke-width="13"/><path d="M${r1(x - dx * .28 * U)},${r1(y - dy * .28 * U)}L${r1(x + dx * .28 * U)},${r1(y + dy * .28 * U)}" stroke="${th('plateCol', 1) || '#d9b57e'}" stroke-width="9" stroke-dasharray="4 1.500"/>`; }
     for (const k of Object.keys(D.shoal)) { const [x, y] = T.hexAt(+k), S = D.shoal[k]; h += die(x, y - .42 * U, S.num, .42 * U) + (S.fish ? at('fish', x, y + .22 * U, .95 * U) : `<g opacity=".38">${at('fish', x - .3 * U, y + .12 * U, .45 * U)}${at('fish', x + .25 * U, y + .36 * U, .45 * U)}</g>`); }
     for (const k of Object.keys(D.lairs)) {
       const [x, y] = T.hexAt(+k), L = D.lairs[k], who = [].concat(...L.crew.map((n, p) => Array(n).fill(p)));
@@ -110,17 +114,17 @@
     }
     for (const k of Object.keys(D.village)) {
       const [x, y] = T.hexAt(+k), V = D.village[k], who = V.crew.map((q, p) => (q ? p : -1)).filter(p => p >= 0);
-      h += `<circle cx="${r1(x)}" cy="${r1(y - .16 * U)}" r="${r1(.42 * U)}" fill="#f3e7c9" stroke="#6b4a2b" stroke-width="1.500"/>${at(V.kind, x, y - .16 * U, .6 * U)}${V.kind === 'guard' ? `<text x="${r1(x)}" y="${r1(y - .02 * U)}" text-anchor="middle" style="font:800 ${r1(.36 * U)}px Georgia,serif;fill:#22190f">${V.num}</text>` : ''}${who.map((p, i) => person(x + spread(who.length, Math.min(.34, 1.3 / who.length) * U)[i], y + .56 * U, .36 * U, T.colorOf(p))).join('')}`;
+      h += `${th('plate', x, y - .16 * U, .42 * U) ? `${[-.63, .63].map(d => th('town', x + d * U, y - .1 * U, th('way', 1), .62 * U)).join('')}${th('plate', x, y - .16 * U, .42 * U)}` : `<circle cx="${r1(x)}" cy="${r1(y - .16 * U)}" r="${r1(.42 * U)}" fill="#f3e7c9" stroke="#6b4a2b" stroke-width="1.500"/>`}${at(V.kind, x, y - .16 * U, .6 * U)}${V.kind === 'guard' ? `<text x="${r1(x)}" y="${r1(y - .02 * U)}" text-anchor="middle" style="font:800 ${r1(.36 * U)}px Georgia,serif;fill:${th('plateInk') || '#22190f'}">${V.num}</text>` : ''}${who.map((p, i) => person(x + spread(who.length, Math.min(.34, 1.3 / who.length) * U)[i], y + .56 * U, .36 * U, T.colorOf(p))).join('')}`;
     }
     return h;
   }
   function over(c, T) {
     const g = c.g, D = X(g), U = T.U, me = myTurn(c), sel = me && g.phase === 'ep.move' ? selOf(c, T) : null; let h = '<g class="ep-map"/>';
-    if (D.pirate.p >= 0) { const [x, y] = T.hexAt(D.pirate.h); h += `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(.62 * U)}" fill="#10131c" fill-opacity=".6" stroke="${T.colorOf(D.pirate.p)}" stroke-width="3.500"/>${at('pirate', x, y - .02 * U, .92 * U)}`; }
+    if (D.pirate.p >= 0) { const [x, y] = T.hexAt(D.pirate.h); const own = th('pirate', .9 * U), ring = `fill="#10131c" fill-opacity=".6" stroke="${T.colorOf(D.pirate.p)}" stroke-width="3.500"`; h += own ? `${th('disc', x, y, .62 * U, ring)}<g transform="translate(${r1(x)} ${r1(y)})" pointer-events="none">${own}</g>` : `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(.62 * U)}" ${ring}/>${at('pirate', x, y - .02 * U, .92 * U)}`; }
     g.vOwner.forEach((o, v) => { // a port town: an anchor plate on the building, its waiting cargo beside it
       if (o < 0 || g.vLevel[v] !== 2) return; const [x, y] = T.pt(v), L = A.dockAt(g, v);
-      h += `<g pointer-events="none"><circle cx="${r1(x)}" cy="${r1(y + .17 * U)}" r="${r1(.19 * U)}" fill="#f3e7c9" stroke="#15110d" stroke-width="1.200"/>${at('anchor', x, y + .17 * U, .27 * U)}</g>`;
-      if (L.length) { const w = (L.length * .38 + .08) * U; h += `<g pointer-events="none"><rect x="${r1(x - w / 2)}" y="${r1(y + .34 * U)}" width="${r1(w)}" height="${r1(.4 * U)}" rx="4" fill="#8a5a30" stroke="#15110d" stroke-width="1.300"/>${L.map((k, i) => at(k, x + spread(L.length, .38 * U)[i], y + .54 * U, .36 * U)).join('')}</g>`; }
+      h += `<g pointer-events="none">${th('plate', x, y + .17 * U, .19 * U) || `<circle cx="${r1(x)}" cy="${r1(y + .17 * U)}" r="${r1(.19 * U)}" fill="#f3e7c9" stroke="#15110d" stroke-width="1.200"/>`}${at('anchor', x, y + .17 * U, .27 * U)}</g>`;
+      if (L.length) { const w = (L.length * .38 + .08) * U; h += `<g pointer-events="none"><rect x="${r1(x - w / 2)}" y="${r1(y + .34 * U)}" width="${r1(w)}" height="${r1(.4 * U)}" rx="4" fill="${th('plateInk') || '#8a5a30'}" stroke="${th('plateCol', 1) || '#15110d'}" stroke-width="1.300"/>${L.map((k, i) => { const q = [x + spread(L.length, .38 * U)[i], y + .54 * U, .36 * U]; return (k === 'crew' && th('crew', ...q, T.colorOf(o))) || at(k, ...q); }).join('')}</g>`; }
     });
     const goal = sel && T.S.goal !== undefined && wayTo(c, T, T.S.goal);
     if (goal) { // the way it would take
@@ -255,7 +259,7 @@
     const g = c.g, D = X(g), s = selOf(c, T), L = mineShips(c); walkOn(c, T);
     if (T.S.turn !== g.turns) { T.S.turn = g.turns; free(T); }
     const walking = !!T.S.walk, w = s && !walking && T.S.goal !== undefined ? ways(c, s)[T.S.goal] : null; if (T.S.aim && !aimed(c, T).length) T.S.aim = null;
-    const ships = L.map(q => { const left = q.done ? 0 : Math.max(0, A.range(g, q) - q.used); return `<button class="btn ep-ship" data-xdo="epShip:${q.id}" aria-pressed="${q === s}" aria-label="Ship: ${names(q.hold)}, ${plural(left, 'step')} left"><i class="ep-hull" style="background:${T.colorOf(c.seat)}"></i>${q.hold.map(k => ico(k, 18)).join('')}<span class="st"><b>${left}</b><small>${left === 1 ? 'step' : 'steps'}</small></span></button>`; }).join('');
+    const ships = L.map(q => { const left = q.done ? 0 : Math.max(0, A.range(g, q) - q.used); return `<button class="btn ep-ship" data-xdo="epShip:${q.id}" aria-pressed="${q === s}" aria-label="Ship: ${names(q.hold)}, ${plural(left, 'step')} left">${th('hull', T.colorOf(c.seat), 40, []) ? `<svg viewBox="-23 -13 46 28" width="25" height="15" aria-hidden="true">${th('hull', T.colorOf(c.seat), 40, [])}</svg>` : `<i class="ep-hull" style="background:${T.colorOf(c.seat)}"></i>`}${q.hold.map(k => ico(k, 18)).join('')}<span class="st"><b>${left}</b><small>${left === 1 ? 'step' : 'steps'}</small></span></button>`; }).join('');
     const acts = !s || walking ? [] : deeds(c, T, s), can = s && !walking && Object.keys(ways(c, s)).length;
     const hint = walking ? 'Sailing…' : !s ? 'You have no ship.' : can ? 'Tap where to sail.' : L.some(q => q !== s && busy(c, q)) ? 'This ship is done. Pick another.' : 'Your ships are done.';
     const mid_ = T.S.aim ? `<span class="ep-hint">Tap a ${T.S.aim.t === 'land' ? 'corner' : 'tile'}</span><button class="btn" data-xdo="epAim:">Cancel</button>` : acts.length ? acts.join('') : `<span class="ep-hint">${hint}</span>`;
@@ -279,7 +283,7 @@
   // ============================================================ the other questions
   const SET = { port: ['Place your port town', 'Tap a ringed corner. It is worth 2 points.'], nport: ['Place a neutral port town', 'It only takes up the spot.'], town: ['Place your town', 'Tap a ringed corner. Its tiles pay you now.'], ntown: ['Place a neutral town', 'It only takes up the spot.'], road: ['Place your road', 'Tap an edge next to your town.'], ship: ['Place your ship', 'Tap an edge. It starts with a settler aboard.'] };
   const placeRow = (T, m, label) => `<div class="ep-r"><button class="btn primary" ${m ? mv(T, m) : 'disabled'}>${label}</button></div>`;
-  function panel(c, T) {
+  function panel(c, T) { if (c.seat >= 0) hue = T.colorOf(c.seat);
     const g = c.g, ph = g.phase.slice(3), d = data(c);
     if (ph === 'move') return movePanel(c, T);
     T.S.walk = null;
@@ -385,7 +389,7 @@
   }
 
   E.X.ui('ep', {
-    goods: { gold: { name: 'gold', icon: I.gold } }, tiles, defs: DEFS, under, over, taps, buttons, panel, waiting, seat, mine, describe, fx, notice, info, rateWhy: () => 'for everybody', rules, actions,
+    goods: { gold: { name: 'gold', get icon() { return I.gold; } } }, tiles, get defs() { return th('epDefs') || DEFS; }, under, over, taps, buttons, panel, waiting, seat, mine, describe, fx, notice, info, rateWhy: () => 'for everybody', rules, actions,
     extra: c => (c.g.phase === 'main' || c.g.phase === 'build' ? `<i class="ep-on${c.g.phase === 'main' && mineShips(c).length ? ' ep-ready' : ''}" hidden></i>` : ''), // ready: Sail is the next step, not End
     cityName: ['port town', 'port towns'], seatOff: ['dev', 'knights', 'road'], off: ['board', 'friendly'], pace: { 'ep.step': 330, 'ep.found': 1000, 'ep.lair': 1600, 'ep.nets': 900, 'ep.chase': 900, 'ep.raid': 700, 'ep.deliver': 800, 'ep.trade': 800, 'ep.land': 800 },
     vp: o => (A.SCEN[o.scenario] || A.SCEN.s1).goal,
