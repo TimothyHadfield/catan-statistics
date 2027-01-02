@@ -1,6 +1,6 @@
 // The tools of the pilot for tables of 5 and 6 (docs/big-seats-plan.md, step 1): seats, games to learn from, drawn looks, the reader, the plan of a run.
 // FAULT=board (the games of a board get different dice), FAULT=seat (a result row seen by the wrong seat), FAULT=draw (every look gets its tables),
-// FAULT=missing (a game is missing), FAULT=line (a net under the kill line counted as staying), FAULT=held (processes begin on held-out boards) must each fail.
+// FAULT=pays (the look-ahead wins no more than plain), FAULT=missing (a game is missing), FAULT=line (a net under the kill line counted as staying), FAULT=held (processes begin on held-out boards) must each fail.
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), os = require('os');
 const FAULT = process.env.FAULT || '', G = require('../tools/own/games.js'), T = require('../tools/own/teacher.js'), B = require('../tools/own/big-load.js'), BG = require('../tools/own/big-games.js'), R = require('../tools/own/big-read.js'), { info } = require('../tools/own/big-net.js'), E = require('../js/engine.js'), AD = require('../js/adapter.js'), N = B.N;
@@ -38,6 +38,13 @@ test('the reader: kill lines, the untrained network, the better net, nothing on 
   const l = set(FAULT === 'line' ? 83 : 84, 83, 60, 101, 110, 70); if (FAULT === 'missing') l[0].rows.pop();
   let o = R.p3(l); assert.strictEqual(o[6].on, 'C'); assert.strictEqual(o[5].on, 'R'); o = R.p3(set(100, 120, 120, 110, 110, 60)); assert.strictEqual(o[6].on, null); assert.strictEqual(o[5].on, 'C');
   const gone = set(90, 90, 60, 110, 110, 70); gone[4].rows.splice(17, 1); assert.throws(() => R.p3(gone), /game 17 is missing/); gone[4].rows.push(gone[4].rows[0]); assert.throws(() => R.p3(gone), /twice/);
+});
+
+test('the reader, P4: look against plain over both sizes, then each size\'s own lines', () => {
+  const set = (l6, p6, l5, p5) => { const s = [part('wide', 6, 5248, l6, 1200), part('wide', 6, 5248, p6, 1200), part('wide', 5, 5249, l5, 1000), part('wide', 5, 5249, p5, 1000)]; s[0].a = 'big@look6:/x/nets/wide.bin'; s[2].a = 'big@look5:/x/nets/wide.bin'; return s; }, V = (...w) => { const o = R.p4(set(...w)); return [o[6].verdict.slice(0, 2), o[5].verdict.slice(0, 2)]; };
+  assert.deepStrictEqual(V(FAULT === 'pays' ? 240 : 290, 240, 290, 240), ['GO', 'GO']); assert.deepStrictEqual(V(225, 190, 222, 190), ['GO', 'NO']); assert.deepStrictEqual(V(224, 190, 223, 190), ['NO', 'GO']); // the lines
+  assert.deepStrictEqual(V(240, 240, 320, 240), ['NO', 'GO']); assert.deepStrictEqual(V(241, 240, 241, 240), ['NO', 'NO']); assert.deepStrictEqual(V(300, 240, 240, 320), ['NO', 'NO']); // level with plain; no margin; one up and one down
+  const r = set(290, 240, 290, 240), m = R.minus(r[2].rows, r[3].rows, 5), q = G.paired(r[2].rows, r[3].rows, 5); assert.ok(Math.abs(m.d - q.difference) < 0.006 && Math.abs(m.d - 1.96 * m.se - q.low) < 0.011); r[3].rows.splice(5, 1); assert.throws(() => R.p4(r), /game 5 is missing/);
 });
 
 test('a run\'s jobs: whole boards, every game once, and no process begins on held-out boards', () => {

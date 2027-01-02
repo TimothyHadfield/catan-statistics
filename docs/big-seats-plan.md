@@ -1,10 +1,10 @@
 # Master at 5 and 6 players: plan (2027-01-02, audited: GO WITH CHANGES, changes written in)
 
 ## Where it stands
-- **The pilot (step 1) may run up to and with P3; then stop and report, the auditor reads it before P4.** What has run: "Runs" at the end of step 1. Nothing is on main or the site.
+- **The untrained 4-player network alone is already at least level with today's 5-6 player computer (20.0% at 6, 24.7% at 5). P4 tests the look-ahead on top of it while net R trains; then stop and report.** What has run: "Runs" at the end of step 1. Nothing is on main or the site.
 - **Tim was right about the clock:** with a network of our own there and 22.5 s, a look-ahead fits (*measured*, small sample): 8 or more made-up tables a look in 89% of the waits at 5 players and 85% at 6.
 - **The 4-player network carries over, but not strong enough by itself:** widened and untrained it wins 48.9% against 5 Hards at 6 and 56.1% against 4 at 5 (180 rehearsal games each); today's computer there, v4.2 with its net br2b, 64.2% and 66.4%. So it has to learn first.
-- **The way chosen:** two nets learn, one from br2b's moves and win results, one from win results only; the better one gets Master's look-ahead on top. Pilot about 34 job-hours, 40 at most.
+- **The way chosen:** the untrained network with Master's look-ahead on top; a net trained on win results only is the reserve. Pilot about 38 job-hours, 40 at most.
 - Old doubts settled: `tests/own-train.py` and `tests/own.test.js` pass with the changed model.py, which isn't slower (numbers below).
 
 ## Tim's words and the limits
@@ -77,6 +77,14 @@ Start = v5.0, because the live Master runs on it and v5.2 under the look-ahead g
 3. Checks that must pass first: one player among five of its own kind gives exactly 1 win in 6 on each board's six games (the seats replay the same game; that is why even share needs no games of its own); hidden-card check at 5 and 6, clean, with both planted peeks caught; the trained network gives the same numbers in PyTorch and JavaScript.
 4. Every new test is seen to fail once.
 
+## Step 1, changed after the baseline (auditor's second reading, 2027-01-02, accepted by the lead; written before P4's first game)
+This part rules over the older step 1 below wherever they differ.
+- **Net C is stopped:** its teacher br2b is no better than the untrained network. **R (results only) trains alone**, 1 job.
+- **P4 starts now, beside R, with the untrained v5.0 network, twice on the same new boards:** with the look-ahead (form b at 6, a at 5; 8 tables in 85% and 89% of the looks, else none) and plain. Seeds 5248 (6 players, 1,200 games each) and 5249 (5 players, 1,000 games each), one against br2b in all other seats, 7 jobs at once, about 12 job-hours.
+- **The bar:** the look-ahead **pays** if look minus plain in win points, the mean of the two sizes (each counts half), has its lower 95% bound above 0 (a board = one draw). **A size goes on to step 2 if the look-ahead pays, it has more wins than plain at that size, and at least 225 wins of 1,200 (6) or 223 of 1,000 (5).** The old go line alone lay below the plain network.
+- **Pass:** the candidate is the untrained network with the look-ahead, no training needed. **Miss:** only R with the look-ahead is left, on the same boards. If R doesn't beat the untrained network, the untrained one stays the candidate.
+- Read once, when complete: `big-read.js --p4` (test: "the reader, P4"). The cap stays 40 job-hours, about 38 expected.
+
 ## Step 1: the pilot, at most 40 job-hours (as changed by the auditor, 2027-01-02)
 **Auditor: GO WITH CHANGES, accepted by the lead.** His main point: copying br2b alone would likely end near br2b. So the network also learns from win results in bulk, and a second net learns from results only. Seeds and sizes stand here before the first game. Every job stops by itself, so the sum can't pass the cap.
 
@@ -117,11 +125,11 @@ Read with `tools/own/big-read.js` (`--count` shows no result; it refuses a set t
 | big-run/p0-2, 53290563868 | P0: the two trainings on p0-1's games | 0.2 | Both run, PyTorch equals JavaScript. 380 and 748 rows a second on two runners, so in 220 minutes 5 to 6 million rows. Nets thrown away. Prices together about 34: go |
 | big-run/base-1, 53291550601 | B, read once, complete | 1.1 | **Untrained v5.0, no looking ahead, against br2b: 20.0% at 6 (16.8 to 23.4; 120 of 600; even 16.7%), 24.7% at 5 (21.2 to 28.3; 148 of 600; even 20%).** At least level with br2b, much better than the rehearsal against Hards suggested |
 | big-run/data-1, 53291574507 | P1a, P1b, P1c | 9.6 | 2,394,162 of br2b's choices (3.7% of its moves left out), 563,926 fast games, 45,313 own games, no bad board. All three "After P1" rules hold: go |
-| big-run/train-1, 53299470911 | P2, nets C and R | | training |
+| big-run/train-1, 53299470911 | P2, nets C and R | 0.2 | cancelled after 4.5 minutes on the auditor's word, nothing kept |
+| big-run/train-2 | P2, net R alone | | training |
+| big-run/p4-1 | P4, untrained: look and plain, sealed | | playing |
 
-**Question for the auditor (nothing changed):** the baseline is so high that in P3 "above the untrained network" (more than 120 and 148 wins) is the line that counts, not 14% and 17%. As written, a size stops if neither net beats it, although the untrained network itself is above even there. Should it then go to P4 untrained?
-
-**Next, in this order (at most 8 Catan jobs at once):** (1) Read train-1's tables against "After P2". (2) P3: `"nets": { "C": { "run": N, "artifact": "net-C" }, "R": ... }`, four parts as in base-1 with `big:C` and `big:R`, same seeds, cut so that the sum stays under 4.5; read once with `big-read.js --p3` on base-1's and P3's parts. (3) Stop and report.
+**Next (at most 8 Catan jobs at once):** read p4-1 once with `big-read.js --p4` when all 2,200 pairs are there, read train-2's table against "After P2", stop and report.
 
 ## Step 2: the counted bars (only after a go, each size by itself, own review first: over 40 job-hours)
 0. **Time, on the laptop, no job-hours:** whole games by the page's clock with its limits for 5-6 players (about 20.3 s thinking, 21.7 s hard end), three games a size, every other seat a Master, plugged in, quiet. Longest wait under 22.5 s, the middle look has 8 tables, at most 25% of looks have none. The strength games then draw 8, 4 or 0 tables from the shares seen there (as the Traders & Barbarians test did), not always 8. Seeds 5250 to 5255.

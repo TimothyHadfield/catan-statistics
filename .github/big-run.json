@@ -1,9 +1,8 @@
 {
   "start": { "run": 52555582770, "artifact": "net-52555582770-3", "sha256": "1a8ef284cb42d804148dbfac8f3734bb5c8e4ab0d9e0068dccd2a2827d582704" },
   "data": [53291574507],
-  "most": 2,
+  "most": 1,
   "parts": [
-    { "id": "C", "kind": "train", "moves": "v42", "total": 6000000, "minutes": 220, "cut": 270 },
     { "id": "R", "kind": "train", "moves": "own", "total": 6000000, "minutes": 220, "cut": 270 }
   ]
 }
