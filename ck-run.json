@@ -1,0 +1,7 @@
+{
+  "x": "tb",
+  "par": 4,
+  "arena": [
+    { "name": "B-confirm", "args": "--b js/x/tb-ai.js --seed 901 --look mover=light,worlds=16,top=4,rounds=1", "games": 960, "jobs": 4 }
+  ]
+}
