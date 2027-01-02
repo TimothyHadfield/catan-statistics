@@ -1,7 +1,7 @@
 # Traders & Barbarians: Hard with Master's look-ahead on top (a TEST, branch `tb-look`)
 
-## WHERE THIS STANDS (2027-01-02, 00:40): step 8 (the page's clock) is built and tested; its counted games are NOT played yet
-- **Next: wait for the lead's word that the laptop is quiet (`quiet.lock`), then play the counted games with the one command under "STEP 8".** No GitHub runs.
+## WHERE THIS STANDS (2027-01-02, 01:05): step 8 (the page's clock) PASSED its timing on all six boards; nothing is running
+- **Next is the lead's: the strength run** (seed 902, with the shares of 8, 4 and 0 tables under "STEP 8, RESULT"). Not ordered yet, not built: the arena has no seat yet that draws its tables from those shares. How strong the form is with these shares is not measured.
 - **Step 7: the bar is MISSED on both boards.** Longest wait with 6 workers 52.2 s on traders and 23.6 s on attack (limit 15). Numbers and doubts under "STEP 7, result".
 - **Result: the look-ahead (form B) passed.** 33.4% (30.5-36.5) = 321 of 960 against three g1c, even share 25%, no board proven under 25%, 0 refused moves. By the bars: "worth going on". See Results.
 - **Speed is the open problem** (Results): on one core of the laptop three such computers need about 14 s plus 4 to 6 s of pauses, a bit over the 15 s. Nothing was built for that here; the next step is the lead's to decide.
@@ -38,6 +38,25 @@ A look = a question with at least two answers worth comparing (town, robber, tur
 - A miss at an average speed under 80% is replayed once, and the second result stands. Which games that means: for bar 1 the game that missed; for bars 2 and 3, which belong to a board, all of that board's games that ran under 80%. No game is replayed twice.
 
 **To play them** (only on a quiet laptop, on mains; about 20 to 30 minutes, *reasoned*): `node tools/x/tb-look-clock-run.cjs --out <folder> --until HH:MM`. It can be stopped and started again with the same folder; `--judge` only reads the results.
+
+### STEP 8, RESULT: PASSED (*measured* 2027-01-02, 00:46 to 00:59, code 85aee3b, mains on, `quiet.lock` set)
+12 games, each played once: none thrown out, none replayed, 0 refused moves. Others' load 4 to 17% over each game.
+
+| Board | Longest wait, s (bar: under 15) | Mean / 95%, s | Middle look (bar: 8) | Looks | 8 tables | 4 | 0 (bar: at most 25%) |
+|---|---|---|---|---|---|---|---|
+| traders | 13.3 | 9.6 / 13.0 | 8 | 361 | 221 (61.2%) | 62 (17.2%) | 78 (**21.6%**) |
+| attack | 12.8 | 8.1 / 12.2 | 8 | 444 | 385 (86.7%) | 38 (8.6%) | 21 (4.7%) |
+| fish | 9.9 | 6.0 / 8.8 | 8 | 521 | 497 (95.4%) | 24 (4.6%) | 0 |
+| none | 7.3 | 5.0 / 7.3 | 8 | 146 | 144 (98.6%) | 2 (1.4%) | 0 |
+| rivers | 8.5 | 6.4 / 8.5 | 8 | 239 | 234 (97.9%) | 3 (1.3%) | 2 (0.8%) |
+| caravans | 9.4 | 6.5 / 8.8 | 8 | 206 | 196 (95.1%) | 9 (4.4%) | 1 (0.5%) |
+
+Longest wait and average processor speed (share of base) per game: traders 903 13.0 at 88%, 904 13.3 at 93%, 905 12.6 at 87%; attack 906 12.2 at 88%, 907 12.8 at 75%, 908 12.0 at 81%; fish 903 9.3 at 85%, 904 8.5 at 94%, 905 9.9 at 90%; none 906 7.3 at 83%; rivers 907 8.5 at 96%; caravans 908 9.4 at 84%.
+
+What to know about it:
+- **Traders is close to the third bar, and its games differ:** looks without tables 40% in 903, 7% in 904, 21% in 905. On a busy laptop it was 92% (rehearsal). So on a slower or busier computer the traders player is mostly plain Hard; the clock keeps the wait short, not the strength.
+- The plain sum (no thinking during the pause) was up to 17.8 s (attack), 17.0 (traders). The pass counts the first computer's thinking inside the pause, as the page's Master does; expansion computers on the page don't do that today, so it would have to be built.
+- Timed in Node with 6 workers on this laptop. Not measured: a browser, a phone.
 
 ### How to use the clock with another expansion (`tools/x/look-tables.cjs`, knows no board)
 1. In the look-ahead's `think`: take `ctx` as a last argument; once the answers C are there, `const y = ctx && ctx.plan(kind, C.length)`; no y = return Hard's own move. Then `const r = yield* rank(C.length, y, deal, game, mean); ctx.done(kind, C.length, r);` and answer `r.best` is the choice (0 = Hard's own, which must be first in C). `chooseWith` hands `s.value.until` to `crew.run` as third argument. See `tb-look.cjs`, 6 changed lines, and `tb-look-crew.cjs`, 2.
