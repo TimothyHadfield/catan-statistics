@@ -12,6 +12,21 @@
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
 
+## STEP 7 (ordered by the lead, 2027-01-01 19:20; 0 job-hours, laptop only, done by 00:30): does form B fit Tim's limit with workers?
+Tim's limit: at most 15 s between his own turns in fast play. Written and pushed before any timing.
+
+**Bar.** Whole games, 4 players, one seat standing for the person (plain g1c, its own thinking not counted), three form B seats. The LONGEST wait between two of that seat's turns, the page's pauses included, is under 15 s. Three games each on traders and attack, seeds 917, 918, 919 (the person in seat 0, 1, 2). Mean and 95% point per board are given too.
+
+How a wait is counted, fixed now:
+- From the move that ends the person's turn until he is to roll again. The waits before each of his starting towns count too. If a game ends while he waits, that piece counts for the longest, not for mean and 95%.
+- Pauses as in `js/app.js` `scheduleBots` at Fast (line 1048): 260 ms before every computer move, 350 ms more when the last thing in the log is a roll. Computers who move at the same moment (discards) share one pause.
+- **The bar's number is pause + thinking, one after the other**, as the expansions' computers run today (the move is worked out inside the timer, lines 1058 to 1064). Master's page way (thinking starts with the pause, lines 1051 to 1057, so a move takes the longer of the two) is also given, as information only.
+- Workers: the page's rule is half the logical cores, 2 to 6 (`js/own/look-client.js` line 25), which is **6 on this laptop: that is the number the bar is read from**. 4 workers is given beside it.
+- A game counts only if the load from others is at most about 30% before and during it, plugged in, at least 4 GB commit memory free. Otherwise it is repeated.
+- A miss: no tuning, no other form; how far off and which part costs the time.
+
+How the work is divided: as Master does (`js/own/own-look.js` `pool`, that very code): the leader makes the tables and candidates, each worker gets one table + first moves at a time, two waiting, the least busy one next; the leader adds up after each halving. New in `tools/x`: `tb-look-worker.cjs`, `tb-look-crew.cjs`, `tb-look-wait.cjs`.
+
 ### Built
 | File | What | State |
 |---|---|---|
