@@ -56,4 +56,13 @@ One 6-player wait was 546 s because the laptop slept from 22:23 to 22:32; the lo
 - **Tools:** `tools/own/odd-boards.js` (the boards), `master.js` A6 (tables), `entries.js BASE a6-noports|a6-sheepports|a6-rocks|a6-points8|a6-odd-try|a6-odd-peek`, `peek.js` (now also at a table with rules), `tests/tables.test.js`. Reader: `node tools/own/master.js --a6 TABLE DIRS`.
 
 ## Results
-None yet. No counted game has been played.
+Each table is read once, when its run is complete. 95% ranges in brackets.
+
+| Table | Run | Master | Base, same seats | Master minus base | Verdict | Job-hours |
+|---|---|---|---|---|---|---|
+| `points8` | 53263685222 | 29.8% (27.8 to 31.8) | v4.2: 25.0% (23.2 to 26.9) | **+4.8 (+2.8 to +6.8)** | **PASS** (bar: lower bound above 0) | 5.8 |
+| `noports` | 53263632198 | | | | still playing, not read | |
+| `sheepports` | 53263647651 | | | | still playing, not read | |
+| `rocks` | 53263668603 | | | | still playing, not read | |
+
+- **points8 (measured, read once 2027-01-02, 2,000 games a side):** Master holds up in a game to 8 points. By seat 31.8 / 31.4 / 32.4 / 23.6%; seat 4 alone is not above 25%, which is 500 games and was no bar. This opens nothing on the site: the longest wait at 8 points is not timed and it is Tim's answer.
