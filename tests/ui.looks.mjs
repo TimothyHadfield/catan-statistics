@@ -5,18 +5,21 @@ import { createRequire } from 'node:module'; import path from 'node:path'; impor
 const pw = createRequire(import.meta.url)(path.join(os.homedir(), '.claude/tools/node_modules/playwright')), [base, shots] = process.argv.slice(2);
 let bad = 0; const ok = (x, name) => { console.log((x ? 'ok   ' : 'FAIL ') + name); if (!x) bad++; };
 const b = await pw.webkit.launch({ headless: true });
+const menu = { on: false };
 async function open(set, block) {
   const ctx = await b.newContext({ viewport: { width: 393, height: 659 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), errs = [], art = [];
   await ctx.route(/js\/net\.js/, r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   if (block) await ctx.route(block, r => r.abort());
   await ctx.addInitScript(s => { if (!localStorage.getItem('catan.settings')) localStorage.setItem('catan.settings', s); }, JSON.stringify(Object.assign({ speed: 'test', n: 4, advisor: true }, set)));
-  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (/art\/real/.test(r.url())) art.push(r.url()); });
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (/art\/real/.test(r.url()) && !(menu.on && /(sea|wood0|brick0|ore0)\.webp/.test(r.url()))) art.push(r.url()); });
   await p.goto(base + '#play'); await p.waitForFunction(() => window.__catan); await p.waitForTimeout(700);
   return { ctx, p, errs, art };
 }
 const go = (p, tab) => p.evaluate(t => { location.hash = t; }, tab).then(() => p.waitForTimeout(900));
 // the In-person page, once it has opened in this theme (a busy computer takes longer)
 const inPerson = async (p, look) => { await go(p, 'tracker'); let f; for (let i = 0; i < 60; i++) { await p.waitForTimeout(1000); f = p.frames().find(x => /tracker\.html/.test(x.url())); if (f && await f.evaluate(k => document.documentElement.dataset.look === k && !!document.querySelector('#root > div'), look).catch(() => false)) break; } return f; };
+const pick = async (p, id) => { menu.on = true; await p.click('#settingsView [data-looks]'); await p.click(`#sheet [data-v="${id}"]`); await p.waitForFunction(() => document.querySelector('#sheet').hidden); await p.waitForTimeout(300); }; // Settings > Theme: the button, then its picture
+// the list of themes shows a small Realistic board: four pictures, fetched only when it is opened
 const count = (p, s) => p.evaluate(q => document.querySelectorAll(q).length, s);
 const game = p => p.evaluate(() => { const g = window.__catan.app.st; return g && JSON.stringify([g.hexRes, g.hexNum, g.vOwner, g.eOwner, g.players.map(x => x.res), g.turn, g.phase]); });
 // one tap of whatever this seat has to place, in the middle of the mark
@@ -30,7 +33,7 @@ if (!(await game(p))) { await p.evaluate(() => { location.hash = 'menu'; }); awa
 ok(await game(p), 'a game is on'); ok(art.length === 0, 'Classic fetches no picture'); ok(await count(p, '#static .rl') === 0, 'Classic draws none');
 for (let i = 0; i < 4 && (await game(p)).includes('"setup') && await count(p, '#live .hl-v, #live .hit-edge'); i++) { if (i === 1) break; await tap(p); await yes(p); }
 const g0 = await game(p), html0 = await p.evaluate(() => document.querySelector('#static').innerHTML);
-await go(p, 'settings'); await p.click('[data-set="look"] [data-v="real"]'); await p.waitForTimeout(1500);
+await go(p, 'settings'); await pick(p, 'real'); await p.waitForTimeout(1500);
 ok(await p.evaluate(() => JSON.parse(localStorage.getItem('catan.settings')).look) === 'real', 'the choice is saved on this device');
 await go(p, 'play'); ok(await game(p) === g0, 'the game is the same after the switch');
 await p.waitForFunction(() => document.querySelectorAll('#static .hex .rl').length === 19 && !document.querySelector('#live .bld, #live .road'), null, { timeout: 15000 }).catch(() => {}); // a busy computer takes longer over the pictures
@@ -47,9 +50,9 @@ ok(await p.evaluate(() => { const r = document.querySelector('#live .robber'), a
 await p.reload(); await p.waitForTimeout(2500); ok(await count(p, '#static .hex .rl') === 19, 'still Realistic after a reload');
 // the In-person page beside it follows
 const fr = await inPerson(p, 'real'); ok(fr && await fr.evaluate(() => document.documentElement.dataset.look) === 'real', 'In-person opens in it');
-await go(p, 'settings'); await p.click('[data-set="look"] [data-v="clear"]'); await p.waitForTimeout(600);
+await go(p, 'settings'); await pick(p, 'clear'); await p.waitForTimeout(600);
 ok(await fr.evaluate(() => document.documentElement.dataset.look) === 'clear', 'In-person follows a change while open');
-await p.click('[data-set="look"] [data-v="classic"]'); await go(p, 'play'); ok(await count(p, '.rl') === 0 && await p.evaluate(() => document.querySelector('#static').innerHTML) === html0, 'Classic again: the very same board as at the start');
+await pick(p, 'classic'); await go(p, 'play'); ok(await count(p, '.rl') === 0 && await p.evaluate(() => document.querySelector('#static').innerHTML) === html0, 'Classic again: the very same board as at the start');
 ok(!errs.length, 'no errors ' + errs.join(' | ')); await ctx.close();
 
 // Far Stars, a theme drawn in code: no picture fetched, every piece its own drawing, taps tell both names, In-person follows, Classic comes back exactly
@@ -57,7 +60,7 @@ ok(!errs.length, 'no errors ' + errs.join(' | ')); await ctx.close();
   for (let i = 0; i < 8 && (await game(p)).includes('"setup') && !(await p.evaluate(() => window.__catan.app.st.phase !== 'setup')); i++) { await tap(p); await yes(p); await p.waitForTimeout(500); }
   for (let i = 0, was = ''; i < 20; i++) { const s = await game(p); if (s === was) break; was = s; await p.waitForTimeout(2500); } // the computers' first turns are over, it waits for me
   const g0 = await game(p), html = () => p.evaluate(() => document.querySelector('#static').innerHTML.replace(/ hit-num/g, '')) /* but for the short flash of a rolled number */, h0 = await html();
-  await go(p, 'settings'); await p.click('[data-set="look"] [data-v="stars"]'); await go(p, 'play');
+  await go(p, 'settings'); await pick(p, 'stars'); await go(p, 'play');
   ok(await game(p) === g0, 'Far Stars: the same game'); ok(art.length === 0, 'Far Stars: fetches no picture');
   ok(await p.evaluate(() => { const g = window.__catan.app.st, n = g.vOwner.filter(o => o >= 0).length; return n >= 8 && !document.querySelector('#live .bld, #live .road') && !!document.querySelector('#live .robber path[fill="#17141f"]'); }), 'Far Stars: every piece is its own drawing');
   ok(await p.evaluate(() => { const r = document.querySelector('#live .robber'), t = [...document.querySelectorAll('#live path')].filter(q => /^M-1[27]/.test(q.getAttribute('d')) && !r.contains(q)); return t.length >= 8 && t.every(q => q.compareDocumentPosition(r) & 4); }), 'Far Stars: the raider stands in front of the buildings');
@@ -65,10 +68,20 @@ ok(!errs.length, 'no errors ' + errs.join(' | ')); await ctx.close();
   await p.mouse.click(...said); await p.waitForTimeout(300); ok(/Crystal \(ore\) tile/.test(await p.evaluate(() => document.querySelector('#toast').textContent)), 'Far Stars: a tapped tile tells both names');
   await p.evaluate(() => document.querySelector('#mine .rc[data-r="0"]').click()); ok(/Algae \(wood\)/.test(await p.evaluate(() => document.querySelector('#toast').textContent)), 'Far Stars: so does a card in hand');
   const fr = await inPerson(p, 'stars'); ok(fr && await fr.evaluate(() => document.documentElement.dataset.look === 'stars' && window.CatanArt.RES_COL[4] === '#9733e1'), 'Far Stars: In-person opens in it');
-  await go(p, 'settings'); await p.click('[data-set="look"] [data-v="classic"]'); await go(p, 'play'); const h1 = await html(), at = [...h0].findIndex((c, i) => c !== h1[i]);
+  await go(p, 'settings'); await pick(p, 'classic'); await go(p, 'play'); const h1 = await html(), at = [...h0].findIndex((c, i) => c !== h1[i]);
   ok(h1 === h0 && await p.evaluate(() => !document.documentElement.dataset.look), 'Classic after Far Stars: the very same board' + (h1 === h0 ? '' : ` ${h0.slice(at - 60, at + 60)} >>> ${h1.slice(at - 60, at + 60)}`));
   await p.evaluate(() => { document.querySelector('#toast').textContent = ''; document.querySelector('#mine .rc[data-r="0"]').click(); }); ok(await p.evaluate(() => document.querySelector('#toast').textContent) === '', 'Classic: a card in hand says nothing, as before');
   ok(!errs.length, 'Far Stars: no errors ' + errs.join(' | ')); await ctx.close(); }
+
+// every drawn theme in a running game: same game, all its own pieces, both names on a tap, nothing fetched
+{ const { ctx, p, errs, art } = await open({}); await p.click('#startBtn'); await p.waitForTimeout(1200);
+  await p.evaluate(() => { const c = window.__catan, g = c.app.st; for (let v = 0, n = 0; v < g.vOwner.length; v += 5, n++) { g.vOwner[v] = n % 4; g.vLevel[v] = n % 3 ? 1 : 2; } c.E.geo(g).E.forEach((e, i) => { const o = e.v.map(v => g.vOwner[v]).find(x => x >= 0); if (o >= 0 && i % 2) g.eOwner[i] = o; }); c.render(); });
+  for (const id of await p.evaluate(() => window.CatanThemes.map(t => t.id))) {
+    const g0 = await game(p); await go(p, 'settings'); await pick(p, id); await go(p, 'play');
+    ok(await game(p) === g0 && await count(p, '#live .bld, #live .road') === 0 && await count(p, '#live .robber') === 1 && await p.evaluate(k => document.documentElement.dataset.look === k, id), id + ': the same game, every piece its own drawing');
+    if (shots) await p.screenshot({ path: path.join(shots, `looks-${id}.png`) });
+  }
+  ok(!art.length && !errs.length, 'drawn themes: nothing fetched, no errors ' + errs.join(' | ')); await ctx.close(); }
 
 // no connection to the pictures: the drawings
 { const q = await open({ look: 'real' }, /art\/real/); ok(await count(q.p, '.hex, .mn-board, .ed') > 0 && !q.errs.length, 'pictures unreachable: the page works'); ok(await q.p.evaluate(() => !window.CatanLooks.real() && !document.querySelector('.rl')), 'and draws as always'); await q.ctx.close(); }

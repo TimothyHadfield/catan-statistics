@@ -1,4 +1,4 @@
-// The look of the board and cards, picked in Settings ("Theme"): Classic (js/board-art.js as it is), Clear colors, Realistic, and the drawn themes of js/themes.js (Far Stars).
+// The look of the board and cards, picked in Settings ("Theme"): Classic (js/board-art.js as it is), Clear colors, Realistic, and the drawn themes of js/themes.js.
 // Only what this device draws: kept in localStorage catan.settings.look, never sent to other players, no rule or
 // name depends on it. Loaded by Online play and the In-person page right after board-art.js, whose lists it changes
 // in place; Classic puts the very same strings back. Listeners (on) draw again after a change.
@@ -88,5 +88,15 @@
   if (doc) { use(saved()); root.addEventListener('storage', e => { if (e.key === 'catan.settings' || e.key === null) set(saved()); }); } // In-person sits in its own frame
   const art = (what, ...a) => { const T = drawn(); return T ? (T.art[what] ? T.art[what](...a) : '') : ready() ? A[what](...a) : ''; };
   const title = s => (drawn() ? drawn().title(s) : s); // what a tapped thing is called: "Crystal (ore) tile, 8"
-  root.CatanLooks = { LIST, CLEAR, DRAWN, get: () => now, real: ready, art, title, set, on: f => { subs.push(f); return () => { const i = subs.indexOf(f); if (i >= 0) subs.splice(i, 1); }; } };
+  // a small picture of a theme for the list to pick from: three tiles, a road and a town on its sea
+  const sample = id => {
+    const T = DREW.find(t => t.id === id), D = (T ? T.defs : id === 'clear' ? recolour(BASE.defs) : BASE.defs), k = 24, h = k * .866, P = [[-h, -k / 2, 0], [h, -k / 2, 1], [0, k, 4]], red = '#d64541', n = `lk-${id}-`;
+    const hex = (x, y) => [0, 1, 2, 3, 4, 5].map(i => `${(x + k * Math.sin(Math.PI / 3 * i)).toFixed(1)},${(y - k * Math.cos(Math.PI / 3 * i)).toFixed(1)}`).join(' ');
+    const use = D.match(/<(pattern|radialGradient) id="(pt[014]|seaG|waves)"[^]*?<\/\1>/g).join('').replace(/id="/g, `id="${n}`), fill = (a, f) => `<${a} fill="url(#${n}${f})"/>`, sea = 'rect x="-70" y="-44" width="140" height="88"';
+    const tiles = id === 'real' ? `<image href="${DIR}sea.webp" x="-70" y="-70" width="140" height="140"/>` + P.map(([x, y, r]) => `<image href="${DIR}${KIND[r]}0.webp" x="${(x - k).toFixed(1)}" y="${(y - 1.2 * k).toFixed(1)}" width="${2 * k}" height="${2.4 * k}"/>`).join('')
+      : `<defs>${use}</defs>${fill(sea, 'seaG')}${fill(sea, 'waves')}` + P.map(([x, y, r]) => `<polygon points="${hex(x, y)}" fill="url(#${n}pt${r})" stroke="${T ? '#fff' : '#f3e6c4'}" stroke-width="1.6"/>`).join('');
+    const U = 32, by = k, bits = T ? T.art.road(0, 0, h, by / 2, red, U) + T.art.road(0, 0, 0, -by, red, U) + T.art.city(0, 0, red, U) : `<g stroke="#1b1b1b" stroke-width="6" stroke-linecap="round"><path d="M9 5L${h - 3} ${by / 2 - 2}M0-11V${4 - by}"/><path d="M9 5L${h - 3} ${by / 2 - 2}M0-11V${4 - by}" stroke="${red}" stroke-width="4"/></g><path d="${ART.houseD(0, 0, 10)}" fill="${red}" stroke="#1b1b1b" stroke-width="1.4"/>`;
+    return `<svg viewBox="-46 -38 92 76" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${tiles}${bits}</svg>`;
+  };
+  root.CatanLooks = { LIST, CLEAR, DRAWN, sample, get: () => now, real: ready, art, title, set, on: f => { subs.push(f); return () => { const i = subs.indexOf(f); if (i >= 0) subs.splice(i, 1); }; } };
 })(typeof window !== 'undefined' ? window : globalThis);

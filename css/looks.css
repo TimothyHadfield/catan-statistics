@@ -30,11 +30,13 @@
 [data-look="real"] .tbl-die:is(.red, .yellow)[data-v] { background-color: var(--die); background-blend-mode: multiply; -webkit-mask: url("../art/real/dice.webp") var(--dx) var(--dy) / 505.6% 200.9%; mask: url("../art/real/dice.webp") var(--dx) var(--dy) / 505.6% 200.9%; }
 [data-look="real"] .tbl-die.red[data-v] { --die: #ff4438; }
 
-/* The choice itself: four buttons in one row, or two rows of two where a name would not fit */
-@media (max-width: 520px) { .seg[data-set="look"] { display: grid; grid-template-columns: 1fr 1fr; } }
-/* the second line of theme buttons takes 40px from the game cards of the first screen: their names stay whole */
-@media (max-width: 520px) and (max-height: 720px) { .home:has(.ed-cont) { gap: 8px; } .home:has(.ed-cont) .ed-grid { gap: 8px; } .home:has(.ed-cont) .ed-tx { padding-bottom: 4px; } .home .ed-cont { min-height: 50px; } }
-@media (max-width: 520px) and (max-height: 600px) { .home .ed-tx { padding-bottom: 4px; } .home .ed-grid:has(.pair) { grid-template-rows: minmax(0, .66fr) minmax(0, 1.29fr) minmax(0, 1.29fr) minmax(0, .76fr); } .home .ed.wide .ed-tx b { font-size: 17px; } .home:has(.ed-cont) .ed-grid:has(.pair) { grid-template-rows: minmax(0, .85fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, .8fr); } }
+/* The choice itself: one button (home page, Settings), which opens a picture of every theme */
+.look-btn { width: 100%; font: inherit; font-weight: 650; cursor: pointer; } .look-btn .grow { flex: 1; text-align: left; } .look-btn b { font-weight: 800; color: var(--tint, #f2b14e); } .look-btn svg { flex: none; width: 18px; height: 18px; opacity: .8; }
+.set-row.look-btn { border: 0; background: none; color: inherit; }
+.looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; } @media (min-width: 700px) { .looks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.looks button { display: block; min-width: 0; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 12px; background: #15161f; color: #fff; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+.looks button[aria-pressed="true"] { border-color: #f2b14e; color: #ffd98a; } .looks svg { display: block; width: 100%; height: 76px; } .looks span { display: block; padding: 4px 2px 5px; white-space: nowrap; }
+@media (max-width: 350px) { .looks { gap: 6px; } .looks button { font-size: 11.5px; letter-spacing: -.2px; } }
 
 /* Themes drawn in code (js/themes.js). A new one: a copy of this block with its own colours. */
 :root[data-look="stars"] body .tbl-surface { --tbl-base: #171a33; --tbl-light: rgba(150, 170, 255, .13); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 170px 170px;
@@ -48,3 +50,27 @@
 [data-look="stars"] .sea-pirate path { stroke: #e6ecff; } [data-look="stars"] .sea-ship > path { stroke: #aebbe8; } /* Classic's ships, seen against a black sky */
 [data-look="stars"] .rc { border-color: #dfe7ff; }
 [data-look="stars"] .zoom { background: #262d55; border-color: #7f90c9; color: #e6ecff; }
+:root[data-look="wizard"] body .tbl-surface { --tbl-base: #2a1b24; --tbl-light: rgba(255, 205, 130, .14); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 120px 120px;
+  --tbl-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cpath d='M0 20H120M0 50H120M0 80H120M0 110H120M30 0V20M90 20V50M30 50V80M90 80V110' stroke='%23000' stroke-opacity='.28' stroke-width='2'/%3E%3C/svg%3E"); }
+[data-look="wizard"] :is(#board, .mn-board) { --frame: #6a4a86; --frame-edge: #6a4a86; } [data-look="wizard"] :is(#board, .mn-board) .hedge { stroke: #f1dfae; } [data-look="wizard"] :is(#board, .mn-board) .pier { stroke: #e9d9a8; filter: none; }
+[data-look="wizard"] :is(#board, .mn-board) .ptok { fill: #f5ead0; stroke: #8a6a34; stroke-width: 3; } [data-look="wizard"] :is(#board, .mn-board) .ptxt { fill: #2a1736; }
+:root[data-look="battle"] body .tbl-surface { --tbl-base: #17181f; --tbl-light: rgba(130, 160, 220, .10); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 120px 120px;
+  --tbl-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cpath d='M0 40H120M0 100H120M40 0V40M90 40V100M20 100V120' stroke='%23000' stroke-opacity='.4' stroke-width='2'/%3E%3Cg fill='%2390a0c0' fill-opacity='.35'%3E%3Ccircle cx='46' cy='46' r='1.5'/%3E%3Ccircle cx='84' cy='94' r='1.5'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-look="battle"] :is(#board, .mn-board) { --frame: #4a4f66; --frame-edge: #4a4f66; } [data-look="battle"] :is(#board, .mn-board) .hedge { stroke: #d9e2f2; } [data-look="battle"] :is(#board, .mn-board) .pier { stroke: #9fb0cc; filter: none; }
+[data-look="battle"] :is(#board, .mn-board) .ptok { fill: #e9eef7; stroke: #6d7a94; stroke-width: 3; } [data-look="battle"] :is(#board, .mn-board) .ptxt { fill: #10121a; }
+:root[data-look="quest"] body .tbl-surface { --tbl-base: #3a2415; --tbl-light: rgba(255, 214, 150, .16); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 160px 40px;
+  --tbl-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='40'%3E%3Cpath d='M0 39H160M50 0V40M0 12q40 6 80 0t80 0M0 26q40-5 80 0t80 0' fill='none' stroke='%23000' stroke-opacity='.22' stroke-width='1.5'/%3E%3C/svg%3E"); }
+[data-look="quest"] :is(#board, .mn-board) { --frame: #6b4426; --frame-edge: #6b4426; } [data-look="quest"] :is(#board, .mn-board) .hedge { stroke: #5a3a1e; } [data-look="quest"] :is(#board, .mn-board) .pier { stroke: #6b4426; filter: none; }
+[data-look="quest"] :is(#board, .mn-board) .ptok { fill: #fbf0d6; stroke: #6b4426; stroke-width: 3; } [data-look="quest"] :is(#board, .mn-board) .ptxt { fill: #3a2212; }
+:root[data-look="block"] body .tbl-surface { --tbl-base: #5b3d22; --tbl-light: rgba(255, 255, 255, .06); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 80px 80px;
+  --tbl-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg fill='%23000' fill-opacity='.2'%3E%3Cpath d='M0 18h80v2H0zM0 38h80v2H0zM0 58h80v2H0zM0 78h80v2H0zM30 0h2v18h-2zM60 20h2v18h-2zM14 40h2v18h-2zM46 60h2v18h-2z'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-look="block"] :is(#board, .mn-board) { --frame: #4a3018; --frame-edge: #4a3018; } [data-look="block"] :is(#board, .mn-board) .hedge { stroke: #1c2a17; } [data-look="block"] :is(#board, .mn-board) .pier { stroke: #8b5a2e; filter: none; }
+[data-look="block"] :is(#board, .mn-board) .ptok { fill: #e9d3a6; stroke: #5a3a1c; stroke-width: 3; } [data-look="block"] :is(#board, .mn-board) .ptxt { fill: #2b1808; }
+:root[data-look="night"] body .tbl-surface { --tbl-base: #15132a; --tbl-light: rgba(255, 70, 190, .16); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 60px 60px;
+  --tbl-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M0 30H60M30 0V60' stroke='%2362efff' stroke-opacity='.13' stroke-width='1'/%3E%3C/svg%3E"); }
+[data-look="night"] :is(#board, .mn-board) { --frame: #ff3da6; --frame-edge: #ff3da6; } [data-look="night"] :is(#board, .mn-board) .hedge { stroke: #62efff; } [data-look="night"] :is(#board, .mn-board) .pier { stroke: #62efff; filter: none; }
+[data-look="night"] :is(#board, .mn-board) .ptok { fill: #e8fbff; stroke: #ff3da6; stroke-width: 3; } [data-look="night"] :is(#board, .mn-board) .ptxt { fill: #12142a; }
+:root[data-look="deep"] body .tbl-surface { --tbl-base: #10304a; --tbl-light: rgba(120, 220, 255, .14); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 140px 140px;
+  --tbl-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cg fill='none' stroke='%23bfeaff' stroke-opacity='.3'%3E%3Ccircle cx='24' cy='30' r='4'/%3E%3Ccircle cx='96' cy='70' r='6'/%3E%3Ccircle cx='60' cy='118' r='3'/%3E%3Ccircle cx='110' cy='20' r='2.5'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-look="deep"] :is(#board, .mn-board) { --frame: #2f7294; --frame-edge: #2f7294; } [data-look="deep"] :is(#board, .mn-board) .hedge { stroke: #d5f3ff; } [data-look="deep"] :is(#board, .mn-board) .pier { stroke: #9ed6ea; filter: none; }
+[data-look="deep"] :is(#board, .mn-board) .ptok { fill: #effaff; stroke: #4f9dbb; stroke-width: 3; } [data-look="deep"] :is(#board, .mn-board) .ptxt { fill: #0c2b44; }

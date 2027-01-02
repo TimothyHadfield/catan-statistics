@@ -2017,6 +2017,11 @@ const gamesSheet = () => openSheet(`<div class="sheet-h"><span class="h">Unfinis
 });
 // the first screen: a card per game (its picture, its rules behind the ?), the theme (Tim 2027-01-01: "add the theme selection
 // to the main page"; the same choice as in Settings), and the game you left
+// Theme: one button with the picked one; it opens a picture of each (ten would not fit in a row)
+const lookBtn = cls => `<button class="${cls} look-btn" data-looks><span class="grow">Theme</span><b>${esc(LOOK.LIST.find(l => l[0] === LOOK.get())[1])}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+const lookSheet = () => openSheet(`<div class="sheet-h"><span class="h">Theme</span><button class="btn sm ghost" data-close>Close</button></div><div class="looks" data-set="look">${LOOK.LIST.map(([v, l]) => `<button aria-pressed="${LOOK.get() === v}" data-v="${v}">${LOOK.sample(v)}<span>${esc(l)}</span></button>`).join('')}</div>`, sh => {
+  sh.scrollTop = 0; sh.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => closeSheet(false, () => setSetting('look', b.dataset.v))));
+});
 function homeHTML() {
   const r = resumeInfo(), G = xGames(), turn = q => cap(q.sub.split(' · ').pop());
   const card = g => {
@@ -2024,7 +2029,7 @@ function homeHTML() {
     const sub = !g.length ? 'Towns, trades and the robber' : g.length > 1 ? 'Both at once' : XL[key].sub;
     return `<div class="ed${wide ? ' wide' : ''}${g.length ? '' : ' first'}${g.length > 1 ? ' pair' : ''}"><button class="ed-go" data-xgame="${key}">${window.CatanScene(key)}<span class="ed-tx"><b>${esc(xGameName(g))}</b><small>${esc(sub)}</small></span>${q ? `<span class="ed-on">${esc(turn(q))}</span>` : ''}</button><button class="q" data-why="ed:${key}" aria-label="Rules: ${esc(xGameName(g))}"><span>?</span></button></div>`;
   };
-  return `<div class="home"><div class="ed-grid">${G.map(card).join('')}</div><div class="home-look"><span>Theme</span>${setSeg('look', LOOK.LIST)}</div>${r ? `<button class="mn-go ed-cont" ${goAttr(r)}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">Continue</span><span class="mn-gs">${esc(r.sub)}</span></span></button>` : ''}</div>`;
+  return `<div class="home"><div class="ed-grid">${G.map(card).join('')}</div>${lookBtn('home-look')}${r ? `<button class="mn-go ed-cont" ${goAttr(r)}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.resume}</svg><span><span class="mn-gl">Continue</span><span class="mn-gs">${esc(r.sub)}</span></span></button>` : ''}</div>`;
 }
 // ---- the maps of a game (Tim 2026-12-31: "a secondary seafares menu that shows the different map types on them with a few
 // small details for each one"). For every expansion with `maps` in js/x/list.js: a card per value of the option that has a
@@ -2173,7 +2178,7 @@ function renderPage() {
   if (app.tab === 'maps') mapsPage(pg); else pg.innerHTML = app.tab === 'home' ? homeHTML() : app.tab === 'menu' ? menuHTML() : app.tab === 'bench' ? benchPageHTML() : app.tab === 'series' ? seriesPageHTML(app.arg) : statsPageHTML();
   pg.scrollTop = 0;
   const on = (sel, f) => pg.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => f(b, e)));
-  on('[data-menu]', onMenu);
+  on('[data-menu]', onMenu); on('[data-looks]', lookSheet);
   on('[data-xgame]', b => { pickGame(b.dataset.xgame); app.mapPick = false; goTab(hasMaps() ? 'maps' : 'menu'); });
   on('[data-set] [data-v]', b => setSetting(b.closest('[data-set]').dataset.set, b.dataset.v));
   on('#benchBtn', b => { const lv = benchPick(); setBenchAside(); if (b.dataset.bench !== 'resume' || !resumeBench(lv)) startBench(lv); goTab('play'); scheduleBots(); });
@@ -2605,7 +2610,7 @@ const setSeg = (key, opts) => `<div class="seg" data-set="${key}">${opts.map(([v
 function settingsPanel() {
   return `<div class="settings">
     <div class="phase"><div class="head"><span class="h">Game</span></div>
-      <div class="set-row set-col"><span class="grow">Theme</span>${setSeg('look', LOOK.LIST)}</div>
+      ${lookBtn('set-row')}
       <div class="set-row"><span class="grow">Computer speed</span>${setSeg('speed', [['normal', 'Normal'], ['fast', 'Fast']])}</div>
       <div class="set-row set-col"><span class="grow">Wait for me<span class="sub">What stays on screen until you tap OK. Big moments: attacks, and anything done to you.</span></span>${setSeg('wait', WAITS)}</div>
       <div class="set-row togs">${[['id="oddsSw"', 'Spot odds', S.spotOdds, 'odds'], ['id="oddsAllSw"', 'Red odds', S.oddsAll, 'oddsAll'], ['data-sw="weighted"', 'Weighted', S.weighted, 'weighted'], ['data-sw="mine"', 'Mine', S.mine, 'mine'], ['data-sw="advisor"', 'Advisor', S.advisor, 'advisor'], ['data-sw="count"', 'Card counting', S.count, 'count']].map(([at, l, v, w]) => `<span>${tog(at, l, v)}${why(w)}</span>`).join('')}</div>
@@ -2776,6 +2781,7 @@ function renderSettings() {
   $('#settingsView').innerHTML = settingsPanel();
   FX.renderSettings($('#fxSet')); fxButtons($('#fxSet'));
   document.querySelectorAll('[data-set] [data-v]').forEach(b => b.addEventListener('click', () => setSetting(b.closest('[data-set]').dataset.set, b.dataset.v)));
+  $('#settingsView [data-looks]').addEventListener('click', lookSheet);
   $('#oddsSw').addEventListener('change', e => setSetting('spotOdds', e.target.checked));
   $('#oddsAllSw').addEventListener('change', e => setSetting('oddsAll', e.target.checked));
   document.querySelectorAll('[data-sw]').forEach(sw => sw.addEventListener('change', () => setSetting(sw.dataset.sw, sw.checked)));

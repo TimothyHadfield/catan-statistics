@@ -13,15 +13,15 @@ await Promise.all([[393, 659], [375, 553], [320, 568], [734, 343], [1440, 900], 
   const look = async name => {
     const q = await p.evaluate(() => {
       const box = e => e.getBoundingClientRect(), row = document.querySelector('.home-look'); if (!row) return null;
-      const r = box(row), pg = document.querySelector('#pageView'), bt = [...row.querySelectorAll('button')];
+      const r = box(row), pg = document.querySelector('#pageView'), _ = 0;
       const hit = (x, y) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1;
       const range = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
       return { seen: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, still: pg.scrollHeight <= pg.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
-        whole: bt.length === 4 && bt.every(x => x.scrollWidth <= x.clientWidth && range(x).width <= x.clientWidth && box(x).height >= 36) && [2, 4].includes(bt.filter(x => box(x).top === box(bt[0]).top).length), // one row, or two of two
+whole: row.scrollWidth <= row.clientWidth && r.height >= 40 && r.height < 60, // one line
         cards: [...document.querySelectorAll('.ed')].filter(e => { const t = range(e.querySelector('.ed-tx b')), c = box(e), o = e.querySelector('.ed-on'); return t.top < c.top - 1 || range(e.querySelector('.ed-tx')).bottom > c.bottom + 1 || hit(t, box(e.querySelector('.q span'))) || (o && hit(t, box(o))); }).map(e => e.textContent) };
     });
     ok(q && q.seen, `${size} ${name}: the theme row is in view`); if (!q) return;
-    ok(q.still, `${size} ${name}: no page scroll`); ok(q.whole, `${size} ${name}: four whole buttons`); ok(!q.cards.length, `${size} ${name}: names fit ${q.cards.join(' | ')}`);
+    ok(q.still, `${size} ${name}: no page scroll`); ok(q.whole, `${size} ${name}: one whole button`); ok(!q.cards.length, `${size} ${name}: names fit ${q.cards.join(' | ')}`);
     if (shots) await p.screenshot({ path: path.join(shots, `home-${size}-${name}.png`) });
   };
   await look('first visit');
@@ -29,12 +29,15 @@ await Promise.all([[393, 659], [375, 553], [320, 568], [734, 343], [1440, 900], 
   await p.evaluate(() => { location.hash = 'home'; }); await p.waitForTimeout(700);
   ok(await p.evaluate(() => !!document.querySelector('.ed-cont')), `${size}: Continue is there`); await look('with a game');
   if (await p.evaluate(() => !!document.querySelector('.home-look'))) {
-    await p.click('.home-look [data-v="real"]'); await p.waitForTimeout(1500);
-    const on = () => p.evaluate(() => document.querySelector('.home-look [aria-pressed="true"]').dataset.v + document.documentElement.dataset.look);
+    await p.click('.home-look'); await p.waitForTimeout(600);
+    ok(await p.evaluate(() => { const S = document.querySelector('#sheet'), B = [...S.querySelectorAll('.looks button')], r = S.getBoundingClientRect(); return B.length === window.CatanLooks.LIST.length && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1 && B.every(b => b.querySelector('span').scrollWidth <= b.clientWidth + 1) && (innerHeight < 620 || S.scrollHeight <= S.clientHeight + 1); }), `${size}: a picture of every theme, whole names`);
+    if (shots) await p.screenshot({ path: path.join(shots, `pick-${size}.png`) });
+    await p.click('#sheet [data-v="real"]'); await p.waitForTimeout(1500);
+    const on = () => p.evaluate(() => window.CatanLooks.LIST.find(l => l[1] === document.querySelector('.home-look b').textContent)[0] + document.documentElement.dataset.look);
     ok(await on() === 'realreal', `${size}: a tap picks it`);
     await p.reload(); await p.waitForTimeout(1500); ok(await on() === 'realreal', `${size}: kept after a reload`);
-    await p.evaluate(() => { location.hash = 'settings'; }); await p.waitForTimeout(500); ok(await p.evaluate(() => document.querySelector('.settings [data-set="look"] [aria-pressed="true"]').dataset.v) === 'real', `${size}: Settings shows the same`);
-    await p.click('.settings [data-set="look"] [data-v="clear"]'); await p.evaluate(() => { location.hash = 'home'; }); await p.waitForTimeout(500); ok(await on() === 'clearclear', `${size}: and changes it here`);
+    await p.evaluate(() => { location.hash = 'settings'; }); await p.waitForTimeout(500); ok(await p.evaluate(() => document.querySelector('#settingsView [data-looks] b').textContent) === 'Realistic', `${size}: Settings shows the same`);
+    await p.click('#settingsView [data-looks]'); await p.click('#sheet [data-v="clear"]'); await p.waitForTimeout(400); await p.evaluate(() => { location.hash = 'home'; }); await p.waitForTimeout(500); ok(await on() === 'clearclear', `${size}: and changes it here`);
   }
   ok(!errs.length, `${size}: no errors ${errs.join(' | ')}`); await ctx.close();
 }));
