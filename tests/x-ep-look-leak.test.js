@@ -18,7 +18,7 @@ if (!isMainThread) {
 } else {
   const test = require('node:test'), assert = require('node:assert'), { SCEN } = require('../tools/x/kits.cjs'), { FORMS } = require('../tools/x/ep-look.cjs'), FAIR = +process.env.EP_LOOKS || 8;
   for (const name of (process.env.EP_FORM || 'A,B,C').split(',')) test(`form ${name} uses nothing hidden: other hands, tiles, tokens and seeds, every number the same; planted peeks are caught in every scenario`, async () => {
-    const all = []; for (const two of [SCEN.slice(0, 3), SCEN.slice(3)]) all.push(...await Promise.all(two.map(scen => new Promise((ok, no) => { const w = new Worker(__filename, { workerData: { scen, form: FORMS[name], fair: FAIR, peeks: 2 } }); w.on('message', ok); w.on('error', no); }))));
+    const all = []; for (const two of [SCEN.slice(0, 2), SCEN.slice(2, 4), SCEN.slice(4)]) all.push(...await Promise.all(two.map(scen => new Promise((ok, no) => { const w = new Worker(__filename, { workerData: { scen, form: FORMS[name], fair: FAIR, peeks: 2 } }); w.on('message', ok); w.on('error', no); }))));
     all.forEach((R, i) => { console.log(name, SCEN[i], JSON.stringify(R)); assert.strictEqual(R[0].off, 0, `${SCEN[i]}: ${R[0].off} of ${R[0].looks} looks differ, ${R[0].first}`); assert.ok(R[0].looks >= FAIR); for (const k of [1, 2, 3]) assert.ok(R[k].off > 0, `${SCEN[i]}: planted peek ${k} was not noticed`); });
   });
 }

@@ -54,15 +54,27 @@ One look-ahead seat against three live Hards (`--b js/x/ep-ai.js`), 4 players, t
 
 Budget: at most 40 job-hours on GitHub, at most 15 before the confirming run; at most 4 open jobs of this test, one run after the other.
 
-**Speed is reported with every form**: seconds an own turn and the longest single move. T&B's winner was too slow for one core (about 4.7 s an own turn), so cheap forms are ranked too.
+**Speed is reported with every form**: seconds an own turn and the longest single move. T&B's winner was too slow for one core (about 4.7 s an own turn), so cheap forms are among the candidates.
 
-**Order of the two runs (the lead, from the auditor, 2027-01-01, before any counted game).**
-- The ranking run may go out on its own: at most 15 job-hours, after the report to the lead.
-- **The confirming run is held until the chosen form has been timed with 6 workers on the laptop** (as `tools/x/tb-look-crew.cjs` and `tb-look-wait.cjs` do for T&B). Limit: the longest wait between a person's own turns under 15 s, pauses included.
-- So `tools/x/ep-look.cjs` is built so that those worker tools can use it.
+**Order: time first, then rank (the lead, from the auditor, 2027-01-02, before any counted game; replaces the order of 01-01, where the ranking could go first).** T&B's form missed the speed bar with 6 workers (`tb-look-log.md`, step 7), so here:
+1. The clock and the wait tool are built once, by T&B's builder on `tb-look`; its commit comes here through the lead. `tools/x/ep-look.cjs` already works with the worker tools (`x: 'ep'`).
+2. Each form is timed for 1 to 2 games on the slowest scenario and on s5, 6 workers, on a quiet laptop, when the lead says so. Limit: the longest wait between a person's own turns under 15 s, pauses included.
+3. **Only forms whose middle look keeps at least 8 tables under the clock are ranked**, at the tables the clock gives. No ranking goes to GitHub before that.
 
-## Forms to rank
-Not chosen yet: after the timing, here, with a commit, before the first counted game.
+## Candidate forms (2027-01-02, before any counted game)
+All: `top=4,rounds=1`, 8 tables a look or more. Rough cost, *measured* 2027-01-02 on one laptop core with other builders' work running, no clock, one game each on s5 and s4, seed 932 (not counted). Load inflates the numbers and it changed between rows: C plays 2632 and 3116 made-up rounds a game where A plays 1694 and 1312, yet took no longer, so A's true cost is below its row.
+
+| Form | `--look` | s an own turn, s5 / s4 | longest move | looks an own turn |
+|---|---|---|---|---|
+| A | `mover=old,worlds=8,top=4,rounds=1` | 4.9 / 5.6 | 1.9 / 2.4 s | 6.1 / 5.9 |
+| B | `mover=light+old,worlds=8,top=4,rounds=1` | 6.0 / 6.1 | 2.6 / 2.6 s | 7.5 / 7.2 |
+| C | `mover=old,worlds=16,top=4,rounds=1` | 4.3 / 5.1 | 1.9 / 1.8 s | 5.5 / 6.1 |
+| dropped | `mover=light,worlds=8,top=4,rounds=1` | 20.9 / 22.0 | 7.6 / 11.6 s | 6.3 / 6.5 |
+
+`old` = the first version's Hard, without a net, plays the made-up games on; g2a still judges. `light+old` = a short g2a search for me, `old` for the others.
+- **`light` in every seat is dropped before timing** (*reasoned* from the measured cost): about 4 times what T&B's form cost on one core (4.7 s an own turn), and that one missed.
+- **The longest wait of A, B and C is not known.** *Reasoned*: three computers at 4 to 6 s on one core, shared by 6 workers that do the work of about 4 cores, is 3 to 5 s of thinking in a middle round, and a long round is several times that, before the pauses. T&B's form with the same one-core cost missed, so without a clock these could miss too; with it they have a chance, which the timing decides.
+- Slowest scenarios: s5, then s4 (*measured* 2027-01-01, a made-up round with `old`: 23, 25, 28, 35, 48 ms in s1 to s5).
 
 ## Results
 None.

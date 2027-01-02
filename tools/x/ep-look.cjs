@@ -21,8 +21,8 @@ const MOVERS = { full: {}, mid: { W: 2, D: 4, MAX: 8, K: 1, MAXOFF: 0, S1: 4, SW
 // this much worse (chance to win); wide: answers whose plan is worked out;
 // peek: planted faults for the leak test: 1 = plays on the real table, 2 = made-up tables with the real random seeds, 3 = with the real unexplored tiles
 const BASE = { ai: 'js/x/ep-ai.js', worlds: 16, top: 4, rounds: 1, mover: 'light', k: 8, gap: 0.08, wide: 6, halve: 1, setup: 1, pirate: 1, turn: 1, sail: 1, whole: 1, peek: 0 }; // whole: a chosen sailing plan is followed up to its first turned tile; 0 = a new look at every leg (s5: about 39 looks an own turn, too slow)
-// the forms that are ranked (docs/expansions/ep-look-log.md), for the leak test
-const FORMS = { A: { mover: 'old', worlds: 32, top: 4, rounds: 1 }, B: { mover: 'light+old', worlds: 16, top: 4, rounds: 1 }, C: { mover: 'light', worlds: 12, top: 4, rounds: 1 } };
+// the candidate forms (docs/expansions/ep-look-log.md), for the leak test
+const FORMS = { A: { mover: 'old', worlds: 8, top: 4, rounds: 1 }, B: { mover: 'light+old', worlds: 8, top: 4, rounds: 1 }, C: { mover: 'old', worlds: 16, top: 4, rounds: 1 } };
 
 // ------------------------------------------------------------ made-up tables
 const shuffle = (a, rng) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
