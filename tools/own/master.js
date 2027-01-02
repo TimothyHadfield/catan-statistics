@@ -49,6 +49,7 @@ const A6 = {
   openhard: { seed: 5136, games: 2000, base: 'plain', against: 'hard', table: { players: 4, rules: { trade: 'open' } } }, // open passed: now against Hards
   friendlyhard: { seed: 5137, games: 2000, base: 'v42', against: 'hard', table: { players: 4, rules: { friendly: true } } }, // friendly and notrades passed: now against Hards
   notradeshard: { seed: 5138, games: 2000, base: 'v42', against: 'hard', table: { players: 4, rules: { trade: 'none' } } },
+  points13hard: { seed: 5139, games: 2000, base: 'v42', against: 'hard', jobs: 8, table: { players: 4, rules: { vp: 13 } } }, // points13 passed: now against Hards. jobs: with 3 two of them ran into GitHub's 6 hours
   notrades: { seed: 5134, games: 2000, base: 'v42', table: { players: 4, rules: { trade: 'none' } } }, // as open: branch master-open only
 };
 const sameTable = (x, y) => { try { require('assert').deepStrictEqual(x, y); return true; } catch (e) { return false; } };

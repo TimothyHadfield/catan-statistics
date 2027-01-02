@@ -22,7 +22,7 @@ function entries(base, what, net) {
     if (name === 'open-try') return [E('a6-open-try', ...pair('open', T.open, 5129, 8, 1, 1))];
     if (name === 'two-try') return [E('a6-two-try', ...pair('points13', T.points13, 5129, 8, 1, 1), ...pair('notrades', T.notrades, 5129, 8, 1, 1))];
     if (!T[name]) throw new Error('see the top of this file'); if ((T[name].table.rules || {}).trade && !require('../../js/engine.js').asking) throw new Error('this branch\'s engine does not know the rule "Trading"');
-    return [E(what, ...pair(name, T[name], T[name].seed, T[name].games, 3, 1))];
+    return [E(what, ...pair(name, T[name], T[name].seed, T[name].games, T[name].jobs || 3, 1))];
   }
   if (what === 'c1-try') return [E('c1-try', map('try-master', M, 5199, 8, 1)), E('c1-try2', map('try-v51', 'plain', 5199, 4, 1))];
   if (what === 'c1') return [E('c1-master1', map('master1', M, 5150, 128, 4)), E('c1-master2', map('master2', M, 5151, 128, 4)), E('c1-v52', { ...map('v52', 'v52', 5152, 80, 2), want: { town1: 2, town2: 2, build: 5, 'offer cards': 6, bank: 2.5 } })]; // v5.2 (net A, no look-ahead): only the five on the list from v5.1's older maps

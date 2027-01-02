@@ -44,15 +44,15 @@ test('an open table: network players ask, name prices and trade by the layer eve
 
 // the games of an entry as its jobs would save them; win(master?, game) = 0 or 1
 function made(name, win) {
-  const [e] = entries('3918707', 'a6-' + name); assert.ok(e.jobs <= 4 && e.config.sealed);
+  const [e] = entries('3918707', 'a6-' + name); assert.ok(e.jobs <= (name === 'points13hard' ? 9 : 4) && e.config.sealed);
   return D.split(e.config.parts).map(p => ({ kind: 'games', a: p.a.startsWith('own@') ? p.a + ':x' : p.a, b: p.b.startsWith('own@') ? p.b + ':x' : p.b, seed: p.seed, table: FAULT === 'table' ? { players: 4 } : p.table, rows: Array.from({ length: p.range[1] - p.range[0] }, (_, i) => p.range[0] + i).map(g => [g, win(p.a === 'own@look16', g), 0, 0, 0, 0, 0, 0, 0]) }));
 }
 test('jobs get whole boards of three; an entry plays exactly the games its reader wants', () => {
   const l = made('three', () => 0); for (const x of l) { assert.strictEqual(x.rows[0][0] % 3, 0); assert.strictEqual(x.rows.length % 3, 0); }
   for (const name of Object.keys(M.A6).filter(k => !(M.A6[k].table.rules || {}).trade || E.asking)) { const r = M.a6(made(name, () => 0), name); assert.strictEqual(r.games, M.A6[name].table.players === 3 ? 2001 : 2000); assert.ok(!r.pass && r.gain.difference === 0); }
-  if (!E.asking) assert.throws(() => entries('3918707', 'a6-open'), /does not know/); assert.strictEqual(new Set(Object.values(M.A6).map(s => s.seed)).size, 12);
-  for (const [name, base] of [['threehard', 'own@plain'], ['friendlyhard', 'v42'], ...(E.asking ? [['openhard', 'own@plain'], ['notradeshard', 'v42']] : [])]) { const h = entries('3918707', 'a6-' + name)[0].config.parts; assert.deepStrictEqual(h.map(p => [p.a, p.b]), [['own@look16', FAULT === 'hards' ? 'own@plain' : 'hard'], [base, 'hard']]); for (const p of h) assert.deepStrictEqual(p.table, M.A6[name].table); }
-  const seeds = Object.values(M.A6).map(s => s.seed); assert.ok(seeds.every(s => (s >= 5123 && s <= 5128) || (s >= 5133 && s <= 5138))); // 5129 = rehearsals
+  if (!E.asking) assert.throws(() => entries('3918707', 'a6-open'), /does not know/); assert.strictEqual(new Set(Object.values(M.A6).map(s => s.seed)).size, 13);
+  for (const [name, base] of [['threehard', 'own@plain'], ['friendlyhard', 'v42'], ['points13hard', 'v42'], ...(E.asking ? [['openhard', 'own@plain'], ['notradeshard', 'v42']] : [])]) { const h = entries('3918707', 'a6-' + name)[0].config.parts; assert.deepStrictEqual(h.map(p => [p.a, p.b]), [['own@look16', FAULT === 'hards' ? 'own@plain' : 'hard'], [base, 'hard']]); for (const p of h) assert.deepStrictEqual(p.table, M.A6[name].table); }
+  const seeds = Object.values(M.A6).map(s => s.seed); assert.ok(seeds.every(s => (s >= 5123 && s <= 5128) || (s >= 5133 && s <= 5139))); // 5129 = rehearsals
 });
 test('the bar: the three games of a board are one draw; passed only above 0 for sure', () => {
   // whole boards won or lost together: 667 boards, the margin must be that of boards, not of games
