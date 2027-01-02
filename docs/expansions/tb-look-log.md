@@ -3,8 +3,8 @@
 ## WHERE THIS STANDS (2027-01-01, afternoon; second builder)
 - **Done:** steps 1 and 2 of "Next steps" below. All 4 tests pass (*measured*, 194 s together: 10, 70, 100, 13 s; the planted peek caught); the first test was only slow before because Hard with its net led the walks. 24 games without `--look`, seed 913, are the same here and at main 8dcbefe: wins, turns, and every count of `--stats` equal (*measured*).
 - Steps 3 and 4 done (forms and cost below).
-- **Open:** step 5. `ck-run/tb-look-rank1` (A with 1 job, B with 2) is started right after this commit; then `tb-look-rank2` (C, 4 jobs) alone when that one is finished. Read with `node tools/x/ck-run.cjs wait tb-look-rank1 <folder>`. Settings as in "Next steps" 5, B with 2 jobs.
-- Job-hours used: none before rank1. Seed 901 is untouched.
+- Step 5: A and B are ranked (Results). **Open:** C, `ck-run/tb-look-rank2` (4 jobs, started 17:05 or right after). Read it with `node tools/x/ck-run.cjs wait tb-look-rank2 <folder>`, then step 6 with the highest share.
+- Job-hours used: 2.05 before rank2. Seed 901 is untouched.
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
 
@@ -122,4 +122,10 @@ One look-ahead seat against three g1c exactly as on main, 4 players, the six boa
 Budget: at most 40 job-hours on GitHub, at most 15 before the confirming run; at most 4 open jobs of this test, one run after the other.
 
 ## Results
-(none yet: no counted game played)
+Ranking, seed 900, 320 games each, one look-ahead seat against three g1c (*measured*; picks a form, not evidence of strength). Speed on GitHub's machines, 4 games at once.
+| | Share won | Won by others, seat after A first | none | fish | rivers | caravans | attack | traders | Seconds an own turn | Longest move | Refused |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| A | 27.2% (22.6-32.3) = 87/320 | 72, 76, 85 | 12/56 | 16/56 | 16/52 | 21/52 | 12/52 | 10/52 | 1.43 | 1.9 s | 0 |
+| B | 32.5% (27.6-37.8) = 104/320 | 71, 79, 66 | 16/56 | 19/56 | 22/52 | 14/52 | 15/52 | 18/52 | 4.57 | 8.2 s | 0 |
+
+A and B: `ck-run/tb-look-rank1`, run 53213506530, 2.05 job-hours. In B's 653,836 made-up rounds 3 moves were refused (another move was played there); in A's none. In the real games none.
