@@ -45,6 +45,7 @@
 [data-look]:not([data-look="real"], [data-look="clear"]) .devc small { background: var(--card2); border-color: var(--card3); }
 [data-look]:not([data-look="real"], [data-look="clear"]) .ic-dev { background: var(--card1); box-shadow: inset 0 0 0 1px var(--card3), 1.5px -1.5px 0 var(--card3); }
 [data-look]:not([data-look="real"], [data-look="clear"]) .ck-die { background: var(--card2); }
+:is([data-look="wizard"], [data-look="battle"], [data-look="night"], [data-look="stars"]) .tbl-die:not(.red, .yellow) { background: linear-gradient(140deg, rgba(255, 255, 255, .22), transparent 45%), var(--die); box-shadow: inset 0 0 0 1.5px var(--pip), 2px 4px 5px rgba(0, 0, 0, .45); } /* a dark die: the white shine would hide its dots */
 [data-look="wizard"] .tbl-die:not(.red, .yellow) { --die: #3a1f5c; --pip: #ffe08a; } [data-look="wizard"] .tbl-die > i { border-radius: 0; box-shadow: none; width: 100%; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
 [data-look="battle"] .tbl-die:not(.red, .yellow) { --die: #2b3142; --pip: #57e6ff; } [data-look="battle"] .tbl-die { border-radius: 10%; } [data-look="battle"] .tbl-die > i { border-radius: 0; box-shadow: none; width: 88%; clip-path: polygon(25% 7%, 75% 7%, 100% 50%, 75% 93%, 25% 93%, 0 50%); }
 [data-look="quest"] .tbl-die:not(.red, .yellow) { --die: #e9d3a0; --pip: #6b2a12; } [data-look="quest"] .tbl-die > i { border-radius: 0; box-shadow: none; width: 88%; clip-path: polygon(50% 0, 88% 50%, 50% 100%, 12% 50%); }
