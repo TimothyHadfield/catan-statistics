@@ -3,8 +3,10 @@
 ## WHERE THIS STANDS (2027-01-01, afternoon; second builder)
 - **Done:** steps 1 and 2 of "Next steps" below. All 4 tests pass (*measured*, 194 s together: 10, 70, 100, 13 s; the planted peek caught); the first test was only slow before because Hard with its net led the walks. 24 games without `--look`, seed 913, are the same here and at main 8dcbefe: wins, turns, and every count of `--stats` equal (*measured*).
 - Steps 3 and 4 done (forms and cost below).
-- Step 5: A and B are ranked (Results). **Open:** C, `ck-run/tb-look-rank2` (4 jobs, started 17:05 or right after). Read it with `node tools/x/ck-run.cjs wait tb-look-rank2 <folder>`, then step 6 with the highest share.
-- Job-hours used: 2.05 before rank2. Seed 901 is untouched.
+- Step 5 done: A 27.2%, B 32.5%, C 32.2% (Results).
+- Full unit suite: 678 of 679 passed; the one miss was the speed limit in `x-tb-ai.test.js` (plain Hard, a file this test doesn't touch) with other suites running; that file alone passes, 2 of 2 (*measured*).
+- **Open:** step 6, the confirming run `ck-run/tb-look-confirm` (started right after this commit). Read it once with `node tools/x/ck-run.cjs wait tb-look-confirm <folder>`, judge it by the bars, log, commit, push, report, stop.
+- Job-hours used: 3.33 before the confirming run.
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
 
@@ -127,5 +129,8 @@ Ranking, seed 900, 320 games each, one look-ahead seat against three g1c (*measu
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | A | 27.2% (22.6-32.3) = 87/320 | 72, 76, 85 | 12/56 | 16/56 | 16/52 | 21/52 | 12/52 | 10/52 | 1.43 | 1.9 s | 0 |
 | B | 32.5% (27.6-37.8) = 104/320 | 71, 79, 66 | 16/56 | 19/56 | 22/52 | 14/52 | 15/52 | 18/52 | 4.57 | 8.2 s | 0 |
+| C | 32.2% (27.3-37.5) = 103/320 | 71, 82, 64 | 17/56 | 17/56 | 16/52 | 24/52 | 14/52 | 15/52 | 3.79 | 7.2 s | 0 |
 
-A and B: `ck-run/tb-look-rank1`, run 53213506530, 2.05 job-hours. In B's 653,836 made-up rounds 3 moves were refused (another move was played there); in A's none. In the real games none.
+**B goes to the confirming run: the highest share, by one game** (B and C can't be told apart on 320 games). `ck-run/tb-look-confirm`: B, seed 901, 960 games (160 a board, so that the boards are equal), 4 jobs, read once when complete. Written before it was started.
+
+C: `ck-run/tb-look-rank2`, run 53221772963, 1.28 job-hours. A and B: `ck-run/tb-look-rank1`, run 53213506530, 2.05 job-hours. In B's 653,836 made-up rounds 3 moves were refused (another move was played there); in A's none. In the real games none.
