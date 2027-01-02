@@ -1,0 +1,25 @@
+/* The menu in each drawn theme (Tim 2027-01-02: "make different artwork and everything shown to match the theme"): the page's
+   surfaces, the name strips of the cards, the Theme button, the big buttons and the New game box. A theme = one line of
+   colours here, its table in css/looks.css and its scenes in js/menu-art.js. It comes before a game's own look (body[data-x]
+   in css/editions.css). Players, resources and good/bad keep their colours. */
+:root[data-look="wizard"] body[data-tab] { --bg: #120c1d; --bg-soft: #1b1229; --card: #281b3c; --card-hover: #37284f; --line: #513d70; --muted: #b9abcd; --tint: #f0c35a; --tint-ink: #2a1a05; --plate-bg: linear-gradient(#34234f, #241738); --plate-ink: #ffe9b8; --plate-line: 2px solid #c79a4a; }
+:root[data-look="battle"] body[data-tab] { --bg: #0a0b11; --bg-soft: #12151d; --card: #1b202b; --card-hover: #262d3b; --line: #3d4659; --muted: #a0aabd; --tint: #ffa35c; --tint-ink: #2a1203; --plate-bg: linear-gradient(#333b4c, #1d222e); --plate-ink: #eaf2ff; --plate-line: 2px solid #ff9a4a; }
+:root[data-look="quest"] body[data-tab] { --bg: #1d1209; --bg-soft: #2a1b0f; --card: #382614; --card-hover: #493220; --line: #6b4d2c; --muted: #cbb48f; --tint: #e9bf6c; --tint-ink: #2b1905; --plate-bg: linear-gradient(#f3e2b8, #dcc08a); --plate-ink: #3a2212; --plate-line: 2px solid #6b4426; }
+:root[data-look="block"] body[data-tab] { --bg: #17120c; --bg-soft: #231b12; --card: #33271a; --card-hover: #443524; --line: #60482f; --muted: #c2b195; --tint: #85d85c; --tint-ink: #10250a; --plate-bg: #6b4526; --plate-ink: #fff; --plate-line: 4px solid #62b53c; }
+:root[data-look="night"] body[data-tab] { --bg: #0a0916; --bg-soft: #120f25; --card: #1b1738; --card-hover: #272050; --line: #46327c; --muted: #aaa3d0; --tint: #ff6dbd; --tint-ink: #2b0418; --plate-bg: #0f0c22; --plate-ink: #8ff5ff; --plate-line: 2px solid #ff4fb0; }
+:root[data-look="deep"] body[data-tab] { --bg: #061724; --bg-soft: #0a2334; --card: #103148; --card-hover: #17425f; --line: #27607f; --muted: #98bccf; --tint: #62dfd2; --tint-ink: #04231f; --plate-bg: linear-gradient(#12506f, #0b3450); --plate-ink: #eafcff; --plate-line: 2px solid #62dfd2; }
+:root[data-look="stars"] body[data-tab] { --bg: #0b0d20; --bg-soft: #131733; --card: #1c2247; --card-hover: #283060; --line: #3f4a82; --muted: #a8b1d6; --tint: #c2b3ff; --tint-ink: #150c36; --plate-bg: linear-gradient(#383a7c, #22245a); --plate-ink: #f4f2ff; --plate-line: 2px solid #c2b3ff; }
+
+/* every drawn theme */
+:root[data-look]:not([data-look="clear"]):not([data-look="real"]) body[data-tab] { --accent-warm: var(--tint); }
+:root[data-look]:not([data-look="clear"]):not([data-look="real"]) .top { background: var(--bg); }
+:root[data-look]:not([data-look="clear"]):not([data-look="real"]) .home-look { background: var(--plate-bg); color: var(--plate-ink); box-shadow: inset 0 0 0 1px var(--line), 0 4px 0 rgba(0,0,0,.35); }
+:root[data-look]:not([data-look="clear"]):not([data-look="real"]) .home-look b { color: inherit; }
+:root[data-look]:not([data-look="clear"]):not([data-look="real"]) :is(.mn-side, .mn-tile) { background: var(--bg-soft); }
+:root[data-look]:not([data-look="clear"]):not([data-look="real"]) :is(.mn-side, .mn-tile):hover { background: var(--card-hover); }
+:root[data-look]:not([data-look="clear"]):not([data-look="real"]) body[data-tab] #startBtn { background: var(--tint); border-color: var(--tint); color: var(--tint-ink); }
+:root[data-look]:not([data-look="clear"]):not([data-look="real"]) .mn-go { background: var(--tint); color: var(--tint-ink); }
+:root[data-look]:not([data-look="clear"]):not([data-look="real"]) .ed-go { box-shadow: 0 0 0 1px var(--line), 0 5px 0 rgba(0,0,0,.4), 0 8px 16px rgba(0,0,0,.4); }
+:root[data-look="block"] :is(.ed-go, .mn-t, .home-look, .mn-go, .mn-side, .mn-tile, .mp) { border-radius: 3px; }
+:root[data-look="quest"] :is(.ed-tx b, .home-look, .mn-gl, .mp-h) { font-family: Georgia, "Times New Roman", serif; }
+:root[data-look="night"] .ed-tx b { text-shadow: 0 0 9px rgba(95, 240, 255, .75); }
