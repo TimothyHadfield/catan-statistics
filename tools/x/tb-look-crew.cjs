@@ -9,7 +9,7 @@ async function crew(n, options, fault) {
     const t = new Worker(path.join(__dirname, 'tb-look-worker.cjs'), { workerData: options }), face = { postMessage: d => t.postMessage(d), onmessage: null }; threads.push(t); t.on('error', no);
     t.on('message', d => { if (d.ready) { ok(face); return; } if (fault === 'order' && d.at < 2) d.at ^= 1; face.onmessage({ data: d }); });
   })));
-  const ai = make(options), p = pool(faces), busy = { ms: 0 }, run = async (S, games) => { const t = performance.now(), r = await p.run(S, games); busy.ms += performance.now() - t; return r; };
-  return { ai, busy, choose: (next, st, seat, rng) => ai.chooseWith({ run }, next, st, seat, rng), close: () => Promise.all(threads.map(t => t.terminate())) };
+  const ai = make(options), p = pool(faces), busy = { ms: 0 }, run = async (S, games, until) => { const t = performance.now(), r = await p.run(S, games, until); busy.ms += performance.now() - t; return r; };
+  return { ai, busy, choose: (next, st, seat, rng, ctx) => ai.chooseWith({ run }, next, st, seat, rng, ctx), close: () => Promise.all(threads.map(t => t.terminate())) };
 }
 module.exports = { crew };
