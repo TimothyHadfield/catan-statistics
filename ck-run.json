@@ -1,0 +1,7 @@
+{
+  "x": "tb",
+  "par": 4,
+  "arena": [
+    { "name": "C", "args": "--b js/x/tb-ai.js --seed 900 --look mover=light+old,worlds=24,top=4,rounds=2", "games": 320, "jobs": 4 }
+  ]
+}
