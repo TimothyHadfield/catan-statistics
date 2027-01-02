@@ -17,11 +17,11 @@ await Promise.all([[393, 659], [375, 553], [320, 568], [734, 343], [1440, 900], 
       const hit = (x, y) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1;
       const range = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
       return { seen: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, still: pg.scrollHeight <= pg.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
-        whole: bt.length === 3 && bt.every(x => x.scrollWidth <= x.clientWidth && box(x).height >= 36),
+        whole: bt.length === 4 && bt.every(x => x.scrollWidth <= x.clientWidth && range(x).width <= x.clientWidth && box(x).height >= 36) && [2, 4].includes(bt.filter(x => box(x).top === box(bt[0]).top).length), // one row, or two of two
         cards: [...document.querySelectorAll('.ed')].filter(e => { const t = range(e.querySelector('.ed-tx b')), c = box(e), o = e.querySelector('.ed-on'); return t.top < c.top - 1 || range(e.querySelector('.ed-tx')).bottom > c.bottom + 1 || hit(t, box(e.querySelector('.q span'))) || (o && hit(t, box(o))); }).map(e => e.textContent) };
     });
     ok(q && q.seen, `${size} ${name}: the theme row is in view`); if (!q) return;
-    ok(q.still, `${size} ${name}: no page scroll`); ok(q.whole, `${size} ${name}: three whole buttons`); ok(!q.cards.length, `${size} ${name}: names fit ${q.cards.join(' | ')}`);
+    ok(q.still, `${size} ${name}: no page scroll`); ok(q.whole, `${size} ${name}: four whole buttons`); ok(!q.cards.length, `${size} ${name}: names fit ${q.cards.join(' | ')}`);
     if (shots) await p.screenshot({ path: path.join(shots, `home-${size}-${name}.png`) });
   };
   await look('first visit');

@@ -668,7 +668,7 @@ function piecesHTML(g, c) {
   const rx = rh && rh.x * U - (0.52 + (TK() - 1) * 0.4) * U, ry = rh && rh.y * U + 0.05 * U;
   let rob = '';
   if (rh && (!g.x || E.robberOn(g))) rob = `<g class="robber" transform="translate(${rx},${ry})">${LOOK.art('robber', U) || `<ellipse cx="0" cy="${0.36 * U}" rx="${0.2 * U}" ry="${0.07 * U}" fill="rgba(0,0,0,.35)"/><path d="M${-0.17 * U},${0.36 * U}Q${-0.2 * U},${0.02 * U} ${-0.09 * U},${-0.1 * U}A${0.12 * U},${0.12 * U} 0 1 1 ${0.09 * U},${-0.1 * U}Q${0.2 * U},${0.02 * U} ${0.17 * U},${0.36 * U}Z" fill="#3b3640" stroke="#16131a" stroke-width="1.5"/>`}</g>`;
-  if (!LOOK.real()) { h += rob; rob = ''; } // Realistic's tall buildings would hide him: there he stands in front of them
+  if (!LOOK.art('robber', U)) { h += rob; rob = ''; } // the tall buildings of Realistic and the drawn themes would hide him: there he stands in front of them
   // buildings
   const vs = g.vOwner.map((_, v) => v); if (LOOK.real()) vs.sort((a, b) => pt(a)[1] - pt(b)[1]);
   vs.forEach(v => {
@@ -892,8 +892,10 @@ function onBoardTap(e) {
 function whatIs(c, e) {
   const g = c.g, uis = xUis(c), off = uis.map(u => u.seatOff || []), name = uis.map(u => u.cityName).find(Boolean);
   const q = window.CatanInfo.at(c, xTools('', c), toSvg(e.clientX, e.clientY), { res: RES, tok: TK(), uis, ports: g.ports.map(p => ({ type: p.type, e: p.e, at: portAt(g, p) })), cityName: name && name[0], noRoute: off.some(L => L.includes('road')) });
-  if (q) tell(q.t, q.d);
+  if (q) tell(LOOK.title(q.t), q.d);
 }
+// a theme with its own names says what a card in your hand is: "Crystal (ore)"
+$('#mine').addEventListener('click', e => { const q = e.target.closest('div.rc'), n = q && RES_NAME[+q.dataset.r], t = n && LOOK.title(n); if (t && t !== n) tell(t, `You have ${q.querySelector('b').textContent}.`); });
 
 // ------------------------------------------------------------ moves
 function act(a) {

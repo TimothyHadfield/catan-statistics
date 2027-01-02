@@ -29,3 +29,22 @@
 /* Cities & Knights: the same dice painted red and yellow */
 [data-look="real"] .tbl-die:is(.red, .yellow)[data-v] { background-color: var(--die); background-blend-mode: multiply; -webkit-mask: url("../art/real/dice.webp") var(--dx) var(--dy) / 505.6% 200.9%; mask: url("../art/real/dice.webp") var(--dx) var(--dy) / 505.6% 200.9%; }
 [data-look="real"] .tbl-die.red[data-v] { --die: #ff4438; }
+
+/* The choice itself: four buttons in one row, or two rows of two where a name would not fit */
+@media (max-width: 520px) { .seg[data-set="look"] { display: grid; grid-template-columns: 1fr 1fr; } }
+/* the second line of theme buttons takes 40px from the game cards of the first screen: their names stay whole */
+@media (max-width: 520px) and (max-height: 720px) { .home:has(.ed-cont) { gap: 8px; } .home:has(.ed-cont) .ed-grid { gap: 8px; } .home:has(.ed-cont) .ed-tx { padding-bottom: 4px; } .home .ed-cont { min-height: 50px; } }
+@media (max-width: 520px) and (max-height: 600px) { .home .ed-tx { padding-bottom: 4px; } .home .ed.wide .ed-tx b { font-size: 17px; } .home:has(.ed-cont) .ed-grid:has(.pair) { grid-template-rows: minmax(0, .85fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, .8fr); } }
+
+/* Themes drawn in code (js/themes.js). A new one: a copy of this block with its own colours. */
+:root[data-look="stars"] body .tbl-surface { --tbl-base: #171a33; --tbl-light: rgba(150, 170, 255, .13); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 170px 170px;
+  --tbl-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170' fill='%23dfe6ff'%3E%3Ccircle cx='20' cy='31' r='1' opacity='.5'/%3E%3Ccircle cx='77' cy='12' r='.7' opacity='.4'/%3E%3Ccircle cx='131' cy='52' r='1.1' opacity='.45'/%3E%3Ccircle cx='52' cy='92' r='.8' opacity='.4'/%3E%3Ccircle cx='106' cy='119' r='.9' opacity='.45'/%3E%3Ccircle cx='155' cy='141' r='.7' opacity='.4'/%3E%3Ccircle cx='30' cy='149' r='1' opacity='.45'/%3E%3C/svg%3E"); }
+[data-look="stars"] :is(#board, .mn-board) { --frame: #3c4674; --frame-edge: #3c4674; }
+[data-look="stars"] :is(#board, .mn-board) .hedge { stroke: #cfdcff; }
+[data-look="stars"] :is(#board, .mn-board) .pier { stroke: #a9bdf2; filter: none; }
+[data-look="stars"] :is(#board, .mn-board) .ptok { fill: #eef2ff; stroke: #7f90c9; stroke-width: 3; }
+[data-look="stars"] :is(#board, .mn-board) .ptxt { fill: #10142e; }
+[data-look="stars"] :is(#board, .mn-board) .port svg * { stroke: #10142e; }
+[data-look="stars"] .sea-pirate path { stroke: #e6ecff; } [data-look="stars"] .sea-ship > path { stroke: #aebbe8; } /* Classic's ships, seen against a black sky */
+[data-look="stars"] .rc { border-color: #dfe7ff; }
+[data-look="stars"] .zoom { background: #262d55; border-color: #7f90c9; color: #e6ecff; }

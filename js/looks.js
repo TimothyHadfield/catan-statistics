@@ -1,4 +1,4 @@
-// The look of the board and cards, picked in Settings ("Theme"): Classic (js/board-art.js as it is), Clear colors, Realistic.
+// The look of the board and cards, picked in Settings ("Theme"): Classic (js/board-art.js as it is), Clear colors, Realistic, and the drawn themes of js/themes.js (Far Stars).
 // Only what this device draws: kept in localStorage catan.settings.look, never sent to other players, no rule or
 // name depends on it. Loaded by Online play and the In-person page right after board-art.js, whose lists it changes
 // in place; Classic puts the very same strings back. Listeners (on) draw again after a change.
@@ -7,7 +7,8 @@
 (function (root) {
   'use strict';
   const ART = root.CatanArt, doc = typeof document !== 'undefined' ? document : null;
-  const LIST = [['classic', 'Classic'], ['clear', 'Clear colors'], ['real', 'Realistic']], known = id => (LIST.some(l => l[0] === id) ? id : 'classic');
+  const DREW = root.CatanThemes || [], drawn = () => DREW.find(T => T.id === now); // the themes drawn in code: js/themes.js
+  const LIST = [['classic', 'Classic'], ['clear', 'Clear colors'], ['real', 'Realistic']].concat(DREW.map(T => [T.id, T.name])), known = id => (LIST.some(l => l[0] === id) ? id : 'classic');
   const BASE = { col: ART.RES_COL.slice(), icon: ART.RES_ICON.slice(), defs: ART.DEFS, xdefs: ART.XDEFS };
   // ---- Clear colors: the same drawings in colours that stay apart for every kind of colour blindness. Measured
   // (tests/looks.test.js): the two most alike tiles differ 11 or more (OKLab x 100; Classic: 2.5, sheep and wheat).
@@ -75,15 +76,17 @@
   let now = 'classic';
   const subs = [], DRAWN = []; // DRAWN: the five cards as plain drawings, for where a picture file can't be shown
   function use(id) {
-    now = known(id); const f = now === 'clear' ? recolour : s => s, real = ready();
-    BASE.col.forEach((c, r) => { ART.RES_COL[r] = real ? CARD[r] : f(c); });
-    BASE.icon.forEach((c, r) => { DRAWN[r] = f(c); ART.RES_ICON[r] = real ? fit('res', 'res' + r) : DRAWN[r]; });
-    ART.DEFS = real ? realDefs() : f(BASE.defs); ART.XDEFS = f(BASE.xdefs);
+    now = known(id); const f = now === 'clear' ? recolour : s => s, real = ready(), T = drawn();
+    BASE.col.forEach((c, r) => { ART.RES_COL[r] = real ? CARD[r] : T ? T.col[r] : f(c); });
+    BASE.icon.forEach((c, r) => { DRAWN[r] = T ? T.icon[r] : f(c); ART.RES_ICON[r] = real ? fit('res', 'res' + r) : DRAWN[r]; });
+    ART.DEFS = real ? realDefs() : T ? T.defs : f(BASE.defs); ART.XDEFS = T ? T.xdefs : f(BASE.xdefs);
     if (doc) { if (now === 'classic') delete doc.documentElement.dataset.look; else doc.documentElement.dataset.look = now; }
   }
   const tell = () => subs.forEach(f => f(now));
   function set(id) { if (known(id) === now) return; Object.keys(files).forEach(k => { if (files[k] === null) delete files[k]; }); use(id); tell(); }
   const saved = () => { try { return known(JSON.parse(root.localStorage.getItem('catan.settings') || '{}').look); } catch (e) { return 'classic'; } };
   if (doc) { use(saved()); root.addEventListener('storage', e => { if (e.key === 'catan.settings' || e.key === null) set(saved()); }); } // In-person sits in its own frame
-  root.CatanLooks = { LIST, CLEAR, DRAWN, get: () => now, real: ready, art: (what, ...a) => (ready() ? A[what](...a) : ''), set, on: f => { subs.push(f); return () => { const i = subs.indexOf(f); if (i >= 0) subs.splice(i, 1); }; } };
+  const art = (what, ...a) => { const T = drawn(); return T ? (T.art[what] ? T.art[what](...a) : '') : ready() ? A[what](...a) : ''; };
+  const title = s => (drawn() ? drawn().title(s) : s); // what a tapped thing is called: "Crystal (ore) tile, 8"
+  root.CatanLooks = { LIST, CLEAR, DRAWN, get: () => now, real: ready, art, title, set, on: f => { subs.push(f); return () => { const i = subs.indexOf(f); if (i >= 0) subs.splice(i, 1); }; } };
 })(typeof window !== 'undefined' ? window : globalThis);

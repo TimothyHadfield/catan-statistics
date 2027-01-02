@@ -4,7 +4,7 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 require('../js/board-art.js'); const ART = globalThis.CatanArt;
 const snap = () => JSON.stringify([ART.RES_COL, ART.RES_ICON, ART.DEFS, ART.XDEFS, ART.patterns(ART.XDEFS)]), before = snap();
-require('../js/looks.js'); const L = globalThis.CatanLooks;
+globalThis.CatanEngine = globalThis.CatanEngine || require('../js/engine.js'); require('../js/themes.js'); require('../js/looks.js'); const L = globalThis.CatanLooks, THEMES = globalThis.CatanThemes;
 
 // colour maths: OKLab, and colour blindness after Machado et al. 2009 (full strength)
 const lin = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), cl = x => Math.max(0, Math.min(1, x));
@@ -26,6 +26,24 @@ test('Clear colors: any two tiles, gold and the sea differ 10 or more for everyb
   L.set('clear'); const [d, who] = closest(fills()), col = ART.RES_COL.slice(), F = fills(); assert.ok(ART.patterns().includes(F[2]), 'the board is drawn with them'); L.set('classic');
   assert.ok(d >= 10, `${d.toFixed(1)} ${who}`);
   assert.deepStrictEqual(col, F.slice(0, 5)); // cards, harbours and cost dots have their tile's colour
+});
+// the themes drawn in code (js/themes.js): every one of them passes the same checks
+test('Drawn themes: any two tiles, gold and the sea differ 10 or more for everybody; cards have their tile\'s colour', () => {
+  assert.deepStrictEqual(THEMES.map(T => T.id), ['stars']);
+  for (const T of THEMES) { L.set(T.id); const F = fills(), [d, who] = closest(F), col = ART.RES_COL.slice(); L.set('classic'); assert.ok(d >= 10, `${T.name}: ${d.toFixed(1)} ${who}`); assert.deepStrictEqual(col, F.slice(0, 5)); }
+});
+test('Drawn themes: whole drawings, in every player\'s colour by name or by hex; what a theme lacks stays as it was', () => {
+  for (const T of THEMES) {
+    L.set(T.id); assert.strictEqual(L.real(), false); const D = ART.DEFS + ART.XDEFS + ART.RES_ICON.join('');
+    ['seaG', 'waves', 'tileShade', 'pt0', 'pt1', 'pt2', 'pt3', 'pt4', 'pt5', 'xpGold', 'xpHidden'].forEach(id => assert.strictEqual(D.split(`id="${id}"`).length, 2, id)); assert.ok(!/NaN|undefined|\.webp/.test(D));
+    for (const C of globalThis.CatanEngine.COLORS) for (const P of [['road', 0, 0, 20, 30], ['town', 5, 5], ['city', 5, 5]]) { const a = L.art(...P, C.id, 40), b = L.art(...P, C.hex, 40); assert.strictEqual(a, b); assert.ok(a.includes(C.hex) && !/NaN|undefined/.test(a), P[0]); }
+    assert.ok(L.art('robber', 40)); ['ship', 'pirate', 'knight', 'wall', 'metro', 'barb', 'tile'].forEach(w => assert.strictEqual(L.art(w, 0, 0, 0, 40), '', w));
+    L.set('classic'); assert.strictEqual(snap(), before);
+  }
+});
+test('Far Stars: a tap tells both names; nothing else is renamed, and no other theme renames', () => {
+  const Q = [['Ore tile, 8', 'Crystal (ore) tile, 8'], ['Wood', 'Algae (wood)'], ['Desert', 'Dead moon (desert)'], ['Robber', 'Raider ship (robber)'], ['Your town', 'Your dome (town)'], ["Road Runner's city", "Road Runner's orbital city (city)"], ['Sheep harbour', 'Air (sheep) harbour'], ['3:1 harbour', '3:1 harbour'], ['Gold tile, 5', 'Gold tile, 5'], ["Blue's knight", "Blue's knight"]];
+  for (const [id] of L.LIST) { L.set(id); Q.forEach(([a, b]) => assert.strictEqual(L.title(a), id === 'stars' ? b : a)); } L.set('classic');
 });
 test('a change is told once, and not when nothing changes', () => {
   const got = [], off = L.on(x => got.push(x)); L.set('clear'); L.set('clear'); L.set('classic'); off(); L.set('clear'); L.set('classic'); assert.deepStrictEqual(got, ['clear', 'classic']);
@@ -65,6 +83,7 @@ test('Realistic: a metropolis has the roof of its own track (science green, trad
   ['green', 'gold', 'blue'].forEach((c, k) => assert.ok(p.L.art('metro', k, 0, 0, 40).includes(`viewBox="${x[c]} `), `${names[k]} is ${c}`));
 });
 test('both pages load it right after the board art, and Settings has the choice', () => {
+  for (const f of ['index.html', 'tracker.html']) assert.match(read(f), /themes\.js\?v=\d+"><\/script>\s*<script src="js\/board-art\.js/, f);
   for (const f of ['index.html', 'tracker.html']) assert.match(read(f), /board-art\.js\?v=\d+"><\/script>\s*(<!--.*?-->\s*)?<script src="js\/looks\.js\?v=\d+"/, f);
   assert.match(read('js/app.js'), /setSeg\('look', LOOK\.LIST\)[^]*setSeg\('look', LOOK\.LIST\)/);
 });
