@@ -1,7 +1,7 @@
 # Traders & Barbarians: Hard with Master's look-ahead on top (a TEST, branch `tb-look`)
 
-## WHERE THIS STANDS (2027-01-02): step 9, the strength run, is BUILT and rehearsed on the laptop; NOT started; nothing is running
-- **Next:** (1) the small rehearsal on GitHub, as soon as there is room (at most 18 unfinished jobs, catan-statistics and dominion together); (2) the auditor looks; (3) the lead starts the counted run. Commands under "STEP 9".
+## WHERE THIS STANDS (2027-01-02): step 9, the strength run, is rehearsed, audited (GO) and STARTED (`ck-run/tb-look-strength`)
+- **Next:** read it once when all 960 games are in. Bars and the read command under "STEP 9".
 - Step 8 (the page's clock) passed its timing on all six boards.
 - **Step 7: the bar is MISSED on both boards.** Longest wait with 6 workers 52.2 s on traders and 23.6 s on attack (limit 15). Numbers and doubts under "STEP 7, result".
 - **Result: the look-ahead (form B) passed.** 33.4% (30.5-36.5) = 321 of 960 against three g1c, even share 25%, no board proven under 25%, 0 refused moves. By the bars: "worth going on". See Results.
@@ -33,6 +33,8 @@ Read: `node tools/x/ck-run.cjs wait tb-look-strength`
 4. 0 refused moves in the real games.
 
 Counted only with all 960 games in and none broken. A job that is cut or fails: the numbers are not read, the lead decides.
+
+**Auditor (2027-01-02): GO. Added on its word before the start:** 288 to 303 wins = pass, but within the doubt about the skips. 267 to 287 = stronger than Hard, bar missed, stop. A cut job's missing games are played once more, same commit and seed, before anything is read. Rehearsal on GitHub clean: 64 games, 0 refused, 0 broken, 24 of 24 checksums equal (auditor's reading).
 
 **What this run can't show.**
 - **The random skips are kinder than the real ones.** On the real clock a skip comes when the time of a wait runs out, so skips bunch late in long waits (*reasoned*) and come in rows: on traders a look after a skipped one was skipped too in 57 of 77 cases, on attack in 14 of 21, against 21.6% and 4.7% of all looks (*measured*, step 8's games). Here every look draws for itself. So a whole late turn without any look, usual on the clock, is rare here, and the real form may be weaker than this run says, mostly on traders.
