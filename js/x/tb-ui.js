@@ -32,10 +32,13 @@
   const own = (c, p) => (p === c.seat ? 'Your' : `${c.g.players[p].name}'s`); // for what a part tells about a tapped thing: info(c, T), js/board-info.js
   const r1 = x => Math.round(x * 10) / 10;
 
-  const I = {
+  // the drawn themes (js/themes-tb.js): th(what, ...) = that theme's own piece, or '' and the caller draws Classic. I = the icons of the look that is on, I0 = Classic's
+  const look = (...a) => (root.CatanLooks ? root.CatanLooks.art(...a) : ''), th = (...a) => (look('plateInk') ? look(...a) : '');
+  const I0 = {
     anchor: '<circle cx="10" cy="4" r="2" fill="none" stroke="#d9e4f2" stroke-width="1.8"/><path d="M10 6v11M6 9h8M3 11q1 6 7 6t7-6" fill="none" stroke="#d9e4f2" stroke-width="1.8" stroke-linecap="round"/>',
     token: '<circle cx="10" cy="10" r="7.5" fill="#c98a4b" stroke="#6b4a2b" stroke-width="1.5"/><path d="M6 8.5h7l-2-2M14 11.5H7l2 2" fill="none" stroke="#3a2614" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
   };
+  const I = new Proxy(I0, { get: (o, k) => th('ico', k === 'gold' ? 'coin' : k) || o[k] });
   const css = document.createElement('style'); css.textContent = `
     @media (min-width: 900px) { .phase:has(.tb-on) .builds:has(> :nth-child(7):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } } /* laptop: 7 do not fit the narrow box */
     /* my questions: the box is as low as it can be, so all of it is in view on a phone */
@@ -96,7 +99,7 @@
     war: ['Conflict', 'The largest army takes a card from any player.'], plenty: ['Plentiful year', 'Everybody takes a card from the bank.'],
   };
   const evText = g => { const s = O(g).scenario; return Object.assign({}, EV, s === 'attack' || s === 'traders' ? { seven: ['Seven', 'A normal 7.'], flee: ['Quiet', 'No robber in this game, so nothing happens.'] } : null, s === 'attack' ? { joust: ['Tournament', 'Most knights on the board: take a card from the bank.'], war: ['Conflict', 'Most knights on the board: take a card from any player.'] } : null, s === 'traders' ? { trade: ['Trade lead', 'Most roads: take a card from any player.'] } : null); };
-  const evCard = (g, tap) => { const k = S(g).ev.card, t = k && evText(g)[k.k]; return `<${tap ? 'button data-xdo="tbEvent"' : 'span'} class="tb-ev${k && (k.n === 6 || k.n === 8 || k.n === 7) ? ' red' : ''}" aria-label="${k ? `Event card ${k.n}, ${t[0]}` : 'Event cards'}">${k ? `<b>${k.n}</b>${k.k && k.k !== 'seven' ? `<small>${t[0]}</small>` : ''}` : '<small>Event cards</small>'}</${tap ? 'button' : 'span'}>`; };
+  const evCard = (g, tap) => { const k = S(g).ev.card, t = k && evText(g)[k.k]; return `<${tap ? 'button data-xdo="tbEvent"' : 'span'} class="tb-ev${k && (k.n === 6 || k.n === 8 || k.n === 7) ? ' red' : ''}"${th('plateInk') ? ` style="background:${th('plateCol', 0)};border-color:${th('plateCol', 1)};color:${th('plateInk')}"` : ''} aria-label="${k ? `Event card ${k.n}, ${t[0]}` : 'Event cards'}">${k ? `<b>${k.n}</b>${k.k && k.k !== 'seven' ? `<small>${t[0]}</small>` : ''}` : '<small>Event cards</small>'}</${tap ? 'button' : 'span'}>`; };
   actions.tbEvent = (c, T) => {
     const V = S(c.g).ev, k = V.card, t = k && evText(c.g)[k.k], left = Math.max(0, V.deck - 6);
     const want = [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1];
@@ -106,8 +109,8 @@
   };
   css.textContent += '.tb-left { display: grid; grid-template-columns: repeat(11, 1fr); text-align: center; } .tb-left span { display: flex; flex-direction: column; } .tb-left small { color: var(--muted); }';
   const quakeRoad = (T, g, e) => { // a damaged road: a gap where it lay, the plank turned across it
-    const [[ax, ay], [bx, by]] = T.edgeAt(e), x = (ax + bx) / 2, y = (ay + by) / 2, dx = (bx - ax) * .23, dy = (by - ay) * .23, k = .33;
-    return `<line x1="${ax + (bx - ax) * .15}" y1="${ay + (by - ay) * .15}" x2="${bx - (bx - ax) * .15}" y2="${by - (by - ay) * .15}" stroke="#2a1d12" stroke-width="10" stroke-linecap="round"/><line x1="${ax + (bx - ax) * k}" y1="${ay + (by - ay) * k}" x2="${ax + (bx - ax) * .2}" y2="${ay + (by - ay) * .2}" stroke="${T.colorOf(g.eOwner[e])}" stroke-width="4"/><line x1="${bx - (bx - ax) * k}" y1="${by - (by - ay) * k}" x2="${bx - (bx - ax) * .2}" y2="${by - (by - ay) * .2}" stroke="${T.colorOf(g.eOwner[e])}" stroke-width="4"/><g transform="rotate(90 ${x} ${y})"><line x1="${x - dx}" y1="${y - dy}" x2="${x + dx}" y2="${y + dy}" class="road-u"/><line x1="${x - dx}" y1="${y - dy}" x2="${x + dx}" y2="${y + dy}" class="road" style="stroke:${T.colorOf(g.eOwner[e])}"/></g>`;
+    const [[ax, ay], [bx, by]] = T.edgeAt(e), x = (ax + bx) / 2, y = (ay + by) / 2, dx = (bx - ax) * .23, dy = (by - ay) * .23, k = .33, own = th('road', x - dx * 1.4, y - dy * 1.4, x + dx * 1.4, y + dy * 1.4, T.colorOf(g.eOwner[e]), T.U);
+    return `<line x1="${ax + (bx - ax) * .15}" y1="${ay + (by - ay) * .15}" x2="${bx - (bx - ax) * .15}" y2="${by - (by - ay) * .15}" stroke="${th('plateInk') || '#2a1d12'}" stroke-width="10" stroke-linecap="round"/><line x1="${ax + (bx - ax) * k}" y1="${ay + (by - ay) * k}" x2="${ax + (bx - ax) * .2}" y2="${ay + (by - ay) * .2}" stroke="${T.colorOf(g.eOwner[e])}" stroke-width="4"/><line x1="${bx - (bx - ax) * k}" y1="${by - (by - ay) * k}" x2="${bx - (bx - ax) * .2}" y2="${by - (by - ay) * .2}" stroke="${T.colorOf(g.eOwner[e])}" stroke-width="4"/><g transform="rotate(90 ${x} ${y})">${own || `<line x1="${x - dx}" y1="${y - dy}" x2="${x + dx}" y2="${y + dy}" class="road-u"/><line x1="${x - dx}" y1="${y - dy}" x2="${x + dx}" y2="${y + dy}" class="road" style="stroke:${T.colorOf(g.eOwner[e])}"/>`}</g>`;
   };
   const pickWhy = { joust: 'Tournament', calm: 'Calm seas', plenty: 'Plentiful year' };
   const stealWhy = (g, w) => ({ trade: evText(g).trade[0], war: 'Conflict', seven: 'Seven' }[w]);
@@ -198,7 +201,7 @@
 
   // ============================================================ the scenarios: what they share
   const geo = g => E.geo(g);
-  Object.assign(I, {
+  Object.assign(I0, {
     fish: '<path d="M2 10q5-7 11-2l5-3.5v11l-5-3.5q-6 5-11-2z" fill="#a9d8ea" stroke="#1d4a61" stroke-width="1.3" stroke-linejoin="round"/><circle cx="6.5" cy="9" r="1.1" fill="#1d4a61"/>',
     boot: '<path d="M6 3h6v8l5 3v3H6z" fill="#c98a4b" stroke="#f0d9b8" stroke-width="1.2" stroke-linejoin="round"/>',
     gold: '<circle cx="10" cy="10" r="7.2" fill="#e9bd48" stroke="#7a5512" stroke-width="1.5"/><circle cx="10" cy="10" r="4.2" fill="none" stroke="#a87a1f" stroke-width="1.3"/>',
@@ -213,7 +216,7 @@
   // an icon of 20 x 20 on the board, its middle at x, y, s wide
   const at = (icon, x, y, s) => `<g transform="translate(${r1(x - s / 2)} ${r1(y - s / 2)}) scale(${s / 20})" pointer-events="none">${icon}</g>`;
   const cart = (T, x, y, s, col) => at(I.wagon.replace('#f1ead6', col || '#f1ead6'), x, y, s);
-  const badge = (x, y, t, r, red) => `<g pointer-events="none"><circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" fill="#f3e7c9" stroke="#6b4a2b" stroke-width="1.3"/><text x="${r1(x)}" y="${r1(y + r * .36)}" text-anchor="middle" style="font:800 ${r1(r * 1.15)}px Georgia,serif;fill:${red ? '#b8321f' : '#22190f'}">${t}</text></g>`;
+  const badge = (x, y, t, r, red) => `<g pointer-events="none">${th('plate', x, y, r) || `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" fill="#f3e7c9" stroke="#6b4a2b" stroke-width="1.3"/>`}<text x="${r1(x)}" y="${r1(y + r * .36)}" text-anchor="middle" style="font:800 ${r1(r * 1.15)}px Georgia,serif;fill:${red ? '#b8321f' : th('plateInk') || '#22190f'}">${t}</text></g>`;
   const isRed = n => n === 6 || n === 8;
   const seg = (a, b, s) => `<line x1="${r1(a[0])}" y1="${r1(a[1])}" x2="${r1(b[0])}" y2="${r1(b[1])}" ${s}/>`;
 
@@ -258,7 +261,7 @@
   };
   const groundArt = (g, T, q, n) => {
     const { P, A, B, to, z } = groundBox(g, T, q), pts = [P, A, to(A, .34), to(P, 1.06), to(B, .34), B].map(a => a.map(r1).join(',')).join(' ');
-    return `<polygon points="${pts}" fill="#7cc4de" fill-opacity=".5" stroke="#d9f1fa" stroke-width="1.4" stroke-dasharray="4 3" stroke-linejoin="round"/>${at(I.fish, z[0], z[1] - T.U * .24, T.U * .4)}${badge(z[0], z[1] + T.U * .16, n, T.U * .24, isRed(n))}`;
+    return `<polygon points="${pts}" fill="${th('fishery', 0) || '#7cc4de'}" fill-opacity="${th('fishery', 0) ? '.7' : '.5'}" stroke="${th('fishery', 1) || '#d9f1fa'}" stroke-width="1.4" stroke-dasharray="4 3" stroke-linejoin="round"/>${at(I.fish, z[0], z[1] - T.U * .24, T.U * .4)}${badge(z[0], z[1] + T.U * .16, n, T.U * .24, isRed(n))}`;
   };
   const fishView = (c, T) => { // the sheet: what fish buy
     const g = c.g, have = F.fishOf(g, c.seat), cost = k => F.fishCost(g, c.seat, k), btn = (k, go) => { const m = one(c, 'tb.' + k); return go ? `<button class="btn primary" data-xdo="${go}" ${m ? '' : 'disabled'}>${cost(k)} fish</button>` : doBtn(T, m, cost(k) + ' fish'); };
@@ -307,7 +310,7 @@
       p += `Q${r1(C[i][0] + d[0] * U * k)} ${r1(C[i][1] + d[1] * U * k)} ${b.map(r1)}`;
     }
     const l = C.length - 1, out = un(C[l], M0[l]); p += `l${r1(out[0] * U * .22)} ${r1(out[1] * U * .22)}`;
-    return `<g fill="none" stroke-linecap="round" pointer-events="none"><path d="${p}" stroke="#1d5578" stroke-width="11"/><path d="${p}" stroke="#4a9cc9" stroke-width="8"/><path d="${p}" stroke="#b9e1f3" stroke-width="1.5" stroke-dasharray="7 9"/></g><circle cx="${r1(s[0])}" cy="${r1(s[1])}" r="6" fill="#b9e1f3" stroke="#1d5578" stroke-width="1.5"/>`;
+    return th('river', p, r1(s[0]), r1(s[1])) || `<g fill="none" stroke-linecap="round" pointer-events="none"><path d="${p}" stroke="#1d5578" stroke-width="11"/><path d="${p}" stroke="#4a9cc9" stroke-width="8"/><path d="${p}" stroke="#b9e1f3" stroke-width="1.5" stroke-dasharray="7 9"/></g><circle cx="${r1(s[0])}" cy="${r1(s[1])}" r="6" fill="#b9e1f3" stroke="#1d5578" stroke-width="1.5"/>`;
   };
   const along = (T, e, k, off) => { const [a, b] = T.edgeAt(e), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l * off, (b[0] - a[0]) / l * off]; return [[a[0] + (b[0] - a[0]) * k + n[0], a[1] + (b[1] - a[1]) * k + n[1]], [b[0] - (b[0] - a[0]) * k + n[0], b[1] - (b[1] - a[1]) * k + n[1]]]; };
   parts.push({
@@ -315,7 +318,7 @@
     under: (c, T) => D.RIVERS[c.g.rules.big ? 1 : 0].map(r => riverArt(c.g, T, r)).join('')
       + F.sites(c.g).filter(e => c.g.eOwner[e] < 0).map(e => { const [a, b] = along(T, e, .2, 0); return seg(a, b, 'stroke="#2a1d12" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="1.5 7.5"') + seg(a, b, 'stroke="#f0d9a4" stroke-width="3" stroke-linecap="round" stroke-dasharray="1.5 7.5"'); }).join('')
       + (S(c.g).rivers.twelve >= 0 ? (([x, y]) => badge(x + T.U * .36, y + T.U * .5, 2, T.U * .2))(T.hexAt(S(c.g).rivers.twelve)) : ''),
-    over: (c, T) => S(c.g).rivers.bridges.map(e => [-6, 6].map(o => { const [a, b] = along(T, e, .14, o); return seg(a, b, 'stroke="#15110d" stroke-width="4" stroke-linecap="round"') + seg(a, b, 'stroke="#e7cf9b" stroke-width="2" stroke-linecap="round"'); }).join('')).join(''),
+    over: (c, T) => S(c.g).rivers.bridges.map(e => th('bridge', ...[].concat(...T.edgeAt(e)), T.colorOf(c.g.eOwner[e]), T.U) || [-6, 6].map(o => { const [a, b] = along(T, e, .14, o); return seg(a, b, 'stroke="#15110d" stroke-width="4" stroke-linecap="round"') + seg(a, b, 'stroke="#e7cf9b" stroke-width="2" stroke-linecap="round"'); }).join('')).join(''),
     info(c) {
       const g = c.g, r = S(g).rivers;
       return F.sites(g).map(e => (g.eOwner[e] >= 0 ? { e, t: `${own(c, g.eOwner[e])} bridge`, d: ['Counts as a road.'] } : { e, t: 'Bridge spot', d: ['Only a bridge fits: 1 wood and 2 brick, and you get 3 gold.'] }))
@@ -381,7 +384,7 @@
   const coast = g => D.ATTACK[g.rules.big ? 1 : 0].coast, BARB3 = [[-.58, .12], [.58, .12], [0, -.62]];
   const cross = (x, y, s) => `<g pointer-events="none" stroke-linecap="round"><path d="M${r1(x - s)} ${r1(y - s)}l${2 * s} ${2 * s}m0 ${-2 * s}l${-2 * s} ${2 * s}" stroke="#15110d" stroke-width="6" fill="none"/><path d="M${r1(x - s)} ${r1(y - s)}l${2 * s} ${2 * s}m0 ${-2 * s}l${-2 * s} ${2 * s}" stroke="#e5432f" stroke-width="3" fill="none"/></g>`;
   const ringAt = (x, y, r) => `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}" fill="none" stroke="#f5d76e" stroke-width="3" pointer-events="none"/>`;
-  const shield = (T, g, k, dim) => { const [x, y] = mid(T, k.e); return `<g${dim ? ' opacity=".6"' : ''}>${at(I.knight.replace('#c9d3df', T.colorOf(k.p)), x, y, T.U * .5)}</g>`; };
+  const shield = (T, g, k, dim) => { const [x, y] = mid(T, k.e); return `<g${dim ? ' opacity=".6"' : ''}>${th('knight', x, y + T.U * .06, T.colorOf(k.p), T.U * .72, true) || at(I.knight.replace('#c9d3df', T.colorOf(k.p)), x, y, T.U * .5)}</g>`; };
   const marchNow = (c, T) => { const L = all(c, 'tb.march').filter(m => m.k !== undefined), K = [...new Set(L.map(m => m.k))], k = K.includes(T.S.k) ? T.S.k : K.length === 1 ? K[0] : undefined; return { K, k, to: L.filter(m => m.k === k), done: one(c, 'tb.march') && all(c, 'tb.march').some(m => m.done) }; };
   const pickBarb = (c, T) => { // two players: any barbarian to another place, first which one, then where
     const L = all(c, 'tb.chase'), from = L.some(m => m.from === T.S.from) ? T.S.from : undefined;
@@ -490,7 +493,7 @@
       const g = c.g, N = F.net(g), X = S(g).traders;
       return N.ids.filter(id => id >= N.nE).map(id => {
         const [a, b] = pathAt(g, T, id), z = [a[0] + (b[0] - a[0]) * .58, a[1] + (b[1] - a[1]) * .58], s = [a[0] + (b[0] - a[0]) * .1, a[1] + (b[1] - a[1]) * .1], o = X.inner[id - N.nE];
-        return o < 0 ? seg(s, z, 'stroke="#f0e2bd" stroke-width="3" stroke-dasharray="1 6" stroke-linecap="round"') : seg(s, z, 'class="road-u"') + seg(s, z, `class="road" style="stroke:${T.colorOf(o)}"`);
+        return o < 0 ? seg(s, z, 'stroke="#f0e2bd" stroke-width="3" stroke-dasharray="1 6" stroke-linecap="round"') : th('road', ...a, a[0] + (b[0] - a[0]) * .68, a[1] + (b[1] - a[1]) * .68, T.colorOf(o), T.U) || seg(s, z, 'class="road-u"') + seg(s, z, `class="road" style="stroke:${T.colorOf(o)}"`);
       }).join('');
     },
     over(c, T) {
@@ -556,13 +559,14 @@
   // ============================================================ tiles
   const art = f => (x, y, U) => `<g transform="translate(${r1(x)} ${r1(y)}) scale(${U / 40})">${f}</g>`;
   const TILES = {
-    '-30': { fill: 'url(#tbLake)', svg: art('<path d="M-22-2q6-4 11 0t11 0 11 0 11 0M-16 8q5-3 10 0t10 0 10 0" fill="none" stroke="#cdeaf5" stroke-width="1.5" stroke-linecap="round" opacity=".7"/><g transform="translate(-10 -10)">' + I.fish + '</g>') },
+    '-30': { fill: 'url(#tbLake)', svg: art('<path d="M-22-2q6-4 11 0t11 0 11 0 11 0M-16 8q5-3 10 0t10 0 10 0" fill="none" stroke="#cdeaf5" stroke-width="1.5" stroke-linecap="round" opacity=".7"/><g transform="translate(-10 -10)">' + I0.fish + '</g>') },
     '-31': { fill: '#6d7a45', svg: art('<ellipse cx="-4" cy="4" rx="20" ry="10" fill="#4d6b52"/><ellipse cx="8" cy="-8" rx="10" ry="5" fill="#4d6b52"/><g stroke="#2f3d1e" stroke-width="2" stroke-linecap="round"><path d="M-12 8v-16M-7 9v-12M12-4v-14M17-3v-10M4 14v-12"/></g><g fill="#7a4d27"><ellipse cx="-12" cy="-10" rx="2" ry="4"/><ellipse cx="12" cy="-19" rx="2" ry="4"/><ellipse cx="4" cy="0" rx="2" ry="4"/></g>') },
     '-32': { fill: '#e6cc8b', svg: art('<ellipse cx="1" cy="9" rx="17" ry="8" fill="#4a9cc9" stroke="#8a6a28" stroke-width="1.5"/><g stroke="#7a4d27" stroke-width="3.5" stroke-linecap="round" fill="none"><path d="M-10 6q3-9 0-17M11 4q-2-6 1-12"/></g><g fill="#3f7d3a" stroke="#1f4a1d" stroke-width=".8"><path d="M-10-11q-9-6-14 2 8-3 14-2zM-10-11q9-6 13 3-7-4-13-3zM-10-11q-6-9-11-8 6 2 11 8zM-10-11q3-9 9-8-5 2-9 8z"/><path d="M12-8q-7-5-11 1 6-2 11-1zM12-8q7-5 11 2-6-3-11-2zM12-8q0-7 5-8-3 3-5 8z"/></g>') },
     '-33': { fill: '#8fae6b', svg: art('<path d="M-17 13v-20h4v4h4v-4h4v4h10v-4h4v4h4v-4h4v20z" fill="#c3bba9" stroke="#2f2a22" stroke-width="1.5" stroke-linejoin="round"/><path d="M-6-3v-13h12v13" fill="#d6cfbf" stroke="#2f2a22" stroke-width="1.5"/><path d="M-8-15L0-24l8 9z" fill="#a03c2c" stroke="#2f2a22" stroke-width="1.5" stroke-linejoin="round"/><path d="M-4 13v-6q4-5 8 0v6z" fill="#3b2a1a"/>') },
     '-34': { fill: '#9a9c93', svg: art('<path d="M-20 12l5-15 9-4 4 8 6-13 10 5 6 19z" fill="#d9dce0" stroke="#4b5058" stroke-width="1.5" stroke-linejoin="round"/><path d="M-15-3l4 6-3 9M4-12l3 12-3 12M14-7l-3 8" fill="none" stroke="#8d96a3" stroke-width="1.4"/><path d="M-18 14h9v-6h-9zM10 15h9v-6h-9z" fill="#f1f3f5" stroke="#4b5058" stroke-width="1.3"/>') },
     '-35': { fill: '#c7a878', svg: art('<path d="M-16 13v-15l16-9 16 9v15z" fill="#b5603f" stroke="#2f1a10" stroke-width="1.5" stroke-linejoin="round"/><path d="M7-7v-13h6v16" fill="#8a4630" stroke="#2f1a10" stroke-width="1.5"/><path d="M-6 13v-8q6-7 12 0v8z" fill="#ffb648" stroke="#2f1a10" stroke-width="1.3"/><path d="M12-23q4-3 1-7" fill="none" stroke="#efe9dd" stroke-width="2" stroke-linecap="round"/>') },
   };
+  Object.keys(TILES).forEach(k => { const q = TILES[k], own = () => th('tbTile', k); TILES[k] = { get fill() { return own() || q.fill; }, get svg() { return own() ? undefined : q.svg; } }; });
   const DEFS = '<radialGradient id="tbLake" gradientUnits="objectBoundingBox" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#5fb0d6"/><stop offset="1" stop-color="#2f7ba6"/></radialGradient>';
 
   // ============================================================ How to play
@@ -611,8 +615,8 @@
     cards: { 'tb.road': { name: 'Road building' }, 'tb.knight': { name: 'Knight' }, 'tb.swift': { name: 'Swift journey' } },
     under: (c, T) => part(c, 'under', T),
     over: (c, T) => part(c, 'over', T) + pathTaps(c, T),
-    tiles: TILES, defs: DEFS,
-    goods: { gold: { name: 'Gold', icon: I.gold } },
+    tiles: TILES, get defs() { return th('tbDefs') || DEFS; },
+    goods: { gold: { name: 'Gold', get icon() { return I.gold; } } },
     taps: (c, T) => spots(c, T).filter(q => q.p === undefined || q.p < F.net(c.g).nE).map(q => { const k = ['v', 'h', 'e', 'p'].find(x => q[x] !== undefined); return { at: k === 'p' ? 'e' : k, id: q[k], do: q.do, ring: q.ring }; }),
     buttons(c, T, L) { on(c.g).forEach(q => { if (q.buttons) q.buttons(c, T, L); }); return L; },
     panel(c, T) { const f = inPhase(c, 'panel'); return f ? f(c, T) : {}; },
