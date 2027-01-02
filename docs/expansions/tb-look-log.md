@@ -1,12 +1,14 @@
 # Traders & Barbarians: Hard with Master's look-ahead on top (a TEST, branch `tb-look`)
 
-## WHERE THIS STANDS (2027-01-01, afternoon; second builder)
-- **Done:** steps 1 and 2 of "Next steps" below. All 4 tests pass (*measured*, 194 s together: 10, 70, 100, 13 s; the planted peek caught); the first test was only slow before because Hard with its net led the walks. 24 games without `--look`, seed 913, are the same here and at main 8dcbefe: wins, turns, and every count of `--stats` equal (*measured*).
+## WHERE THIS STANDS (2027-01-01, 19:15): FINISHED, all six steps done; nothing is running
+- **Result: the look-ahead (form B) passed.** 33.4% (30.5-36.5) = 321 of 960 against three g1c, even share 25%, no board proven under 25%, 0 refused moves. By the bars: "worth going on". See Results.
+- **Speed is the open problem** (Results): on one core of the laptop three such computers need about 14 s plus 4 to 6 s of pauses, a bit over the 15 s. Nothing was built for that here; the next step is the lead's to decide.
+- Steps 1 and 2 of "Next steps" below: All 4 tests pass (*measured*, 194 s together: 10, 70, 100, 13 s; the planted peek caught); the first test was only slow before because Hard with its net led the walks. 24 games without `--look`, seed 913, are the same here and at main 8dcbefe: wins, turns, and every count of `--stats` equal (*measured*).
 - Steps 3 and 4 done (forms and cost below).
 - Step 5 done: A 27.2%, B 32.5%, C 32.2% (Results).
 - Full unit suite: 678 of 679 passed; the one miss was the speed limit in `x-tb-ai.test.js` (plain Hard, a file this test doesn't touch) with other suites running; that file alone passes, 2 of 2 (*measured*).
-- **Open:** step 6, the confirming run `ck-run/tb-look-confirm` (started right after this commit). Read it once with `node tools/x/ck-run.cjs wait tb-look-confirm <folder>`, judge it by the bars, log, commit, push, report, stop.
-- Job-hours used: 3.33 before the confirming run.
+- Step 6 done: `ck-run/tb-look-confirm`, read once.
+- Job-hours used: 7.8 of 40 (3.33 before the confirming run, 4.44 for it).
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
 
@@ -124,6 +126,37 @@ One look-ahead seat against three g1c exactly as on main, 4 players, the six boa
 Budget: at most 40 job-hours on GitHub, at most 15 before the confirming run; at most 4 open jobs of this test, one run after the other.
 
 ## Results
+### Confirming run: PASS (*measured*, 2027-01-01)
+Form B (`mover=light,worlds=16,top=4,rounds=1`), seed 901, one look-ahead seat against three g1c, 4 players, run 53225221681, all 4 jobs complete, 4.44 job-hours.
+
+**33.4% (30.5-36.5) = 321/960.** The three others, by seat after it: 201, 209, 229. Refused 0, broken games 0, timeouts 0; moves refused in the 1,976,348 made-up rounds: 0.
+| Board | Won | Share (95%) |
+|---|---|---|
+| none | 53/160 | 33.1% (26.3-40.7) |
+| fish | 48/160 | 30.0% (23.4-37.5) |
+| rivers | 56/160 | 35.0% (28.0-42.7) |
+| caravans | 63/160 | 39.4% (32.1-47.1) |
+| attack | 45/160 | 28.1% (21.7-35.5) |
+| traders | 56/160 | 35.0% (28.0-42.7) |
+
+Bars: lower bound 30.5% is above 25%; every board's upper bound is above 25%; share at least 30%, so "worth going on". On fish and attack alone the gain isn't proven (lower bounds under 25%).
+
+Another move than Hard's in 9,870 of 51,862 looks (19%): towns 682 of 1,920, robber 1,735 of 3,384, turn 7,453 of 46,558.
+
+### Speed of B (*measured*)
+GitHub, 4 games at once: 4.37 s an own turn, 1.15 s a turn look, 1.22 s a town look, 1.03 s a robber look, longest move 8.3 s.
+Laptop, one core, plugged in, load 0 to 31%, seed 916, 2 games a board:
+| | none | fish | rivers | caravans | attack | traders |
+|---|---|---|---|---|---|---|
+| Seconds an own turn | 3.5 | 6.8 | 4.3 | 2.0 | 3.9 | 7.4 |
+| Seconds a turn look | 1.0 | 1.7 | 1.0 | 0.6 | 1.0 | 1.7 |
+| Longest move, seconds | 3.5 | 5.3 | 2.7 | 1.4 | 2.7 | 6.5 |
+
+The mean of the six is 4.7 s, so three computers think about 14 s between a person's turns (6 s on caravans, 22 s on traders), plus 4 to 6 s of pauses: over 15 s on one core on average (*reasoned*). Spread over several workers as the base game's Master does (about 4 times as fast), it would be about 4 s, 6 s on traders, plus the pauses (*reasoned*, not tried).
+
+NOT verified: 2, 3, 5 and 6 players; a phone; any run with workers; trick bots; whether B is really better than C (one game apart on 320); the laptop speeds rest on 2 games a board.
+
+### Ranking
 Ranking, seed 900, 320 games each, one look-ahead seat against three g1c (*measured*; picks a form, not evidence of strength). Speed on GitHub's machines, 4 games at once.
 | | Share won | Won by others, seat after A first | none | fish | rivers | caravans | attack | traders | Seconds an own turn | Longest move | Refused |
 |---|---|---|---|---|---|---|---|---|---|---|---|
