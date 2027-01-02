@@ -1,6 +1,6 @@
 // Glue for .github/workflows/big.yml (docs/big-seats-plan.md, step 1). .github/big-run.json = { start: { run, artifact, sha256 }: the 4-player network to
 // widen, nets: { C: { run, artifact } }: trained ones, players: {...} as in big-player.js, data: [run ids whose data-* a training fetches], parts: [...] }
-//   part = { id, kind: 'data', who: 'v42' | 'hard' | 'own', from, minutes, jobs }          every process has 5000 boards of its own ('hard': 10000), 4 a job
+//   part = { id, kind: 'data', who: 'v42' | 'hard' | 'own', from, minutes, jobs }          every process has 5000 boards of its own ('hard': 20000), 4 a job
 //     or { id, kind: 'train', moves: 'v42' | 'own', total, minutes }                       -> artifact net-<id>
 //     or { id, kind: 'games', a: 'big:wide' | 'big:C' | 'big@NAME:C', players: 5 | 6, seed, games, jobs, minutes }      against v4.2 in all other seats
 //     or { id, kind: 'peek', a, players, seed, games }
@@ -11,7 +11,7 @@ const say = s => { console.log(s); if (process.env.GITHUB_STEP_SUMMARY) fs.appen
 function split(parts) {
   return parts.flatMap(p => { const J = p.jobs || 1, n = p.players || 1, per = Math.ceil((p.games || 0) / n / J) * n; return Array.from({ length: J }, (_, j) => ({ ...p, id: J > 1 ? `${p.id}-${j}` : p.id, of: p.id, job: j, ...(p.kind === 'games' ? { range: [Math.min(p.games, j * per), Math.min(p.games, (j + 1) * per)] } : {}) })); }).filter(p => !p.range || p.range[1] > p.range[0]);
 }
-const first = (p, k, cores) => p.from + (p.job * 4 + k) * (p.who === 'hard' ? 10000 : 5000) + ((p.job * cores + k) * 160) % 1000; // the board a process begins with; without the last part every one would begin with 40 held-out boards
+const first = (p, k, cores) => p.from + (p.job * 4 + k) * (p.who === 'hard' ? 20000 : 5000) + ((p.job * cores + k) * 160) % 1000; // the board a process begins with; without the last part every one would begin with 40 held-out boards
 function plan() {
   const c = cfg(), l = split(c.parts); if (l.length > 32) throw new Error('at most 32 jobs'); if (new Set(l.map(p => p.id)).size !== l.length) throw new Error('two parts with one name');
   for (const p of c.parts) { if (!(p.minutes > 0 && p.minutes <= 320)) throw new Error(p.id + ': minutes 1 to 320'); if (!(p.cut > p.minutes && p.cut <= 340)) throw new Error(p.id + ': cut = the minutes after which GitHub stops the job'); if (p.kind === 'games' && p.games % p.players) throw new Error(p.id + ': whole boards, please'); const m = p.a && p.a.match(/^big(?:@([\w-]+))?:(\w+)$/); if (p.a && (!m || (m[1] && !c.players[m[1]]) || (m[2] !== 'wide' && !(c.nets || {})[m[2]]))) throw new Error('no such player: ' + p.a); }
@@ -34,8 +34,8 @@ async function part() {
     fs.writeFileSync('out/say.json', JSON.stringify({ kind: 'data', id: p.id, of: p.of, who: p.who, minutes: +((Date.now() - t0) / 60000).toFixed(1), l })); return;
   }
   if (p.kind === 'train') {
-    fs.mkdirSync('sets'); for (const r of fs.readdirSync('got')) for (const d of fs.readdirSync('got/' + r)) { const who = d.match(/^data-([a-z0-9]+)/)[1]; fs.mkdirSync('sets/' + who, { recursive: true }); fs.renameSync(`got/${r}/${d}`, `sets/${who}/${r}-${d}`); }
-    const all = ['hard', 'own', 'v42'].map(w => 'sets/' + w); sh('python3', ['tools/own/big-train.py', '--init', 'nets/wide.pt', '--moves', 'sets/' + p.moves, '--results', 'sets/hard', 'sets/own', '--judge', ...all, '--total', String(p.total), '--minutes', String(p.minutes), '--out', 'out/net', ...(p.least !== undefined ? ['--least', String(p.least), '--batch', '64'] : [])]);
+    fs.mkdirSync('sets'); for (const r of fs.readdirSync('got')) for (const d of fs.readdirSync('got/' + r)) { const who = d.match(/^data-(?:try-)?(v42|hard|own)/)[1]; fs.mkdirSync('sets/' + who, { recursive: true }); fs.renameSync(`got/${r}/${d}`, `sets/${who}/${r}-${d}`); }
+    const all = ['hard', 'own', 'v42'].map(w => 'sets/' + w); sh('python3', ['tools/own/big-train.py', '--init', 'nets/wide.pt', '--moves', 'sets/' + p.moves, '--results', 'sets/hard', 'sets/own', '--judge', ...all, '--total', String(p.total), '--minutes', String(p.minutes), '--out', 'out/net', ...(p.least !== undefined ? ['--least', String(p.least)] : [])]); // least: a rehearsal on few rows
     const big = path.resolve('big6.x'); sh('node', ['tools/own/big-net.js', '--make', '6', '200', big]); sh('python3', ['tools/own/model.py', '--answers', 'out/net', '--info', 'dl/big6.json', '--x', big, '--out', 'big6.y']); sh('node', ['tools/own/big-net.js', '--agree', '6', 'out/net.bin', big, 'big6.y']); return;
   }
   if (p.kind === 'games') return require('./games.js').main({ ...p, id: p.of, a: name(p.a), b: 'v42', ports: 'ours', table: { players: p.players }, procs: CORES, step: p.players, sealed: c.sealed, json: `out/part-${p.id}.json` });

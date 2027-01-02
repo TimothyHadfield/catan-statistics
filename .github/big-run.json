@@ -1,19 +1,9 @@
 {
   "start": { "run": 52555582770, "artifact": "net-52555582770-3", "sha256": "1a8ef284cb42d804148dbfac8f3734bb5c8e4ab0d9e0068dccd2a2827d582704" },
-  "players": {
-    "look6": { "limits": [2, 99], "looks": 12, "share": 0.85, "plans": { "all": { "top": 4, "min": 0.02, "sure": 0.9, "worlds": 8, "rounds": 1, "c": 0.01, "halve": true } } },
-    "look5": { "limits": [2, 99], "looks": 12, "share": 0.89, "plans": { "all": { "top": 4, "min": 0.02, "sure": 0.9, "worlds": 8, "rounds": 2, "c": 0.01, "halve": true } } }
-  },
-  "sealed": true,
-  "most": 10,
+  "data": [53289499474],
+  "most": 2,
   "parts": [
-    { "id": "try-v42", "kind": "data", "who": "v42", "from": 40901000, "minutes": 3, "cut": 15 },
-    { "id": "try-hard", "kind": "data", "who": "hard", "from": 40931000, "minutes": 3, "cut": 15 },
-    { "id": "try-own", "kind": "data", "who": "own", "from": 40971000, "minutes": 3, "cut": 20 },
-    { "id": "try-plain6", "kind": "games", "a": "big:wide", "players": 6, "seed": 5129, "games": 24, "minutes": 10, "cut": 25 },
-    { "id": "try-look6", "kind": "games", "a": "big@look6:wide", "players": 6, "seed": 5129, "games": 24, "minutes": 10, "cut": 25 },
-    { "id": "try-look5", "kind": "games", "a": "big@look5:wide", "players": 5, "seed": 5129, "games": 20, "minutes": 10, "cut": 25 },
-    { "id": "peek6", "kind": "peek", "a": "big@look6:wide", "players": 6, "seed": 5129, "games": 4, "minutes": 10, "cut": 25 },
-    { "id": "peek5", "kind": "peek", "a": "big@look5:wide", "players": 5, "seed": 5129, "games": 4, "minutes": 10, "cut": 25 }
+    { "id": "try-C", "kind": "train", "moves": "v42", "total": 200000, "minutes": 6, "cut": 20, "least": 1 },
+    { "id": "try-R", "kind": "train", "moves": "own", "total": 200000, "minutes": 6, "cut": 20, "least": 1 }
   ]
 }
