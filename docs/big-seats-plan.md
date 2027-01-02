@@ -45,7 +45,7 @@ Check on the method: at 4 players it says 26 tables a look on average; the live 
 | planted fault in the widening | 1,306 equal, 14 other picks: caught |
 | PyTorch against JavaScript, 600 positions each | largest difference 0.00006 at 5, 0.00005 at 6 (bar 0.0001); planted fault caught |
 | untrained v5.0, one against Hards, 180 games, seed 5129, a rehearsal | 6 players 48.9% (41.7-56.1), 5 players 56.1% (48.8-63.2) |
-| the same for v5.2 | not played, decides nothing |
+| the same for v5.2 | 5 players 60.0% (52.7-66.9), not told apart from v5.0; 6 players stopped unread to free the laptop. Decides nothing |
 | `tests/own-big.test.js` | 6 tests; faults seat, phase, base, peek, moves, lead each fail the test meant for them |
 | `tests/own.test.js` | 6 of 6, 83 s |
 | `tests/own-train.py` | passes with the changed model.py (664 s) and with the old one (421 s). The laptop's load was the difference: old and new in turns on the same rows, 64 a step: forward 0.45 and 0.39 s, back 0.56 and 0.52 s, same answers |
