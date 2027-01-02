@@ -47,6 +47,15 @@ test('seat-fair at 6: the input stays the same when the hidden cards are swapped
   }); assert.ok(changed > 100, changed);
 });
 
+// big-data.js itself throws when the questions lead to another move than v4.2's. FAULT=lead: the target is another allowed answer
+test('games of v4.2 written down as questions (tools/own/big-data.js): every row fits the schema, the target is among the allowed answers', () => {
+  const D = require('../tools/own/big-data.js'), A = require('../tools/own/ask.js'), D0 = require('../tools/own/data.js'); let builds = 0, moves = 0, out = 0;
+  for (const n of [5, 6]) { const g = D.play(40990000 + n, n, 'b2'), L = info(n).length; moves += g.led; for (const k in g.skipped) out += g.skipped[k];
+    for (const l of g.rows) for (const [x, pick, , phase, flag, , ok, p] of l) { assert.strictEqual(x.length, L); N.SCHEMA.table.forEach((f, k) => assert.ok(x[k] < f[1], f[0])); assert.strictEqual(x[I.phase] === 12, phase === 12); const to = FAULT === 'lead' ? ok[(ok.indexOf(pick) + 1) % ok.length] : pick; if (flag) assert.ok(p[ok.indexOf(to)] > 0.01, 'the target is not the move v4.2 made'); assert.ok(Math.abs(p.reduce((a, b) => a + b, 0) - 1) < 1e-3); if (phase === 12) builds++; }
+    const b = D0.pack(40990000 + n, g.rows, g.st); assert.strictEqual(b.x.length, b.n * L); assert.strictEqual(b.m.length, b.n * 16); }
+  assert.ok(A.fits && builds > 20 && moves > 300, `${builds} ${moves}`); assert.ok(out < 0.15 * moves, `${out} of ${moves} moves left out`);
+});
+
 test('whole games of 5 and 6 with the player and the look-ahead, a stand-in for the net in every seat', () => {
   const rng = mulberry(9), net = { run: (x, g, n) => ({ logits: Float32Array.from({ length: 2 * g.V.length + g.E.length + g.HEXES.length + 2 * n + 79 }, () => rng() * 2), value: rng() }) };
   for (const n of [5, 6]) { let st = E.newGame(seats(n), { vp: 8 }, 12), built = 0, looked = 0; const plain = B.Player.make(B.Player.brain(net), { quick: true }), deep = B.Deep.make(net, { plans: { all: { top: 2, worlds: 1, rounds: 1, min: 0, sure: 1 } }, looks: 1 }), ctx = seats(n).map(() => ({ memory: new Map() }));
