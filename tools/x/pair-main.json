@@ -1,0 +1,8 @@
+{
+ "what": "The main bar of Seafarers + Cities & Knights together: candidate B (net p2 of run 53148687063) against three of today's Hard, fixed in docs/expansions/pair-ai-log.md; read once",
+ "x": "pair",
+ "par": 2,
+ "arena": [
+  { "name": "MAIN", "args": "--seed 843 --stats --ap net=nets/p2.json", "games": 4000, "jobs": 2 }
+ ]
+}

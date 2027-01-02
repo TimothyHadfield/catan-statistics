@@ -145,6 +145,31 @@ const tb = {
     F.countHarbours(st); E.updateLongest(st);
   },
 };
+// Seafarers and Cities & Knights together (docs/expansions/pair-ai-log.md): key 'ck', because that computer is asked first; the other one answers through next
+const PAIR = ['shores', 'desert', 'four', 'world', 'fog'];
+const pair = {
+  get key() { for (const f of ['sea', 'sea-ai', 'ck']) require(path.join(ROOT, `js/x/${f}.js`)); return 'ck'; }, // (whoever uses this kit asks for its key first)
+  ai: 'tools/x/pair-ai.cjs', old: 'tests/pair-ai-old.js', direct: true,
+  next(st, p, rng) { // as js/adapter.js: an offer of the other computer names five kinds of card, here there are eight
+    const m = E.X.ais.sea.choose(() => (st.phase.includes('.') ? null : st.phase === 'trade' && st.offer.stage === 'ask' && (st.offer.gx || st.offer.wx) ? { t: 'answer', yes: false } : AI.chooseOwn(st, p, rng)), st, p, rng), fit = a => a.concat(Array(Math.max(0, 8 - a.length)).fill(0));
+    return m && m.t === 'offer' ? Object.assign({}, m, { give: fit(m.give), get: fit(m.get) }) : m;
+  },
+  rules: (scenario, mixed) => ({ x: { sea: { scenario, mixed }, ck: {} } }), // (the points to win come with the map)
+  game(o) { const scenario = o.scen || PAIR[o.g % 5], r = mulberry(o.g * 7717 + o.seed * 31 + 5); return { name: scenario, rules: pair.rules(scenario, r() < 0.5), first: Math.floor(r() * o.n) }; },
+  deal(rng, i, n) { return { n, rules: pair.rules(PAIR[Math.floor(rng() * 5)], rng() < 0.5) }; },
+  tables: [4, 4, 4, 3, 3, 4, 3, 5, 4, 3, 4, 6],
+  note(e, up) { ck.note(e, up); if (['sea.ship', 'sea.move', 'sea.gold', 'sea.island', 'sea.found'].includes(e.k)) up(e.p, e.k); else if (e.k === 'robber' && e.pirate && e.h >= 0) up(e.p, 'pirateTo'); },
+  final(st, p, c) { ck.final(st, p, c); const D = st.x.sea; c.pIsland = D.each * D.got[p].length; },
+  luck(st, rng) {
+    if (rng() < 0.6) return ck.luck(st, rng); const S = E.X.mods.sea.tools, p = Math.floor(rng() * st.n), D = st.x.sea, any = L => L[Math.floor(rng() * L.length)];
+    switch (Math.floor(rng() * 4)) {
+      case 0: case 1: if (E.left(st, p, 'sea.ship') > 0 && !D.hid) { const L = S.shipEdges(st, p); if (L.length) D.ship[any(L)] = p; } break;
+      case 2: { const L = E.left(st, p, 'settle') > 0 ? E.legalSettles(st, p) : []; if (L.length && E.vp(st, p) < st.rules.vp - 3) { const v = any(L); st.vOwner[v] = p; st.vLevel[v] = 1; E.built(st, p, 'settle', v); st.x.ask = []; } break; }
+      case 3: { if (!st.x.ck.attacks || rng() < 0.5) { const L = S.pirateHexes(st, p); if (L.length) D.pirate = any(L); } else { const L = E.robberHexes(st, p); if (st.robber >= 0 && L.length) st.robber = any(L); } break; }
+    }
+    E.updateLongest(st);
+  },
+};
 // one game of each scenario for the speed tests (slow.mjs, webkit.mjs); tb: each with its own draw of the small variants, the same every time
-const speed = (key, n) => (require(path.join(ROOT, `js/x/${key}.js`)), key === 'ep' ? scensFor(n) : key === 'sea' ? mapsFor(n) : key === 'tb' ? TB : ['']).map((id, i) => ({ id, rules: key === 'tb' ? tb.rules(id, n, mulberry(4711 + i)) : { x: { [key]: id ? { scenario: id } : {} } } }));
-module.exports = { kits: { ck, sea, ep, tb }, speed, MAPS, mapsFor, SCEN, scensFor, TB };
+const speed = (key, n) => (key === 'pair' ? PAIR.map((id, i) => ({ id, rules: pair.rules(id, i % 2 > 0) })) : (require(path.join(ROOT, `js/x/${key}.js`)), key === 'ep' ? scensFor(n) : key === 'sea' ? mapsFor(n) : key === 'tb' ? TB : ['']).map((id, i) => ({ id, rules: key === 'tb' ? tb.rules(id, n, mulberry(4711 + i)) : { x: { [key]: id ? { scenario: id } : {} } } })));
+module.exports = { kits: { ck, sea, ep, tb, pair }, speed, MAPS, mapsFor, SCEN, scensFor, TB, PAIR };
