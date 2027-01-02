@@ -1,6 +1,6 @@
 // The themes drawn in code (Tim 2027-01-02: Harry Potter, Star Wars, Lord of the Rings and "other more cool ones"; own names and drawings, because the site is public). Loaded before js/looks.js, which puts the
 // picked one on the board and the cards. Our own drawings only; the rules, the log and other players' screens never change.
-// A new theme = one more entry in LIST (colours, grounds, icons, pieces, names) and its few colours in css/looks.css.
+// A new theme = one more entry in LIST (colours, grounds, icons, pieces, names), one in js/themes-more.js (the expansions' pieces, loaded before this file), and its few colours in css/looks.css.
 // Order of everything: wood, brick, sheep, wheat, ore (then the desert). Whatever `art` leaves out is drawn as in Classic.
 (function (root) {
   'use strict';
@@ -246,13 +246,20 @@
   <radialGradient id="tileShade" cx="50%" cy="42%" r="62%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></radialGradient>
   <radialGradient id="seaG" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="${T.sea[0]}"/><stop offset="1" stop-color="${T.sea[1]}"/></radialGradient>
   <pattern id="waves" width="${T.sky[0]}" height="${T.sky[0]}" patternUnits="userSpaceOnUse">${T.sky[1]}</pattern>`;
-  const xdefs = T => `<pattern id="xpGold" width="20" height="16" patternUnits="userSpaceOnUse"><rect width="20" height="16" fill="${T.gold}"/><circle cx="6" cy="5" r="2.4" fill="#ffe08a"/><circle cx="15" cy="11" r="1.8" fill="#ffe08a"/></pattern>
-  <pattern id="xpHidden" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="${T.hidden[0]}"/><path d="M0 16L16 0" stroke="${T.hidden[1]}" stroke-width="2"/></pattern>`;
+  const xdefs = T => `<pattern id="xpGold" width="1" height="1" viewBox="0 0 70 80" preserveAspectRatio="xMidYMid slice"><rect width="70" height="80" fill="${T.gold}"/>${T.goldGround}${SPOTS.map(s => pic(T.goldIcon, s)).join('')}</pattern>
+  <pattern id="xpHidden" width="36" height="36" patternUnits="userSpaceOnUse"><rect width="36" height="36" fill="${T.hidden[0]}"/>${T.fog.replace(/"H"/g, `"${T.hidden[1]}"`)}</pattern>`;
   // the last such word of a title is the thing itself ("Gold City's road"); the theme's name goes before it
   const title = (T, s) => { const L = [...s.matchAll(new RegExp(`\\b(${Object.keys(T.names).join('|')})\\b`, 'gi'))], m = L[L.length - 1]; if (!m) return s;
     const w = m[0], n = T.names[w.toLowerCase()]; return s.slice(0, m.index) + (/[A-Z]/.test(w[0]) ? n[0].toUpperCase() + n.slice(1) : n) + ` (${w.toLowerCase()})` + s.slice(m.index + w.length); };
 
   const LIST = [wizard, battle, quest, block, night, deep, stars];
-  LIST.forEach(T => { T.defs = defs(T); T.xdefs = xdefs(T); T.title = s => title(T, s); });
+  LIST.forEach(T => { const { art, names, ...more } = root.CatanThemeParts[T.id]; Object.assign(T, more); Object.assign(T.art, art); Object.assign(T.names, names); // the expansions' pieces: js/themes-more.js
+    const A = T.art, [c1, c2, c3, sign] = T.card;
+    Object.assign(A, { disc: T.disc, card: U => `<g transform="scale(${U / 40})" stroke="#0b0f26" stroke-width="1.6"><rect x="-8.400" y="-11.400" width="16.800" height="22.800" rx="2.600" fill="#eef4ff"/><rect x="-6.600" y="-9.600" width="13.200" height="19.200" rx="1.600" fill="${c1}" stroke="none"/><path d="${sign}" transform="scale(.62)" fill="${c3}" stroke="none"/></g>`, // a card's back, lying on the board
+      roof: U => A.town(-.33 * U, -.34 * U, T.way[1], U * .8) + A.town(.33 * U, -.34 * U, T.way[1], U * .8), // the houses behind a village's number
+      fort: (col, U) => A.disc(0, 0, .5 * U, `fill="#14161f" stroke="${hexOf(col)}" stroke-width="3"`) + A.city(0, -.12 * U, col, U * 1.1), // a fortress: a city on a dark plate, in its owner's colour
+      cell: shut => `<path d="M2 23V8Q2 1.500 12 1.500T22 8V23Z" fill="${shut ? '#b9c2d6' : '#1b1e2b'}" stroke="#0b0f26" stroke-width="1.400" stroke-linejoin="round"/>${shut ? `<g transform="translate(13,13)">${A.robber(21)}</g><path d="M7.400 2.800V23M16.600 2.800V23M2 19H22" stroke="#0b0f26" stroke-width="2.800"/><path d="M7.400 2.800V23M16.600 2.800V23M2 19H22" stroke="${c3}" stroke-width="1.300"/>` : `<path d="M2 23V8Q2 5 4 3.600L8 6V21Z" fill="none" stroke="${c3}" stroke-width="1.300"/><path d="M5 5V22" stroke="${c3}" stroke-width="1.100"/>`}`, // the robber's cell, 24 x 24
+      ico: k => T.kinds[k] || (T.ico || {})[k] || '', col: k => T.kindCol[k], way: k => T.way[k], wake: k => T.wake[k] || '', xfill: k => ((T.xtile || {})[k] || [''])[0], xart: k => ((T.xtile || {})[k] || ['', ''])[1] });
+    T.defs = defs(T); T.xdefs = xdefs(T); T.title = s => title(T, s); });
   root.CatanThemes = LIST;
 })(typeof window !== 'undefined' ? window : globalThis);

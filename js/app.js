@@ -332,8 +332,9 @@ function xTile(g, r, h, P) { // a tile the base game doesn't have
   const x = G.HEXES[h].x * U, y = G.HEXES[h].y * U, own = g.x.on.map(k => ((E.X.uis[k] || {}).tiles || {})[r]).find(Boolean);
   const land = fill => `<polygon points="${P}" fill="${fill}"/><polygon points="${P}" fill="url(#tileShade)" class="hedge"/>`;
   let s;
-  const kind = own ? '' : r === E.TILE.GOLD ? 'gold' : E.tileIs(g, h) === 'hidden' ? 'fog' : '', pic = kind && LOOK.art('tile', kind, x, y, U, G.rot === 0, 0); // Realistic
+  const kind = own ? '' : r === E.TILE.GOLD ? 'gold' : E.tileIs(g, h) === 'hidden' ? 'fog' : '', pic = kind && LOOK.art('tile', kind, x, y, U, G.rot === 0, 0), th = own && LOOK.art('xart', r); // Realistic; a drawn theme's own tile
   if (pic) s = `${pic}<polygon points="${P}" fill="transparent"/>${kind === 'fog' ? `<text x="${x}" y="${y + 0.16 * U}" class="tokn" style="fill:#22303f">?</text>` : ''}`;
+  else if (th) s = (own.fill ? land(LOOK.art('xfill', r) || own.fill) : '') + `<g transform="translate(${x},${y}) scale(${U / 40})">${th}</g>`;
   else if (own) s = (own.fill ? land(own.fill) : '') + (own.svg ? own.svg(x, y, U) : '');
   else if (E.isSea(g, h)) s = `<polygon points="${P}" fill="none" stroke="#dff1fb" stroke-opacity=".16" stroke-width="1.2"/>`;
   else if (E.tileIs(g, h) === 'hidden') s = `${land('url(#xpHidden)')}<text x="${x}" y="${y + 0.16 * U}" class="tokn" style="fill:#d5dfec;opacity:.75">?</text>`;
@@ -623,7 +624,7 @@ function staticHTML(g) {
     const r = E.kinds(g).indexOf(p.type);
     if (real) { h += LOOK.art('pier', ax, ay, tx, ty, U) + LOOK.art('pier', bx, by, tx, ty, U); tops += `<g class="port">${LOOK.art('port', r, tx, ty, U)}</g>`; return; } // the token over the tiles
     h += `<g class="port"><path d="M${ax},${ay}L${tx},${ty}M${bx},${by}L${tx},${ty}" class="pier"/>
-      <circle cx="${tx}" cy="${ty}" r="${0.38 * U}" class="ptok" ${r >= 0 ? `style="stroke:${RES_COL[r]}"` : ''}/>
+      ${LOOK.art('disc', tx, ty, 0.38 * U, `class="ptok" ${r >= 0 ? `style="stroke:${RES_COL[r]}"` : ''}`) || `<circle cx="${tx}" cy="${ty}" r="${0.38 * U}" class="ptok" ${r >= 0 ? `style="stroke:${RES_COL[r]}"` : ''}/>`}
       ${r >= 0 ? `<svg x="${tx - 0.15 * U}" y="${ty - 0.35 * U}" width="${0.3 * U}" height="${0.3 * U}" viewBox="0 0 20 20" aria-hidden="true">${RES_ICON[r]}</svg>` : ''}
       <text x="${tx}" y="${ty + (r >= 0 ? 0.19 : 0.13) * U}" class="ptxt">${r >= 0 ? '2:1' : '3:1'}</text></g>`;
   });
@@ -2056,6 +2057,7 @@ function mapPic(c, i) {
 let mapGrid = { sig: '', el: null };
 LOOK.on(look => { // another theme (here or in another tab), or its pictures came in: everything kept is drawn again
   S.look = look; [0, 1, 2, 3, 4].forEach(r => { RES_COL[r] = ART.RES_COL[r]; RES_ICON[r] = ART.RES_ICON[r]; });
+  Object.values(E.X.uis).forEach(u => Object.values(u.kinds || {}).forEach(q => { const r = RES_NAME.indexOf(q.name, 5); if (r > 4) { RES_COL[r] = q.col; RES_ICON[r] = q.icon; } })); // the commodities in this game
   view.sig = ''; Object.keys(mapPics).forEach(k => { delete mapPics[k]; }); mapGrid = { sig: '', el: null }; if (ccPics) { ccPics.remove(); ccPics = null; }
   render();
 });

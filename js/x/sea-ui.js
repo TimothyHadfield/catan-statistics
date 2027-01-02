@@ -51,7 +51,8 @@
   const word = (s, px, y, col) => `<text y="${f1(y)}" text-anchor="middle" style="font:800 ${f1(px)}px system-ui,sans-serif;fill:${col}">${s}</text>`;
   // a path in tile units: numbers are times s
   const path = (s, a) => a.map(k => (typeof k === 'number' ? f1(k * s) : k)).join(' ');
-  const look = (...a) => (root.CatanLooks ? root.CatanLooks.art(...a) : ''); // the picture when the Realistic theme is on (js/looks.js), else ''
+  const look = (...a) => (root.CatanLooks ? root.CatanLooks.art(...a) : ''); // the picture of a Realistic or drawn theme (js/looks.js), else ''
+  const disc = (r, more) => look('disc', 0, 0, r, more) || `<circle r="${f1(r)}" ${more}/>`; // the plate under a token: in a drawn theme that theme's own shape
   // a small sailing boat round (0, 0), s = svg units per tile radius
   const boat = (s, col, sail) => `<path d="${path(s, ['M', -.06, .1, 'V', -.3, 'L', -.26, .04, 'H', -.06, 'Z'])}" fill="${sail || '#fff8e6'}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
       <path d="${path(s, ['M', 0, .08, 'V', -.42, 'Q', .3, -.2, .3, .04, 'H', 0, 'Z'])}" fill="${col}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
@@ -65,7 +66,7 @@
     const [hx, hy] = T.hexAt(land[0]), d = Math.hypot(x - hx, y - hy);
     return [x + (x - hx) / d * .13 * T.U, y + (y - hy) / d * .13 * T.U];
   }
-  const wake = (T, e) => { const [[ax, ay], [bx, by]] = T.edgeAt(e), t = .1; return `<line x1="${f1(ax + (bx - ax) * t)}" y1="${f1(ay + (by - ay) * t)}" x2="${f1(bx - (bx - ax) * t)}" y2="${f1(by - (by - ay) * t)}" stroke="#fff" stroke-opacity=".85" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/>`; };
+  const wake = (T, e) => { const [[ax, ay], [bx, by]] = T.edgeAt(e), t = .1; return `<line x1="${f1(ax + (bx - ax) * t)}" y1="${f1(ay + (by - ay) * t)}" x2="${f1(bx - (bx - ax) * t)}" y2="${f1(by - (by - ay) * t)}" stroke="${look('wake', 0) || '#fff'}" stroke-opacity=".85" stroke-width="${look('wake', 2) || 3}" stroke-dasharray="${look('wake', 1) || '5 5'}" stroke-linecap="${look('wake', 3) || 'round'}"/>`; };
   function ship(g, T, e, p) {
     const [x, y] = berth(g, T, e), F = X(g).fleet, k = F ? F.line[p].indexOf(e) : -1;
     return wake(T, e) + at(x, y, (look('ship', T.colorOf(p), T.U) || boat(T.U, T.colorOf(p))) + (k >= 0 && k < F.war[p] ? at(-.24 * T.U, -.2 * T.U, swords(T.U)) : ''), `class="sea-ship" data-ship="${e}"`);
@@ -86,18 +87,18 @@
     Q.region.forEach((r, h) => { if (r > 0 && !done.includes(r) && (!(r in top) || T.hexAt(h)[1] < T.hexAt(top[r])[1])) top[r] = h; });
     return Object.values(top).map(h => { const [x, y] = T.hexAt(h); return at(x, y - .6 * U, `<rect x="${-.36 * U}" y="${-.19 * U}" width="${.72 * U}" height="${.38 * U}" rx="${.19 * U}" fill="#1d1405" stroke="${GOLD}" stroke-width="1.6"/>${word('+' + Q.each, .34 * U, .12 * U, GOLD)}`, 'class="sea-flag"'); }).join('');
   }
-  const portToken = (T, type) => { const r = NAME.indexOf(type), U = T.U; return `<circle r="${f1(.29 * U)}" fill="#f6ecd2" stroke="${r >= 0 ? ART.RES_COL[r] : '#6b4a2b'}" stroke-width="2.6"/>${r >= 0 ? `<svg x="${f1(-.19 * U)}" y="${f1(-.19 * U)}" width="${f1(.38 * U)}" height="${f1(.38 * U)}" viewBox="0 0 20 20">${T.resIcon(r).replace(/^[^]*?<svg[^>]*>|<\/svg>[^]*$/g, '')}</svg>` : word('3:1', .27 * U, .1 * U, INK)}`; };
+  const portToken = (T, type) => { const r = NAME.indexOf(type), U = T.U; return `${disc(.29 * U, `fill="#f6ecd2" stroke="${r >= 0 ? ART.RES_COL[r] : '#6b4a2b'}" stroke-width="2.6"`)}${r >= 0 ? `<svg x="${f1(-.19 * U)}" y="${f1(-.19 * U)}" width="${f1(.38 * U)}" height="${f1(.38 * U)}" viewBox="0 0 20 20">${T.resIcon(r).replace(/^[^]*?<svg[^>]*>|<\/svg>[^]*$/g, '')}</svg>` : word('3:1', .27 * U, .1 * U, INK)}`; };
   // Lost tribe: what still lies on the edges of the small islands
   function tribeThings(g, T) {
     const Q = X(g).tribe, U = T.U, put = (e, html) => at(...berth(g, T, +e), html, 'class="sea-thing"');
     const cardEdges = Array.isArray(Q.cards) ? Q.cards : Object.keys(Q.cards);
-    return Object.keys(Q.pts).map(e => put(e, `<circle r="${f1(.27 * U)}" fill="${GOLD}" stroke="${INK}" stroke-width="1.8"/>${word('+1', .3 * U, .11 * U, INK)}`)).join('')
-      + cardEdges.map(e => put(e, `<rect x="${f1(-.19 * U)}" y="${f1(-.26 * U)}" width="${f1(.38 * U)}" height="${f1(.52 * U)}" rx="${f1(.06 * U)}" fill="#c9b6e8" stroke="${INK}" stroke-width="1.8"/><path d="${path(U, ['M', 0, -.12, 'L', .09, 0, 'L', 0, .12, 'L', -.09, 0, 'Z'])}" fill="#6d4aa0"/>`)).join('')
+    return Object.keys(Q.pts).map(e => put(e, `${disc(.27 * U, `fill="${GOLD}" stroke="${INK}" stroke-width="1.8"`)}${word('+1', .3 * U, .11 * U, INK)}`)).join('')
+      + cardEdges.map(e => put(e, look('card', U) || `<rect x="${f1(-.19 * U)}" y="${f1(-.26 * U)}" width="${f1(.38 * U)}" height="${f1(.52 * U)}" rx="${f1(.06 * U)}" fill="#c9b6e8" stroke="${INK}" stroke-width="1.8"/><path d="${path(U, ['M', 0, -.12, 'L', .09, 0, 'L', 0, .12, 'L', -.09, 0, 'Z'])}" fill="#6d4aa0"/>`)).join('')
       + Object.keys(Q.ports).map(e => put(e, portToken(T, Q.ports[e]))).join('');
   }
   // Cloth trade: a village with its number and a dot for each cloth it still has
   const villages = (g, T) => X(g).cloth.v.map(V => { const [x, y] = [E.geo(g).V[V.at].x * T.U, E.geo(g).V[V.at].y * T.U], U = T.U;
-    return at(x, y, `<circle r="${f1(.4 * U)}" fill="#f6ecd2" stroke="${CLOTH}" stroke-width="3.2"/>${word(V.n, .4 * U, .08 * U, V.n === 6 || V.n === 8 ? '#b3261e' : INK)}${[0, 1, 2, 3, 4].map(i => `<circle cx="${f1((i - 2) * .125 * U)}" cy="${f1(.21 * U)}" r="${f1(.05 * U)}" fill="${i < V.left ? CLOTH : '#d8ccb0'}"/>`).join('')}`, `class="sea-village" style="pointer-events:none${V.left ? '' : ';opacity:.6'}"`); }).join('');
+    return at(x, y, `${look('roof', U)}${disc(.4 * U, `fill="#f6ecd2" stroke="${CLOTH}" stroke-width="3.2"`)}${word(V.n, .4 * U, .08 * U, V.n === 6 || V.n === 8 ? '#b3261e' : INK)}${[0, 1, 2, 3, 4].map(i => `<circle cx="${f1((i - 2) * .125 * U)}" cy="${f1(.21 * U)}" r="${f1(.05 * U)}" fill="${i < V.left ? CLOTH : '#d8ccb0'}"/>`).join('')}`, `class="sea-village" style="pointer-events:none${V.left ? '' : ';opacity:.6'}"`); }).join('');
   // Great works: a drawing of each (24 x 24), and the corners the Wall and the Bridge ask for
   const WORK = {
     castle: '<path d="M4 21V8h3v2h2V8h2V4h2v4h2v2h2V8h3v13h-6v-5a2 2 0 0 0-4 0v5z"/>',
@@ -107,7 +108,7 @@
     wall: '<path d="M2 21V7h4v3h4V7h4v3h4V7h4v14z"/>',
   };
   const workIcon = (w, px, col) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="${col || 'currentColor'}" aria-hidden="true" style="flex:none;vertical-align:-3px">${WORK[w]}</svg>`;
-  const corners = (g, T) => ['wall', 'bridge'].map(w => X(g).wonder[w].filter(v => g.vOwner[v] < 0).map(v => at(E.geo(g).V[v].x * T.U, E.geo(g).V[v].y * T.U, `<circle r="${f1(.24 * T.U)}" fill="#efe6d2" stroke="${INK}" stroke-width="1.6"/><svg x="${f1(-.16 * T.U)}" y="${f1(-.17 * T.U)}" width="${f1(.32 * T.U)}" height="${f1(.32 * T.U)}" viewBox="0 0 24 24" fill="#5b4327">${WORK[w]}</svg>`, 'class="sea-corner"')).join('')).join('');
+  const corners = (g, T) => ['wall', 'bridge'].map(w => X(g).wonder[w].filter(v => g.vOwner[v] < 0).map(v => at(E.geo(g).V[v].x * T.U, E.geo(g).V[v].y * T.U, `${disc(.24 * T.U, `fill="#efe6d2" stroke="${INK}" stroke-width="1.6"`)}<svg x="${f1(-.16 * T.U)}" y="${f1(-.17 * T.U)}" width="${f1(.32 * T.U)}" height="${f1(.32 * T.U)}" viewBox="0 0 24 24" fill="#5b4327">${WORK[w]}</svg>`, 'class="sea-corner"')).join('')).join('');
   // Pirate islands: the way the pirates sail, the landing spots and the fortresses
   function westUnder(g, T) {
     const F = X(g).fleet, U = T.U, V = v => [E.geo(g).V[v].x * U, E.geo(g).V[v].y * U];
@@ -115,7 +116,7 @@
     return way + F.land.map((v, p) => (g.vOwner[v] >= 0 ? '' : at(...V(v), `<circle r="${f1(.2 * U)}" fill="#f6ecd2" stroke="${INK}" stroke-width="7"/><circle r="${f1(.2 * U)}" fill="#f6ecd2" stroke="${T.colorOf(p)}" stroke-width="4.400"/>`, 'class="sea-land"'))).join('');
   }
   const forts = (g, T) => { const F = X(g).fleet, U = T.U; return F.fort.map((v, p) => (F.lairs[p] < 1 ? '' : at(E.geo(g).V[v].x * U, E.geo(g).V[v].y * U,
-    `<path d="${path(U, ['M', -.34, .36, 'V', -.36, 'H', -.18, 'V', -.22, 'H', -.08, 'V', -.36, 'H', .08, 'V', -.22, 'H', .18, 'V', -.36, 'H', .34, 'V', .36, 'Z'])}" fill="${T.colorOf(p)}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><rect x="${f1(-.27 * U)}" y="${f1(-.06 * U)}" width="${f1(.54 * U)}" height="${f1(.28 * U)}" rx="${f1(.1 * U)}" fill="${INK}"/>${[0, 1, 2].map(i => `<circle cx="${f1((i - 1) * .16 * U)}" cy="${f1(.08 * U)}" r="${f1(.062 * U)}" fill="${i < F.lairs[p] ? '#fff' : '#5a5560'}"/>`).join('')}`, 'class="sea-fort" style="pointer-events:none"'))).join(''); };
+    `${look('fort', T.colorOf(p), U) || `<path d="${path(U, ['M', -.34, .36, 'V', -.36, 'H', -.18, 'V', -.22, 'H', -.08, 'V', -.36, 'H', .08, 'V', -.22, 'H', .18, 'V', -.36, 'H', .34, 'V', .36, 'Z'])}" fill="${T.colorOf(p)}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>`}<rect x="${f1(-.27 * U)}" y="${f1(-.06 * U)}" width="${f1(.54 * U)}" height="${f1(.28 * U)}" rx="${f1(.1 * U)}" fill="${INK}"/>${[0, 1, 2].map(i => `<circle cx="${f1((i - 1) * .16 * U)}" cy="${f1(.08 * U)}" r="${f1(.062 * U)}" fill="${i < F.lairs[p] ? '#fff' : '#5a5560'}"/>`).join('')}`, 'class="sea-fort" style="pointer-events:none"'))).join(''); };
 
   // corners where the map never allows a town: no odds there
   function noTown(g, v) {
@@ -160,8 +161,8 @@
   const tip = text => `<div class="small muted" style="margin-top:3px;line-height:16px">${text}</div>`;
   const note = text => `<span class="small muted grow">${text}</span>`;
   const dot = (T, p) => `<i class="pc" style="background:${T.colorOf(p)}"></i>`;
-  const icon = (T, p) => `<svg viewBox="-20 -20 40 40" width="20" height="20" aria-hidden="true">${boat(44, T.colorOf(p))}</svg>`;
-  const clothIcon = '<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path d="M2 3h16v13q-2.700 3-5.300 0t-5.400 0-5.300 0z" fill="#b98be0"/><path d="M2 7h16M2 11h16" stroke="#5d3585" stroke-width="1.800"/></svg>';
+  const icon = (T, p) => `<svg viewBox="-20 -20 40 40" width="20" height="20" aria-hidden="true">${look('ship', T.colorOf(p), 40) || boat(44, T.colorOf(p))}</svg>`;
+  const clothIcon = () => `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true">${look('ico', 'cloth') || '<path d="M2 3h16v13q-2.700 3-5.300 0t-5.400 0-5.300 0z" fill="#b98be0"/><path d="M2 7h16M2 11h16" stroke="#5d3585" stroke-width="1.800"/>'}</svg>`;
   const tiles = L => `<div class="bank-row sea-x" style="margin:6px 0 0;grid-template-columns:repeat(${L.length},minmax(0,1fr))">${L.join('')}</div>`;
   const goldGrid = (g, T) => tiles(CAP.map((n, r) => `<button class="bank-g" data-xdo="seaGold:${r}" style="--rc:${ART.RES_COL[r]}" ${g.bank[r] > 0 ? '' : 'disabled'} aria-label="${n}, ${g.bank[r]} left">${T.resIcon(r)}<span>${n}</span></button>`));
   // a player to take something from: name over what is there
@@ -235,7 +236,7 @@
     const Q = X(g), out = [];
     if (Q.each && Q.got[p].length) out.push(['Points for new islands', `⚑ ${Q.each * Q.got[p].length}`]);
     if (Q.tribe && Q.tribe.vp[p]) out.push(['Points from the tribe', `★ ${Q.tribe.vp[p]}`]);
-    if (Q.cloth && Q.cloth.have[p]) out.push(['Cloth: 2 are 1 point', `${clothIcon} ${Q.cloth.have[p]}`]);
+    if (Q.cloth && Q.cloth.have[p]) out.push(['Cloth: 2 are 1 point', `${clothIcon()} ${Q.cloth.have[p]}`]);
     if (Q.wonder && Q.wonder.of[p]) out.push([K().WONDERS[Q.wonder.of[p]].name, `${workIcon(Q.wonder.of[p], 12)} ${Q.wonder.lvl[p]}/4`]);
     if (Q.fleet && Q.fleet.lairs[p] > 0 && Q.fleet.war[p]) out.push(['Warships', `⚔ ${Q.fleet.war[p]}`]);
     return out;

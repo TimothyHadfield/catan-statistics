@@ -7,11 +7,13 @@
   const E = root.CatanEngine, K = E.X.mods.ck.tools;
   const X = g => g.x.ck, INK = '#15110d', GOLD = '#f2c14e';
 
+  const look = (...a) => (root.CatanLooks ? root.CatanLooks.art(...a) : ''); // the picture of a Realistic or drawn theme (js/looks.js), else ''
   const KINDS = { // the three commodities, 20x20
     cloth: '<path d="M3 6q3-3 7 0t7 0v9q-3 3-7 0t-7 0z" fill="#f6e3c0" stroke="#7a4d12" stroke-width="1"/><path d="M3 9q3-3 7 0t7 0M3 12q3-3 7 0t7 0" fill="none" stroke="#c0453b" stroke-width="1"/>',
     coin: '<circle cx="12" cy="12" r="5" fill="#c9962a" stroke="#5f430c" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="#f0c64c" stroke="#5f430c" stroke-width="1"/><path d="M8 5l2 2L8 11 5 8z" fill="#a8780f"/>',
     paper: '<path d="M4 2h8l3 3v11H4z" fill="#fbf6e8" stroke="#4d4a3d" stroke-width="1" stroke-linejoin="round"/><path d="M12 2V6H16" fill="#d8d0b8" stroke="#4d4a3d" stroke-width="1"/><path d="M6 8h6M6 11h6M6 13h4" stroke="#5b7f94" stroke-width="1"/>',
   };
+  const good = id => look('ico', id) || KINDS[id];
   // what each level builds, 28x24, in the track's colour (var(--k)): [track][level - 1]
   const BLD = [
     [
@@ -40,9 +42,9 @@
   // ------------------------------------------------------------ names and texts
   const BASE = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
   const TRACK = [
-    { name: 'Science', col: '#3fb6a8', levels: ['Scribes', 'School', 'Waterworks', 'Observatory', 'Academy'], third: 'Roll gives nothing? Take a resource' },
-    { name: 'Trade', col: '#e0a13a', levels: ['Stalls', 'Warehouse', 'Weigh house', 'Auction hall', 'World fair'], third: 'Trade commodities 2:1' },
-    { name: 'Politics', col: '#a48bea', levels: ['Council', 'Courthouse', 'Barracks', 'Parliament', 'Palace'], third: 'Knights can reach strength 3' },
+    { name: 'Science', get col() { return look('col', 0) || '#3fb6a8'; }, levels: ['Scribes', 'School', 'Waterworks', 'Observatory', 'Academy'], third: 'Roll gives nothing? Take a resource' },
+    { name: 'Trade', get col() { return look('col', 1) || '#e0a13a'; }, levels: ['Stalls', 'Warehouse', 'Weigh house', 'Auction hall', 'World fair'], third: 'Trade commodities 2:1' },
+    { name: 'Politics', get col() { return look('col', 2) || '#a48bea'; }, levels: ['Council', 'Courthouse', 'Barracks', 'Parliament', 'Palace'], third: 'Knights can reach strength 3' },
   ];
   const ICON = [ // 20x20, drawn in currentColor
     '<path d="M8 3h4M9 3v5L4.5 15.5Q4 17 5.6 17h8.8q1 0 1-1L11 8V3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M7 12h6l2 3H5z" fill="currentColor"/>',
@@ -151,7 +153,6 @@
   const lvlText = (g, p) => TRACK.map((t, k) => t.name + ' ' + X(g).lvl[p][k]).join(', ');
 
   // ------------------------------------------------------------ on the board
-  const look = (...a) => (root.CatanLooks ? root.CatanLooks.art(...a) : ''); // the picture when the Realistic theme is on (js/looks.js), else ''
   function knightSVG(T, k, sel) {
     const [x, y] = T.pt(k.v), U = T.U, col = T.colorOf(k.p), on = !!k.on;
     // a small figure, 20 units to a tile radius: helmet, tunic in the player's colour, a taller crest for more strength.
@@ -162,7 +163,7 @@
     const sword = '<path d="M7,2.6V-9.4" stroke-width="3.2" stroke-linecap="round"/><path d="M7,2.6V-9.4M5.4,-.4H8.6" stroke="#f1f4f9" stroke-width="1.5" stroke-linecap="round"/>';
     const text = (tx, ty) => `<text x="${tx}" y="${ty}" text-anchor="middle" style="font:800 10px system-ui,sans-serif;fill:${on ? '#fff' : '#d3d8e3'};stroke:${INK};stroke-width:2px;paint-order:stroke;stroke-linejoin:round">${k.s}</text>`;
     const fig = on ? `<ellipse cx="0" cy="8.6" rx="7.6" ry="2" fill="rgba(0,0,0,.4)" stroke="none"/>${sword}${man}${text(0, 6.7)}` : `<ellipse cx="0" cy="5.4" rx="10.5" ry="1.8" fill="rgba(0,0,0,.4)" stroke="none"/><g transform="translate(1.4,.4)rotate(-90)">${man}</g>${text(4, 4.3)}`;
-    const pic = look('knight', x, y, col, U, on);
+    const pic = look('knight', x, y, col, U, on, k.s);
     return `<g class="ck-kn ${on ? 'up' : 'flat'}" data-xdo="ckKnight:${k.v}" aria-label="Knight ${k.s}${on ? ' awake' : ' asleep'}">${sel ? `<circle cx="${x}" cy="${y}" r="${U * .6}" class="ck-sel"/>` : ''}${pic}<g transform="translate(${x},${y})scale(${U * .038})" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round">${pic ? text(on ? 0 : 4, on ? 3.4 : 4.3) : fig}${on && k.rest ? `<circle cx="-7" cy="-7.5" r="3.4" fill="#c9ced6" stroke-width="1"/><path d="M-7,-9.6v2.3h1.7" fill="none" stroke-width="1.1"/>` : ''}</g><circle cx="${x}" cy="${y}" r="${U * .5}" fill="transparent"/></g>`;
   }
   // ------------------------------------------------------------ the barbarians' way to the island (also in the bar, waySVG)
@@ -170,7 +171,7 @@
   const shipNum = (left, y, col, edge) => `<text x="12" y="${y}" text-anchor="middle" style="font:800 11px system-ui,sans-serif;fill:${col}${edge}">${left}</text>`;
   const shipArt = left => (look('barb') ? look('barb') + shipNum(left, 13, left < 3 ? '#ffb3a3' : '#fff', `;stroke:${INK};stroke-width:2.4px;paint-order:stroke;stroke-linejoin:round`) : `<path d="M12 13v4" stroke="${INK}" stroke-width="2"/><path d="M4.6 1.6Q12 3.6 19.4 1.6Q18.2 7.4 19.4 13.6Q12 12 4.6 13.6Q5.8 7.4 4.6 1.6Z" fill="${left < 3 ? '#ff8d78' : '#f6ead0'}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M.9 12.6Q1.6 18.6 5.4 21.2Q12 23.6 18.6 21.2Q22.4 18.6 23.1 12.6Q20.8 16.4 17.4 16.8H6.6Q3.2 16.4 .9 12.6Z" fill="#7d3423" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.6 19.2h12.8" stroke="#e2b27a" stroke-width="1.2" stroke-dasharray="2 2"/>${shipNum(left, 11.6, INK, '')}`);
   // the robber's cell, 24 x 24: he sits behind bars until the first attack, then it stands open and empty
-  const cellArt = locked => `<path d="M2 23V8Q2 1.5 12 1.5T22 8V23Z" fill="${locked ? '#aeb6c6' : '#2a3044'}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>${locked ? `<path d="M7.6 23Q6.8 13.6 9.6 11.2A3.6 3.6 0 1 1 14.4 11.2Q17.2 13.6 16.4 23Z" fill="#26222b"/><path d="M7.4 2.8V23M16.6 2.8V23M2 17h20" stroke="${INK}" stroke-width="2.8"/><path d="M7.4 2.8V23M16.6 2.8V23M2 17h20" stroke="#eef2f8" stroke-width="1.3"/>` : `<path d="M2 23V8Q2 5 4 3.6L8 6V21Z" fill="none" stroke="#dfe4ec" stroke-width="1.3"/><path d="M5 5V22" stroke="#dfe4ec" stroke-width="1.1"/>`}`;
+  const cellArt = locked => look('cell', locked) || `<path d="M2 23V8Q2 1.5 12 1.5T22 8V23Z" fill="${locked ? '#aeb6c6' : '#2a3044'}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>${locked ? `<path d="M7.6 23Q6.8 13.6 9.6 11.2A3.6 3.6 0 1 1 14.4 11.2Q17.2 13.6 16.4 23Z" fill="#26222b"/><path d="M7.4 2.8V23M16.6 2.8V23M2 17h20" stroke="${INK}" stroke-width="2.8"/><path d="M7.4 2.8V23M16.6 2.8V23M2 17h20" stroke="#eef2f8" stroke-width="1.3"/>` : `<path d="M2 23V8Q2 5 4 3.6L8 6V21Z" fill="none" stroke="#dfe4ec" stroke-width="1.3"/><path d="M5 5V22" stroke="#dfe4ec" stroke-width="1.1"/>`}`;
   const locked = g => X(g).attacks === 0;
   // The track as a piece of the board's frame, in the empty top right corner (laptop; on a phone the bar shows it).
   // B = the board: { fit, poly, big } of js/app.js. The hexagon boards have their outline here.
@@ -207,9 +208,9 @@
   // the merchant: a man in a wide hat and a robe in his owner's colour, a coin in his hand and a sack beside him, right of the
   // number; the tile he trades for has a rim in the same colour
   function stallSVG(T, h, p) {
-    const [hx, hy] = T.hexAt(h), U = T.U, col = T.colorOf(p), rim = T.hexPts(h).map(([a, b]) => (hx + (a - hx) * .86).toFixed(1) + ',' + (hy + (b - hy) * .86).toFixed(1)).join(' ');
+    const [hx, hy] = T.hexAt(h), U = T.U, col = T.colorOf(p), pic = look('merchant', col, U), f1 = n => n.toFixed(1), rim = T.hexPts(h).map(([a, b]) => (hx + (a - hx) * .86).toFixed(1) + ',' + (hy + (b - hy) * .86).toFixed(1)).join(' ');
     return `<g class="ck-stall" data-h="${h}" aria-label="Merchant"><polygon points="${rim}" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linejoin="round"/><polygon points="${rim}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>
-      <g transform="translate(${hx + U * .57},${hy + U * .06})scale(${U * .042})" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"><ellipse cx="0" cy="9" rx="8.6" ry="1.8" fill="rgba(0,0,0,.4)" stroke="none"/><path d="M-5.6,9Q-9.6,8.6 -8.8,5.2Q-8.2,3 -6.6,2.4L-7.4,.8H-4.4L-5,2.4Z" fill="#c79a5b"/><path d="M-5.2,9Q-5.4,.2 -2.4,-1.4H2.4Q5.4,.2 5.2,9Z" fill="${col}"/><path d="M-4.6,5.2H4.6" stroke="${GOLD}" stroke-width="1.6"/><circle cx="0" cy="-3.6" r="2.9" fill="#edc9a0"/><path d="M-6.6,-5.2Q0,-7.4 6.6,-5.2Q0,-3 -6.6,-5.2Z" fill="#5b3a1e"/><path d="M-3.2,-5.8Q-3,-10.4 0,-10.4Q3,-10.4 3.2,-5.8Q0,-4.8 -3.2,-5.8Z" fill="#5b3a1e"/><path d="M-3,-6.6Q0,-5.6 3,-6.6" fill="none" stroke="${GOLD}" stroke-width="1.3"/><circle cx="6.4" cy="1.4" r="3" fill="#f5cf52"/><path d="M6.4,-.1v3" stroke="#8f640c" stroke-width="1.1"/></g></g>`;
+      ${pic ? `<g transform="translate(${f1(hx + U * .57)},${f1(hy + U * .06)})">${pic}</g></g>` : `<g transform="translate(${hx + U * .57},${hy + U * .06})scale(${U * .042})" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"><ellipse cx="0" cy="9" rx="8.6" ry="1.8" fill="rgba(0,0,0,.4)" stroke="none"/><path d="M-5.6,9Q-9.6,8.6 -8.8,5.2Q-8.2,3 -6.6,2.4L-7.4,.8H-4.4L-5,2.4Z" fill="#c79a5b"/><path d="M-5.2,9Q-5.4,.2 -2.4,-1.4H2.4Q5.4,.2 5.2,9Z" fill="${col}"/><path d="M-4.6,5.2H4.6" stroke="${GOLD}" stroke-width="1.6"/><circle cx="0" cy="-3.6" r="2.9" fill="#edc9a0"/><path d="M-6.6,-5.2Q0,-7.4 6.6,-5.2Q0,-3 -6.6,-5.2Z" fill="#5b3a1e"/><path d="M-3.2,-5.8Q-3,-10.4 0,-10.4Q3,-10.4 3.2,-5.8Q0,-4.8 -3.2,-5.8Z" fill="#5b3a1e"/><path d="M-3,-6.6Q0,-5.6 3,-6.6" fill="none" stroke="${GOLD}" stroke-width="1.3"/><circle cx="6.4" cy="1.4" r="3" fill="#f5cf52"/><path d="M6.4,-.1v3" stroke="#8f640c" stroke-width="1.1"/></g></g>`}`;
   }
   function over(c, T) {
     const g = c.g, D = X(g), sel = picked(c, T), a = aiming(T); let s = trackSVG(g, T);
@@ -363,7 +364,7 @@
   // the improvement board: one column a track, level 5 at the top. A level shows its building, its price, the numbers of the red die
   // that bring a card from then on, and what else it gives. o = { l: level now, off: cheaper by, own: the metropolis is yours,
   // holder: the name of another player who has it, last: that player is at level 5 }. Also on the In-person page
-  const payIcon = k => `<svg viewBox="0 0 20 20" class="ri" aria-hidden="true">${KINDS[K.PAYS[k]]}</svg>`;
+  const payIcon = k => `<svg viewBox="0 0 20 20" class="ri" aria-hidden="true">${good(K.PAYS[k])}</svg>`;
   const impRoof = k => `<div class="ck-roof">${ic(ICON[k])}<b>${TRACK[k].name}</b></div>`;
   function impRows(k, o) {
     const t = TRACK[k], tower = '<svg viewBox="0 0 20 20" class="ck-i" aria-hidden="true"><path d="M5 18V7H4V2h3v2h2V2h2v2h2V2h3v5h-1v11z" fill="currentColor"/></svg>';
@@ -436,7 +437,7 @@
   // ------------------------------------------------------------ the bar above the hand, the line in the other players' cards
   function waySVG(ship, free) { // the same track in one line: 7 steps over the water, then the robber's cell (free: he is out)
     const x = i => 13 + i * 21, left = K.STEPS - ship;
-    return `<svg class="way" viewBox="0 0 190 24" aria-hidden="true"><rect x=".5" y="3.5" width="189" height="20" rx="5" fill="#1f4f73" stroke="#6b4a2b" stroke-width="1"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<circle cx="${x(i)}" cy="13.5" r="2.6" fill="${i < ship ? '#5f86a3' : '#f3e7c9'}"/>`).join('')}<path d="M${x(7) - 5},13.5l5,-5l5,5l-5,5z" fill="#ff8d78"/><g transform="translate(${x(ship) - 12},0)">${shipArt(left)}</g><g transform="translate(168,2)scale(.88)">${cellArt(!free)}</g></svg>`;
+    return `<svg class="way" viewBox="0 0 190 24" aria-hidden="true"><rect x=".5" y="3.5" width="189" height="20" rx="5" fill="${look('way', 0) || '#1f4f73'}" stroke="${look('way', 1) || '#6b4a2b'}" stroke-width="1"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<circle cx="${x(i)}" cy="13.5" r="2.6" fill="${i < ship ? '#5f86a3' : '#f3e7c9'}"/>`).join('')}<path d="M${x(7) - 5},13.5l5,-5l5,5l-5,5z" fill="#ff8d78"/><g transform="translate(${x(ship) - 12},0)">${shipArt(left)}</g><g transform="translate(168,2)scale(.88)">${cellArt(!free)}</g></svg>`;
   }
   function mine(c, T) {
     const g = c.g, D = X(g), p = c.seat; if (p < 0 || !g.players[p]) return '';
@@ -452,7 +453,7 @@
   }
   function dice(g) {
     const ev = X(g).ev, f = ev ? ev.f : null, col = f === 'ship' ? '#ff9d8a' : f == null ? '#6b7390' : TRACK[f].col;
-    return { cls: ['yellow', 'red'], html: `<div class="ck-die" style="color:${col}" aria-label="${f === 'ship' ? 'Barbarians' : f == null ? 'Event die' : TRACK[f].name}">${f == null ? '' : ic(f === 'ship' ? SHIP : ICON[f])}</div>` };
+    return { cls: ['yellow', 'red'], html: `<div class="ck-die" style="color:${col}" aria-label="${f === 'ship' ? 'Barbarians' : f == null ? 'Event die' : TRACK[f].name}">${f == null ? '' : f === 'ship' && look('barb') ? `<svg viewBox="0 0 24 24" class="ck-i" aria-hidden="true">${look('barb')}</svg>` : ic(f === 'ship' ? SHIP : ICON[f])}</div>` };
   }
 
   // ------------------------------------------------------------ log lines and news
@@ -623,9 +624,9 @@
 
   E.X.ui('ck', {
     kinds: {
-      cloth: { name: 'Cloth', col: TRACK[1].col, icon: KINDS.cloth },
-      coin: { name: 'Coin', col: TRACK[2].col, icon: KINDS.coin },
-      paper: { name: 'Paper', col: TRACK[0].col, icon: KINDS.paper },
+      cloth: { name: 'Cloth', get col() { return TRACK[1].col; }, get icon() { return good('cloth'); } },
+      coin: { name: 'Coin', get col() { return TRACK[2].col; }, get icon() { return good('coin'); } },
+      paper: { name: 'Paper', get col() { return TRACK[0].col; }, get icon() { return good('paper'); } },
     },
     draw: { TRACK, ICON, SHIP, SHIELD, WALL, CARD, ic, waySVG, barsSVG, knightSVG, wallSVG, metroSVG, attackText, impRoof, impRows, payIcon }, // for In-person play (tracker.html)
     over, taps, buttons, panel, extra, waiting, seat, mine, dice, describe, fx, notice, info, atEnd, rateWhy, actions,

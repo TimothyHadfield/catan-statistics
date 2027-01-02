@@ -39,6 +39,19 @@
 @media (max-width: 350px) { .looks { gap: 6px; } .looks button { font-size: 11.5px; letter-spacing: -.2px; } }
 
 /* Themes drawn in code (js/themes.js). A new one: a copy of this block with its own colours. */
+/* their development cards (--card1 to 3 and --sign: js/looks.js) and dice; Cities & Knights keeps its red and its yellow die */
+[data-look]:not([data-look="real"], [data-look="clear"]) .devc { border-color: var(--card3); background: var(--sign) center / auto 92% no-repeat, linear-gradient(var(--card1), var(--card2)); color: #fff; }
+[data-look]:not([data-look="real"], [data-look="clear"]) .devc.vp { border-width: 2px; border-color: #ffd45a; color: #ffe7a8; }
+[data-look]:not([data-look="real"], [data-look="clear"]) .devc small { background: var(--card2); border-color: var(--card3); }
+[data-look]:not([data-look="real"], [data-look="clear"]) .ic-dev { background: var(--card1); box-shadow: inset 0 0 0 1px var(--card3), 1.5px -1.5px 0 var(--card3); }
+[data-look]:not([data-look="real"], [data-look="clear"]) .ck-die { background: var(--card2); }
+[data-look="wizard"] .tbl-die:not(.red, .yellow) { --die: #3a1f5c; --pip: #ffe08a; } [data-look="wizard"] .tbl-die > i { border-radius: 0; box-shadow: none; width: 100%; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+[data-look="battle"] .tbl-die:not(.red, .yellow) { --die: #2b3142; --pip: #57e6ff; } [data-look="battle"] .tbl-die { border-radius: 10%; } [data-look="battle"] .tbl-die > i { border-radius: 0; box-shadow: none; width: 88%; clip-path: polygon(25% 7%, 75% 7%, 100% 50%, 75% 93%, 25% 93%, 0 50%); }
+[data-look="quest"] .tbl-die:not(.red, .yellow) { --die: #e9d3a0; --pip: #6b2a12; } [data-look="quest"] .tbl-die > i { border-radius: 0; box-shadow: none; width: 88%; clip-path: polygon(50% 0, 88% 50%, 50% 100%, 12% 50%); }
+[data-look="block"] .tbl-die:not(.red, .yellow) { --die: #e6e6e6; --pip: #2b1808; } [data-look="block"] .tbl-die { border-radius: 0; } [data-look="block"] .tbl-die > i { border-radius: 0; box-shadow: none; }
+[data-look="night"] .tbl-die:not(.red, .yellow) { --die: #17192e; --pip: #ff5fb8; } [data-look="night"] .tbl-die > i { border-radius: 0; box-shadow: none; height: 46%; aspect-ratio: auto; width: 88%; }
+[data-look="deep"] .tbl-die:not(.red, .yellow) { --die: #effaff; --pip: #0f5c7a; } [data-look="deep"] .tbl-die { border-radius: 32%; } [data-look="deep"] .tbl-die > i { background: none; border: calc(var(--die-size) * .055) solid var(--pip); box-shadow: none; box-sizing: border-box; width: 88%; }
+[data-look="stars"] .tbl-die:not(.red, .yellow) { --die: #26306e; --pip: #e6ecff; } [data-look="stars"] .tbl-die > i { border-radius: 0; box-shadow: none; width: 104%; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
 :root[data-look="stars"] body .tbl-surface { --tbl-base: #171a33; --tbl-light: rgba(150, 170, 255, .13); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 170px 170px;
   --tbl-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170' fill='%23dfe6ff'%3E%3Ccircle cx='20' cy='31' r='1' opacity='.5'/%3E%3Ccircle cx='77' cy='12' r='.7' opacity='.4'/%3E%3Ccircle cx='131' cy='52' r='1.1' opacity='.45'/%3E%3Ccircle cx='52' cy='92' r='.8' opacity='.4'/%3E%3Ccircle cx='106' cy='119' r='.9' opacity='.45'/%3E%3Ccircle cx='155' cy='141' r='.7' opacity='.4'/%3E%3Ccircle cx='30' cy='149' r='1' opacity='.45'/%3E%3C/svg%3E"); }
 [data-look="stars"] :is(#board, .mn-board) { --frame: #3c4674; --frame-edge: #3c4674; }
@@ -47,7 +60,6 @@
 [data-look="stars"] :is(#board, .mn-board) .ptok { fill: #eef2ff; stroke: #7f90c9; stroke-width: 3; }
 [data-look="stars"] :is(#board, .mn-board) .ptxt { fill: #10142e; }
 [data-look="stars"] :is(#board, .mn-board) .port svg * { stroke: #10142e; }
-[data-look="stars"] .sea-pirate path { stroke: #e6ecff; } [data-look="stars"] .sea-ship > path { stroke: #aebbe8; } /* Classic's ships, seen against a black sky */
 [data-look="stars"] .rc { border-color: #dfe7ff; }
 [data-look="stars"] .zoom { background: #262d55; border-color: #7f90c9; color: #e6ecff; }
 :root[data-look="wizard"] body .tbl-surface { --tbl-base: #2a1b24; --tbl-light: rgba(255, 205, 130, .14); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 120px 120px;

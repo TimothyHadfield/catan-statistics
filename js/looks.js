@@ -80,13 +80,15 @@
     BASE.col.forEach((c, r) => { ART.RES_COL[r] = real ? CARD[r] : T ? T.col[r] : f(c); });
     BASE.icon.forEach((c, r) => { DRAWN[r] = T ? T.icon[r] : f(c); ART.RES_ICON[r] = real ? fit('res', 'res' + r) : DRAWN[r]; });
     ART.DEFS = real ? realDefs() : T ? T.defs : f(BASE.defs); ART.XDEFS = T ? T.xdefs : f(BASE.xdefs);
-    if (doc) { if (now === 'classic') delete doc.documentElement.dataset.look; else doc.documentElement.dataset.look = now; }
+    if (doc) { if (now === 'classic') delete doc.documentElement.dataset.look; else doc.documentElement.dataset.look = now;
+      const st = doc.documentElement.style || { setProperty() {}, removeProperty() {} }, C = T ? T.card : []; ['--card1', '--card2', '--card3'].forEach((v, i) => (T ? st.setProperty(v, C[i]) : st.removeProperty(v))); // the development cards of a drawn theme (css/looks.css)
+      if (T) st.setProperty('--sign', `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 30 30"><path d="${C[3]}" fill="${C[2]}" fill-rule="evenodd" opacity=".3"/></svg>`)}")`); else st.removeProperty('--sign'); }
   }
   const tell = () => subs.forEach(f => f(now));
   function set(id) { if (known(id) === now) return; Object.keys(files).forEach(k => { if (files[k] === null) delete files[k]; }); use(id); tell(); }
   const saved = () => { try { return known(JSON.parse(root.localStorage.getItem('catan.settings') || '{}').look); } catch (e) { return 'classic'; } };
   if (doc) { use(saved()); root.addEventListener('storage', e => { if (e.key === 'catan.settings' || e.key === null) set(saved()); }); } // In-person sits in its own frame
-  const art = (what, ...a) => { const T = drawn(); return T ? (T.art[what] ? T.art[what](...a) : '') : ready() ? A[what](...a) : ''; };
+  const art = (what, ...a) => { const T = drawn(); return T ? (T.art[what] ? T.art[what](...a) : '') : ready() && A[what] ? A[what](...a) : ''; }; // '' = draw it as in Classic
   const title = s => (drawn() ? drawn().title(s) : s); // what a tapped thing is called: "Crystal (ore) tile, 8"
   // a small picture of a theme for the list to pick from: three tiles, a road and a town on its sea
   const sample = id => {
