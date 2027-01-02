@@ -1,5 +1,7 @@
 # The look-ahead at 5 and 6 players, on odd boards and at 8 points (written 01-01, before any counted game)
 
+**WHERE THIS STANDS (2027-01-02, branch `big-look`):** three of the four odd tables are read and passed: 8 points +4.8, all sheep ports +13.3, four rocks +13.5 (table under "Results"). `noports` (run 53263632198) is the only one left. Nothing here changes the site. 5 and 6 players go on in `docs/big-seats-plan.md`, branch `big-seats`.
+
 A measurement, not a site change. Where Master can play on the site stays as it is. Tim: "It can only play in specific situations, correct? Why is that? Didn't we train it to be versitile? It should be able to play in any situation. talk before changing." And on testing (12-30): "extreamly versitile, using extreams that maybe no game will ever have... no ports, or all sheep ports, or 4 rock next to each other, or 2 players or 6 players". The auditor (01-01 22:00): price the clock for 5 and 6 first and apart, no counted game before that; then odd boards and 8 points, about 10 job-hours a table.
 
 ## Part 1: 5 and 6 players, the price by the page's clock
@@ -62,7 +64,7 @@ Each table is read once, when its run is complete. 95% ranges in brackets.
 |---|---|---|---|---|---|---|
 | `points8` | 53263685222 | 29.8% (27.8 to 31.8) | v4.2: 25.0% (23.2 to 26.9) | **+4.8 (+2.8 to +6.8)** | **PASS** (bar: lower bound above 0) | 5.8 |
 | `noports` | 53263632198 | | | | still playing, not read | |
-| `sheepports` | 53263647651 | | | | still playing, not read | |
-| `rocks` | 53263668603 | | | | still playing, not read | |
+| `sheepports` | 53263647651 | 38.3% (36.1 to 40.4) | v5.1: 25.0% (23.2 to 26.9) | **+13.3 (+11.2 to +15.3)** | **PASS** | 7.1 |
+| `rocks` | 53263668603 | 38.5% (36.3 to 40.6) | v5.1: 25.0% (23.2 to 26.9) | **+13.5 (+11.4 to +15.5)** | **PASS** | 6.1 |
 
 - **points8 (measured, read once 2027-01-02, 2,000 games a side):** Master holds up in a game to 8 points. By seat 31.8 / 31.4 / 32.4 / 23.6%; seat 4 alone is not above 25%, which is 500 games and was no bar. This opens nothing on the site: the longest wait at 8 points is not timed and it is Tim's answer.
