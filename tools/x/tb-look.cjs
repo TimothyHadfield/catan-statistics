@@ -113,10 +113,11 @@ function make(options) {
     if (C.length < 2) return m0; const y = ctx && ctx.plan(kind, C.length); if (ctx && !y) { stats.none = (stats.none || 0) + 1; return m0; }
     stats.looks++; const wr = mulberry(Math.floor(rng() * 4294967296)), W = [], seeds = [], n = o.worlds, q = C.map(() => []), rounds = kind === 'setup' ? Math.max(2, o.rounds) : o.rounds; let alive = C.map((_, i) => i);
     const mean = i => (total(q[i]) + o.k * C[i].q) / (q[i].length + o.k); let b = -1;
-    if (y) { const r = yield* rank(C.length, y, k => { W[k] = world(g, p, wr); seeds[k] = Math.floor(wr() * 4294967296); }, (k, i) => ({ w: W[k], forced: C[i].L, rounds, seed: seeds[k] }), (i, v) => (total(v) + o.k * C[i].q) / (v.length + o.k)); ctx.done(kind, C.length, r); b = r.best; r.q.forEach((v, i) => { q[i] = v; }); }
+    const deal = k => { W[k] = o.peek === 1 ? copy(real) : world(g, p, wr); if (o.peek === 2) { W[k].seed = real.seed; W[k].dseed = real.dseed; } seeds[k] = Math.floor(wr() * 4294967296); };
+    if (y) { const r = yield* rank(C.length, y, deal, (k, i) => ({ w: W[k], forced: C[i].L, rounds, seed: seeds[k] }), (i, v) => (total(v) + o.k * C[i].q) / (v.length + o.k)); ctx.done(kind, C.length, r); b = r.best; r.q.forEach((v, i) => { q[i] = v; }); }
     else {
     for (const m of o.halve ? [n >> 2, n >> 1, n] : [n]) {
-      const games = [], who = []; for (let k = q[0].length; k < m; k++) { W[k] = o.peek === 1 ? copy(real) : world(g, p, wr); if (o.peek === 2) { W[k].seed = real.seed; W[k].dseed = real.dseed; } seeds[k] = Math.floor(wr() * 4294967296); for (const i of alive) { games.push({ w: W[k], forced: C[i].L, rounds, seed: seeds[k] }); who.push(i); } }
+      const games = [], who = []; for (let k = q[0].length; k < m; k++) { deal(k); for (const i of alive) { games.push({ w: W[k], forced: C[i].L, rounds, seed: seeds[k] }); who.push(i); } }
       const got = yield games; got.forEach((v, j) => q[who[j]].push(v));
       alive.sort((i, j) => mean(j) - mean(i)); if (m === n) break; const keep = new Set(alive.slice(0, Math.max(2, Math.ceil(alive.length / 2)))); keep.add(0); alive = alive.filter(i => keep.has(i)).sort((i, j) => i - j);
     }

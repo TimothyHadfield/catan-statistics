@@ -1,0 +1,9 @@
+{
+  "x": "tb",
+  "par": 4,
+  "as": "part",
+  "minutes": 20,
+  "arena": [
+    { "name": "try", "args": "--b js/x/tb-ai.js --seed 909 --trail --look mover=light,worlds=8,top=4,rounds=1 --shares traders:221/62/78,attack:385/38/21,fish:497/24/0,none:144/2/0,rivers:234/3/2,caravans:196/9/1", "games": 64, "jobs": 4 }
+  ]
+}

@@ -1,6 +1,7 @@
 # Cities and Knights on GitHub Actions: games to learn from, training, arena. Lives here, not in .github/workflows: the
 # temporary branches ck-run/<name> (made by tools/x/ck-run.cjs) carry it as their only workflow, with their settings in ck-run.json:
-# { data: { jobs, games, args }, reuse: [run ids whose data is added], train: [{ name, args }], arena: [{ name, args, games, jobs }], par: most jobs at once (8) }
+# { data: { jobs, games, args }, reuse: [run ids whose data is added], train: [{ name, args }], arena: [{ name, args, games, jobs }], par: most jobs at once (8),
+#   as: name of the arena's artifacts ('arena'), minutes: an arena job is cut after (290) }
 name: ck-run
 on:
   push:
@@ -16,6 +17,8 @@ jobs:
       train: ${{ steps.p.outputs.train }}
       arena: ${{ steps.p.outputs.arena }}
       par: ${{ steps.p.outputs.par }}
+      as: ${{ steps.p.outputs.as }}
+      minutes: ${{ steps.p.outputs.minutes }}
       keep: ${{ steps.p.outputs.keep }}
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +78,7 @@ jobs:
     needs: [plan, train]
     if: always() && needs.plan.outputs.arena != '[]' && needs.train.result != 'failure'
     runs-on: ubuntu-latest
-    timeout-minutes: 290
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.minutes) }}
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.plan.outputs.par) }}
@@ -90,7 +93,7 @@ jobs:
       - run: node tools/x/ck-run.cjs arena ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always() # look-ahead games are saved one by one: a job that is cut keeps what it has
-        with: { name: 'arena-${{ matrix.part }}', path: out/, retention-days: 30 }
+        with: { name: '${{ needs.plan.outputs.as }}-${{ matrix.part }}', path: out/, retention-days: 30 }
   report:
     needs: [plan, train, arena]
     if: always()
@@ -98,7 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { pattern: '{arena-*,net-*,note-*}', path: res, merge-multiple: true }
+        with: { pattern: '{arena-*,part-*,net-*,note-*}', path: res, merge-multiple: true }
       - run: node tools/x/ck-run.cjs report
       - uses: actions/upload-artifact@v4
         with: { name: report, path: res/, retention-days: 30 }

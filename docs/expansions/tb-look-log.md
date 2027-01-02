@@ -1,7 +1,8 @@
 # Traders & Barbarians: Hard with Master's look-ahead on top (a TEST, branch `tb-look`)
 
-## WHERE THIS STANDS (2027-01-02, 01:05): step 8 (the page's clock) PASSED its timing on all six boards; nothing is running
-- **Next is the lead's: the strength run** (seed 902, with the shares of 8, 4 and 0 tables under "STEP 8, RESULT"). Not ordered yet, not built: the arena has no seat yet that draws its tables from those shares. How strong the form is with these shares is not measured.
+## WHERE THIS STANDS (2027-01-02): step 9, the strength run, is BUILT and rehearsed on the laptop; NOT started; nothing is running
+- **Next:** (1) the small rehearsal on GitHub, as soon as there is room (at most 18 unfinished jobs, catan-statistics and dominion together); (2) the auditor looks; (3) the lead starts the counted run. Commands under "STEP 9".
+- Step 8 (the page's clock) passed its timing on all six boards.
 - **Step 7: the bar is MISSED on both boards.** Longest wait with 6 workers 52.2 s on traders and 23.6 s on attack (limit 15). Numbers and doubts under "STEP 7, result".
 - **Result: the look-ahead (form B) passed.** 33.4% (30.5-36.5) = 321 of 960 against three g1c, even share 25%, no board proven under 25%, 0 refused moves. By the bars: "worth going on". See Results.
 - **Speed is the open problem** (Results): on one core of the laptop three such computers need about 14 s plus 4 to 6 s of pauses, a bit over the 15 s. Nothing was built for that here; the next step is the lead's to decide.
@@ -13,6 +14,41 @@
 - Job-hours used: 7.8 of 40 (3.33 before the confirming run, 4.44 for it).
 - **Nothing here goes on the site.** No change to `index.html`, `list.js`, `tb-ai.js` or any page.
 - Worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/catan-tb-look`, branch `tb-look`, from main 8dcbefe (g1c inside).
+
+## STEP 9 (ordered by the lead, 2027-01-02): the strength run of the clocked form. Built; NOT started
+**Written and pushed before anything counted. Read once, when complete. No second form, whatever it says.**
+
+**The seat.** `mover=light,worlds=8,top=4,rounds=1`, one of it against three g1c (`js/x/tb-ai.js`). No clock runs: each of its looks draws 8, 4 or 0 tables from its board's shares in step 8, by a generator of its own, seeded from the run's seed and the game's number. 0 = Hard's own move. Counts of looks with 8/4/0 tables, as timed:
+`traders:221/62/78, attack:385/38/21, fish:497/24/0, none:144/2/0, rivers:234/3/2, caravans:196/9/1`
+
+**The run.** Seed 902 (unused: docs, tools and tests of main, tb-look, ep-look, ep-ai, ep-fit searched 2027-01-02). 960 games, 160 a board, 4 players, every seat equally often on every dealt board (240 deals x 4 seats). 4 jobs, each cut after 74 minutes, so at most 4.9 job-hours (cap 5). Results `part-*`, saved game by game. Settings: `tools/x/tb-look-strength.json`.
+
+Start: `node tools/x/ck-run.cjs push tb-look-strength tools/x/tb-look-strength.json`
+Read: `node tools/x/ck-run.cjs wait tb-look-strength`
+
+**Pass, all of:**
+1. At least 267 wins of 960 (lower bound of the 95% interval above 25%).
+2. Share at least 30%, that is at least **288** wins. So this one decides; bar 1 is inside it.
+3. No board proven under 25%: every board's upper bound at or above 25%, that is at least 30 wins of its 160.
+4. 0 refused moves in the real games.
+
+Counted only with all 960 games in and none broken. A job that is cut or fails: the numbers are not read, the lead decides.
+
+**What this run can't show.**
+- **The random skips are kinder than the real ones.** On the real clock a skip comes when the time of a wait runs out, so skips bunch late in long waits (*reasoned*) and come in rows: on traders a look after a skipped one was skipped too in 57 of 77 cases, on attack in 14 of 21, against 21.6% and 4.7% of all looks (*measured*, step 8's games). Here every look draws for itself. So a whole late turn without any look, usual on the clock, is rare here, and the real form may be weaker than this run says, mostly on traders.
+- The shares are from a quiet laptop with 6 workers, 1 to 3 games a board. A slower or busy computer gets fewer tables. Traders' three games had 40, 7 and 21% of looks without tables.
+- In the timed games three seats of the form sat at the table, here one.
+
+### Checks (*measured* 2027-01-02, laptop busy)
+- `tests/x-look-shares.test.js`, 3 of 3, each seen to fail (`FAULT=share`, `seed`, `hard`): the drawn shares match the setting on every board (80,000 draws a board); the same seed gives the same games move by move; shares 0/0/1 play 24 games on all six boards move by move like plain Hard. The first plant for the last one (a skipped look takes a number from the generator all seats share) was not noticed, because Hard never uses that generator, only Easy and Medium do: harmless, replaced.
+- `tests/x-tb-look-leak.test.js` now also runs with 8, 4 or 0 tables: nothing hidden is used, both planted peeks caught on every board. It failed before the fix: the clocked way ignored the planted peeks, so nothing would have been noticed there. `FAULT=peek` fails too.
+- The older tests pass: `x-tb-look` 4 of 4, `x-look-tables` 5 of 5, the leak test of form B.
+- Rehearsal on the laptop, seed 909 (unused before), **uncounted**: 24 games in two slices, added up with `--merge`: 0 refused, 0 broken, the drawn shares near the setting, 905 made-up rounds a game.
+- **Cost, *reasoned*:** form B made 2,043 rounds a game and took 4.44 job-hours for 960 games, so this takes about 2 job-hours, 30 minutes a job.
+- **Open: the rehearsal on GitHub** (seed 909, 64 games, 4 jobs of a few minutes). Not pushed, GitHub's places were full. `node tools/x/ck-run.cjs push tb-look-strength-try tools/x/tb-look-strength-try.json`. Expect four artifacts `part-0-0` to `part-0-3`, 64 games, 0 refused; its first 24 games must have the laptop's checksums: (the artifact `report`, files `try~0.json` to `try~5.json`, `trail`) g0 to g23 = 1269190960, 1004916949, 780044624, 2894810063, 2532210489, 3803740838, 1107240008, 4172884261, 2462967741, 1201875091, 1889999804, 1620906213, 4044742459, 4111718618, 1535351523, 550926368, 1015170955, 4233471434, 2405133259, 647823515, 2713412808, 2975340949, 3824653816, 2362090272.
+
+### Shares as a setting (Explorers can use it as it is)
+`ck-arena.cjs --look ... --shares <board>:<8>/<4>/<0>,...`, or `--shares 8/1/1` for every board; a board without shares stops the run. In `look-tables.cjs`: `sharesOf(text)`, `drawn(shares, seed)` = the `ctx` of one game. The look-ahead only has to take `ctx` (step 8, how to use). The report prints what was drawn by board. `--trail` keeps a checksum of every game's moves, to compare two runs. `ck-run.cjs` settings: `as` = name of the artifacts, `minutes` = when an arena job is cut; without them as before.
 
 ## STEP 8 (ordered by the lead, 2027-01-02, after the auditor): the one last form, B's mover with the page's own clock. 0 job-hours
 **Form (final):** `mover=light,worlds=8,top=4,rounds=1`. A look gets 8 made-up tables, else 4, else none = Hard's own move. Every look has a hard deadline and decides only from 8 or 4 whole tables.
@@ -225,7 +261,7 @@ Same method as `js/own/own-deep.js` / `own-look.js`, with what T&B has instead:
 Code: `tools/x/tb-look.cjs`, loaded only by the arena (`ck-arena.cjs --look`). Tests: `tests/x-tb-look.test.js`.
 
 ## Seeds
-900 to 919 are this test's (checked 01-01: no T&B or pair setting or log uses them; 900 and 901 occur in old base-game notes only, other games). 900 = ranking, 901 = the confirming run, 902 = kept for a strength run of step 8's form, 903 to 908 = step 8's counted timing, 910 to 919 = laptop timing and rehearsals, never counted.
+900 to 919 are this test's (checked 01-01: no T&B or pair setting or log uses them; 900 and 901 occur in old base-game notes only, other games). 900 = ranking, 901 = the confirming run, 902 = the strength run of step 9, 903 to 908 = step 8's counted timing, 909 = step 9's rehearsals, 910 to 919 = laptop timing and rehearsals, never counted.
 
 ## Bars (fixed 2027-01-01, before the first counted game)
 One look-ahead seat against three g1c exactly as on main, 4 players, the six boards in turn, small variants as in every T&B arena; even share 25%; 95% Wilson intervals.

@@ -56,4 +56,15 @@ function* rank(n, y, deal, game, mean) {
   }
   r.ms = real() - t0; return r;
 }
-module.exports = { timer, rank, ahead, games, MASTER, LIMIT: K.LIMIT };
+// For an arena, where no clock runs: every look draws 8, 4 or 0 tables from the shares the clock gave in the timed games.
+//   sharesOf('traders:221/62/78,fish:497/24/0') = counts of looks with 8/4/0 tables by board; '8/1/1' alone = every board ('*')
+//   drawn(shares, seed) = the ctx of one game: its own generator, nothing of the game's or the other seats' is drawn from; counts = what it drew
+function sharesOf(text) {
+  const out = {}; for (const x of String(text).split(',')) { const [a, b] = x.includes(':') ? x.split(':') : ['*', x], L = b.split('/').map(Number); if (!a || L.length !== 3 || L.some(v => !(v >= 0)) || !(L[0] + L[1] + L[2] > 0) || out[a]) throw new Error('shares: ' + x); out[a] = L; } return out;
+}
+function drawn(shares, seed) {
+  let a = (seed >>> 0) ^ 0x9e3779b9; const next = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const sum = shares[0] + shares[1] + shares[2], counts = { t8: 0, t4: 0, t0: 0 };
+  return { counts, plan() { const u = next() * sum, n = u < shares[0] ? TABLES : u < shares[0] + shares[1] ? TABLES / 2 : 0; counts['t' + n]++; return n ? { worlds: n, until: undefined } : null; }, done() {} };
+}
+module.exports = { timer, sharesOf, drawn, rank, ahead, games, MASTER, LIMIT: K.LIMIT };
