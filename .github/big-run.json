@@ -1,9 +1,9 @@
 {
   "start": { "run": 52555582770, "artifact": "net-52555582770-3", "sha256": "1a8ef284cb42d804148dbfac8f3734bb5c8e4ab0d9e0068dccd2a2827d582704" },
-  "data": [53289499474],
+  "sealed": true,
   "most": 2,
   "parts": [
-    { "id": "try-C", "kind": "train", "moves": "v42", "total": 200000, "minutes": 6, "cut": 20, "least": 1 },
-    { "id": "try-R", "kind": "train", "moves": "own", "total": 200000, "minutes": 6, "cut": 20, "least": 1 }
+    { "id": "wide6", "kind": "games", "a": "big:wide", "players": 6, "seed": 5240, "games": 600, "minutes": 85, "cut": 90 },
+    { "id": "wide5", "kind": "games", "a": "big:wide", "players": 5, "seed": 5241, "games": 600, "minutes": 55, "cut": 60 }
   ]
 }

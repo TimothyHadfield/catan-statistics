@@ -85,7 +85,7 @@ Start = v5.0, because the live Master runs on it and v5.2 under the look-ahead g
 | P0 | Rehearsal of all parts, tiny; read for "does it run", speed, hidden cards. Nothing of it is kept | 5129, boards from 40,900,000 | 10 | 1 | 1.5 |
 | B | **First: untrained v5.0 (widened), no looking ahead, one against br2b in all other seats, 600 games a size** | 5240 (6), 5241 (5) | 2 | 2 | 2.5 |
 | P1a | br2b's own moves, about 2 million choices, 8 jobs x 37 min | 40,000,000 + 20,000 a job | 8 | 5.2 | 6 |
-| P1b | Results in bulk: 400,000 fast games aimed at (Hard in every seat; the v4.2 seat in 30% of them, as first written, costs 6 times all the rest and was dropped before the first run), about 5 turn starts a game, 10 jobs x 17 min | 41,000,000 + 40,000 a job | 10 | 3.1 | 4 |
+| P1b | Results in bulk: 400,000 fast games aimed at (Hard in every seat; the v4.2 seat in 30% of them, as first written, costs 6 times all the rest and was dropped before the first run), about 5 turn starts a game, 10 jobs x 17 min (at the speed P0 measured that is about 640,000 games; the time stays as planned) | 41,000,000 + 80,000 a job | 10 | 3.1 | 4 |
 | P1c | The network's own games, 8 jobs x 12 min: results, and a sample of its questions with its own shares | 42,000,000 + 20,000 a job | 8 | 2 | 2.5 |
 | P2 | Two trainings from widened v5.0, 6 million rows each, half moves, half results, rate 0.0005. **Net C**: br2b's moves. **Net R**: results only, its moves held to v5.0's own shares | | 2 | 7.5 | 9 |
 | P3 | C and R without looking ahead, **the same boards and seats as B**, 600 games a size each | 5240, 5241 | 4 | 4 | 4.5 |
@@ -111,7 +111,10 @@ With 600 games the 95% margin is about 3.0 points at 6 and 3.2 at 5, so P3 is a 
 Read with `tools/own/big-read.js` (`--count` shows no result; it refuses a set that isn't complete). Runs: branches `big-run/<name>`, workflow `big.yml`, `tools/own/big-part.js`.
 
 ### Runs
-None yet.
+| Run | What | Job-hours | Result |
+|---|---|---|---|
+| big-run/p0-1, 53289499474 | P0: games, look-ahead, data, hidden cards | 0.8 | Everything runs. Hidden cards clean at 5 and 6, both planted peeks caught. C++ equals JavaScript on the big board (largest difference 0.00004). Speeds of a job: 63 fast games a second, 11.5 own games a second, 150 of br2b's choices a second (3.5% of its moves left out); 600 games without looking about 45 to 50 min, P4 about 10 job-hours in all |
+| big-run/p0-2, 53290563868 | P0: the two trainings on p0-1's games | 0.2 | Both run, PyTorch equals JavaScript. 380 and 748 rows a second on two runners, so in 220 minutes 5 to 6 million rows. Nets thrown away. Prices together about 34: go |
 
 ## Step 2: the counted bars (only after a go, each size by itself, own review first: over 40 job-hours)
 0. **Time, on the laptop, no job-hours:** whole games by the page's clock with its limits for 5-6 players (about 20.3 s thinking, 21.7 s hard end), three games a size, every other seat a Master, plugged in, quiet. Longest wait under 22.5 s, the middle look has 8 tables, at most 25% of looks have none. The strength games then draw 8, 4 or 0 tables from the shares seen there (as the Traders & Barbarians test did), not always 8. Seeds 5250 to 5255.
