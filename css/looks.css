@@ -34,7 +34,7 @@
 @media (max-width: 520px) { .seg[data-set="look"] { display: grid; grid-template-columns: 1fr 1fr; } }
 /* the second line of theme buttons takes 40px from the game cards of the first screen: their names stay whole */
 @media (max-width: 520px) and (max-height: 720px) { .home:has(.ed-cont) { gap: 8px; } .home:has(.ed-cont) .ed-grid { gap: 8px; } .home:has(.ed-cont) .ed-tx { padding-bottom: 4px; } .home .ed-cont { min-height: 50px; } }
-@media (max-width: 520px) and (max-height: 600px) { .home .ed-tx { padding-bottom: 4px; } .home .ed.wide .ed-tx b { font-size: 17px; } .home:has(.ed-cont) .ed-grid:has(.pair) { grid-template-rows: minmax(0, .85fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, .8fr); } }
+@media (max-width: 520px) and (max-height: 600px) { .home .ed-tx { padding-bottom: 4px; } .home .ed-grid:has(.pair) { grid-template-rows: minmax(0, .66fr) minmax(0, 1.29fr) minmax(0, 1.29fr) minmax(0, .76fr); } .home .ed.wide .ed-tx b { font-size: 17px; } .home:has(.ed-cont) .ed-grid:has(.pair) { grid-template-rows: minmax(0, .85fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, .8fr); } }
 
 /* Themes drawn in code (js/themes.js). A new one: a copy of this block with its own colours. */
 :root[data-look="stars"] body .tbl-surface { --tbl-base: #171a33; --tbl-light: rgba(150, 170, 255, .13); --tbl-vig: rgba(0, 0, 0, .5); --tbl-tex-size: 170px 170px;
