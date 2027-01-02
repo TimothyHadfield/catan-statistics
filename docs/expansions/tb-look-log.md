@@ -20,7 +20,12 @@ Tim's limit: at most 15 s between his own turns in fast play. Written and pushed
 How a wait is counted, fixed now:
 - From the move that ends the person's turn until he is to roll again. The waits before each of his starting towns count too. If a game ends while he waits, that piece counts for the longest, not for mean and 95%.
 - Pauses as in `js/app.js` `scheduleBots` at Fast (line 1048): 260 ms before every computer move, 350 ms more when the last thing in the log is a roll. Computers who move at the same moment (discards) share one pause.
-- **The bar's number is pause + thinking, one after the other**, as the expansions' computers run today (the move is worked out inside the timer, lines 1058 to 1064). Master's page way (thinking starts with the pause, lines 1051 to 1057, so a move takes the longer of the two) is also given, as information only.
+- **The bar's number (settled by the lead 2027-01-01 about 19:45, AFTER the rehearsal on seed 916, 16.3 s as a plain sum, which doesn't count, and BEFORE the first counted game): the wait a person would have with the page's Master way of thinking during the pause.** First written here as the plain sum of pause + thinking; that sum is still reported, to compare. What `js/app.js` does:
+  - line 1056 asks for the first computer's move (`bots[0]`) at once, and line 1058 starts the pause's timer right after; line 1066 then only waits for what is missing (`await job.p`). So for the first computer of a batch: the longer of pause and thinking.
+  - any other computer of the same batch (discards) is asked inside the timer (line 1066, second half), after the first: its thinking is added in full.
+  - So a batch = max(pause, first one's thinking) + the others' thinking.
+  - This is the base game's Master. The expansions' computers today think inside the timer (line 1064), so form B would have to be put on the page Master's way for this number to be true.
+  - NOT credited: the page also shortens Master's pauses once a round is long (line 1055, `look-clock.js` `pause`) and gives Master a time budget. Here pauses stay whole and form B has no budget. The page's drawing time is not in any number.
 - Workers: the page's rule is half the logical cores, 2 to 6 (`js/own/look-client.js` line 25), which is **6 on this laptop: that is the number the bar is read from**. 4 workers is given beside it.
 - A game counts only if the load from others is at most about 30% before and during it, plugged in, at least 4 GB commit memory free. Otherwise it is repeated.
 - A miss: no tuning, no other form; how far off and which part costs the time.
